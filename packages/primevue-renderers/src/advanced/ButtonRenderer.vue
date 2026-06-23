@@ -1,0 +1,62 @@
+<template>
+  <div v-if="button.visible" class="jsonforms-primevue-button">
+    <Button
+      type="button"
+      :label="loading ? `${button.label ?? 'Running'}…` : button.label"
+      :icon="button.icon"
+      :severity="severity"
+      :loading="loading"
+      :disabled="!button.enabled || loading"
+      @click="click"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { rendererProps, type RendererProps } from '@jsonforms/vue';
+import Button from 'primevue/button';
+import { computed, ref } from 'vue';
+import { useFormContext, useJsonFormsButton } from './composition';
+import { AsyncFunction, type ActionEvent, type ButtonElement } from './types';
+
+const props = defineProps(rendererProps<ButtonElement>());
+const { button } = useJsonFormsButton(props as RendererProps<ButtonElement>);
+const context = useFormContext();
+const loading = ref(false);
+const severity = computed(() => {
+  const colors = {
+    primary: undefined,
+    secondary: 'secondary',
+    alternative: 'contrast',
+    success: 'success',
+    warning: 'warn',
+    error: 'danger',
+  } as const;
+  return button.value.color ? colors[button.value.color] : undefined;
+});
+
+const click = async (event: MouseEvent) => {
+  if (loading.value || !button.value.enabled || !context) return;
+  loading.value = true;
+  try {
+    const element = event.currentTarget as Element;
+    if (button.value.action) {
+      await context.value.fireActionEvent?.(
+        button.value.action,
+        button.value.params,
+        element,
+      );
+    } else if (button.value.script) {
+      const actionEvent: ActionEvent = {
+        action: '',
+        context: context.value,
+        params: button.value.params ? { ...button.value.params } : {},
+        $el: element,
+      };
+      await new AsyncFunction(button.value.script).call(actionEvent);
+    }
+  } finally {
+    loading.value = false;
+  }
+};
+</script>

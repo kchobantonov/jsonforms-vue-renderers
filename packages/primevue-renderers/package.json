@@ -1,0 +1,93 @@
+{
+  "name": "@chobantonov/jsonforms-vue-primevue-renderers",
+  "version": "1.0.0",
+  "description": "PrimeVue renderers for JSON Forms with Vue 3",
+  "author": "Krasimir Chobantonov",
+  "homepage": "https://github.com/kchobantonov/jsonforms-vue-renderers/tree/master/packages/primevue-renderers#readme",
+  "license": "MIT",
+  "keywords": [
+    "vue",
+    "vue3",
+    "vue 3",
+    "primevue",
+    "form",
+    "forms",
+    "json",
+    "jsonforms",
+    "frontend",
+    "generator",
+    "input",
+    "renderengine",
+    "jsonschema",
+    "schema",
+    "uischema",
+    "layout",
+    "customization",
+    "template"
+  ],
+  "main": "lib/jsonforms-vue-primevue.cjs.js",
+  "module": "lib/jsonforms-vue-primevue.esm.js",
+  "jsdelivr": "lib/jsonforms-vue-primevue.umd.js",
+  "unpkg": "lib/jsonforms-vue-primevue.umd.js",
+  "styles": "lib/jsonforms-vue-primevue.css",
+  "typings": "src/index.ts",
+  "type": "module",
+  "files": [
+    "lib",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./lib/jsonforms-vue-primevue.esm.js",
+      "require": "./lib/jsonforms-vue-primevue.cjs.js"
+    },
+    "./lib/jsonforms-vue-primevue.css": "./lib/jsonforms-vue-primevue.css"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kchobantonov/jsonforms-vue-renderers.git",
+    "directory": "packages/primevue-renderers"
+  },
+  "scripts": {
+    "build": "pnpm type-check && pnpm build-only",
+    "clean": "rimraf lib",
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix .",
+    "doc": "typedoc --tsconfig tsconfig.typedoc.json --name 'JSON Forms Vue PrimeVue Renderers' --out docs --entryPoints 'src/**/*.ts'",
+    "test": "vitest --watch=false",
+    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
+    "type-check": "vue-tsc --noEmit -p tsconfig.check.json"
+  },
+  "peerDependencies": {
+    "@jsonforms/core": "^3.8.0",
+    "@jsonforms/vue": "^3.8.0",
+    "ajv": "^8.6.1",
+    "dayjs": "^1.10.6",
+    "lodash": "^4.17.21",
+    "primeicons": "^7.0.0",
+    "primevue": "^4.3.5",
+    "maska": "^2.1.11",
+    "ractive": "^1.4.4",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@jsonforms/core": "catalog:",
+    "@jsonforms/vue": "catalog:",
+    "@types/lodash": "^4.14.199",
+    "ajv": "^8.6.1",
+    "dayjs": "^1.10.6",
+    "lodash": "^4.17.21",
+    "path": "^0.12.7",
+    "primeicons": "catalog:",
+    "primevue": "catalog:",
+    "maska": "^2.1.11",
+    "ractive": "^1.4.4",
+    "sass": "^1.68.0",
+    "vitest": "^3.2.4",
+    "vue": "^3.5.0"
+  },
+  "bugs": {
+    "url": "https://github.com/kchobantonov/jsonforms-vue-renderers/issues"
+  }
+}

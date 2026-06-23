@@ -1,0 +1,52 @@
+{
+  "name": "jsonforms-vue-renderers",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "example:primevue:dev": "pnpm --filter jsonforms-vue-primevue-demo dev",
+    "example:primevue:build": "pnpm --filter jsonforms-vue-primevue-demo build",
+    "example:primevue:preview": "pnpm --filter jsonforms-vue-primevue-demo preview",
+    "demo-common:build": "pnpm --filter @chobantonov/jsonforms-vue-demo-common build",
+    "demo-common:watch": "pnpm --filter @chobantonov/jsonforms-vue-demo-common watch",
+    "dev": "pnpm run example:primevue:dev",
+    "build": "pnpm -r --if-present build",
+    "build:libs": "pnpm --filter @chobantonov/jsonforms-vue-primevue-renderers build",
+    "test": "pnpm -r --if-present test",
+    "type-check": "pnpm -r --if-present type-check",
+    "clean": "pnpm -r --if-present clean"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kchobantonov/jsonforms-vue-renderers.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kchobantonov/jsonforms-vue-renderers/issues"
+  },
+  "homepage": "https://github.com/kchobantonov/jsonforms-vue-renderers#readme",
+  "devDependencies": {
+    "@changesets/cli": "^2.30.0",
+    "@tsconfig/node22": "^22.0.2",
+    "@types/node": "^22.15.0",
+    "@types/jsdom": "^21.1.7",
+    "@vitejs/plugin-vue": "^5.2.4",
+    "@vitest/coverage-v8": "^3.2.4",
+    "@vue/test-utils": "^2.4.6",
+    "@vue/tsconfig": "^0.7.0",
+    "cross-env": "^7.0.3",
+    "eslint": "^9.28.0",
+    "jsdom": "^26.1.0",
+    "npm-run-all2": "^8.0.4",
+    "prettier": "^3.5.3",
+    "rimraf": "^6.0.1",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-dts": "^4.5.4",
+    "vitest": "^3.2.4",
+    "vue-tsc": "^2.2.10"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "jsonforms-vue-primevue-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kchobantonov/jsonforms-vue-renderers.git",
+    "directory": "apps/jsonforms-vue-primevue-demo"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "type-check": "vue-tsc -b",
+    "preview": "vite preview",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@chobantonov/jsonforms-vue-demo-common": "workspace:*",
+    "@chobantonov/jsonforms-vue-primevue-renderers": "workspace:*",
+    "@jsonforms/core": "catalog:",
+    "@jsonforms/vue": "catalog:",
+    "@primeuix/themes": "^1.2.3",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "ajv-keywords": "^5.1.0",
+    "primeicons": "catalog:",
+    "primevue": "catalog:",
+    "vue": "catalog:"
+  }
+}

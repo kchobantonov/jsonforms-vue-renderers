@@ -1,0 +1,36 @@
+{
+  "name": "@chobantonov/jsonforms-vue-demo-common",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared Vue demo utilities and examples for JSON Forms renderer demos",
+  "author": "Krasimir Chobantonov",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kchobantonov/jsonforms-vue-renderers.git",
+    "directory": "packages/jsonforms-vue-demo-common"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "pnpm type-check && vite build",
+    "type-check": "vue-tsc --noEmit -p tsconfig.json",
+    "watch": "vite build --watch",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@jsonforms/core": "catalog:",
+    "@jsonforms/examples": "catalog:",
+    "lodash": "^4.17.21",
+    "monaco-editor": "^0.52.2",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@types/lodash": "^4.17.20"
+  }
+}
