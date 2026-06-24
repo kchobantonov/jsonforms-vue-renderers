@@ -78,6 +78,9 @@ function isSafeUrl(url: string): boolean {
   );
 }
 
+const isDev = (): boolean =>
+  !!(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;
+
 export default defineComponent({
   name: 'dynamic-element',
   inheritAttrs: false,
@@ -94,7 +97,7 @@ export default defineComponent({
         typeof props.tag === 'string' ? props.tag.toLowerCase() : props.tag;
 
       if (!isAllowedTag(tag)) {
-        if (import.meta.env.DEV) {
+        if (isDev()) {
           console.warn(
             `[DynamicElement] Invalid tag "${props.tag}" was blocked.`,
           );
@@ -106,7 +109,7 @@ export default defineComponent({
       for (const [key, val] of Object.entries(attrs)) {
         const lowerKey = key.toLowerCase();
         if (dangerousAttributes.has(lowerKey)) {
-          if (import.meta.env.DEV) {
+          if (isDev()) {
             console.warn(
               `[DynamicElement] Dangerous attribute "${key}" was blocked.`,
             );
@@ -114,7 +117,7 @@ export default defineComponent({
           continue;
         }
         if (lowerKey.startsWith('on')) {
-          if (import.meta.env.DEV) {
+          if (isDev()) {
             console.warn(
               `[DynamicElement] Event handler "${key}" was blocked.`,
             );
@@ -126,7 +129,7 @@ export default defineComponent({
           typeof val === 'string'
         ) {
           if (!isSafeUrl(val)) {
-            if (import.meta.env.DEV) {
+            if (isDev()) {
               console.warn(`[DynamicElement] Unsafe URL blocked: ${val}`);
             }
             continue;

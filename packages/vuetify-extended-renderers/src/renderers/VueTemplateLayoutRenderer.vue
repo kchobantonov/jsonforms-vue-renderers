@@ -54,20 +54,21 @@ import {
   type Directive,
   type MethodOptions,
 } from 'vue';
-import TemplateCompiler from '../components/TemplateCompiler.vue';
 import {
+  SlotElementComponent,
+  TemplateCompiler,
   TemplateComponentsKey,
   TemplateComputedKey,
   TemplateDirectivesKey,
   TemplateFiltersKey,
   TemplateMethodsKey,
   type NamedUISchemaElement,
-} from '../core/types';
-import { useFormContext, type TemplateLayout } from '../util';
+  type TemplateLayout,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useFormContext } from '../util';
 
 import { VDefaultsProvider } from 'vuetify/components/VDefaultsProvider';
 import * as defaultDirectives from 'vuetify/directives';
-import SlotElement from '../components/SlotElement.vue';
 import VPane from '../components/VPane.vue';
 import VSplitpanes from '../components/VSplitpanes.vue';
 
@@ -199,7 +200,7 @@ const controlRenderer = defineComponent({
         ...this.defaultComponents,
         VMonacoEditor,
         ValidationIcon,
-        SlotElement,
+        SlotElement: SlotElementComponent,
         VSplitpanes,
         VPane,
         ...(override ? override : {}),

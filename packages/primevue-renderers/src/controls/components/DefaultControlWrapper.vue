@@ -1,21 +1,26 @@
 <template>
-  <div v-if="visible" :style="wrapperStyles">
+  <div v-if="visible" class="jsonforms-primevue-control-wrapper">
     <FloatLabel
       variant="on"
       :class="styles?.control.root"
       :id="id"
-      :style="floatLabelStyles"
+      class="jsonforms-primevue-float-label"
     >
       <slot></slot>
       <label
         :for="id + '-input'"
-        :style="labelStyles"
+        class="jsonforms-primevue-control-label"
         >{{ computedLabel }}</label
       >
     </FloatLabel>
 
     <small
-      :style="[helpMessageBaseStyles, helpMessageVisibilityStyles, helpMessageStyles]"
+      class="jsonforms-primevue-help-message"
+      :class="{
+        'jsonforms-primevue-help-message-visible': hasErrors || showDescription,
+        'jsonforms-primevue-help-message-error': hasErrors,
+        'jsonforms-primevue-help-message-description': showDescription,
+      }"
       role="alert"
       :aria-live="hasErrors ? 'assertive' : showDescription ? 'polite' : 'off'"
     >
@@ -62,60 +67,52 @@ export default defineComponent({
       if (this.showDescription) return this.description;
       return '';
     },
-    wrapperStyles(): Record<string, string> {
-      return {
-        display: 'flex',
-        flexDirection: 'column',
-        marginBottom: '0.5rem',
-        minWidth: '0',
-        width: '100%',
-      };
-    },
-    floatLabelStyles(): Record<string, string> {
-      return {
-        minWidth: '0',
-        width: '100%',
-      };
-    },
-    labelStyles(): Record<string, string> {
-      return {
-        display: 'block',
-        maxWidth: '100%',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-      };
-    },
-    helpMessageBaseStyles(): Record<string, string> {
-      return {
-        display: 'block',
-        fontSize: '0.875rem',
-        lineHeight: '1.25rem',
-        marginTop: '0.25rem',
-        minHeight: '1.25rem',
-        overflowWrap: 'anywhere',
-        transition: 'opacity 0.2s ease-in-out',
-      };
-    },
-    helpMessageVisibilityStyles(): Record<string, string> {
-      return {
-        opacity: this.hasErrors || this.showDescription ? '1' : '0',
-      };
-    },
-    /**
-     * Applies the theme-defined colors for errors (danger) and descriptions (secondary text).
-     */
-    helpMessageStyles(): Record<string, string> {
-      if (this.hasErrors) {
-        // Theme-consistent error color
-        return { color: 'var(--p-inputtext-invalid-border-color)' };
-      }
-      if (this.showDescription) {
-        // Theme-consistent muted text color
-        return { color: 'var(--p-text-color-secondary)' };
-      }
-      return {};
-    },
   },
 }) as ControlWrapperType;
 </script>
+
+<style scoped>
+.jsonforms-primevue-control-wrapper {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0.5rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.jsonforms-primevue-float-label {
+  min-width: 0;
+  width: 100%;
+}
+
+.jsonforms-primevue-control-label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jsonforms-primevue-help-message {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  margin-top: 0.25rem;
+  min-height: 1.25rem;
+  opacity: 0;
+  overflow-wrap: anywhere;
+  transition: opacity 0.2s ease-in-out;
+}
+
+.jsonforms-primevue-help-message-visible {
+  opacity: 1;
+}
+
+.jsonforms-primevue-help-message-error {
+  color: var(--p-inputtext-invalid-border-color);
+}
+
+.jsonforms-primevue-help-message-description {
+  color: var(--p-text-color-secondary);
+}
+</style>

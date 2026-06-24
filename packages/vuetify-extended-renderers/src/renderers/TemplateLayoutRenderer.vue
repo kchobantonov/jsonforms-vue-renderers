@@ -42,6 +42,14 @@ import {
 } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
 import {
+  RactiveTemplateController,
+  type TemplateSlotPlaceholder,
+  type TemplateLayout,
+  toNamedElementMap,
+  toNamedElements,
+  type NamedUISchemaElement,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
   computed,
   defineComponent,
   h,
@@ -54,12 +62,7 @@ import {
 } from 'vue';
 import { VDefaultsProvider } from 'vuetify/components/VDefaultsProvider';
 import { VAlert } from 'vuetify/components';
-import { type NamedUISchemaElement } from '../core/types';
-import { useFormContext, type TemplateLayout } from '../util';
-import {
-  RactiveTemplateController,
-  type SlotPlaceholder,
-} from '../util/ractive-template-controller';
+import { useFormContext } from '../util';
 
 const SlotHost = defineComponent({
   name: 'SlotHost',
@@ -116,7 +119,7 @@ export default defineComponent({
     const templateRoot = ref<HTMLElement | null>(null);
     const templateError = ref<string | null>(null);
 
-    const slotPlaceholders = ref<SlotPlaceholder[]>([]);
+    const slotPlaceholders = ref<TemplateSlotPlaceholder[]>([]);
 
     const layout = computed(() => input.layout.value);
     const data = computed(() => jsonforms.core?.data);
@@ -128,14 +131,11 @@ export default defineComponent({
 
     const namedElements = computed((): NamedUISchemaElement[] => {
       const uischema = layout.value.uischema as TemplateLayout;
-      return (uischema.elements || []).map((element, index) => ({
-        ...element,
-        name: (element as any).name ?? `${index}`,
-      }));
+      return toNamedElements(uischema.elements);
     });
 
     const namedElementMap = computed<Record<string, NamedUISchemaElement>>(() =>
-      Object.fromEntries(namedElements.value.map((e) => [e.name, e])),
+      toNamedElementMap(namedElements.value),
     );
 
     const controller = markRaw(

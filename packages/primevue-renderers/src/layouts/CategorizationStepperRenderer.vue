@@ -28,7 +28,7 @@
             <template #footer>
               <div
                 v-if="appliedOptions.showNavButtons"
-                :style="verticalNavStyle"
+                class="jsonforms-primevue-stepper-nav jsonforms-primevue-stepper-nav-vertical"
               >
                 <Button
                   v-if="activeCategory > 1"
@@ -82,7 +82,7 @@
             <template #footer>
               <div
                 v-if="appliedOptions.showNavButtons"
-                :style="horizontalNavStyle"
+                class="jsonforms-primevue-stepper-nav jsonforms-primevue-stepper-nav-horizontal"
               >
                 <Button
                   v-if="activeCategory > 1"
@@ -151,20 +151,6 @@ const layoutRenderer = defineComponent({
     };
   },
   computed: {
-    horizontalNavStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        justifyContent: 'space-between',
-        marginTop: '1rem',
-      };
-    },
-    verticalNavStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        gap: '0.5rem',
-        paddingBlock: '1.5rem',
-      };
-    },
     visibleCategories() {
       return this.categories.filter((category) => category.value.visible);
     },
@@ -178,3 +164,19 @@ const layoutRenderer = defineComponent({
 
 export default layoutRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-stepper-nav {
+  display: flex;
+}
+
+.jsonforms-primevue-stepper-nav-horizontal {
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+.jsonforms-primevue-stepper-nav-vertical {
+  gap: 0.5rem;
+  padding-block: 1.5rem;
+}
+</style>

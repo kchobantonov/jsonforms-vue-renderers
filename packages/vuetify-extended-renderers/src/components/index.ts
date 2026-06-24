@@ -1,7 +1,9 @@
 export { default as ResolvedJsonForms } from './ResolvedJsonForms.vue';
-export { default as DynamicElement } from './DynamicElement.vue';
-export { default as SlotElement } from './SlotElement.vue';
-export { default as TemplateCompiler } from './TemplateCompiler.vue';
+export {
+  DynamicElement,
+  SlotElementComponent,
+  TemplateCompiler,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 export const VMonacoEditor = () =>
   import('./VMonacoEditor').then((m) => m.VMonacoEditor);
 export { default as VSplitpanes } from './VSplitpanes.vue';

@@ -22,7 +22,7 @@ import { useVuetifyLabel } from '@jsonforms/vue-vuetify';
 import type { ErrorObject } from 'ajv';
 import { defineComponent } from 'vue';
 import { VLabel } from 'vuetify/components';
-import { template as templateFn } from '../core/template';
+import { template as templateFn } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useFormContext } from '../util';
 
 const controlRenderer = defineComponent({

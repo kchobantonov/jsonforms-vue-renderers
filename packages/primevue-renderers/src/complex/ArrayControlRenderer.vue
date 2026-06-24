@@ -37,7 +37,7 @@
       paginator
       :rows="5"
       :rowsPerPageOptions="[5, 10, 20, 50]"
-      :style="arrayContainerStyle"
+      class="jsonforms-primevue-array-table"
       v-bind="primevueProps('DataTable')"
       responsiveLayout="scroll"
     >
@@ -62,13 +62,16 @@
       <Column
         v-if="control.enabled"
         :header="''"
-        :style="{
-          width: appliedOptions.showSortButtons ? '150px' : '50px',
-          textAlign: 'center',
-        }"
+        :class="[
+          'jsonforms-primevue-array-actions-column',
+          {
+            'jsonforms-primevue-array-actions-column-sort':
+              appliedOptions.showSortButtons,
+          },
+        ]"
       >
         <template #body="slotProps">
-          <div :style="actionButtonsStyle">
+          <div class="jsonforms-primevue-array-actions">
             <Button
               v-if="appliedOptions.showSortButtons"
               icon="pi pi-arrow-up"
@@ -160,18 +163,6 @@ const controlRenderer = defineComponent({
     return usePrimeVueArrayControl(input);
   },
   computed: {
-    actionButtonsStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        gap: '0.25rem',
-        justifyContent: 'center',
-      };
-    },
-    arrayContainerStyle(): Record<string, string> {
-      return {
-        width: '100%',
-      };
-    },
     dataLength(): number {
       return this.control.data ? this.control.data.length : 0;
     },
@@ -223,3 +214,24 @@ const controlRenderer = defineComponent({
 
 export default controlRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-array-table {
+  width: 100%;
+}
+
+:deep(.jsonforms-primevue-array-actions-column) {
+  text-align: center;
+  width: 50px;
+}
+
+:deep(.jsonforms-primevue-array-actions-column-sort) {
+  width: 150px;
+}
+
+.jsonforms-primevue-array-actions {
+  display: flex;
+  gap: 0.25rem;
+  justify-content: center;
+}
+</style>

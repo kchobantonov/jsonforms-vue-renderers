@@ -1,13 +1,9 @@
 import {
-  and,
   type JsonFormsRendererRegistryEntry,
   rankWith,
-  schemaTypeIs,
-  uiTypeIs,
 } from '@jsonforms/core';
+import { isNullControl } from '@chobantonov/jsonforms-vue-extended-renderers';
 import controlRenderer from './NullControlRenderer.vue';
-
-export const isNullControl = and(uiTypeIs('Control'), schemaTypeIs('null'));
 
 export const entry: JsonFormsRendererRegistryEntry = {
   renderer: controlRenderer,

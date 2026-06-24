@@ -11,7 +11,7 @@
       :size="100 / layout.uischema.elements.length"
       :min-size="5"
     >
-      <div :class="panelClass" :style="panelStyle">
+      <div :class="panelClass">
         <DispatchRenderer
           :schema="layout.schema"
           :uischema="element"
@@ -44,15 +44,16 @@ const { layout, appliedOptions, styles } = usePrimeVueLayout(
 );
 const horizontal = computed(() => layout.value.direction === 'row');
 const panelClass = computed(() =>
-  horizontal.value ? styles.horizontalLayout.item : styles.verticalLayout.item,
+  [
+    horizontal.value ? styles.horizontalLayout.item : styles.verticalLayout.item,
+    'jsonforms-primevue-split-panel',
+  ],
 );
-const panelStyle = {
-  height: '100%',
-  overflow: 'auto',
-  padding: '1rem',
-};
 const splitterClass = computed(() =>
-  horizontal.value ? styles.horizontalLayout.root : styles.verticalLayout.root,
+  [
+    horizontal.value ? styles.horizontalLayout.root : styles.verticalLayout.root,
+    'jsonforms-primevue-splitter',
+  ],
 );
 const splitterStyle = computed(() => {
   if (horizontal.value) return undefined;
@@ -60,3 +61,11 @@ const splitterStyle = computed(() => {
   return height ? { minHeight: typeof height === 'number' ? `${height}px` : height } : undefined;
 });
 </script>
+
+<style scoped>
+.jsonforms-primevue-split-panel {
+  height: 100%;
+  overflow: auto;
+  padding: 1rem;
+}
+</style>

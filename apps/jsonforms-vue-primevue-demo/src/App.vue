@@ -95,7 +95,6 @@
       <section v-if="home" class="hero">
         <div class="hero-logo"><PrimeVueLogo /></div>
         <div>
-          <p class="eyebrow">JSON Forms Vue renderer set</p>
           <h1>More Forms. Less Code.</h1>
           <p>
             A PrimeVue 4 renderer suite for JSON Forms 3.8 with live schemas,
@@ -108,7 +107,6 @@
       <section v-else-if="currentExample" class="workspace">
         <div v-if="!formOnly" class="workspace-title">
           <div>
-            <p class="eyebrow">Interactive example</p>
             <h1>{{ currentExample.label }}</h1>
           </div>
         </div>

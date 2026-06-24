@@ -1,11 +1,11 @@
 <template>
   <Card v-if="control.visible" :class="styles.arrayList.root">
     <template #header>
-      <div :style="headerStyle">
-        <h3 :class="styles.arrayList.label" :style="titleStyle">
+      <div class="jsonforms-primevue-array-header">
+        <h3 :class="[styles.arrayList.label, 'jsonforms-primevue-array-title']">
           {{ computedLabel }}
         </h3>
-        <div :style="toolbarActionsStyle">
+        <div class="jsonforms-primevue-array-toolbar-actions">
           <validation-icon
             v-if="
               control.childErrors.length > 0 &&
@@ -40,12 +40,17 @@
     </template>
 
     <template #content>
-      <div :style="contentStyle">
-        <div :class="styles.arrayList.container" :style="containerStyle">
+      <div class="jsonforms-primevue-array-content">
+        <div
+          :class="[
+            styles.arrayList.container,
+            'jsonforms-primevue-array-container',
+          ]"
+        >
           <Accordion
             v-if="control.data && control.data.length > 0"
             v-model:value="currentlyExpanded"
-            :style="fullWidthStyle"
+            class="jsonforms-primevue-array-accordion"
             v-bind="expansionPanelsProps"
           >
             <AccordionPanel
@@ -56,13 +61,24 @@
             >
               <AccordionHeader>
                 <div
-                  :class="`${styles.arrayList.itemContainer}`"
-                  :style="fullWidthStyle"
+                  :class="[
+                    `${styles.arrayList.itemContainer}`,
+                    'jsonforms-primevue-array-item-container',
+                  ]"
                 >
                   <div
-                    :style="headerGridStyle"
+                    class="jsonforms-primevue-array-item-header"
+                    :class="{
+                      'jsonforms-primevue-array-item-header-no-avatar':
+                        hideAvatar,
+                      'jsonforms-primevue-array-item-header-sort':
+                        appliedOptions.showSortButtons,
+                    }"
                   >
-                    <div v-if="!hideAvatar" :style="centerStyle">
+                    <div
+                      v-if="!hideAvatar"
+                      class="jsonforms-primevue-array-center"
+                    >
                       <validation-badge
                         overlap
                         bordered
@@ -72,21 +88,23 @@
                           :label="(index + 1).toString()"
                           size="normal"
                           shape="circle"
-                          :style="avatarStyle"
+                          class="jsonforms-primevue-array-avatar"
                         />
                       </validation-badge>
                     </div>
 
                     <div
-                      :class="`${styles.arrayList.itemLabel}`"
-                      :style="itemLabelStyle"
+                      :class="[
+                        `${styles.arrayList.itemLabel}`,
+                        'jsonforms-primevue-array-item-label',
+                      ]"
                     >
                       {{ childLabelForIndex(index) }}
                     </div>
 
                     <div
                       v-if="appliedOptions.showSortButtons"
-                      :style="centerStyle"
+                      class="jsonforms-primevue-array-center"
                     >
                       <Button
                         icon="pi pi-arrow-up"
@@ -103,7 +121,7 @@
 
                     <div
                       v-if="appliedOptions.showSortButtons"
-                      :style="centerStyle"
+                      class="jsonforms-primevue-array-center"
                     >
                       <Button
                         icon="pi pi-arrow-down"
@@ -118,7 +136,7 @@
                       />
                     </div>
 
-                    <div :style="centerStyle">
+                    <div class="jsonforms-primevue-array-center">
                       <Button
                         icon="pi pi-trash"
                         severity="danger"
@@ -142,7 +160,12 @@
               </AccordionHeader>
 
               <AccordionContent>
-                <div :class="styles.arrayList.itemContent" :style="itemContentStyle">
+                <div
+                  :class="[
+                    styles.arrayList.itemContent,
+                    'jsonforms-primevue-array-item-content',
+                  ]"
+                >
                   <dispatch-renderer
                     :schema="control.schema"
                     :uischema="foundUISchema"
@@ -159,8 +182,7 @@
 
         <div
           v-if="dataLength === 0"
-          :class="styles.arrayList.noData"
-          :style="noDataStyle"
+          :class="[styles.arrayList.noData, 'jsonforms-primevue-array-no-data']"
         >
           {{ control.translations.noDataMessage }}
         </div>
@@ -168,7 +190,7 @@
     </template>
 
     <template #footer v-if="$slots.actions">
-      <div :style="footerStyle">
+      <div class="jsonforms-primevue-array-footer">
         <slot
           name="actions"
           :addClass="styles.arrayList.addButton"
@@ -185,22 +207,22 @@
   <Dialog
     v-model:visible="showDeleteDialog"
     modal
-    :style="{ width: '600px' }"
+    class="jsonforms-primevue-array-delete-dialog"
     :closable="true"
     @keydown.esc="suggestToDelete = null"
   >
     <template #header>
-      <h3 :style="dialogTitleStyle">
+      <h3 class="jsonforms-primevue-array-dialog-title">
         {{ control.translations.deleteDialogTitle }}
       </h3>
     </template>
 
-    <div :style="dialogMessageStyle">
+    <div class="jsonforms-primevue-array-dialog-message">
       {{ control.translations.deleteDialogMessage }}
     </div>
 
     <template #footer>
-      <div :style="dialogFooterStyle">
+      <div class="jsonforms-primevue-array-dialog-footer">
         <Button
           :label="control.translations.deleteDialogDecline"
           severity="secondary"
@@ -339,113 +361,6 @@ const controlRenderer = defineComponent({
     hideAvatar(): boolean {
       return !!this.appliedOptions.hideAvatar;
     },
-    avatarStyle(): Record<string, string> {
-      return {
-        background: 'var(--p-primary-color)',
-        color: 'var(--p-primary-contrast-color)',
-      };
-    },
-    centerStyle(): Record<string, string> {
-      return {
-        alignItems: 'center',
-        display: 'flex',
-      };
-    },
-    containerStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        justifyContent: 'center',
-      };
-    },
-    contentStyle(): Record<string, string> {
-      return {
-        padding: '0',
-      };
-    },
-    dialogFooterStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        gap: '0.5rem',
-        justifyContent: 'flex-end',
-      };
-    },
-    dialogMessageStyle(): Record<string, string> {
-      return {
-        paddingBlock: '1rem',
-      };
-    },
-    dialogTitleStyle(): Record<string, string> {
-      return {
-        fontSize: '1.25rem',
-        fontWeight: '500',
-        margin: '0',
-      };
-    },
-    footerStyle(): Record<string, string> {
-      return {
-        paddingBottom: '2rem',
-      };
-    },
-    fullWidthStyle(): Record<string, string> {
-      return {
-        width: '100%',
-      };
-    },
-    headerGridStyle(): Record<string, string> {
-      return {
-        alignItems: 'center',
-        display: 'grid',
-        gap: '0.5rem',
-        gridTemplateColumns: `${!this.hideAvatar ? 'auto ' : ''}1fr auto ${
-          this.appliedOptions.showSortButtons ? 'auto auto' : ''
-        }`,
-      };
-    },
-    headerStyle(): Record<string, string> {
-      return {
-        alignItems: 'center',
-        borderBottom: '1px solid var(--p-content-border-color)',
-        display: 'flex',
-        justifyContent: 'space-between',
-        padding: '1rem',
-      };
-    },
-    itemContentStyle(): Record<string, string> {
-      return {
-        paddingTop: '1rem',
-      };
-    },
-    itemLabelStyle(): Record<string, string> {
-      return {
-        maxWidth: '100%',
-        minWidth: '0',
-        overflow: 'hidden',
-        textAlign: 'left',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-      };
-    },
-    noDataStyle(): Record<string, string> {
-      return {
-        color: 'var(--p-text-muted-color)',
-        paddingBlock: '2rem',
-        textAlign: 'center',
-      };
-    },
-    titleStyle(): Record<string, string> {
-      return {
-        fontSize: '1.125rem',
-        fontWeight: '500',
-        margin: '0',
-      };
-    },
-    toolbarActionsStyle(): Record<string, string> {
-      return {
-        alignItems: 'center',
-        display: 'flex',
-        gap: '0.5rem',
-      };
-    },
   },
   methods: {
     composePaths,
@@ -487,7 +402,112 @@ export default controlRenderer;
 </script>
 
 <style scoped>
-/* Custom styles for PrimeVue components if needed */
+.jsonforms-primevue-array-header {
+  align-items: center;
+  border-bottom: 1px solid var(--p-content-border-color);
+  display: flex;
+  justify-content: space-between;
+  padding: 1rem;
+}
+
+.jsonforms-primevue-array-title {
+  font-size: 1.125rem;
+  font-weight: 500;
+  margin: 0;
+}
+
+.jsonforms-primevue-array-toolbar-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.jsonforms-primevue-array-content {
+  padding: 0;
+}
+
+.jsonforms-primevue-array-container {
+  display: flex;
+  justify-content: center;
+}
+
+.jsonforms-primevue-array-accordion,
+.jsonforms-primevue-array-item-container {
+  width: 100%;
+}
+
+.jsonforms-primevue-array-item-header {
+  align-items: center;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: auto 1fr auto;
+}
+
+.jsonforms-primevue-array-item-header-sort {
+  grid-template-columns: auto 1fr auto auto auto;
+}
+
+.jsonforms-primevue-array-item-header-no-avatar {
+  grid-template-columns: 1fr auto;
+}
+
+.jsonforms-primevue-array-item-header-no-avatar.jsonforms-primevue-array-item-header-sort {
+  grid-template-columns: 1fr auto auto auto;
+}
+
+.jsonforms-primevue-array-center {
+  align-items: center;
+  display: flex;
+}
+
+.jsonforms-primevue-array-avatar {
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+}
+
+.jsonforms-primevue-array-item-label {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jsonforms-primevue-array-item-content {
+  padding-top: 1rem;
+}
+
+.jsonforms-primevue-array-no-data {
+  color: var(--p-text-muted-color);
+  padding-block: 2rem;
+  text-align: center;
+}
+
+.jsonforms-primevue-array-footer {
+  padding-bottom: 2rem;
+}
+
+.jsonforms-primevue-array-delete-dialog {
+  width: 600px;
+}
+
+.jsonforms-primevue-array-dialog-title {
+  font-size: 1.25rem;
+  font-weight: 500;
+  margin: 0;
+}
+
+.jsonforms-primevue-array-dialog-message {
+  padding-block: 1rem;
+}
+
+.jsonforms-primevue-array-dialog-footer {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
 :deep(.p-accordion-panel-header) {
   padding: 0;
 }

@@ -1,5 +1,5 @@
 <template>
-  <div v-if="button.visible" :style="wrapperStyle">
+  <div v-if="button.visible" class="jsonforms-primevue-button-wrapper">
     <Button
       type="button"
       :label="loading ? `${button.label ?? 'Running'}…` : button.label"
@@ -35,10 +35,6 @@ const severity = computed(() => {
   const color = button.value.color as keyof typeof colors | undefined;
   return color ? colors[color] : undefined;
 });
-const wrapperStyle = {
-  marginBlock: '0.25rem',
-};
-
 const click = async (event: MouseEvent) => {
   if (loading.value || !button.value.enabled || !context) return;
   loading.value = true;
@@ -64,3 +60,9 @@ const click = async (event: MouseEvent) => {
   }
 };
 </script>
+
+<style scoped>
+.jsonforms-primevue-button-wrapper {
+  margin-block: 0.25rem;
+}
+</style>

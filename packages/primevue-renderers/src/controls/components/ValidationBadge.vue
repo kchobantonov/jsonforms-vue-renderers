@@ -1,10 +1,21 @@
 <template>
   <div>
-    <div v-if="errors.length > 0" :style="outerStyle">
+    <div
+      v-if="errors.length > 0"
+      class="jsonforms-primevue-validation-badge"
+      :class="{ 'jsonforms-primevue-validation-badge-inline': inline }"
+    >
       <OverlayBadge
         :value="errors.length"
         :severity="color"
-        :style="badgeStyle"
+        class="jsonforms-primevue-overlay-badge"
+        :class="{
+          'jsonforms-primevue-overlay-badge-bordered': bordered,
+          'jsonforms-primevue-overlay-badge-inline': inline,
+          'jsonforms-primevue-overlay-badge-floating': floating,
+          'jsonforms-primevue-overlay-badge-offset': hasOffset,
+        }"
+        :style="badgeOffsetStyle"
         @mouseenter="showTooltip"
         @mouseleave="hideTooltip"
         @click="toggleTooltip"
@@ -12,9 +23,9 @@
         <slot></slot>
       </OverlayBadge>
 
-      <Popover ref="popover" :style="popoverStyle">
-        <div :style="popoverContentStyle">
-          <p :style="popoverTitleStyle">
+      <Popover ref="popover" class="jsonforms-primevue-validation-popover">
+        <div class="jsonforms-primevue-validation-popover-content">
+          <p class="jsonforms-primevue-validation-popover-title">
             {{
               t
                 ? t('Validation Errors', 'Validation Errors')
@@ -24,7 +35,11 @@
           <p
             v-for="(message, index) in tooltipMessages"
             :key="`${tooltipMessages.length}-${index}`"
-            :style="messageStyle(index)"
+            class="jsonforms-primevue-validation-popover-message"
+            :class="{
+              'jsonforms-primevue-validation-popover-message-last':
+                index === tooltipMessages.length - 1,
+            }"
           >
             {{ message }}
           </p>
@@ -36,14 +51,7 @@
 </template>
 
 <script lang="ts">
-import {
-  computed,
-  defineComponent,
-  inject,
-  ref,
-  type CSSProperties,
-  type PropType,
-} from 'vue';
+import { computed, defineComponent, inject, ref, type PropType } from 'vue';
 import OverlayBadge from 'primevue/overlaybadge';
 import Popover from 'primevue/popover';
 import type { ErrorObject } from 'ajv';
@@ -153,53 +161,17 @@ const controlRenderer = defineComponent({
       return error.map((v) => v.labels.join(',') + ': ' + v.message);
     });
 
-    const outerStyle = computed<CSSProperties>(() => ({
-      display: props.inline ? 'inline-flex' : 'inline-block',
-      position: 'relative',
-    }));
-
-    const badgeStyle = computed<CSSProperties>(() => {
-      const style: CSSProperties = {};
-      if (props.bordered) {
-        style.boxShadow = '0 0 0 2px var(--p-content-background)';
-      }
-      if (props.inline) {
-        style.display = 'inline-flex';
-      }
-      if (props.floating) {
-        style.position = 'absolute';
-      }
-
-      // Handle custom positioning with offsetX and offsetY
-      if (props.offsetX !== undefined || props.offsetY !== undefined) {
-        const translateX =
-          props.offsetX !== undefined ? `${props.offsetX}px` : '0';
-        const translateY =
-          props.offsetY !== undefined ? `${props.offsetY}px` : '0';
-        style.transform = `translate(${translateX}, ${translateY})`;
-
-        if (!props.floating) {
-          style.position = 'absolute';
-        }
-      }
-
-      return style;
-    });
-    const popoverStyle: CSSProperties = {
-      maxWidth: '20rem',
-    };
-    const popoverContentStyle: CSSProperties = {
-      padding: '0.75rem',
-    };
-    const popoverTitleStyle: CSSProperties = {
-      fontSize: '0.875rem',
-      fontWeight: '500',
-      margin: '0 0 0.5rem',
-    };
-    const messageStyle = (index: number): CSSProperties => ({
-      fontSize: '0.75rem',
-      lineHeight: '1.25',
-      margin: index === tooltipMessages.value.length - 1 ? '0' : '0 0 0.25rem',
+    const hasOffset = computed(
+      () => props.offsetX !== undefined || props.offsetY !== undefined,
+    );
+    const badgeOffsetStyle = computed(() => {
+      if (!hasOffset.value) return undefined;
+      return {
+        '--jsonforms-primevue-badge-offset-x':
+          props.offsetX !== undefined ? `${props.offsetX}px` : '0',
+        '--jsonforms-primevue-badge-offset-y':
+          props.offsetY !== undefined ? `${props.offsetY}px` : '0',
+      };
     });
 
     const showTooltip = (event: Event) => {
@@ -217,12 +189,8 @@ const controlRenderer = defineComponent({
     return {
       t,
       tooltipMessages,
-      outerStyle,
-      badgeStyle,
-      popoverStyle,
-      popoverContentStyle,
-      popoverTitleStyle,
-      messageStyle,
+      hasOffset,
+      badgeOffsetStyle,
       popover,
       showTooltip,
       hideTooltip,
@@ -233,3 +201,55 @@ const controlRenderer = defineComponent({
 
 export default controlRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-validation-badge {
+  display: inline-block;
+  position: relative;
+}
+
+.jsonforms-primevue-validation-badge-inline,
+.jsonforms-primevue-overlay-badge-inline {
+  display: inline-flex;
+}
+
+.jsonforms-primevue-overlay-badge-bordered {
+  box-shadow: 0 0 0 2px var(--p-content-background);
+}
+
+.jsonforms-primevue-overlay-badge-floating,
+.jsonforms-primevue-overlay-badge-offset {
+  position: absolute;
+}
+
+.jsonforms-primevue-overlay-badge-offset {
+  transform: translate(
+    var(--jsonforms-primevue-badge-offset-x),
+    var(--jsonforms-primevue-badge-offset-y)
+  );
+}
+
+.jsonforms-primevue-validation-popover {
+  max-width: 20rem;
+}
+
+.jsonforms-primevue-validation-popover-content {
+  padding: 0.75rem;
+}
+
+.jsonforms-primevue-validation-popover-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin: 0 0 0.5rem;
+}
+
+.jsonforms-primevue-validation-popover-message {
+  font-size: 0.75rem;
+  line-height: 1.25;
+  margin: 0 0 0.25rem;
+}
+
+.jsonforms-primevue-validation-popover-message-last {
+  margin-bottom: 0;
+}
+</style>

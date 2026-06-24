@@ -55,7 +55,7 @@
           {{ control.translations.clearDialogMessage }}
         </template>
         <template #footer>
-          <div :style="dialogFooterStyle">
+          <div class="jsonforms-primevue-dialog-footer">
             <Button
               label="Cancel"
               text
@@ -141,12 +141,6 @@ const controlRenderer = defineComponent({
     };
   },
   computed: {
-    dialogFooterStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        justifyContent: 'flex-end',
-      };
-    },
     oneOfRenderInfos(): CombinatorSubSchemaRenderInfo[] {
       const result = createCombinatorRenderInfos(
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -199,3 +193,10 @@ const controlRenderer = defineComponent({
 
 export default controlRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+</style>

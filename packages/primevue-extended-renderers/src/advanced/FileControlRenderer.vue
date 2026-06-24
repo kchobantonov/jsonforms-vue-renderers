@@ -5,7 +5,7 @@
     :is-focused="isFocused"
     :applied-options="appliedOptions"
   >
-    <div :style="fileActionsStyle">
+    <div class="jsonforms-primevue-file-actions">
       <FileUpload
         mode="basic"
         custom-upload
@@ -59,12 +59,6 @@ const accept = computed(
     (control.value.schema as { contentMediaType?: string }).contentMediaType ??
     appliedOptions.value.accept,
 );
-const fileActionsStyle = {
-  alignItems: 'center',
-  display: 'flex',
-  gap: '0.5rem',
-};
-
 const selectFile = async (event: FileUploadSelectEvent) => {
   const file = Array.isArray(event.files) ? event.files[0] : event.files;
   if (!file) return;
@@ -94,3 +88,11 @@ const selectFile = async (event: FileUploadSelectEvent) => {
   }
 };
 </script>
+
+<style scoped>
+.jsonforms-primevue-file-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+</style>

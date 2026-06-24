@@ -1,14 +1,16 @@
 import {
   and,
-  formatIs,
-  isStringControl,
   or,
   rankWith,
-  schemaMatches,
   uiTypeIs,
   type JsonFormsRendererRegistryEntry,
-  type UISchemaElement,
 } from '@jsonforms/core';
+import {
+  isBase64FileControl,
+  isDurationControl,
+  isNullControl,
+  optionVariantIs,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import ButtonRenderer from './ButtonRenderer.vue';
 import DurationControlRenderer from './DurationControlRenderer.vue';
 import FileControlRenderer from './FileControlRenderer.vue';
@@ -29,39 +31,28 @@ export {
   TemplateRenderer,
 };
 
-const hasVariant = (uischema: UISchemaElement) =>
-  (uischema as { options?: { variant?: string } }).options?.variant?.toLowerCase() ===
-  'splitter';
-const fileSchema = schemaMatches(
-  (schema) =>
-    schema.type === 'string' &&
-    (schema.format === 'binary' ||
-      schema.format === 'byte' ||
-      (schema as { contentEncoding?: string }).contentEncoding === 'base64'),
-);
-
 export const advancedPrimeVueRenderers: JsonFormsRendererRegistryEntry[] = [
   { renderer: ButtonRenderer, tester: rankWith(2, uiTypeIs('Button')) },
   {
     renderer: DurationControlRenderer,
-    tester: rankWith(3, and(isStringControl, formatIs('duration'))),
+    tester: rankWith(3, isDurationControl),
   },
   {
     renderer: FileControlRenderer,
-    tester: rankWith(3, and(uiTypeIs('Control'), fileSchema)),
+    tester: rankWith(3, isBase64FileControl),
   },
   {
     renderer: NullControlRenderer,
-    tester: rankWith(
-      3,
-      and(uiTypeIs('Control'), schemaMatches((schema) => schema.type === 'null')),
-    ),
+    tester: rankWith(3, isNullControl),
   },
   {
     renderer: SplitLayoutRenderer,
     tester: rankWith(
       5,
-      and(or(uiTypeIs('HorizontalLayout'), uiTypeIs('VerticalLayout')), hasVariant),
+      and(
+        or(uiTypeIs('HorizontalLayout'), uiTypeIs('VerticalLayout')),
+        optionVariantIs('splitter'),
+      ),
     ),
   },
   {

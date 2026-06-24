@@ -1,14 +1,12 @@
 <template>
   <div
     v-if="layout.visible && (layout.uischema as Layout).elements.length > 0"
-    :class="`${styles.verticalLayout.root}`"
-    :style="rootStyle"
+    :class="[styles.verticalLayout.root, 'jsonforms-primevue-vertical-layout']"
   >
     <div
       v-for="(element, index) in (layout.uischema as Layout).elements"
       :key="`${layout.path}-${index}`"
-      :class="styles.verticalLayout.item"
-      :style="itemStyle"
+      :class="[styles.verticalLayout.item, 'jsonforms-primevue-vertical-layout-item']"
     >
       <dispatch-renderer
         :schema="layout.schema"
@@ -44,23 +42,21 @@ const layoutRenderer = defineComponent({
   setup(props: RendererProps<Layout>) {
     return usePrimeVueLayout(useJsonFormsLayout(props));
   },
-  computed: {
-    rootStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '1rem',
-        width: '100%',
-      };
-    },
-    itemStyle(): Record<string, string> {
-      return {
-        minWidth: '0',
-        width: '100%',
-      };
-    },
-  },
 });
 
 export default layoutRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-vertical-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+}
+
+.jsonforms-primevue-vertical-layout-item {
+  min-width: 0;
+  width: 100%;
+}
+</style>

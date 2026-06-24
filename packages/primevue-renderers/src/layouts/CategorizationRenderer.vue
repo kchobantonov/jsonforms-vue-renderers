@@ -5,9 +5,13 @@
       v-bind="primevueProps('Tabs')"
       :scrollable="!isVertical"
     >
-      <div :style="mainContainerStyle">
+      <div
+        class="jsonforms-primevue-categorization-content"
+        :class="{ 'jsonforms-primevue-categorization-content-vertical': isVertical }"
+      >
         <TabList
-          :style="listStyle"
+          class="jsonforms-primevue-categorization-list"
+          :class="{ 'jsonforms-primevue-categorization-list-vertical': isVertical }"
           v-bind="primevueProps('TabList')"
           :pt="tabListPassThrough"
         >
@@ -22,7 +26,10 @@
           </Tab>
         </TabList>
 
-        <TabPanels :style="panelsStyle" v-bind="primevueProps('TabPanels')">
+        <TabPanels
+          class="jsonforms-primevue-categorization-panels"
+          v-bind="primevueProps('TabPanels')"
+        >
           <TabPanel
             v-for="(element, index) in visibleCategories"
             :key="`${layout.path}-${visibleCategories.length}-${index}`"
@@ -87,10 +94,12 @@ const layoutRenderer = defineComponent({
       if (this.isVertical) {
         return {
           root: {
-            style: {
-              'border-width': isActive ? '0 0 0 2px' : '0',
-              'text-align': 'left',
-            },
+            class: [
+              'jsonforms-primevue-categorization-tab',
+              {
+                'jsonforms-primevue-categorization-tab-active': isActive,
+              },
+            ],
           },
         };
       }
@@ -109,44 +118,68 @@ const layoutRenderer = defineComponent({
     isVertical(): boolean {
       return this.appliedOptions?.vertical === true;
     },
-    mainContainerStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        flexDirection: this.isVertical ? 'row' : 'column',
-        height: '100%',
-      };
-    },
-    listStyle(): Record<string, string> {
-      return {
-        flexShrink: this.isVertical ? '0' : '1',
-        minWidth: this.isVertical ? '8rem' : '0',
-        width: this.isVertical ? 'auto' : '100%',
-      };
-    },
     tabListPassThrough(): Record<string, any> {
       if (this.isVertical) {
         return {
           tabList: {
-            style: {
-              borderBottom: '0',
-              display: 'flex',
-              flexDirection: 'column',
-            },
+            class: 'jsonforms-primevue-categorization-tab-list-vertical',
           },
-          previousButton: { style: { display: 'none' } },
-          nextButton: { style: { display: 'none' } },
-          activeBar: { style: 'display: none;' },
+          previousButton: { class: 'jsonforms-primevue-hidden' },
+          nextButton: { class: 'jsonforms-primevue-hidden' },
+          activeBar: { class: 'jsonforms-primevue-hidden' },
         };
       }
       return {};
-    },
-    panelsStyle(): Record<string, string> {
-      return {
-        flex: '1 1 auto',
-      };
     },
   },
 });
 
 export default layoutRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-categorization-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.jsonforms-primevue-categorization-content-vertical {
+  flex-direction: row;
+}
+
+.jsonforms-primevue-categorization-list {
+  flex-shrink: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.jsonforms-primevue-categorization-list-vertical {
+  flex-shrink: 0;
+  min-width: 8rem;
+  width: auto;
+}
+
+.jsonforms-primevue-categorization-panels {
+  flex: 1 1 auto;
+}
+
+:deep(.jsonforms-primevue-categorization-tab) {
+  border-width: 0;
+  text-align: left;
+}
+
+:deep(.jsonforms-primevue-categorization-tab-active) {
+  border-width: 0 0 0 2px;
+}
+
+:deep(.jsonforms-primevue-categorization-tab-list-vertical) {
+  border-bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.jsonforms-primevue-hidden) {
+  display: none;
+}
+</style>

@@ -51,8 +51,8 @@ import { VSelect } from 'vuetify/components';
 import {
   DataProviderKey,
   type DataProvider,
-  template as templateFn,
 } from '../core';
+import { template as templateFn } from '@chobantonov/jsonforms-vue-extended-renderers';
 
 const controlRenderer = defineComponent({
   name: 'data-provider-select-renderer',

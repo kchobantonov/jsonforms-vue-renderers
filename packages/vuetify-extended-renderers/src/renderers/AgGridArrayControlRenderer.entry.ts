@@ -2,13 +2,10 @@ import {
   and,
   optionIs,
   rankWith,
-  schemaTypeIs,
-  uiTypeIs,
   type JsonFormsRendererRegistryEntry,
 } from '@jsonforms/core';
+import { isArrayControl } from '@chobantonov/jsonforms-vue-extended-renderers';
 import controlRenderer from './AgGridArrayControlRenderer.vue';
-
-export const isArrayControl = and(uiTypeIs('Control'), schemaTypeIs('array'));
 
 export const entry: JsonFormsRendererRegistryEntry = {
   renderer: controlRenderer,

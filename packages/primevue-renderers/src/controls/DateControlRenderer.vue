@@ -32,7 +32,7 @@
       @clear-click="onClearClick"
     >
       <template #footer v-if="showActions">
-        <div :style="footerActionsStyle">
+        <div class="jsonforms-primevue-picker-footer">
           <Button :label="cancelLabel" severity="secondary" @click="onCancel" />
           <Button :label="okLabel" @click="onOk" />
         </div>
@@ -225,13 +225,6 @@ const controlRenderer = defineComponent({
     const showActions = computed(
       () => control.appliedOptions.value.showActions === true,
     );
-    const footerActionsStyle = {
-      display: 'flex',
-      gap: '0.5rem',
-      justifyContent: 'flex-end',
-      padding: '0.75rem',
-    };
-
     const cancelLabel = computed(() =>
       t.value(
         typeof control.appliedOptions.value.cancelLabel === 'string'
@@ -290,7 +283,6 @@ const controlRenderer = defineComponent({
       dateFormat,
       dateSaveFormat,
       showActions,
-      footerActionsStyle,
       cancelLabel,
       okLabel,
       onPickerChange,
@@ -306,3 +298,12 @@ const controlRenderer = defineComponent({
 
 export default controlRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-picker-footer {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  padding: 0.75rem;
+}
+</style>

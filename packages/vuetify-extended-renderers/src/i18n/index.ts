@@ -1,1 +1,1 @@
-export * from './i18n';
+export * from '@chobantonov/jsonforms-vue-extended-renderers';

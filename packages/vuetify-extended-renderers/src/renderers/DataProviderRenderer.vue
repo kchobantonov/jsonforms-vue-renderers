@@ -25,7 +25,8 @@ import {
 } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
 import { computed, defineComponent, onMounted, provide, reactive } from 'vue';
-import { DataProviderKey, template as templateFn } from '../core';
+import { template as templateFn } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { DataProviderKey } from '../core';
 import { useFormContext } from '../util';
 
 interface DataProviderElement extends Layout {

@@ -20,8 +20,11 @@ import {
   useJsonFormsLayout,
 } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
+import {
+  resolveSlotUISchema,
+  TemplateRenderSlotContentsKey,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { computed, defineComponent, inject, type ComputedRef } from 'vue';
-import { TemplateRenderSlotContentsKey } from '../core';
 
 const controlRenderer = defineComponent({
   name: 'slot-renderer',
@@ -53,8 +56,10 @@ const controlRenderer = defineComponent({
       return elements && elements.length > 0 ? elements[0] : undefined;
     },
     slotUISchema(): UISchemaElement | undefined {
-      const slotContent = this.slotContents[this.name];
-      return slotContent ?? this.defaultSlot;
+      return resolveSlotUISchema(
+        this.layout.uischema as any,
+        this.slotContents,
+      );
     },
   },
 });

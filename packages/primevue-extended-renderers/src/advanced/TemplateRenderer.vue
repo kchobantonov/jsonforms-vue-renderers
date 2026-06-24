@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Layout, UISchemaElement } from '@jsonforms/core';
+import type { Layout } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
@@ -19,26 +19,32 @@ import {
   useJsonFormsLayout,
   type RendererProps,
 } from '@jsonforms/vue';
-import { computed, provide, ref } from 'vue';
-import { TemplateSlotsKey, type TemplateElement } from './types';
+import {
+  mergeTemplateSlotContents,
+  resolveTemplateUISchema,
+  TemplateRenderSlotContentsKey,
+  toTemplateSlotContents,
+  type TemplateElement,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { computed, inject, provide } from 'vue';
 
 const props = defineProps(rendererProps<TemplateElement>());
 const { layout } = useJsonFormsLayout(
   props as unknown as RendererProps<Layout>,
 );
 const jsonforms = useJsonForms();
-const suppliedSlots = computed(() =>
-  Object.fromEntries(
-    ((layout.value.uischema as TemplateElement).elements ?? [])
-      .filter((element) => typeof (element as { name?: unknown }).name === 'string')
-      .map((element) => [(element as unknown as { name: string }).name, element]),
+const ownSlotContents = computed(() =>
+  toTemplateSlotContents((layout.value.uischema as TemplateElement).elements),
+);
+const parentSlotContents = inject(TemplateRenderSlotContentsKey, undefined);
+const slotContents = computed(() =>
+  mergeTemplateSlotContents(parentSlotContents?.value, ownSlotContents.value),
+);
+provide(TemplateRenderSlotContentsKey, slotContents);
+const resolvedTemplate = computed(() =>
+  resolveTemplateUISchema(
+    jsonforms.uischemas,
+    layout.value.uischema as TemplateElement,
   ),
 );
-provide(TemplateSlotsKey, ref(suppliedSlots.value));
-const resolvedTemplate = computed<UISchemaElement | undefined>(() => {
-  const name = (layout.value.uischema as TemplateElement).name;
-  return jsonforms.uischemas?.find(
-    (entry) => (entry.uischema as { name?: string }).name === name,
-  )?.uischema;
-});
 </script>

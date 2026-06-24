@@ -58,6 +58,9 @@ function adjustFontFaceUrls(cssContent: string, baseUrl: string): string {
   });
 }
 
+const isDev = (): boolean =>
+  !!(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;
+
 const processStyleNode = async (
   styleNode: HTMLStyleElement,
   fontFaceRules: string[],
@@ -83,13 +86,13 @@ const processCssText = async (cssText: string, fontFaceRules: string[]) => {
       ? window.location.origin + cssUrl
       : cssUrl;
 
-    const response = import.meta.env.DEV
+    const response = isDev()
       ? await fetch(url + '?raw')
       : await fetch(url);
 
     if (response.ok) {
       let importedCssText = await response.text();
-      if (import.meta.env.DEV) {
+      if (isDev()) {
         const contentType = response.headers.get('content-type') || '';
 
         // Vite serves CSS as a JS module in dev -> "text/javascript"

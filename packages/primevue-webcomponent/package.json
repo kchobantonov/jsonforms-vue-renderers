@@ -29,6 +29,7 @@
     "test": "vitest --run"
   },
   "dependencies": {
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-primevue-extended-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-primevue-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",

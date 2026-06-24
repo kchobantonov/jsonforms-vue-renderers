@@ -29,6 +29,7 @@ export default defineConfig({
     nodePolyfills({
       include: ['path', 'querystring'],
       globals: {
+        global: true,
         process: true,
       },
     }),
@@ -92,6 +93,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      'vite-plugin-node-polyfills/shims/global': resolve(
+        __dirname,
+        'node_modules/vite-plugin-node-polyfills/shims/global/dist/index.js',
+      ),
       // support runtime compilation of Vue components
       vue: 'vue/dist/vue.esm-bundler.js',
     },

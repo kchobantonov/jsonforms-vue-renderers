@@ -13,6 +13,9 @@ const allowedSlotAttributes = new Set([
   'role',
 ]);
 
+const isDev = (): boolean =>
+  !!(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;
+
 export default defineComponent({
   name: 'slot-element',
   inheritAttrs: false,
@@ -25,7 +28,7 @@ export default defineComponent({
 
         // Block event handlers
         if (lowerKey.startsWith('on')) {
-          if (import.meta.env.DEV) {
+          if (isDev()) {
             console.warn(`[SlotElement] Event handler "${key}" was blocked.`);
           }
           continue;
@@ -33,7 +36,7 @@ export default defineComponent({
 
         // Only allow slot-relevant attributes
         if (!allowedSlotAttributes.has(lowerKey)) {
-          if (import.meta.env.DEV) {
+          if (isDev()) {
             console.warn(
               `[SlotElement] Irrelevant attribute "${key}" was blocked.`,
             );

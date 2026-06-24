@@ -1,16 +1,11 @@
 import {
-  and,
-  isStringControl,
-  optionIs,
   rankWith,
   type JsonFormsRendererRegistryEntry,
 } from '@jsonforms/core';
+import { isDataProviderSelectControl } from '@chobantonov/jsonforms-vue-extended-renderers';
 
 import dataProviderSelectRenderer from './DataProviderSelectRenderer.vue';
 export const entry: JsonFormsRendererRegistryEntry = {
   renderer: dataProviderSelectRenderer,
-  tester: rankWith(
-    11,
-    and(isStringControl, optionIs('variant', 'data-provider-select')),
-  ),
+  tester: rankWith(11, isDataProviderSelectControl),
 };

@@ -67,13 +67,15 @@ import { useAppStore } from '@/store';
 import {
   createTranslator,
   DynamicElement,
-  SlotElement,
+  SlotElementComponent,
+  parseAndTransformUISchemaRegistryEntries,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
   type FormContext,
   FormContextKey,
   getLightDarkTheme,
   HandleActionEmitterKey,
   type JsonFormsProps,
-  parseAndTransformUISchemaRegistryEntries,
   ResolvedJsonForms,
   vuetifyExtendedRenderers,
   type VuetifyConfig,
@@ -110,7 +112,7 @@ import {
   VSheet,
   VThemeProvider,
 } from 'vuetify/components';
-import { extractAndInjectFonts } from '../util/inject-fonts';
+import { extractAndInjectFonts } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { createTheme } from 'vuetify/lib/composables/theme.mjs';
 
 const DANGEROUS_TAGS = [
@@ -166,7 +168,7 @@ export default defineComponent({
     VCol,
     VSheet,
     DynamicElement,
-    SlotElement,
+    SlotElement: SlotElementComponent,
   },
   emits: ['change', 'handle-action'],
   props: {

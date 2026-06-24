@@ -1,9 +1,6 @@
 <template>
   <ValidationBadge v-if="errors && errors.length > 0" :errors="errors" floating>
-    <i
-      class="pi pi-exclamation-circle"
-      :style="iconStyle"
-    ></i>
+    <i class="pi pi-exclamation-circle jsonforms-primevue-validation-icon"></i>
   </ValidationBadge>
 </template>
 
@@ -23,19 +20,18 @@ const controlRenderer = defineComponent({
       type: Array as PropType<ErrorObject[]>,
     },
   },
-  computed: {
-    iconStyle(): Record<string, string> {
-      return {
-        alignItems: 'center',
-        color: 'var(--p-badge-danger-background)',
-        display: 'flex',
-        height: '2rem',
-        justifyContent: 'center',
-        width: '2rem',
-      };
-    },
-  },
 });
 
 export default controlRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-validation-icon {
+  align-items: center;
+  color: var(--p-badge-danger-background);
+  display: flex;
+  height: 2rem;
+  justify-content: center;
+  width: 2rem;
+}
+</style>

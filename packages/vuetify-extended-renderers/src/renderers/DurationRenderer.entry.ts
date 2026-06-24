@@ -1,13 +1,11 @@
 import {
   type JsonFormsRendererRegistryEntry,
   rankWith,
-  and,
-  isStringControl,
-  formatIs,
 } from '@jsonforms/core';
+import { isDurationControl } from '@chobantonov/jsonforms-vue-extended-renderers';
 import controlRenderer from './DurationRenderer.vue';
 
 export const entry: JsonFormsRendererRegistryEntry = {
   renderer: controlRenderer,
-  tester: rankWith(2, and(isStringControl, formatIs('duration'))),
+  tester: rankWith(2, isDurationControl),
 };

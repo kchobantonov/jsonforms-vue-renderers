@@ -32,12 +32,28 @@
     "@jsonforms/core": "^3.8.0",
     "@jsonforms/vue": "^3.8.0",
     "ajv": "^8.6.1",
+    "ajv-errors": "^3.0.0",
+    "ajv-i18n": "^4.2.0",
+    "ajv-keywords": "^5.1.0",
+    "dayjs": "^1.10.6",
+    "lodash": "^4.17.21",
+    "ractive": "^1.4.4",
+    "shady-css-parser": "^0.1.0",
     "vue": "^3.5.0"
   },
   "devDependencies": {
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
+    "@types/lodash": "^4.17.20",
+    "@vitejs/plugin-vue": "^5.2.4",
     "ajv": "^8.6.1",
+    "ajv-errors": "^3.0.0",
+    "ajv-i18n": "^4.2.0",
+    "ajv-keywords": "^5.1.0",
+    "dayjs": "^1.10.6",
+    "lodash": "^4.17.21",
+    "ractive": "^1.4.4",
+    "shady-css-parser": "^0.1.0",
     "vue": "catalog:"
   }
 }

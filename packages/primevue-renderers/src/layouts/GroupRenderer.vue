@@ -2,11 +2,10 @@
   <Card
     v-if="layout.visible"
     :class="classes"
-    :style="cardStyle"
     v-bind="primevueProps('Card')"
   >
     <template #title v-if="layout.label">
-      <span :class="styles.group.label" :style="labelStyle">{{
+      <span :class="[styles.group.label, 'jsonforms-primevue-group-label']">{{
         layout.label
       }}</span>
     </template>
@@ -17,8 +16,7 @@
         :key="`${layout.path}-${(layout.uischema as Layout).elements.length}-${index}`"
       >
         <div
-          :class="styles.group.item"
-          :style="itemStyle"
+          :class="[styles.group.item, 'jsonforms-primevue-group-item']"
           v-bind="primevueProps(`CardContent[${index}]`)"
         >
           <dispatch-renderer
@@ -67,46 +65,40 @@ const layoutRenderer = defineComponent({
       return !!this.appliedOptions.alignLeft;
     },
     classes(): string {
-      const classes = [`${this.styles.group.root}`];
+      const classes = [`${this.styles.group.root}`, 'jsonforms-primevue-group'];
       if (this.bare) {
-        classes.push(`${this.styles.group.bare}`);
+        classes.push(`${this.styles.group.bare}`, 'jsonforms-primevue-group-bare');
       }
       if (this.alignLeft) {
-        classes.push(`${this.styles.group.alignLeft}`);
+        classes.push(
+          `${this.styles.group.alignLeft}`,
+          'jsonforms-primevue-group-align-left',
+        );
       }
       return classes.join(' ');
-    },
-    cardStyle(): Record<string, string> {
-      const style: Record<string, string> = {
-        marginBlock: '0.25rem',
-      };
-
-      if (this.bare) {
-        style.border = '0';
-      }
-
-      return style;
-    },
-    labelStyle(): Record<string, string> {
-      return this.groupContentStyle;
-    },
-    itemStyle(): Record<string, string> {
-      return this.groupContentStyle;
-    },
-    groupContentStyle(): Record<string, string> {
-      const style: Record<string, string> = {};
-
-      if (this.bare) {
-        style.paddingRight = '0';
-      }
-      if (this.alignLeft) {
-        style.paddingLeft = '0';
-      }
-
-      return style;
     },
   },
 });
 
 export default layoutRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-group {
+  margin-block: 0.25rem;
+}
+
+.jsonforms-primevue-group-bare {
+  border: 0;
+}
+
+.jsonforms-primevue-group-bare .jsonforms-primevue-group-label,
+.jsonforms-primevue-group-bare .jsonforms-primevue-group-item {
+  padding-right: 0;
+}
+
+.jsonforms-primevue-group-align-left .jsonforms-primevue-group-label,
+.jsonforms-primevue-group-align-left .jsonforms-primevue-group-item {
+  padding-left: 0;
+}
+</style>

@@ -44,6 +44,7 @@
     "src"
   ],
   "dependencies": {
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-vuetify-extended-renderers": "workspace:*",
     "@date-io/dayjs": "^3.2.0",
     "@fontsource/roboto": "^4.5.8",

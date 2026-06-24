@@ -4,7 +4,12 @@
     :header="computedLabel"
     :class="styles.listWithDetail.root"
   >
-    <Toolbar :class="styles.listWithDetail.toolbar" :style="toolbarStyle">
+    <Toolbar
+      :class="[
+        styles.listWithDetail.toolbar,
+        'jsonforms-primevue-list-with-detail-toolbar',
+      ]"
+    >
       <template #start>
         <span>{{ computedLabel }}</span>
         <ValidationIcon
@@ -17,8 +22,10 @@
         <Button
           icon="pi pi-plus"
           :aria-label="control.translations.addAriaLabel"
-          :class="styles.listWithDetail.addButton"
-          :style="addButtonStyle"
+          :class="[
+            styles.listWithDetail.addButton,
+            'jsonforms-primevue-list-with-detail-add',
+          ]"
           :disabled="isAddDisabled"
           @click="addButtonClick"
           text
@@ -27,41 +34,57 @@
       </template>
     </Toolbar>
 
-    <div v-if="dataLength === 0" :class="styles.listWithDetail.noData" :style="noDataStyle">
+    <div
+      v-if="dataLength === 0"
+      :class="[
+        styles.listWithDetail.noData,
+        'jsonforms-primevue-list-with-detail-no-data',
+      ]"
+    >
       {{ control.translations.noDataMessage }}
     </div>
 
-    <div v-else :style="listDetailWrapperStyle">
-      <div :style="listColumnStyle">
+    <div v-else class="jsonforms-primevue-list-with-detail-wrapper">
+      <div class="jsonforms-primevue-list-with-detail-list-column">
         <VirtualScroller
           :items="control.data"
           :item-size="64"
-          :style="{
-            minHeight: '256px',
-            maxHeight: '384px',
-            minWidth: appliedOptions.showSortButtons ? '350px' : '250px',
-            maxWidth: '350px',
+          class="jsonforms-primevue-list-with-detail-scroller"
+          :class="{
+            'jsonforms-primevue-list-with-detail-scroller-sort':
+              appliedOptions.showSortButtons,
           }"
           v-model:selected-item="selectedIndex"
         >
           <template #item="{ item, options }">
             <div
-              :class="styles.listWithDetail.item"
-              :style="listItemStyle(selectedIndex === options.index)"
+              :class="[
+                styles.listWithDetail.item,
+                'jsonforms-primevue-list-with-detail-item',
+                {
+                  'jsonforms-primevue-list-with-detail-item-selected':
+                    selectedIndex === options.index,
+                },
+              ]"
             >
               <ValidationBadge :errors="childErrors(options.index)" overlap bordered>
-                <Avatar :label="String(options.index + 1)" :style="indexAvatarStyle" />
+                <Avatar
+                  :label="String(options.index + 1)"
+                  class="jsonforms-primevue-list-with-detail-avatar"
+                />
               </ValidationBadge>
 
               <span
-                :class="styles.listWithDetail.itemLabel"
-                :style="itemLabelStyle"
+                :class="[
+                  styles.listWithDetail.itemLabel,
+                  'jsonforms-primevue-list-with-detail-item-label',
+                ]"
                 v-tooltip="childLabelForIndex(options.index)"
               >
                 {{ childLabelForIndex(options.index) }}
               </span>
 
-              <div :style="itemActionsStyle">
+              <div class="jsonforms-primevue-list-with-detail-actions">
                 <Button
                   v-if="appliedOptions.showSortButtons"
                   icon="pi pi-arrow-up"
@@ -99,7 +122,13 @@
         </VirtualScroller>
       </div>
 
-      <div :class="styles.listWithDetail.itemContent" :style="detailColumnStyle" v-if="selectedIndex !== undefined">
+      <div
+        :class="[
+          styles.listWithDetail.itemContent,
+          'jsonforms-primevue-list-with-detail-detail-column',
+        ]"
+        v-if="selectedIndex !== undefined"
+      >
         <dispatch-renderer
           :schema="control.schema"
           :uischema="foundUISchema"
@@ -110,8 +139,16 @@
         />
       </div>
 
-      <div :class="styles.listWithDetail.itemContent" :style="detailColumnStyle" v-else>
-        <span :style="noSelectionStyle">{{ control.translations.noSelection }}</span>
+      <div
+        :class="[
+          styles.listWithDetail.itemContent,
+          'jsonforms-primevue-list-with-detail-detail-column',
+        ]"
+        v-else
+      >
+        <span class="jsonforms-primevue-list-with-detail-no-selection">{{
+          control.translations.noSelection
+        }}</span>
       </div>
     </div>
   </Panel>
@@ -241,82 +278,84 @@ const controlRenderer = defineComponent({
       createDefaultValue,
     };
   },
-  computed: {
-    addButtonStyle(): Record<string, string> {
-      return {
-        marginInlineStart: '0.5rem',
-      };
-    },
-    detailColumnStyle(): Record<string, string> {
-      return {
-        flexGrow: '1',
-        flexShrink: '0',
-        minWidth: '0',
-      };
-    },
-    indexAvatarStyle(): Record<string, string> {
-      return {
-        marginInlineEnd: '0.5rem',
-      };
-    },
-    itemActionsStyle(): Record<string, string> {
-      return {
-        alignItems: 'center',
-        display: 'flex',
-        gap: '0.25rem',
-      };
-    },
-    itemLabelStyle(): Record<string, string> {
-      return {
-        flex: '1 1 auto',
-        minWidth: '0',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-      };
-    },
-    listColumnStyle(): Record<string, string> {
-      return {
-        flexGrow: '0',
-        flexShrink: '1',
-      };
-    },
-    listDetailWrapperStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        gap: '1rem',
-      };
-    },
-    noDataStyle(): Record<string, string> {
-      return {
-        fontStyle: 'italic',
-        padding: '0.5rem',
-      };
-    },
-    noSelectionStyle(): Record<string, string> {
-      return {
-        fontWeight: '500',
-      };
-    },
-    toolbarStyle(): Record<string, string> {
-      return {
-        marginBottom: '0.5rem',
-      };
-    },
-  },
-  methods: {
-    listItemStyle(selected: boolean): Record<string, string> {
-      return {
-        alignItems: 'center',
-        background: selected ? 'var(--p-highlight-background)' : 'transparent',
-        color: selected ? 'var(--p-highlight-color)' : 'inherit',
-        display: 'flex',
-        justifyContent: 'space-between',
-        padding: '0.25rem',
-      };
-    },
-  },
 });
 
 export default controlRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-list-with-detail-toolbar {
+  margin-bottom: 0.5rem;
+}
+
+.jsonforms-primevue-list-with-detail-add {
+  margin-inline-start: 0.5rem;
+}
+
+.jsonforms-primevue-list-with-detail-no-data {
+  font-style: italic;
+  padding: 0.5rem;
+}
+
+.jsonforms-primevue-list-with-detail-wrapper {
+  display: flex;
+  gap: 1rem;
+}
+
+.jsonforms-primevue-list-with-detail-list-column {
+  flex-grow: 0;
+  flex-shrink: 1;
+}
+
+.jsonforms-primevue-list-with-detail-scroller {
+  max-height: 384px;
+  max-width: 350px;
+  min-height: 256px;
+  min-width: 250px;
+}
+
+.jsonforms-primevue-list-with-detail-scroller-sort {
+  min-width: 350px;
+}
+
+.jsonforms-primevue-list-with-detail-item {
+  align-items: center;
+  background: transparent;
+  display: flex;
+  justify-content: space-between;
+  padding: 0.25rem;
+}
+
+.jsonforms-primevue-list-with-detail-item-selected {
+  background: var(--p-highlight-background);
+  color: var(--p-highlight-color);
+}
+
+.jsonforms-primevue-list-with-detail-avatar {
+  margin-inline-end: 0.5rem;
+}
+
+.jsonforms-primevue-list-with-detail-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jsonforms-primevue-list-with-detail-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.jsonforms-primevue-list-with-detail-detail-column {
+  flex-grow: 1;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.jsonforms-primevue-list-with-detail-no-selection {
+  font-weight: 500;
+}
+</style>

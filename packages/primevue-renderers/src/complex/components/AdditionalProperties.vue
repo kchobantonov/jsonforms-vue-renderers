@@ -1,19 +1,19 @@
 <template>
   <Card
     v-if="control.visible"
-    :style="cardStyle"
+    class="jsonforms-primevue-additional-properties"
     v-bind="primevueProps('Card')"
   >
     <template #content>
-      <div :style="contentStyle">
-        <div :style="newPropertyRowStyle">
+      <div class="jsonforms-primevue-additional-properties-content">
+        <div class="jsonforms-primevue-additional-properties-new-row">
           <div
             v-if="additionalPropertiesTitle"
-            :style="titleStyle"
+            class="jsonforms-primevue-additional-properties-title"
           >
             {{ additionalPropertiesTitle }}
           </div>
-          <div :style="newPropertyInputStyle">
+          <div class="jsonforms-primevue-additional-properties-input">
             <json-forms
               :data="newPropertyName"
               :uischema="
@@ -48,13 +48,13 @@
           />
         </div>
 
-        <div :style="itemsStyle">
+        <div class="jsonforms-primevue-additional-properties-items">
           <div
             v-for="element in additionalPropertyItems"
             :key="`${element.propertyName}`"
-            :style="itemRowStyle"
+            class="jsonforms-primevue-additional-properties-item-row"
           >
-            <div :style="itemContentStyle">
+            <div class="jsonforms-primevue-additional-properties-item-content">
               <dispatch-renderer
                 v-if="element.schema && element.uischema"
                 :schema="element.schema"
@@ -65,7 +65,10 @@
                 :cells="control.cells"
               />
             </div>
-            <div v-if="control.enabled" :style="itemActionsStyle">
+            <div
+              v-if="control.enabled"
+              class="jsonforms-primevue-additional-properties-item-actions"
+            >
               <Button
                 icon="pi pi-trash"
                 severity="danger"
@@ -434,61 +437,6 @@ const controlRenderer = defineComponent({
     };
   },
   computed: {
-    cardStyle(): Record<string, string> {
-      return {
-        border: '0',
-        boxShadow: 'none',
-      };
-    },
-    contentStyle(): Record<string, string> {
-      return {
-        padding: '0',
-      };
-    },
-    itemActionsStyle(): Record<string, string> {
-      return {
-        flexShrink: '0',
-      };
-    },
-    itemContentStyle(): Record<string, string> {
-      return {
-        flex: '1 1 auto',
-        minWidth: '0',
-      };
-    },
-    itemRowStyle(): Record<string, string> {
-      return {
-        alignItems: 'flex-start',
-        display: 'flex',
-        gap: '0.5rem',
-      };
-    },
-    itemsStyle(): Record<string, string> {
-      return {
-        display: 'grid',
-        gap: '0.5rem',
-      };
-    },
-    newPropertyInputStyle(): Record<string, string> {
-      return {
-        flex: '1 1 auto',
-        minWidth: '0',
-      };
-    },
-    newPropertyRowStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        flexWrap: 'nowrap',
-        gap: '0.5rem',
-        marginBottom: '1rem',
-      };
-    },
-    titleStyle(): Record<string, string> {
-      return {
-        fontSize: '0.875rem',
-        fontWeight: '500',
-      };
-    },
     addPropertyDisabled(): boolean {
       return (
         // add is disabled because the overall control is disabled
@@ -617,3 +565,47 @@ const controlRenderer = defineComponent({
 
 export default controlRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-additional-properties {
+  border: 0;
+  box-shadow: none;
+}
+
+.jsonforms-primevue-additional-properties-content {
+  padding: 0;
+}
+
+.jsonforms-primevue-additional-properties-new-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.jsonforms-primevue-additional-properties-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.jsonforms-primevue-additional-properties-input,
+.jsonforms-primevue-additional-properties-item-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.jsonforms-primevue-additional-properties-items {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.jsonforms-primevue-additional-properties-item-row {
+  align-items: flex-start;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.jsonforms-primevue-additional-properties-item-actions {
+  flex-shrink: 0;
+}
+</style>

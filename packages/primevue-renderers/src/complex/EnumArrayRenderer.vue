@@ -1,12 +1,13 @@
 <template>
   <div v-if="control.visible" :class="styles.control.input">
     <div
-      :style="enumArrayStyle"
+      class="jsonforms-primevue-enum-array"
+      :class="{ 'jsonforms-primevue-enum-array-vertical': appliedOptions.vertical }"
     >
       <div
         v-for="(o, index) in control.options"
         :key="o.value"
-        :style="optionStyle"
+        class="jsonforms-primevue-enum-array-option"
       >
         <Checkbox
           :inputId="control.id + `-input-${index}`"
@@ -19,7 +20,10 @@
           @focus="handleFocus"
           @blur="handleBlur"
         />
-        <label :for="control.id + `-input-${index}`" :style="labelStyle">
+        <label
+          :for="control.id + `-input-${index}`"
+          class="jsonforms-primevue-enum-array-label"
+        >
           {{ o.label }}
         </label>
       </div>
@@ -49,27 +53,6 @@ const controlRenderer = defineComponent({
   setup(props: RendererProps<ControlElement>) {
     return usePrimeVueControl(useJsonFormsMultiEnumControl(props));
   },
-  computed: {
-    enumArrayStyle(): Record<string, string> {
-      return {
-        display: 'flex',
-        flexDirection: this.appliedOptions.vertical ? 'column' : 'row',
-        flexWrap: 'wrap',
-      };
-    },
-    labelStyle(): Record<string, string> {
-      return {
-        marginInlineStart: '0.5rem',
-      };
-    },
-    optionStyle(): Record<string, string> {
-      return {
-        alignItems: 'center',
-        display: 'flex',
-        marginBottom: '0.5rem',
-      };
-    },
-  },
   methods: {
     dataHasEnum(value: any) {
       return !!this.control.data?.includes(value);
@@ -87,3 +70,25 @@ const controlRenderer = defineComponent({
 
 export default controlRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-enum-array {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.jsonforms-primevue-enum-array-vertical {
+  flex-direction: column;
+}
+
+.jsonforms-primevue-enum-array-option {
+  align-items: center;
+  display: flex;
+  margin-bottom: 0.5rem;
+}
+
+.jsonforms-primevue-enum-array-label {
+  margin-inline-start: 0.5rem;
+}
+</style>

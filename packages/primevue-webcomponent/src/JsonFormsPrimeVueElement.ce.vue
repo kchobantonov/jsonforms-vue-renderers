@@ -50,7 +50,7 @@ import {
   parseMode,
   type JsonInput,
 } from './common';
-import { createTranslator } from './i18n';
+import { createTranslator } from '@chobantonov/jsonforms-vue-extended-renderers';
 
 const props = withDefaults(
   defineProps<{

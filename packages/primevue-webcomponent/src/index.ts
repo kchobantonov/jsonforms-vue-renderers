@@ -11,4 +11,4 @@ export {
   parseMode,
   type JsonInput,
 } from './common';
-export { createTranslator } from './i18n';
+export { createTranslator } from '@chobantonov/jsonforms-vue-extended-renderers';

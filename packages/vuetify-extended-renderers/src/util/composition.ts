@@ -1,8 +1,6 @@
 import {
-  composePaths,
-  findUISchema,
-} from '@jsonforms/core';
-import {
+  useElementArrayControl,
+  useExtendedFormContext,
   useJsonFormsButton,
   type ButtonElement,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
@@ -11,10 +9,10 @@ import cloneDeep from 'lodash/cloneDeep';
 import get from 'lodash/get';
 import isPlainObject from 'lodash/isPlainObject';
 import merge from 'lodash/merge';
-import { computed, inject, type Ref } from 'vue';
-import { FormContextKey, type FormContext } from '../core';
+import { computed, type Ref } from 'vue';
+import type { FormContext } from '../core';
 
-export { useJsonFormsButton, type ButtonElement };
+export { useElementArrayControl, useJsonFormsButton, type ButtonElement };
 
 export const useVuetifyButton = <I extends { button: any }>(input: I) => {
   const styles = useStyles(input.button.value.uischema);
@@ -38,30 +36,11 @@ export const useVuetifyButton = <I extends { button: any }>(input: I) => {
   };
 };
 
-export const useElementArrayControl = <I extends { control: any }>(
-  input: I,
-) => {
-  const childUiSchema = computed(() =>
-    findUISchema(
-      input.control.value.uischemas,
-      input.control.value.schema,
-      input.control.value.uischema.scope,
-      input.control.value.path,
-      undefined,
-      input.control.value.uischema,
-      input.control.value.rootSchema,
-    ),
-  );
-
-  return {
-    ...input,
-    childUiSchema,
-    composePaths,
-  };
-};
-
 export const useFormContext = () => {
-  const formContext = inject<Ref<FormContext>>(FormContextKey);
+  const formContext = useExtendedFormContext(
+    false,
+    "'formContext' couldn't be injected. Are you within JsonForms?",
+  ) as Ref<FormContext> | undefined;
 
   if (!formContext) {
     throw new Error(

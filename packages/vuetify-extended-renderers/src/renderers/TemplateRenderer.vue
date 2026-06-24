@@ -21,7 +21,12 @@ import {
   useJsonFormsLayout,
 } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
-import find from 'lodash/find';
+import {
+  mergeTemplateSlotContents,
+  resolveTemplateUISchema,
+  TemplateRenderSlotContentsKey,
+  toTemplateSlotContents,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   computed,
   defineComponent,
@@ -30,7 +35,6 @@ import {
   unref,
   type ComputedRef,
 } from 'vue';
-import { TemplateRenderSlotContentsKey } from '../core';
 
 const controlRenderer = defineComponent({
   name: 'template-renderer',
@@ -45,30 +49,16 @@ const controlRenderer = defineComponent({
 
     const jsonforms = useJsonForms();
 
-    const elementTemplates = computed(() => {
-      const elements =
-        (unref(layout.layout).uischema as Layout)?.elements || [];
-
-      return elements.reduce(
-        function (result, element) {
-          const name: string = (element as any).name;
-          if (name) {
-            result[name] = element;
-          }
-          return result;
-        },
-        {} as Record<string, UISchemaElement>,
-      );
-    });
+    const elementTemplates = computed(() =>
+      toTemplateSlotContents((unref(layout.layout).uischema as Layout).elements),
+    );
 
     const parentSlotContents = inject<
       ComputedRef<Record<string, UISchemaElement>> | undefined
     >(TemplateRenderSlotContentsKey, undefined);
 
     const slotContents = computed(() =>
-      parentSlotContents
-        ? { ...parentSlotContents.value, ...elementTemplates.value }
-        : elementTemplates.value,
+      mergeTemplateSlotContents(parentSlotContents?.value, elementTemplates.value),
     );
 
     provide(TemplateRenderSlotContentsKey, slotContents);
@@ -83,12 +73,10 @@ const controlRenderer = defineComponent({
       return (this.layout.uischema as any).name;
     },
     templateUISchema(): UISchemaElement | undefined {
-      const uischemas = this.jsonforms.uischemas;
-
-      return uischemas
-        ? find(uischemas, (entry) => (entry.uischema as any).name === this.name)
-            ?.uischema
-        : undefined;
+      return resolveTemplateUISchema(
+        this.jsonforms.uischemas,
+        this.layout.uischema as any,
+      );
     },
   },
 });

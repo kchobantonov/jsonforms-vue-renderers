@@ -1,10 +1,10 @@
 <template>
-  <div :style="rootStyle" v-if="control.visible">
+  <div class="jsonforms-primevue-mixed" v-if="control.visible">
     <template v-if="valueType === 'array' || valueType === 'object'">
-      <Accordion value="0" :style="fullWidthStyle">
+      <Accordion value="0" class="jsonforms-primevue-mixed-full">
         <AccordionPanel value="0">
           <AccordionHeader>
-            <div :style="headerStyle">
+            <div class="jsonforms-primevue-mixed-header">
               <Select
                 v-if="mixedRenderInfos"
                 :id="control.id + '-input-selector'"
@@ -16,7 +16,7 @@
                 :disabled="!control.enabled"
                 :value="selectedIndex"
                 :required="control.required"
-                :style="selectorStyle"
+                class="jsonforms-primevue-mixed-selector"
                 checkmark
                 @update:modelValue="handleSelectChange"
                 v-model="selectedIndex"
@@ -25,14 +25,14 @@
                 @focus="handleFocus"
                 @blur="handleBlur"
               />
-              <div :style="labelStyle">
+              <div class="jsonforms-primevue-mixed-label">
                 {{ computedLabel }}
               </div>
             </div>
           </AccordionHeader>
           <AccordionContent>
             <dispatch-renderer
-              :style="contentRendererStyle"
+              class="jsonforms-primevue-mixed-content"
               v-if="schema && !(nullable && control.data === null)"
               :schema="schema"
               :uischema="uischema"
@@ -62,13 +62,13 @@
         checkmark
         showClear
         :fluid="!(schema && !(nullable && control.data === null))"
-        :style="selectorStyle"
+        class="jsonforms-primevue-mixed-selector"
         @update:modelValue="handleSelectChange"
         @focus="handleFocus"
         @blur="handleBlur"
       />
       <dispatch-renderer
-        :style="contentRendererStyle"
+        class="jsonforms-primevue-mixed-content"
         v-if="schema && !(nullable && control.data === null)"
         :schema="schema"
         :uischema="uischema"
@@ -431,47 +431,6 @@ const controlRenderer = defineComponent({
       path,
     };
   },
-  computed: {
-    contentRendererStyle(): Record<string, string> {
-      return {
-        flexGrow: '1',
-        width: '100%',
-      };
-    },
-    fullWidthStyle(): Record<string, string> {
-      return {
-        width: '100%',
-      };
-    },
-    headerStyle(): Record<string, string> {
-      return {
-        alignItems: 'center',
-        display: 'flex',
-        gap: '0.5rem',
-        width: '100%',
-      };
-    },
-    labelStyle(): Record<string, string> {
-      return {
-        flex: '0 0 25%',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-      };
-    },
-    rootStyle(): Record<string, string> {
-      return {
-        alignItems: 'center',
-        display: 'flex',
-      };
-    },
-    selectorStyle(): Record<string, string> {
-      return {
-        flexShrink: '0',
-        minWidth: '12rem',
-      };
-    },
-  },
   methods: {
     setToNull(): void {
       this.handleChange(this.control.path, null);
@@ -498,3 +457,38 @@ const controlRenderer = defineComponent({
 
 export default controlRenderer;
 </script>
+
+<style scoped>
+.jsonforms-primevue-mixed {
+  align-items: center;
+  display: flex;
+}
+
+.jsonforms-primevue-mixed-full {
+  width: 100%;
+}
+
+.jsonforms-primevue-mixed-header {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.jsonforms-primevue-mixed-selector {
+  flex-shrink: 0;
+  min-width: 12rem;
+}
+
+.jsonforms-primevue-mixed-label {
+  flex: 0 0 25%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jsonforms-primevue-mixed-content {
+  flex-grow: 1;
+  width: 100%;
+}
+</style>
