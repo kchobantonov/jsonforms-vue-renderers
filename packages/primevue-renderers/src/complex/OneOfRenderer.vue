@@ -55,12 +55,10 @@
           {{ control.translations.clearDialogMessage }}
         </template>
         <template #footer>
-          <div
-            style="display: flex; justify-content: flex-end"
-          >
+          <div :style="dialogFooterStyle">
             <Button
               label="Cancel"
-              class="p-button-text"
+              text
               @click="cancel"
               data-testid="clear-dialog-decline"
             >
@@ -68,7 +66,7 @@
             </Button>
             <Button
               label="Confirm"
-              class="p-button-text"
+              text
               ref="confirm"
               @click="confirm"
               data-testid="clear-dialog-accept"
@@ -151,6 +149,12 @@ const controlRenderer = defineComponent({
     };
   },
   computed: {
+    dialogFooterStyle(): Record<string, string> {
+      return {
+        display: 'flex',
+        justifyContent: 'flex-end',
+      };
+    },
     oneOfRenderInfos(): (CombinatorSubSchemaRenderInfo & { index: number })[] {
       const result = createCombinatorRenderInfos(
         this.control.schema.oneOf!,

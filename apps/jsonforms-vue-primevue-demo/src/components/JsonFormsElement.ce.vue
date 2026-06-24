@@ -6,9 +6,9 @@
       :uischema="uischema"
       :uischemas="uischemas"
       :config="config"
-      :readonly="readonly"
-      :validation-mode="validationMode"
-      :renderers="primeVueExtendedRenderers"
+    :readonly="readonly"
+    :validation-mode="validationMode"
+    :renderers="renderers"
       :i18n="i18n"
       @change="emit('change', $event)"
     />
@@ -20,11 +20,14 @@ import {
   createTranslator,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import {
+  extendedPrimeVueRenderers,
+} from '@chobantonov/jsonforms-vue-primevue-renderers';
+import {
   FormContextKey,
   primeVueExtendedRenderers,
   type ActionEvent,
   type FormContext,
-} from '@chobantonov/jsonforms-vue-primevue-renderers';
+} from '@chobantonov/jsonforms-vue-primevue-extended-renderers';
 import type {
   JsonFormsUISchemaRegistryEntry,
   JsonSchema,
@@ -59,6 +62,7 @@ const props = withDefaults(
   },
 );
 const emit = defineEmits<{ change: [event: JsonFormsChangeEvent] }>();
+const renderers = [...extendedPrimeVueRenderers, ...primeVueExtendedRenderers];
 const i18n = computed(() => ({
   locale: props.locale,
   translate: createTranslator(props.locale, props.translations),

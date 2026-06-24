@@ -1,7 +1,14 @@
 <template>
-  <Card v-if="layout.visible" :class="classes" v-bind="primevueProps('Card')">
+  <Card
+    v-if="layout.visible"
+    :class="classes"
+    :style="cardStyle"
+    v-bind="primevueProps('Card')"
+  >
     <template #title v-if="layout.label">
-      <span :class="styles.group.label">{{ layout.label }}</span>
+      <span :class="styles.group.label" :style="labelStyle">{{
+        layout.label
+      }}</span>
     </template>
 
     <template #content>
@@ -11,6 +18,7 @@
       >
         <div
           :class="styles.group.item"
+          :style="itemStyle"
           v-bind="primevueProps(`CardContent[${index}]`)"
         >
           <dispatch-renderer
@@ -59,7 +67,7 @@ const layoutRenderer = defineComponent({
       return !!this.appliedOptions.alignLeft;
     },
     classes(): string {
-      const classes = ['my-1', 'pa-0', `${this.styles.group.root}`];
+      const classes = [`${this.styles.group.root}`];
       if (this.bare) {
         classes.push(`${this.styles.group.bare}`);
       }
@@ -68,22 +76,37 @@ const layoutRenderer = defineComponent({
       }
       return classes.join(' ');
     },
+    cardStyle(): Record<string, string> {
+      const style: Record<string, string> = {
+        marginBlock: '0.25rem',
+      };
+
+      if (this.bare) {
+        style.border = '0';
+      }
+
+      return style;
+    },
+    labelStyle(): Record<string, string> {
+      return this.groupContentStyle;
+    },
+    itemStyle(): Record<string, string> {
+      return this.groupContentStyle;
+    },
+    groupContentStyle(): Record<string, string> {
+      const style: Record<string, string> = {};
+
+      if (this.bare) {
+        style.paddingRight = '0';
+      }
+      if (this.alignLeft) {
+        style.paddingLeft = '0';
+      }
+
+      return style;
+    },
   },
 });
 
 export default layoutRenderer;
 </script>
-
-<style scoped>
-.group.group-bare {
-  border: 0;
-}
-.group-bare > .group-label,
-.group-bare > .group-item {
-  padding-right: 0;
-}
-.group-align-left > .group-label,
-.group-align-left > .group-item {
-  padding-left: 0;
-}
-</style>

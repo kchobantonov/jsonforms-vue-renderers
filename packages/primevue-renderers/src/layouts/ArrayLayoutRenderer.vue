@@ -1,11 +1,11 @@
 <template>
   <Card v-if="control.visible" :class="styles.arrayList.root">
     <template #header>
-      <div class="flex items-center justify-between p-4 border-b">
-        <h3 class="text-lg font-medium" :class="styles.arrayList.label">
+      <div :style="headerStyle">
+        <h3 :class="styles.arrayList.label" :style="titleStyle">
           {{ computedLabel }}
         </h3>
-        <div class="flex items-center gap-2">
+        <div :style="toolbarActionsStyle">
           <validation-icon
             v-if="
               control.childErrors.length > 0 &&
@@ -40,12 +40,12 @@
     </template>
 
     <template #content>
-      <div class="p-0">
-        <div class="flex justify-center" :class="styles.arrayList.container">
+      <div :style="contentStyle">
+        <div :class="styles.arrayList.container" :style="containerStyle">
           <Accordion
             v-if="control.data && control.data.length > 0"
             v-model:value="currentlyExpanded"
-            class="w-full"
+            :style="fullWidthStyle"
             v-bind="expansionPanelsProps"
           >
             <AccordionPanel
@@ -56,18 +56,13 @@
             >
               <AccordionHeader>
                 <div
-                  class="w-full"
                   :class="`${styles.arrayList.itemContainer}`"
+                  :style="fullWidthStyle"
                 >
                   <div
-                    class="grid items-center gap-2"
-                    :style="`grid-template-columns: ${
-                      !hideAvatar ? 'auto' : ''
-                    } 1fr auto ${
-                      appliedOptions.showSortButtons ? 'auto auto' : ''
-                    }`"
+                    :style="headerGridStyle"
                   >
-                    <div v-if="!hideAvatar" class="flex items-center">
+                    <div v-if="!hideAvatar" :style="centerStyle">
                       <validation-badge
                         overlap
                         bordered
@@ -77,21 +72,21 @@
                           :label="(index + 1).toString()"
                           size="normal"
                           shape="circle"
-                          class="bg-blue-500 text-white"
+                          :style="avatarStyle"
                         />
                       </validation-badge>
                     </div>
 
                     <div
-                      class="truncate text-left"
                       :class="`${styles.arrayList.itemLabel}`"
+                      :style="itemLabelStyle"
                     >
                       {{ childLabelForIndex(index) }}
                     </div>
 
                     <div
                       v-if="appliedOptions.showSortButtons"
-                      class="flex items-center"
+                      :style="centerStyle"
                     >
                       <Button
                         icon="pi pi-arrow-up"
@@ -108,7 +103,7 @@
 
                     <div
                       v-if="appliedOptions.showSortButtons"
-                      class="flex items-center"
+                      :style="centerStyle"
                     >
                       <Button
                         icon="pi pi-arrow-down"
@@ -123,7 +118,7 @@
                       />
                     </div>
 
-                    <div class="flex items-center">
+                    <div :style="centerStyle">
                       <Button
                         icon="pi pi-trash"
                         severity="danger"
@@ -147,7 +142,7 @@
               </AccordionHeader>
 
               <AccordionContent>
-                <div :class="styles.arrayList.itemContent" class="pt-4">
+                <div :class="styles.arrayList.itemContent" :style="itemContentStyle">
                   <dispatch-renderer
                     :schema="control.schema"
                     :uischema="foundUISchema"
@@ -165,7 +160,7 @@
         <div
           v-if="dataLength === 0"
           :class="styles.arrayList.noData"
-          class="text-center py-8 text-gray-500"
+          :style="noDataStyle"
         >
           {{ control.translations.noDataMessage }}
         </div>
@@ -173,7 +168,7 @@
     </template>
 
     <template #footer v-if="$slots.actions">
-      <div class="pb-8">
+      <div :style="footerStyle">
         <slot
           name="actions"
           :addClass="styles.arrayList.addButton"
@@ -195,17 +190,17 @@
     @keydown.esc="suggestToDelete = null"
   >
     <template #header>
-      <h3 class="text-xl font-medium">
+      <h3 :style="dialogTitleStyle">
         {{ control.translations.deleteDialogTitle }}
       </h3>
     </template>
 
-    <div class="py-4">
+    <div :style="dialogMessageStyle">
       {{ control.translations.deleteDialogMessage }}
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-2">
+      <div :style="dialogFooterStyle">
         <Button
           :label="control.translations.deleteDialogDecline"
           severity="secondary"
@@ -343,6 +338,113 @@ const controlRenderer = defineComponent({
     },
     hideAvatar(): boolean {
       return !!this.appliedOptions.hideAvatar;
+    },
+    avatarStyle(): Record<string, string> {
+      return {
+        background: 'var(--p-primary-color)',
+        color: 'var(--p-primary-contrast-color)',
+      };
+    },
+    centerStyle(): Record<string, string> {
+      return {
+        alignItems: 'center',
+        display: 'flex',
+      };
+    },
+    containerStyle(): Record<string, string> {
+      return {
+        display: 'flex',
+        justifyContent: 'center',
+      };
+    },
+    contentStyle(): Record<string, string> {
+      return {
+        padding: '0',
+      };
+    },
+    dialogFooterStyle(): Record<string, string> {
+      return {
+        display: 'flex',
+        gap: '0.5rem',
+        justifyContent: 'flex-end',
+      };
+    },
+    dialogMessageStyle(): Record<string, string> {
+      return {
+        paddingBlock: '1rem',
+      };
+    },
+    dialogTitleStyle(): Record<string, string> {
+      return {
+        fontSize: '1.25rem',
+        fontWeight: '500',
+        margin: '0',
+      };
+    },
+    footerStyle(): Record<string, string> {
+      return {
+        paddingBottom: '2rem',
+      };
+    },
+    fullWidthStyle(): Record<string, string> {
+      return {
+        width: '100%',
+      };
+    },
+    headerGridStyle(): Record<string, string> {
+      return {
+        alignItems: 'center',
+        display: 'grid',
+        gap: '0.5rem',
+        gridTemplateColumns: `${!this.hideAvatar ? 'auto ' : ''}1fr auto ${
+          this.appliedOptions.showSortButtons ? 'auto auto' : ''
+        }`,
+      };
+    },
+    headerStyle(): Record<string, string> {
+      return {
+        alignItems: 'center',
+        borderBottom: '1px solid var(--p-content-border-color)',
+        display: 'flex',
+        justifyContent: 'space-between',
+        padding: '1rem',
+      };
+    },
+    itemContentStyle(): Record<string, string> {
+      return {
+        paddingTop: '1rem',
+      };
+    },
+    itemLabelStyle(): Record<string, string> {
+      return {
+        maxWidth: '100%',
+        minWidth: '0',
+        overflow: 'hidden',
+        textAlign: 'left',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      };
+    },
+    noDataStyle(): Record<string, string> {
+      return {
+        color: 'var(--p-text-muted-color)',
+        paddingBlock: '2rem',
+        textAlign: 'center',
+      };
+    },
+    titleStyle(): Record<string, string> {
+      return {
+        fontSize: '1.125rem',
+        fontWeight: '500',
+        margin: '0',
+      };
+    },
+    toolbarActionsStyle(): Record<string, string> {
+      return {
+        alignItems: 'center',
+        display: 'flex',
+        gap: '0.5rem',
+      };
     },
   },
   methods: {

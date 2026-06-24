@@ -4,7 +4,7 @@
     :header="computedLabel"
     :class="styles.listWithDetail.root"
   >
-    <Toolbar class="toolbar">
+    <Toolbar :class="styles.listWithDetail.toolbar" :style="toolbarStyle">
       <template #start>
         <span>{{ computedLabel }}</span>
         <ValidationIcon
@@ -17,7 +17,8 @@
         <Button
           icon="pi pi-plus"
           :aria-label="control.translations.addAriaLabel"
-          class="add-button"
+          :class="styles.listWithDetail.addButton"
+          :style="addButtonStyle"
           :disabled="isAddDisabled"
           @click="addButtonClick"
           text
@@ -26,12 +27,12 @@
       </template>
     </Toolbar>
 
-    <div v-if="dataLength === 0" class="no-data">
+    <div v-if="dataLength === 0" :class="styles.listWithDetail.noData" :style="noDataStyle">
       {{ control.translations.noDataMessage }}
     </div>
 
-    <div v-else class="list-detail-wrapper">
-      <div class="list-column">
+    <div v-else :style="listDetailWrapperStyle">
+      <div :style="listColumnStyle">
         <VirtualScroller
           :items="control.data"
           :item-size="64"
@@ -45,22 +46,26 @@
         >
           <template #item="{ item, options }">
             <div
-              class="list-item"
-              :class="{ selected: selectedIndex === options.index }"
+              :class="styles.listWithDetail.item"
+              :style="listItemStyle(selectedIndex === options.index)"
             >
               <ValidationBadge :errors="childErrors(options.index)" overlap bordered>
-                <Avatar :label="String(options.index + 1)" class="index-avatar" />
+                <Avatar :label="String(options.index + 1)" :style="indexAvatarStyle" />
               </ValidationBadge>
 
-              <span class="item-label" v-tooltip="childLabelForIndex(options.index)">
+              <span
+                :class="styles.listWithDetail.itemLabel"
+                :style="itemLabelStyle"
+                v-tooltip="childLabelForIndex(options.index)"
+              >
                 {{ childLabelForIndex(options.index) }}
               </span>
 
-              <div class="item-actions">
+              <div :style="itemActionsStyle">
                 <Button
                   v-if="appliedOptions.showSortButtons"
                   icon="pi pi-arrow-up"
-                  class="move-up"
+                  :class="styles.listWithDetail.itemMoveUp"
                   :aria-label="control.translations.upAriaLabel"
                   :disabled="options.index <= 0 || !control.enabled"
                   text
@@ -71,7 +76,7 @@
                 <Button
                   v-if="appliedOptions.showSortButtons"
                   icon="pi pi-arrow-down"
-                  class="move-down"
+                  :class="styles.listWithDetail.itemMoveDown"
                   :aria-label="control.translations.downAriaLabel"
                   :disabled="options.index >= dataLength - 1 || !control.enabled"
                   text
@@ -81,7 +86,7 @@
 
                 <Button
                   icon="pi pi-trash"
-                  class="delete-item"
+                  :class="styles.listWithDetail.itemDelete"
                   :aria-label="control.translations.removeAriaLabel"
                   :disabled="isRemoveDisabled"
                   text
@@ -94,7 +99,7 @@
         </VirtualScroller>
       </div>
 
-      <div class="detail-column" v-if="selectedIndex !== undefined">
+      <div :class="styles.listWithDetail.itemContent" :style="detailColumnStyle" v-if="selectedIndex !== undefined">
         <dispatch-renderer
           :schema="control.schema"
           :uischema="foundUISchema"
@@ -105,8 +110,8 @@
         />
       </div>
 
-      <div class="detail-column" v-else>
-        <span class="no-selection">{{ control.translations.noSelection }}</span>
+      <div :class="styles.listWithDetail.itemContent" :style="detailColumnStyle" v-else>
+        <span :style="noSelectionStyle">{{ control.translations.noSelection }}</span>
       </div>
     </div>
   </Panel>
@@ -236,49 +241,82 @@ const controlRenderer = defineComponent({
       createDefaultValue,
     };
   },
+  computed: {
+    addButtonStyle(): Record<string, string> {
+      return {
+        marginInlineStart: '0.5rem',
+      };
+    },
+    detailColumnStyle(): Record<string, string> {
+      return {
+        flexGrow: '1',
+        flexShrink: '0',
+        minWidth: '0',
+      };
+    },
+    indexAvatarStyle(): Record<string, string> {
+      return {
+        marginInlineEnd: '0.5rem',
+      };
+    },
+    itemActionsStyle(): Record<string, string> {
+      return {
+        alignItems: 'center',
+        display: 'flex',
+        gap: '0.25rem',
+      };
+    },
+    itemLabelStyle(): Record<string, string> {
+      return {
+        flex: '1 1 auto',
+        minWidth: '0',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      };
+    },
+    listColumnStyle(): Record<string, string> {
+      return {
+        flexGrow: '0',
+        flexShrink: '1',
+      };
+    },
+    listDetailWrapperStyle(): Record<string, string> {
+      return {
+        display: 'flex',
+        gap: '1rem',
+      };
+    },
+    noDataStyle(): Record<string, string> {
+      return {
+        fontStyle: 'italic',
+        padding: '0.5rem',
+      };
+    },
+    noSelectionStyle(): Record<string, string> {
+      return {
+        fontWeight: '500',
+      };
+    },
+    toolbarStyle(): Record<string, string> {
+      return {
+        marginBottom: '0.5rem',
+      };
+    },
+  },
+  methods: {
+    listItemStyle(selected: boolean): Record<string, string> {
+      return {
+        alignItems: 'center',
+        background: selected ? 'var(--p-highlight-background)' : 'transparent',
+        color: selected ? 'var(--p-highlight-color)' : 'inherit',
+        display: 'flex',
+        justifyContent: 'space-between',
+        padding: '0.25rem',
+      };
+    },
+  },
 });
 
 export default controlRenderer;
 </script>
-
-<style scoped>
-.list-detail-wrapper {
-  display: flex;
-  gap: 16px;
-}
-.list-column {
-  flex-shrink: 1;
-  flex-grow: 0;
-}
-.detail-column {
-  flex-grow: 1;
-  flex-shrink: 0;
-}
-.list-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px;
-}
-.item-actions {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-.index-avatar {
-  margin-right: 8px;
-}
-.no-selection {
-  font-weight: 500;
-}
-.no-data {
-  padding: 8px;
-  font-style: italic;
-}
-.toolbar {
-  margin-bottom: 8px;
-}
-.add-button {
-  margin-left: 8px;
-}
-</style>

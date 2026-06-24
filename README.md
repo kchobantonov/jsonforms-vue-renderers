@@ -7,6 +7,8 @@ demo package designed for reuse by additional renderer sets.
 ## Workspace
 
 - `packages/primevue-renderers` — PrimeVue 4 renderer set.
+- `packages/primevue-extended-renderers` — optional advanced PrimeVue renderers.
+- `packages/primevue-webcomponent` — self-registering PrimeVue custom element.
 - `packages/jsonforms-vue-demo-common` — shared examples, localization, Monaco
   setup, and demo components.
 - `apps/jsonforms-vue-primevue-demo` — PrimeVue renderer demo.
@@ -21,5 +23,6 @@ pnpm build
 pnpm example:primevue:dev
 ```
 
-The renderer package is published as
-`@chobantonov/jsonforms-vue-primevue-renderers`.
+The renderer packages are published as
+`@chobantonov/jsonforms-vue-primevue-renderers` and
+`@chobantonov/jsonforms-vue-primevue-extended-renderers`.

@@ -1,19 +1,19 @@
 <template>
   <Card
     v-if="control.visible"
-    class="border-0 shadow-none"
+    :style="cardStyle"
     v-bind="primevueProps('Card')"
   >
     <template #content>
-      <div class="p-0">
-        <div class="flex flex-nowrap gap-2 mb-4">
+      <div :style="contentStyle">
+        <div :style="newPropertyRowStyle">
           <div
             v-if="additionalPropertiesTitle"
-            class="hidden md:block text-sm font-medium"
+            :style="titleStyle"
           >
             {{ additionalPropertiesTitle }}
           </div>
-          <div class="flex-1">
+          <div :style="newPropertyInputStyle">
             <json-forms
               :data="newPropertyName"
               :uischema="
@@ -48,13 +48,13 @@
           />
         </div>
 
-        <div class="space-y-2">
+        <div :style="itemsStyle">
           <div
             v-for="element in additionalPropertyItems"
             :key="`${element.propertyName}`"
-            class="flex items-start gap-2"
+            :style="itemRowStyle"
           >
-            <div class="flex-1 min-w-0">
+            <div :style="itemContentStyle">
               <dispatch-renderer
                 v-if="element.schema && element.uischema"
                 :schema="element.schema"
@@ -65,7 +65,7 @@
                 :cells="control.cells"
               />
             </div>
-            <div v-if="control.enabled" class="flex-shrink-0">
+            <div v-if="control.enabled" :style="itemActionsStyle">
               <Button
                 icon="pi pi-trash"
                 severity="danger"
@@ -434,6 +434,61 @@ const controlRenderer = defineComponent({
     };
   },
   computed: {
+    cardStyle(): Record<string, string> {
+      return {
+        border: '0',
+        boxShadow: 'none',
+      };
+    },
+    contentStyle(): Record<string, string> {
+      return {
+        padding: '0',
+      };
+    },
+    itemActionsStyle(): Record<string, string> {
+      return {
+        flexShrink: '0',
+      };
+    },
+    itemContentStyle(): Record<string, string> {
+      return {
+        flex: '1 1 auto',
+        minWidth: '0',
+      };
+    },
+    itemRowStyle(): Record<string, string> {
+      return {
+        alignItems: 'flex-start',
+        display: 'flex',
+        gap: '0.5rem',
+      };
+    },
+    itemsStyle(): Record<string, string> {
+      return {
+        display: 'grid',
+        gap: '0.5rem',
+      };
+    },
+    newPropertyInputStyle(): Record<string, string> {
+      return {
+        flex: '1 1 auto',
+        minWidth: '0',
+      };
+    },
+    newPropertyRowStyle(): Record<string, string> {
+      return {
+        display: 'flex',
+        flexWrap: 'nowrap',
+        gap: '0.5rem',
+        marginBottom: '1rem',
+      };
+    },
+    titleStyle(): Record<string, string> {
+      return {
+        fontSize: '0.875rem',
+        fontWeight: '500',
+      };
+    },
     addPropertyDisabled(): boolean {
       return (
         // add is disabled because the overall control is disabled

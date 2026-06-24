@@ -1,0 +1,8 @@
+{
+  "blueprint": "md1",
+  "defaults": {
+    "VNumberInput": {
+      "inset": "true"
+    }
+  }
+}

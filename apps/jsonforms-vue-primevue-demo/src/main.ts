@@ -1,28 +1,13 @@
 import Aura from '@primeuix/themes/aura';
+import { registerJsonFormsPrimeVue } from '@chobantonov/jsonforms-vue-primevue-webcomponent';
 import PrimeVue from 'primevue/config';
 import ToastService from 'primevue/toastservice';
-import { createApp, defineCustomElement } from 'vue';
+import { createApp } from 'vue';
 import App from './App.vue';
-import JsonFormsElement from './components/JsonFormsElement.ce.vue';
 import 'primeicons/primeicons.css';
 import './styles.css';
 
-if (!customElements.get('jsonforms-primevue-element')) {
-  customElements.define(
-    'jsonforms-primevue-element',
-    defineCustomElement(JsonFormsElement, {
-      configureApp(app) {
-        app.use(PrimeVue, {
-          theme: {
-            preset: Aura,
-            options: { darkModeSelector: '.dark' },
-          },
-          ripple: true,
-        });
-      },
-    }),
-  );
-}
+registerJsonFormsPrimeVue();
 
 createApp(App)
   .use(PrimeVue, {

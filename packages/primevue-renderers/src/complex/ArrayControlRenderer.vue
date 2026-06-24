@@ -16,7 +16,7 @@
 
         <Button
           icon="pi pi-plus"
-          class="p-button-text"
+          text
           :aria-label="control.translations.addAriaLabel"
           :class="styles.arrayList.addButton"
           :disabled="
@@ -37,7 +37,7 @@
       paginator
       :rows="5"
       :rowsPerPageOptions="[5, 10, 20, 50]"
-      :class="['array-container']"
+      :style="arrayContainerStyle"
       v-bind="primevueProps('DataTable')"
       responsiveLayout="scroll"
     >
@@ -68,11 +68,11 @@
         }"
       >
         <template #body="slotProps">
-          <div class="action-buttons">
+          <div :style="actionButtonsStyle">
             <Button
               v-if="appliedOptions.showSortButtons"
               icon="pi pi-arrow-up"
-              class="p-button-text"
+              text
               :aria-label="control.translations.upAriaLabel"
               :disabled="slotProps.index <= 0 || !control.enabled"
               :class="styles.arrayList.itemMoveUp"
@@ -83,7 +83,7 @@
             <Button
               v-if="appliedOptions.showSortButtons"
               icon="pi pi-arrow-down"
-              class="p-button-text"
+              text
               :aria-label="control.translations.downAriaLabel"
               :disabled="slotProps.index >= dataLength - 1 || !control.enabled"
               :class="styles.arrayList.itemMoveDown"
@@ -94,7 +94,7 @@
             <Button
               icon="pi pi-trash"
               severity="danger"
-              class="p-button-text"
+              text
               :aria-label="control.translations.removeAriaLabel"
               :disabled="
                 !control.enabled ||
@@ -160,6 +160,18 @@ const controlRenderer = defineComponent({
     return usePrimeVueArrayControl(input);
   },
   computed: {
+    actionButtonsStyle(): Record<string, string> {
+      return {
+        display: 'flex',
+        gap: '0.25rem',
+        justifyContent: 'center',
+      };
+    },
+    arrayContainerStyle(): Record<string, string> {
+      return {
+        width: '100%',
+      };
+    },
     dataLength(): number {
       return this.control.data ? this.control.data.length : 0;
     },
@@ -211,15 +223,3 @@ const controlRenderer = defineComponent({
 
 export default controlRenderer;
 </script>
-
-<style scoped>
-.array-container {
-  width: 100%;
-}
-
-.action-buttons {
-  display: flex;
-  gap: 0.25rem;
-  justify-content: center;
-}
-</style>

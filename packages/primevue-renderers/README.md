@@ -4,14 +4,12 @@ PrimeVue 4 renderer set for Vue 3 and JSON Forms `^3.8.0`.
 
 ```ts
 import { JsonForms } from '@jsonforms/vue';
-import {
-  primeVueExtendedRenderers,
-} from '@chobantonov/jsonforms-vue-primevue-renderers';
+import { primeVueRenderers } from '@chobantonov/jsonforms-vue-primevue-renderers';
 ```
 
 `primeVueRenderers` contains the standard controls and layouts.
-`primeVueExtendedRenderers` also includes autocomplete, file, duration, null,
-button, splitter, template, and slot renderers.
+`extendedPrimeVueRenderers` also includes JSON Forms-style autocomplete enum
+controls.
 
 UI schema options can pass component props under `options.primevue`, for
 example:

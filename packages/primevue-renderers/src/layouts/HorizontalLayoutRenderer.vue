@@ -1,15 +1,14 @@
 <template>
   <div
     v-if="layout.visible && (layout.uischema as Layout).elements.length > 0"
-    class="flex flex-row gap-4 w-full items-start"
+    :class="`${styles.horizontalLayout.root}`"
+    :style="rootStyle"
   >
     <div
       v-for="(element, index) in (layout.uischema as Layout).elements"
       :key="`${layout.path}-${index}`"
-      :class="[
-        'flex-1 min-w-0 flex flex-col w-full',
-        colClass(cols[index])
-      ]"
+      :class="styles.horizontalLayout.item"
+      :style="itemStyle(cols[index])"
     >
       <dispatch-renderer
         :schema="layout.schema"
@@ -62,11 +61,27 @@ const layoutRenderer = defineComponent({
         return uiSchemaCols !== undefined ? uiSchemaCols : false;
       });
     },
+    rootStyle(): Record<string, string> {
+      return {
+        alignItems: 'flex-start',
+        display: 'flex',
+        flexDirection: this.collapse ? 'column' : 'row',
+        gap: '1rem',
+        width: '100%',
+      };
+    },
   },
   methods: {
-    colClass(cols: number | false): string {
-      if (!cols) return 'flex-1'; // equal width columns if no specific col span
-      return `basis-[${(cols / 12) * 100}%]`; // Tailwind arbitrary width
+    itemStyle(cols: number | false): Record<string, string> {
+      const style = {
+        display: 'flex',
+        flex: '1 1 0',
+        flexDirection: 'column',
+        minWidth: '0',
+        width: '100%',
+      };
+      if (!cols) return style;
+      return { ...style, flexBasis: `${(cols / 12) * 100}%` };
     },
   },
 });

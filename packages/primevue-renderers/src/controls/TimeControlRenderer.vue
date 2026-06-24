@@ -35,7 +35,7 @@
       @clearClick="onClearClick"
     >
       <template #footer v-if="showActions">
-        <div class="flex justify-end gap-2 p-3">
+        <div :style="footerActionsStyle">
           <Button :label="cancelLabel" severity="secondary" @click="onCancel" />
           <Button :label="okLabel" @click="onOk" />
         </div>
@@ -98,6 +98,12 @@ const controlRenderer = defineComponent({
     const showActions = computed(
       () => control.appliedOptions.value.showActions === true,
     );
+    const footerActionsStyle = {
+      display: 'flex',
+      gap: '0.5rem',
+      justifyContent: 'flex-end',
+      padding: '0.75rem',
+    };
     const cancelLabel = computed(() =>
       t.value(
         typeof control.appliedOptions.value.cancelLabel === 'string'
@@ -223,6 +229,7 @@ const controlRenderer = defineComponent({
       minTimeDate,
       maxTimeDate,
       showActions,
+      footerActionsStyle,
       cancelLabel,
       okLabel,
       onPickerChange,

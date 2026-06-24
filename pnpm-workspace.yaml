@@ -2,13 +2,24 @@ packages:
   - "packages/*"
   - "apps/*"
 
+allowBuilds:
+  '@parcel/watcher': false
+  core-js: true
+  esbuild: true
+  vue-demi: true
+
 catalog:
   "@jsonforms/core": "^3.8.0"
   "@jsonforms/examples": "^3.8.0"
   "@jsonforms/vue": "^3.8.0"
+  "@jsonforms/vue-vuetify": "^3.8.0"
   "primeicons": "^7.0.0"
   "primevue": "4.3.5"
   "vue": "^3.5.17"
+  "vuetify": "^3.11.0"
+
+minimumReleaseAgeExclude:
+  - '@vitejs/plugin-vue-jsx@5.1.6'
 
 onlyBuiltDependencies:
   - esbuild

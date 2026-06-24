@@ -68,7 +68,6 @@
     "primeicons": "^7.0.0",
     "primevue": "^4.3.5",
     "maska": "^2.1.11",
-    "ractive": "^1.4.4",
     "vue": "^3.5.0"
   },
   "devDependencies": {
@@ -82,7 +81,6 @@
     "primeicons": "catalog:",
     "primevue": "catalog:",
     "maska": "^2.1.11",
-    "ractive": "^1.4.4",
     "sass": "^1.68.0",
     "vitest": "^3.2.4",
     "vue": "^3.5.0"

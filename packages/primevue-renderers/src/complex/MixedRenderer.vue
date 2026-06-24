@@ -1,10 +1,10 @@
 <template>
-  <div class="flex items-center" v-if="control.visible">
+  <div :style="rootStyle" v-if="control.visible">
     <template v-if="valueType === 'array' || valueType === 'object'">
-      <Accordion value="0" class="w-full">
+      <Accordion value="0" :style="fullWidthStyle">
         <AccordionPanel value="0">
           <AccordionHeader>
-            <div class="flex items-center w-full gap-2">
+            <div :style="headerStyle">
               <Select
                 v-if="mixedRenderInfos"
                 :id="control.id + '-input-selector'"
@@ -16,7 +16,7 @@
                 :disabled="!control.enabled"
                 :value="selectedIndex"
                 :required="control.required"
-                class="shrink-0 min-w-48"
+                :style="selectorStyle"
                 checkmark
                 @update:modelValue="handleSelectChange"
                 v-model="selectedIndex"
@@ -25,16 +25,14 @@
                 @focus="handleFocus"
                 @blur="handleBlur"
               />
-              <div
-                class="flex-none w-1/4 whitespace-nowrap overflow-hidden text-ellipsis"
-              >
+              <div :style="labelStyle">
                 {{ computedLabel }}
               </div>
             </div>
           </AccordionHeader>
           <AccordionContent>
             <dispatch-renderer
-              class="grow w-full"
+              :style="contentRendererStyle"
               v-if="schema && !(nullable && control.data === null)"
               :schema="schema"
               :uischema="uischema"
@@ -64,16 +62,13 @@
         checkmark
         showClear
         :fluid="!(schema && !(nullable && control.data === null))"
-        :class="{
-          'min-w-48': schema && !(nullable && control.data === null),
-          'shrink-0': true,
-        }"
+        :style="selectorStyle"
         @update:modelValue="handleSelectChange"
         @focus="handleFocus"
         @blur="handleBlur"
       />
       <dispatch-renderer
-        class="grow w-full"
+        :style="contentRendererStyle"
         v-if="schema && !(nullable && control.data === null)"
         :schema="schema"
         :uischema="uischema"
@@ -435,6 +430,47 @@ const controlRenderer = defineComponent({
       uischema,
       path,
     };
+  },
+  computed: {
+    contentRendererStyle(): Record<string, string> {
+      return {
+        flexGrow: '1',
+        width: '100%',
+      };
+    },
+    fullWidthStyle(): Record<string, string> {
+      return {
+        width: '100%',
+      };
+    },
+    headerStyle(): Record<string, string> {
+      return {
+        alignItems: 'center',
+        display: 'flex',
+        gap: '0.5rem',
+        width: '100%',
+      };
+    },
+    labelStyle(): Record<string, string> {
+      return {
+        flex: '0 0 25%',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      };
+    },
+    rootStyle(): Record<string, string> {
+      return {
+        alignItems: 'center',
+        display: 'flex',
+      };
+    },
+    selectorStyle(): Record<string, string> {
+      return {
+        flexShrink: '0',
+        minWidth: '12rem',
+      };
+    },
   },
   methods: {
     setToNull(): void {

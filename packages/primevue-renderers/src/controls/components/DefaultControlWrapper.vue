@@ -1,21 +1,21 @@
 <template>
-  <div v-if="visible" class="w-full flex flex-col mb-2">
-    <FloatLabel variant="on" :class="[styles?.control.root, 'w-full']" :id="id">
+  <div v-if="visible" :style="wrapperStyles">
+    <FloatLabel
+      variant="on"
+      :class="styles?.control.root"
+      :id="id"
+      :style="floatLabelStyles"
+    >
       <slot></slot>
       <label
         :for="id + '-input'"
-        class="truncate block overflow-hidden whitespace-nowrap text-ellipsis max-w-full"
+        :style="labelStyles"
         >{{ computedLabel }}</label
       >
     </FloatLabel>
 
     <small
-      class="mt-1 text-sm break-words min-h-[1.25rem] transition-opacity duration-200 ease-in-out"
-      :class="{
-        'opacity-100': hasErrors || showDescription,
-        'opacity-0': !hasErrors && !showDescription,
-      }"
-      :style="helpMessageStyles"
+      :style="[helpMessageBaseStyles, helpMessageVisibilityStyles, helpMessageStyles]"
       role="alert"
       :aria-live="hasErrors ? 'assertive' : showDescription ? 'polite' : 'off'"
     >
@@ -61,6 +61,46 @@ export default defineComponent({
       if (this.hasErrors) return this.errors;
       if (this.showDescription) return this.description;
       return '';
+    },
+    wrapperStyles(): Record<string, string> {
+      return {
+        display: 'flex',
+        flexDirection: 'column',
+        marginBottom: '0.5rem',
+        minWidth: '0',
+        width: '100%',
+      };
+    },
+    floatLabelStyles(): Record<string, string> {
+      return {
+        minWidth: '0',
+        width: '100%',
+      };
+    },
+    labelStyles(): Record<string, string> {
+      return {
+        display: 'block',
+        maxWidth: '100%',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      };
+    },
+    helpMessageBaseStyles(): Record<string, string> {
+      return {
+        display: 'block',
+        fontSize: '0.875rem',
+        lineHeight: '1.25rem',
+        marginTop: '0.25rem',
+        minHeight: '1.25rem',
+        overflowWrap: 'anywhere',
+        transition: 'opacity 0.2s ease-in-out',
+      };
+    },
+    helpMessageVisibilityStyles(): Record<string, string> {
+      return {
+        opacity: this.hasErrors || this.showDescription ? '1' : '0',
+      };
     },
     /**
      * Applies the theme-defined colors for errors (danger) and descriptions (secondary text).

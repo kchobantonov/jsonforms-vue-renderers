@@ -12,7 +12,7 @@
       :invalid="!!control.errors"
       @focus="handleFocus"
       @blur="handleBlur"
-      class="flex flex-col gap-2"
+      :style="radioGroupStyle"
       v-bind="primevueProps('RadioButtonGroup')"
       :model-value="control.data"
       @update:model-value="onChange"
@@ -52,7 +52,14 @@ const controlRenderer = defineComponent({
     ...rendererProps<ControlElement>(),
   },
   setup(props: RendererProps<ControlElement>) {
-    return usePrimeVueControl(useJsonFormsOneOfEnumControl(props));
+    return {
+      ...usePrimeVueControl(useJsonFormsOneOfEnumControl(props)),
+      radioGroupStyle: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.5rem',
+      },
+    };
   },
 });
 

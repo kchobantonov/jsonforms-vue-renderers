@@ -28,7 +28,7 @@
             <template #footer>
               <div
                 v-if="appliedOptions.showNavButtons"
-                class="flex py-6 gap-2"
+                :style="verticalNavStyle"
               >
                 <Button
                   v-if="activeCategory > 1"
@@ -82,7 +82,7 @@
             <template #footer>
               <div
                 v-if="appliedOptions.showNavButtons"
-                class="flex justify-between mt-4"
+                :style="horizontalNavStyle"
               >
                 <Button
                   v-if="activeCategory > 1"
@@ -151,6 +151,20 @@ const layoutRenderer = defineComponent({
     };
   },
   computed: {
+    horizontalNavStyle(): Record<string, string> {
+      return {
+        display: 'flex',
+        justifyContent: 'space-between',
+        marginTop: '1rem',
+      };
+    },
+    verticalNavStyle(): Record<string, string> {
+      return {
+        display: 'flex',
+        gap: '0.5rem',
+        paddingBlock: '1.5rem',
+      };
+    },
     visibleCategories() {
       return this.categories.filter((category) => category.value.visible);
     },

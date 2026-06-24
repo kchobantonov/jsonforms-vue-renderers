@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "stringDate": {
+      "type": "string"
+    },
+    "stringYear": {
+      "type": "string"
+    },
+    "stringDateFull": {
+      "type": "string"
+    }
+  }
+}

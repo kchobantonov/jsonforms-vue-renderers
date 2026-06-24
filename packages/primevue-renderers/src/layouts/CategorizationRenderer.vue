@@ -5,9 +5,9 @@
       v-bind="primevueProps('Tabs')"
       :scrollable="!isVertical"
     >
-      <div :class="mainContainerClasses">
+      <div :style="mainContainerStyle">
         <TabList
-          :class="listClasses"
+          :style="listStyle"
           v-bind="primevueProps('TabList')"
           :pt="tabListPassThrough"
         >
@@ -22,7 +22,7 @@
           </Tab>
         </TabList>
 
-        <TabPanels :class="panelsClasses" v-bind="primevueProps('TabPanels')">
+        <TabPanels :style="panelsStyle" v-bind="primevueProps('TabPanels')">
           <TabPanel
             v-for="(element, index) in visibleCategories"
             :key="`${layout.path}-${visibleCategories.length}-${index}`"
@@ -87,9 +87,9 @@ const layoutRenderer = defineComponent({
       if (this.isVertical) {
         return {
           root: {
-            class: ['text-left'],
             style: {
               'border-width': isActive ? '0 0 0 2px' : '0',
+              'text-align': 'left',
             },
           },
         };
@@ -109,34 +109,40 @@ const layoutRenderer = defineComponent({
     isVertical(): boolean {
       return this.appliedOptions?.vertical === true;
     },
-    mainContainerClasses(): Record<string, boolean | string> {
+    mainContainerStyle(): Record<string, string> {
       return {
-        'flex h-full': true,
-        'flex-row': this.isVertical,
-        'flex-col': !this.isVertical,
+        display: 'flex',
+        flexDirection: this.isVertical ? 'row' : 'column',
+        height: '100%',
       };
     },
-    listClasses(): Record<string, boolean | string> {
+    listStyle(): Record<string, string> {
       return {
-        'flex-shrink-0': this.isVertical,
-        'min-w-32': this.isVertical,
-        'w-full': !this.isVertical,
+        flexShrink: this.isVertical ? '0' : '1',
+        minWidth: this.isVertical ? '8rem' : '0',
+        width: this.isVertical ? 'auto' : '100%',
       };
     },
     tabListPassThrough(): Record<string, any> {
       if (this.isVertical) {
         return {
-          tabList: { class: 'flex flex-col border-b-0' },
-          previousButton: { class: 'hidden' },
-          nextButton: { class: 'hidden' },
+          tabList: {
+            style: {
+              borderBottom: '0',
+              display: 'flex',
+              flexDirection: 'column',
+            },
+          },
+          previousButton: { style: { display: 'none' } },
+          nextButton: { style: { display: 'none' } },
           activeBar: { style: 'display: none;' },
         };
       }
       return {};
     },
-    panelsClasses(): Record<string, boolean> {
+    panelsStyle(): Record<string, string> {
       return {
-        'flex-1': true,
+        flex: '1 1 auto',
       };
     },
   },

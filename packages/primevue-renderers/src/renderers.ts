@@ -1,5 +1,4 @@
 import { additionalRenderers } from './additional'
-import { advancedPrimeVueRenderers } from './advanced'
 import { arrayRenderers } from './array'
 import { complexRenderers } from './complex'
 import { controlRenderers } from './controls'
@@ -14,9 +13,7 @@ export const primeVueRenderers = [
   ...layoutRenderers
 ]
 
-export const extendedPrimeVueRenderers = [...extendedRenderers, ...primeVueRenderers]
-
-export const primeVueExtendedRenderers = [
-  ...advancedPrimeVueRenderers,
-  ...extendedPrimeVueRenderers,
+export const extendedPrimeVueRenderers = [
+  ...extendedRenderers,
+  ...primeVueRenderers
 ]

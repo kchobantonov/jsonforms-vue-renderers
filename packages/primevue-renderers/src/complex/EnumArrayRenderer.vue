@@ -1,13 +1,12 @@
 <template>
   <div v-if="control.visible" :class="styles.control.input">
     <div
-      class="p-d-flex p-flex-wrap"
-      :class="{ 'p-flex-column': appliedOptions.vertical }"
+      :style="enumArrayStyle"
     >
       <div
         v-for="(o, index) in control.options"
         :key="o.value"
-        class="p-d-flex p-ai-center p-mb-2"
+        :style="optionStyle"
       >
         <Checkbox
           :inputId="control.id + `-input-${index}`"
@@ -20,7 +19,7 @@
           @focus="handleFocus"
           @blur="handleBlur"
         />
-        <label :for="control.id + `-input-${index}`" class="p-ml-2">
+        <label :for="control.id + `-input-${index}`" :style="labelStyle">
           {{ o.label }}
         </label>
       </div>
@@ -49,6 +48,27 @@ const controlRenderer = defineComponent({
   },
   setup(props: RendererProps<ControlElement>) {
     return usePrimeVueControl(useJsonFormsMultiEnumControl(props));
+  },
+  computed: {
+    enumArrayStyle(): Record<string, string> {
+      return {
+        display: 'flex',
+        flexDirection: this.appliedOptions.vertical ? 'column' : 'row',
+        flexWrap: 'wrap',
+      };
+    },
+    labelStyle(): Record<string, string> {
+      return {
+        marginInlineStart: '0.5rem',
+      };
+    },
+    optionStyle(): Record<string, string> {
+      return {
+        alignItems: 'center',
+        display: 'flex',
+        marginBottom: '0.5rem',
+      };
+    },
   },
   methods: {
     dataHasEnum(value: any) {

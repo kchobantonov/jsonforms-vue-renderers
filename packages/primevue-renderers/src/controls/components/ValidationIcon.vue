@@ -1,8 +1,8 @@
 <template>
   <ValidationBadge v-if="errors && errors.length > 0" :errors="errors" floating>
     <i
-      class="pi pi-exclamation-circle w-8 h-8 flex items-center justify-center"
-      :style="{ color: 'var(--p-badge-danger-background)' }"
+      class="pi pi-exclamation-circle"
+      :style="iconStyle"
     ></i>
   </ValidationBadge>
 </template>
@@ -21,6 +21,18 @@ const controlRenderer = defineComponent({
     errors: {
       required: true,
       type: Array as PropType<ErrorObject[]>,
+    },
+  },
+  computed: {
+    iconStyle(): Record<string, string> {
+      return {
+        alignItems: 'center',
+        color: 'var(--p-badge-danger-background)',
+        display: 'flex',
+        height: '2rem',
+        justifyContent: 'center',
+        width: '2rem',
+      };
     },
   },
 });

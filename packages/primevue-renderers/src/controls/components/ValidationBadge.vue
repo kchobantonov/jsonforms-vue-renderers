@@ -1,10 +1,9 @@
 <template>
   <div>
-    <div v-if="errors.length > 0" class="relative inline-block">
+    <div v-if="errors.length > 0" :style="outerStyle">
       <OverlayBadge
         :value="errors.length"
         :severity="color"
-        :class="badgeClasses"
         :style="badgeStyle"
         @mouseenter="showTooltip"
         @mouseleave="hideTooltip"
@@ -13,9 +12,9 @@
         <slot></slot>
       </OverlayBadge>
 
-      <Popover ref="popover" class="max-w-xs">
-        <div class="p-3">
-          <p class="font-medium mb-2 text-sm">
+      <Popover ref="popover" :style="popoverStyle">
+        <div :style="popoverContentStyle">
+          <p :style="popoverTitleStyle">
             {{
               t
                 ? t('Validation Errors', 'Validation Errors')
@@ -25,7 +24,7 @@
           <p
             v-for="(message, index) in tooltipMessages"
             :key="`${tooltipMessages.length}-${index}`"
-            class="mb-1 text-xs leading-tight last:mb-0"
+            :style="messageStyle(index)"
           >
             {{ message }}
           </p>
@@ -37,7 +36,14 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, inject, ref, type PropType } from 'vue';
+import {
+  computed,
+  defineComponent,
+  inject,
+  ref,
+  type CSSProperties,
+  type PropType,
+} from 'vue';
 import OverlayBadge from 'primevue/overlaybadge';
 import Popover from 'primevue/popover';
 import type { ErrorObject } from 'ajv';
@@ -147,26 +153,22 @@ const controlRenderer = defineComponent({
       return error.map((v) => v.labels.join(',') + ': ' + v.message);
     });
 
-    const badgeClasses = computed(() => {
-      const classes: string[] = [];
+    const outerStyle = computed<CSSProperties>(() => ({
+      display: props.inline ? 'inline-flex' : 'inline-block',
+      position: 'relative',
+    }));
 
+    const badgeStyle = computed<CSSProperties>(() => {
+      const style: CSSProperties = {};
       if (props.bordered) {
-        classes.push('ring-2 ring-white dark:ring-gray-800');
+        style.boxShadow = '0 0 0 2px var(--p-content-background)';
       }
-
       if (props.inline) {
-        classes.push('inline-flex');
+        style.display = 'inline-flex';
       }
-
       if (props.floating) {
-        classes.push('absolute');
+        style.position = 'absolute';
       }
-
-      return classes.join(' ');
-    });
-
-    const badgeStyle = computed(() => {
-      const style: Record<string, string> = {};
 
       // Handle custom positioning with offsetX and offsetY
       if (props.offsetX !== undefined || props.offsetY !== undefined) {
@@ -182,6 +184,22 @@ const controlRenderer = defineComponent({
       }
 
       return style;
+    });
+    const popoverStyle: CSSProperties = {
+      maxWidth: '20rem',
+    };
+    const popoverContentStyle: CSSProperties = {
+      padding: '0.75rem',
+    };
+    const popoverTitleStyle: CSSProperties = {
+      fontSize: '0.875rem',
+      fontWeight: '500',
+      margin: '0 0 0.5rem',
+    };
+    const messageStyle = (index: number): CSSProperties => ({
+      fontSize: '0.75rem',
+      lineHeight: '1.25',
+      margin: index === tooltipMessages.value.length - 1 ? '0' : '0 0 0.25rem',
     });
 
     const showTooltip = (event: Event) => {
@@ -199,8 +217,12 @@ const controlRenderer = defineComponent({
     return {
       t,
       tooltipMessages,
-      badgeClasses,
+      outerStyle,
       badgeStyle,
+      popoverStyle,
+      popoverContentStyle,
+      popoverTitleStyle,
+      messageStyle,
       popover,
       showTooltip,
       hideTooltip,

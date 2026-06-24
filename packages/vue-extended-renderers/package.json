@@ -1,0 +1,43 @@
+{
+  "name": "@chobantonov/jsonforms-vue-extended-renderers",
+  "version": "1.0.0",
+  "description": "Shared Vue helpers for extended JSON Forms renderers",
+  "author": "Krasimir Chobantonov",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/jsonforms-vue-extended.cjs.js",
+  "module": "lib/jsonforms-vue-extended.esm.js",
+  "typings": "src/index.ts",
+  "files": [
+    "lib",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./lib/jsonforms-vue-extended.esm.js",
+      "require": "./lib/jsonforms-vue-extended.cjs.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "pnpm type-check && pnpm build-only",
+    "build-only": "vite build",
+    "clean": "rimraf lib",
+    "type-check": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "@jsonforms/core": "^3.8.0",
+    "@jsonforms/vue": "^3.8.0",
+    "ajv": "^8.6.1",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@jsonforms/core": "catalog:",
+    "@jsonforms/vue": "catalog:",
+    "ajv": "^8.6.1",
+    "vue": "catalog:"
+  }
+}

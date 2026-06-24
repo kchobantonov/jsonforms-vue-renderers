@@ -3,8 +3,17 @@
     <Toast />
 
     <header class="topbar">
+      <Button
+        icon="pi pi-bars"
+        aria-label="Toggle navigation"
+        title="Toggle navigation"
+        severity="secondary"
+        text
+        rounded
+        @click="sidebarOpen = !sidebarOpen"
+      />
       <button class="brand" type="button" @click="home = true">
-        <span class="brand-mark">JF</span>
+        <span class="brand-mark"><PrimeVueLogo /></span>
         <span>
           <strong>JSON Forms</strong>
           <small>Vue · PrimeVue 4</small>
@@ -12,19 +21,58 @@
       </button>
       <div class="topbar-actions">
         <Button
-          icon="pi pi-github"
-          label="Source"
+          v-if="!home && currentExample"
+          :icon="formOnly ? 'pi pi-eye' : 'pi pi-eye-slash'"
+          :aria-label="formOnly ? 'Show full app' : 'Show form only'"
+          :title="formOnly ? 'Show full app' : 'Show form only'"
           severity="secondary"
           text
+          rounded
+          @click="formOnly = !formOnly"
+        />
+        <Button
+          v-if="!home && currentExample"
+          icon="pi pi-box"
+          :aria-label="useWebComponent ? 'Do not use web component' : 'Use web component'"
+          :title="useWebComponent ? 'Do not use web component' : 'Use web component'"
+          :severity="useWebComponent ? 'primary' : 'secondary'"
+          text
+          rounded
+          @click="useWebComponent = !useWebComponent"
+        />
+        <Button
+          icon="pi pi-github"
+          aria-label="Source"
+          title="Source"
+          severity="secondary"
+          text
+          rounded
           as="a"
           href="https://github.com/kchobantonov/jsonforms-vue-renderers"
           target="_blank"
         />
-        <Button icon="pi pi-cog" label="Settings" @click="settingsOpen = true" />
+        <Button
+          icon="pi pi-palette"
+          aria-label="Theme"
+          title="Theme"
+          severity="secondary"
+          text
+          rounded
+          @click="toggleThemePopover"
+        />
+        <Button icon="pi pi-cog" aria-label="Settings" title="Settings" rounded @click="settingsOpen = true" />
       </div>
+      <Popover ref="themePopover" class="theme-popover">
+        <div class="theme-popover-content">
+          <label>Mode</label>
+          <SelectButton v-model="mode" :options="modeOptions" option-label="label" option-value="value" />
+          <label for="topbar-theme">Theme</label>
+          <Select id="topbar-theme" v-model="themeName" :options="themeOptions" option-label="label" option-value="value" fluid />
+        </div>
+      </Popover>
     </header>
 
-    <aside v-if="!formOnly" class="sidebar">
+    <aside v-if="!formOnly && sidebarOpen" class="sidebar">
       <IconField>
         <InputIcon class="pi pi-search" />
         <InputText v-model="search" placeholder="Search examples" fluid />
@@ -43,9 +91,9 @@
       </nav>
     </aside>
 
-    <main :class="{ 'form-only': formOnly }">
+    <main :class="{ 'form-only': formOnly, 'no-sidebar': !sidebarOpen || formOnly }">
       <section v-if="home" class="hero">
-        <div class="hero-logo">JF</div>
+        <div class="hero-logo"><PrimeVueLogo /></div>
         <div>
           <p class="eyebrow">JSON Forms Vue renderer set</p>
           <h1>More Forms. Less Code.</h1>
@@ -63,19 +111,10 @@
             <p class="eyebrow">Interactive example</p>
             <h1>{{ currentExample.label }}</h1>
           </div>
-          <div class="action-row">
-            <Button
-              v-for="action in currentExample.actions ?? []"
-              :key="action.label"
-              :label="action.label"
-              severity="secondary"
-              @click="applyExampleAction(action)"
-            />
-          </div>
         </div>
 
         <div v-if="formOnly" class="form-card standalone">
-          <jsonforms-primevue-element
+          <jsonforms-vue-primevue
             v-if="useWebComponent"
             :data.prop="jsonFormsProps.data"
             :schema.prop="jsonFormsProps.schema"
@@ -86,9 +125,11 @@
             :validation-mode.prop="jsonFormsProps.validationMode"
             :locale.prop="locale"
             :translations.prop="translations"
+            :additional-errors.prop="jsonFormsProps.additionalErrors"
             :dark.prop="dark"
-            :on-handle-action.prop="handleElementAction"
+            :mode.prop="mode"
             @change="handleElementChange"
+            @handle-action="handleElementAction"
           />
           <JsonForms
             v-else
@@ -116,9 +157,21 @@
               <Splitter v-if="layout === 'demo-and-data'" class="demo-splitter">
                 <SplitterPanel :size="72" :min-size="35">
                   <div class="panel">
-                    <h2>JSON Forms</h2>
+                    <div class="jsonform-toolbar">
+                      <h2>JSON Forms</h2>
+                      <div class="action-row">
+                        <Button
+                          v-for="action in currentExample.actions ?? []"
+                          :key="action.label"
+                          :label="action.label"
+                          severity="secondary"
+                          size="small"
+                          @click="applyExampleAction(action)"
+                        />
+                      </div>
+                    </div>
                     <div class="form-card">
-                      <jsonforms-primevue-element
+                      <jsonforms-vue-primevue
                         v-if="useWebComponent"
                         :data.prop="jsonFormsProps.data"
                         :schema.prop="jsonFormsProps.schema"
@@ -129,9 +182,11 @@
                         :validation-mode.prop="jsonFormsProps.validationMode"
                         :locale.prop="locale"
                         :translations.prop="translations"
+                        :additional-errors.prop="jsonFormsProps.additionalErrors"
                         :dark.prop="dark"
-                        :on-handle-action.prop="handleElementAction"
+                        :mode.prop="mode"
                         @change="handleElementChange"
+                        @handle-action="handleElementAction"
                       />
                       <JsonForms v-else v-bind="jsonFormsProps" @change="handleChange" />
                     </div>
@@ -148,9 +203,21 @@
                 </SplitterPanel>
               </Splitter>
               <div v-else class="panel">
-                <h2>JSON Forms</h2>
+                <div class="jsonform-toolbar">
+                  <h2>JSON Forms</h2>
+                  <div class="action-row">
+                    <Button
+                      v-for="action in currentExample.actions ?? []"
+                      :key="action.label"
+                      :label="action.label"
+                      severity="secondary"
+                      size="small"
+                      @click="applyExampleAction(action)"
+                    />
+                  </div>
+                </div>
                 <div class="form-card">
-                  <jsonforms-primevue-element
+                  <jsonforms-vue-primevue
                     v-if="useWebComponent"
                     :data.prop="jsonFormsProps.data"
                     :schema.prop="jsonFormsProps.schema"
@@ -161,9 +228,11 @@
                     :validation-mode.prop="jsonFormsProps.validationMode"
                     :locale.prop="locale"
                     :translations.prop="translations"
+                    :additional-errors.prop="jsonFormsProps.additionalErrors"
                     :dark.prop="dark"
-                    :on-handle-action.prop="handleElementAction"
+                    :mode.prop="mode"
                     @change="handleElementChange"
+                    @handle-action="handleElementAction"
                   />
                   <JsonForms v-else v-bind="jsonFormsProps" @change="handleChange" />
                 </div>
@@ -192,6 +261,10 @@
       <div class="settings-section">
         <label>Mode</label>
         <SelectButton v-model="mode" :options="modeOptions" option-label="label" option-value="value" />
+      </div>
+      <div class="settings-section">
+        <label for="theme">Theme</label>
+        <Select id="theme" v-model="themeName" :options="themeOptions" option-label="label" option-value="value" fluid />
       </div>
       <div class="settings-section">
         <label>Direction</label>
@@ -226,12 +299,20 @@ import {
   createTranslator,
   type DemoExample,
 } from '@chobantonov/jsonforms-vue-demo-common';
+import { updatePreset } from '@primeuix/themes';
+import Aura from '@primeuix/themes/aura';
+import Lara from '@primeuix/themes/lara';
+import Material from '@primeuix/themes/material';
+import Nora from '@primeuix/themes/nora';
+import {
+  extendedPrimeVueRenderers,
+} from '@chobantonov/jsonforms-vue-primevue-renderers';
 import {
   FormContextKey,
   primeVueExtendedRenderers,
   type ActionEvent,
   type FormContext,
-} from '@chobantonov/jsonforms-vue-primevue-renderers';
+} from '@chobantonov/jsonforms-vue-primevue-extended-renderers';
 import type {
   JsonFormsUISchemaRegistryEntry,
   ValidationMode,
@@ -244,6 +325,7 @@ import Drawer from 'primevue/drawer';
 import IconField from 'primevue/iconfield';
 import InputIcon from 'primevue/inputicon';
 import InputText from 'primevue/inputtext';
+import Popover from 'primevue/popover';
 import Select from 'primevue/select';
 import SelectButton from 'primevue/selectbutton';
 import Splitter from 'primevue/splitter';
@@ -260,14 +342,61 @@ import {
   computed,
   defineComponent,
   h,
+  onBeforeUnmount,
+  onMounted,
   provide,
   reactive,
   ref,
   watch,
-  type PropType,
 } from 'vue';
 
 type EditorKey = 'schema' | 'uischema' | 'uischemas' | 'i18n' | 'config' | 'data';
+type PrimeVueLogoPath = {
+  d: string;
+  fillRule?: 'evenodd';
+  clipRule?: 'evenodd';
+};
+
+const primeVueLogoPaths: PrimeVueLogoPath[] = [
+  { d: 'M14.65 11.0645L13.1283 10.7253L14.3119 12.4216V17.6803L18.3698 14.2876V8.52002L16.5099 9.19856L14.65 11.0645Z' },
+  { d: 'M5.18078 11.0645L6.70251 10.7253L5.51894 12.4216V17.6803L1.46098 14.2876V8.52002L3.32088 9.19856L5.18078 11.0645Z' },
+  { d: 'M6.02649 12.7634L7.37914 10.7278L8.22455 11.2367H11.6062L12.4516 10.7278L13.8042 12.7634V20.397L12.7898 21.9237L11.6062 23.1111H8.22455L7.04098 21.9237L6.02649 20.397V12.7634Z', fillRule: 'evenodd', clipRule: 'evenodd' },
+  { d: 'M14.311 20.9058L16.5091 18.7005V16.4952L14.311 18.3612V20.9058Z' },
+  { d: 'M5.51868 20.9058L3.32062 18.7005V16.4952L5.51868 18.3612V20.9058Z' },
+  { d: 'M9.578 0.888672H7.7177L6.36505 4.11174L8.56311 10.5579H11.4375L13.4665 4.11174L12.1138 0.888672H10.2543V10.5578H9.578V0.888672Z', fillRule: 'evenodd', clipRule: 'evenodd' },
+  { d: 'M8.56283 10.5575L1.29232 7.84329L0.277832 3.60242L6.53385 4.11132L8.73191 10.5575H8.56283Z' },
+  { d: 'M11.4372 10.5575L18.7077 7.84329L19.7222 3.60242L13.2971 4.11132L11.2681 10.5575H11.4372Z' },
+  { d: 'M13.8041 3.60283L17.3548 3.26356L14.9876 0.888672H12.6205L13.8041 3.60283Z' },
+  { d: 'M6.02676 3.60283L2.47604 3.26356L4.84318 0.888672H7.21033L6.02676 3.60283Z' },
+];
+
+const PrimeVueLogo = defineComponent({
+  name: 'PrimeVueLogo',
+  setup() {
+    return () =>
+      h(
+        'svg',
+        {
+          width: 20,
+          height: 24,
+          viewBox: '0 0 20 24',
+          fill: 'none',
+          xmlns: 'http://www.w3.org/2000/svg',
+          focusable: 'false',
+          'aria-hidden': 'true',
+        },
+        primeVueLogoPaths.map((path) =>
+          h('path', {
+            d: path.d,
+            fill: 'var(--p-primary-color)',
+            'fill-rule': path.fillRule,
+            'clip-rule': path.clipRule,
+          }),
+        ),
+      );
+  },
+});
+
 const EditorPanel = defineComponent({
   props: {
     title: { type: String, required: true },
@@ -307,10 +436,14 @@ const EditorPanel = defineComponent({
 const toast = useToast();
 const locale = ref('en');
 const mode = ref<'system' | 'light' | 'dark'>('system');
+const systemDark = ref(false);
+const themeName = ref<'aura' | 'lara' | 'material' | 'nora'>('aura');
 const rtl = ref(false);
 const readonly = ref(false);
 const formOnly = ref(false);
 const useWebComponent = ref(false);
+const sidebarOpen = ref(true);
+const themePopover = ref<InstanceType<typeof Popover> | null>(null);
 const hideRequiredAsterisk = ref(false);
 const showUnfocusedDescription = ref(false);
 const restrict = ref(false);
@@ -341,8 +474,24 @@ const filteredExamples = computed(() => {
 const dark = computed(() => {
   if (mode.value === 'dark') return true;
   if (mode.value === 'light') return false;
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+  return systemDark.value;
 });
+let mediaQuery: MediaQueryList | undefined;
+
+const syncDocumentTheme = (enabled: boolean) => {
+  document.documentElement.classList.toggle('app-dark', enabled);
+  document.body.classList.toggle('app-dark', enabled);
+  document.documentElement.style.colorScheme = enabled ? 'dark' : 'light';
+  document.body.style.colorScheme = enabled ? 'dark' : 'light';
+};
+
+const handleSystemThemeChange = (event: MediaQueryListEvent) => {
+  systemDark.value = event.matches;
+};
+
+const toggleThemePopover = (event: Event) => {
+  themePopover.value?.toggle(event);
+};
 
 const models = reactive<Record<EditorKey, string>>({
   schema: '',
@@ -375,11 +524,13 @@ const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
 const translations = computed(
   () => (state.i18n?.translations ?? {}) as Record<string, unknown>,
 );
+const renderers = [...extendedPrimeVueRenderers, ...primeVueExtendedRenderers];
 const jsonFormsProps = computed(() => ({
   data: state.data,
   schema: state.schema,
   uischema: state.uischema,
   uischemas: state.uischemas,
+  additionalErrors: state.additionalErrors ?? [],
   config: {
     ...(state.config ?? {}),
     hideRequiredAsterisk: hideRequiredAsterisk.value,
@@ -393,7 +544,7 @@ const jsonFormsProps = computed(() => ({
   },
   readonly: readonly.value,
   validationMode: validationMode.value,
-  renderers: primeVueExtendedRenderers,
+  renderers,
   i18n: {
     locale: locale.value,
     translate: createTranslator(locale.value, translations.value),
@@ -452,6 +603,7 @@ const loadExample = (example: DemoExample) => {
   state.uischema = structuredClone(example.uischema);
   state.uischemas = parseRegistry(structuredClone(example.uischemas ?? []));
   state.config = structuredClone(example.config ?? {});
+  state.additionalErrors = structuredClone((example as any).additionalErrors ?? []);
   state.data = structuredClone(example.data);
   state.i18n = example.i18n;
   const source = {
@@ -480,11 +632,11 @@ const handleChange = (event: JsonFormsChangeEvent) => {
   errors.value = event.errors ?? [];
   models.data = stringify(event.data);
 };
-const handleElementChange = (event: CustomEvent<[JsonFormsChangeEvent]>) => {
-  handleChange(event.detail[0]);
+const handleElementChange = (event: CustomEvent<JsonFormsChangeEvent>) => {
+  handleChange(event.detail);
 };
-const handleElementAction = async (event: ActionEvent) => {
-  await currentExample.value?.onHandleAction?.(event as any);
+const handleElementAction = async (event: CustomEvent<ActionEvent>) => {
+  await currentExample.value?.onHandleAction?.(event.detail as any);
 };
 const reloadModel = (key: EditorKey) => {
   models[key] = originals[key];
@@ -503,8 +655,17 @@ const applyModel = (key: EditorKey) => {
   }
 };
 const applyExampleAction = (action: any) => {
-  const next = action.apply({ ...state });
-  if (next) Object.assign(state, next);
+  const next = action.apply(state);
+  if (next) {
+    const normalized = {
+      ...next,
+      uischemas:
+        'uischemas' in next ? parseRegistry(next.uischemas ?? []) : state.uischemas,
+      additionalErrors:
+        'additionalErrors' in next ? [...(next.additionalErrors ?? [])] : state.additionalErrors,
+    };
+    Object.assign(state, normalized);
+  }
   models.data = stringify(state.data);
 };
 
@@ -514,6 +675,34 @@ watch(currentExample, (example) => {
 watch(locale, () => {
   if (currentExample.value) state.i18n = currentExample.value.i18n;
 });
+watch(themeName, (name) => updatePreset(themePresets[name]));
+watch(dark, (enabled) => {
+  syncDocumentTheme(enabled);
+  formModeOverride.value = enabled ? 'dark' : 'light';
+}, { immediate: true });
+
+onMounted(() => {
+  mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
+  systemDark.value = mediaQuery?.matches ?? false;
+  mediaQuery?.addEventListener('change', handleSystemThemeChange);
+});
+onBeforeUnmount(() => {
+  mediaQuery?.removeEventListener('change', handleSystemThemeChange);
+  syncDocumentTheme(false);
+});
+
+const themePresets = {
+  aura: Aura,
+  lara: Lara,
+  material: Material,
+  nora: Nora,
+};
+const themeOptions = [
+  { label: 'Aura', value: 'aura' },
+  { label: 'Lara', value: 'lara' },
+  { label: 'Material', value: 'material' },
+  { label: 'Nora', value: 'nora' },
+];
 
 const modeOptions = [
   { label: 'System', value: 'system' },
