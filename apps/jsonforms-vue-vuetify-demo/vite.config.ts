@@ -34,6 +34,13 @@ export default defineConfig({
       include: ['path', 'querystring'],
       globals: {
         process: true,
+        // Disable global/Buffer shim injection. They default to `true` and get
+        // injected into prebuilt workspace libs (e.g. vue-extended-renderers)
+        // that reference a guarded `global` fallback, but
+        // vite-plugin-node-polyfills is not resolvable from those packages'
+        // locations, which breaks the build.
+        global: false,
+        Buffer: false,
       },
     }),
     viteStaticCopy({

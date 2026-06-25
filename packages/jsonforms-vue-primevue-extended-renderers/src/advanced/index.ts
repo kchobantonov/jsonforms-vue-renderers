@@ -15,6 +15,7 @@ import ButtonRenderer from './ButtonRenderer.vue';
 import DurationControlRenderer from './DurationControlRenderer.vue';
 import FileControlRenderer from './FileControlRenderer.vue';
 import NullControlRenderer from './NullControlRenderer.vue';
+import ResolvedJsonForms from './ResolvedJsonForms.vue';
 import SlotRenderer from './SlotRenderer.vue';
 import SplitLayoutRenderer from './SplitLayoutRenderer.vue';
 import TemplateLayoutRenderer from './TemplateLayoutRenderer.vue';
@@ -25,6 +26,7 @@ export {
   DurationControlRenderer,
   FileControlRenderer,
   NullControlRenderer,
+  ResolvedJsonForms,
   SlotRenderer,
   SplitLayoutRenderer,
   TemplateLayoutRenderer,

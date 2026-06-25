@@ -1,4 +1,8 @@
 // This file is copied over from the JsonForms core and modified until this is merged https://github.com/eclipsesource/jsonforms/pull/2478
+//
+// Framework-agnostic generation of a JSON schema from a data instance. Used by
+// the shared ResolvedJsonForms core so that every renderer set can render forms
+// when only data (no schema) is supplied.
 
 import type { JsonSchema4 } from '@jsonforms/core';
 

@@ -8,7 +8,7 @@ const changeLang = (event: ActionEvent) => {
     // web component
     const form = (event.$el.getRootNode() as ShadowRoot).host;
     if (form) {
-      form.setAttribute('locale', event.params.lang);
+      form.setAttribute('locale', String(event.params.lang));
     }
   }
 };
@@ -95,7 +95,7 @@ function completeDialog(
 
 const submit = async (event: ActionEvent) => {
   const { messageElement, confirmButton } = showDialog(
-    event.params.submittingMessage,
+    String(event.params.submittingMessage),
   );
 
   // Simulate a delay (e.g., waiting for a response or processing time)
@@ -106,7 +106,11 @@ const submit = async (event: ActionEvent) => {
       : 'Your form is blank. No JSON data.',
   );
   // Update the dialog to indicate that the action is complete
-  completeDialog(messageElement, confirmButton, event.params.submittedMessage);
+  completeDialog(
+    messageElement,
+    confirmButton,
+    String(event.params.submittedMessage),
+  );
 };
 
 export const onHandleAction = (event: ActionEvent) => {

@@ -100,13 +100,13 @@ importers:
         version: link:../../packages/jsonforms-vue-demo-common
       '@chobantonov/jsonforms-vue-primevue-extended-renderers':
         specifier: workspace:*
-        version: link:../../packages/primevue-extended-renderers
+        version: link:../../packages/jsonforms-vue-primevue-extended-renderers
       '@chobantonov/jsonforms-vue-primevue-renderers':
         specifier: workspace:*
-        version: link:../../packages/primevue-renderers
+        version: link:../../packages/jsonforms-vue-primevue-renderers
       '@chobantonov/jsonforms-vue-primevue-webcomponent':
         specifier: workspace:*
-        version: link:../../packages/primevue-webcomponent
+        version: link:../../packages/jsonforms-vue-primevue-webcomponent
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0
@@ -139,10 +139,10 @@ importers:
     dependencies:
       '@chobantonov/jsonforms-vue-vuetify-extended-renderers':
         specifier: workspace:*
-        version: link:../../packages/vuetify-extended-renderers
+        version: link:../../packages/jsonforms-vue-vuetify-extended-renderers
       '@chobantonov/jsonforms-vue-vuetify-webcomponent':
         specifier: workspace:*
-        version: link:../../packages/vuetify-webcomponent
+        version: link:../../packages/jsonforms-vue-vuetify-webcomponent
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0
@@ -257,14 +257,59 @@ importers:
         specifier: ^4.17.20
         version: 4.17.24
 
-  packages/primevue-extended-renderers:
+  packages/jsonforms-vue-extended-renderers:
+    devDependencies:
+      '@jsonforms/core':
+        specifier: 'catalog:'
+        version: 3.8.0
+      '@jsonforms/vue':
+        specifier: 'catalog:'
+        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+      '@types/lodash':
+        specifier: ^4.17.20
+        version: 4.17.24
+      '@vitejs/plugin-vue':
+        specifier: ^5.2.4
+        version: 5.2.4(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
+      ajv:
+        specifier: ^8.6.1
+        version: 8.20.0
+      ajv-errors:
+        specifier: ^3.0.0
+        version: 3.0.0(ajv@8.20.0)
+      ajv-i18n:
+        specifier: ^4.2.0
+        version: 4.2.0(ajv@8.20.0)
+      ajv-keywords:
+        specifier: ^5.1.0
+        version: 5.1.0(ajv@8.20.0)
+      dayjs:
+        specifier: ^1.10.6
+        version: 1.11.21
+      json-refs:
+        specifier: 3.0.15
+        version: 3.0.15
+      lodash:
+        specifier: ^4.17.21
+        version: 4.18.1
+      ractive:
+        specifier: ^1.4.4
+        version: 1.4.4
+      shady-css-parser:
+        specifier: ^0.1.0
+        version: 0.1.0
+      vue:
+        specifier: 'catalog:'
+        version: 3.5.38(typescript@5.9.3)
+
+  packages/jsonforms-vue-primevue-extended-renderers:
     devDependencies:
       '@chobantonov/jsonforms-vue-extended-renderers':
         specifier: workspace:*
-        version: link:../vue-extended-renderers
+        version: link:../jsonforms-vue-extended-renderers
       '@chobantonov/jsonforms-vue-primevue-renderers':
         specifier: workspace:*
-        version: link:../primevue-renderers
+        version: link:../jsonforms-vue-primevue-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0
@@ -284,7 +329,7 @@ importers:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
 
-  packages/primevue-renderers:
+  packages/jsonforms-vue-primevue-renderers:
     devDependencies:
       '@jsonforms/core':
         specifier: 'catalog:'
@@ -326,17 +371,17 @@ importers:
         specifier: ^3.5.0
         version: 3.5.38(typescript@5.9.3)
 
-  packages/primevue-webcomponent:
+  packages/jsonforms-vue-primevue-webcomponent:
     dependencies:
       '@chobantonov/jsonforms-vue-extended-renderers':
         specifier: workspace:*
-        version: link:../vue-extended-renderers
+        version: link:../jsonforms-vue-extended-renderers
       '@chobantonov/jsonforms-vue-primevue-extended-renderers':
         specifier: workspace:*
-        version: link:../primevue-extended-renderers
+        version: link:../jsonforms-vue-primevue-extended-renderers
       '@chobantonov/jsonforms-vue-primevue-renderers':
         specifier: workspace:*
-        version: link:../primevue-renderers
+        version: link:../jsonforms-vue-primevue-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0
@@ -372,49 +417,7 @@ importers:
         specifier: ^3.2.4
         version: 3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0)
 
-  packages/vue-extended-renderers:
-    devDependencies:
-      '@jsonforms/core':
-        specifier: 'catalog:'
-        version: 3.8.0
-      '@jsonforms/vue':
-        specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
-      '@types/lodash':
-        specifier: ^4.17.20
-        version: 4.17.24
-      '@vitejs/plugin-vue':
-        specifier: ^5.2.4
-        version: 5.2.4(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
-      ajv:
-        specifier: ^8.6.1
-        version: 8.20.0
-      ajv-errors:
-        specifier: ^3.0.0
-        version: 3.0.0(ajv@8.20.0)
-      ajv-i18n:
-        specifier: ^4.2.0
-        version: 4.2.0(ajv@8.20.0)
-      ajv-keywords:
-        specifier: ^5.1.0
-        version: 5.1.0(ajv@8.20.0)
-      dayjs:
-        specifier: ^1.10.6
-        version: 1.11.21
-      lodash:
-        specifier: ^4.17.21
-        version: 4.18.1
-      ractive:
-        specifier: ^1.4.4
-        version: 1.4.4
-      shady-css-parser:
-        specifier: ^0.1.0
-        version: 0.1.0
-      vue:
-        specifier: 'catalog:'
-        version: 3.5.38(typescript@5.9.3)
-
-  packages/vuetify-extended-renderers:
+  packages/jsonforms-vue-vuetify-extended-renderers:
     dependencies:
       '@vue/compiler-dom':
         specifier: ^3.5.0
@@ -422,7 +425,7 @@ importers:
     devDependencies:
       '@chobantonov/jsonforms-vue-extended-renderers':
         specifier: workspace:*
-        version: link:../vue-extended-renderers
+        version: link:../jsonforms-vue-extended-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0
@@ -499,14 +502,14 @@ importers:
         specifier: ^3.11.0
         version: 3.12.8(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
 
-  packages/vuetify-webcomponent:
+  packages/jsonforms-vue-vuetify-webcomponent:
     dependencies:
       '@chobantonov/jsonforms-vue-extended-renderers':
         specifier: workspace:*
-        version: link:../vue-extended-renderers
+        version: link:../jsonforms-vue-extended-renderers
       '@chobantonov/jsonforms-vue-vuetify-extended-renderers':
         specifier: workspace:*
-        version: link:../vuetify-extended-renderers
+        version: link:../jsonforms-vue-vuetify-extended-renderers
       '@date-io/dayjs':
         specifier: ^3.2.0
         version: 3.2.0(dayjs@1.11.21)

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "PrimeVue renderers for JSON Forms with Vue 3",
   "author": "Krasimir Chobantonov",
-  "homepage": "https://github.com/kchobantonov/jsonforms-vue-renderers/tree/master/packages/primevue-renderers#readme",
+  "homepage": "https://github.com/kchobantonov/jsonforms-vue-renderers/tree/master/packages/jsonforms-vue-primevue-renderers#readme",
   "license": "MIT",
   "keywords": [
     "vue",
@@ -47,7 +47,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kchobantonov/jsonforms-vue-renderers.git",
-    "directory": "packages/primevue-renderers"
+    "directory": "packages/jsonforms-vue-primevue-renderers"
   },
   "scripts": {
     "build": "pnpm type-check && pnpm build-only",

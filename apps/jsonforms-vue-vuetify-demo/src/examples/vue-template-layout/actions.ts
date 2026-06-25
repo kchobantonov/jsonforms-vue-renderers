@@ -8,7 +8,7 @@ const changeLang = (event: ActionEvent) => {
     // web component
     const form = (event.$el.getRootNode() as ShadowRoot).host;
     if (form) {
-      form.setAttribute('locale', event.params.lang);
+      form.setAttribute('locale', String(event.params.lang));
     }
   }
 };
