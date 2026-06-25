@@ -95,7 +95,7 @@ export interface UseResolvedJsonFormsReturn<TContext = any> {
   /** Change handler to wire to `<json-forms @change>`. */
   onChange: (event: JsonFormsChangeEvent) => void;
   /** The live JsonFormsCore observed through the middleware wrapper. */
-  jsonformsCore: Ref<JsonFormsCore | undefined>;
+  jsonformsCore: Ref<any>;
 }
 
 export const useResolvedJsonForms = <TContext = any>(
@@ -119,10 +119,10 @@ export const useResolvedJsonForms = <TContext = any>(
 
   const generateUiSchema = (schema: JsonSchema | undefined): UISchemaElement => {
     const uischema = Generate.uiSchema(
-      schema,
+      schema as JsonSchema,
       undefined,
       undefined,
-      schema,
+      schema as JsonSchema,
     ) ?? {
       type: 'VerticalLayout',
       elements: [],
@@ -297,35 +297,41 @@ export const useResolvedJsonForms = <TContext = any>(
     };
   };
 
-  const jsonformsCore = ref<JsonFormsCore | undefined>(undefined);
+  // Loosely typed: @jsonforms/core's JsonFormsCore embeds an Ajv whose type is
+  // structurally distinct from the `ajv` package's Ajv under pnpm, which makes a
+  // pinned type incompatible at the package boundary.
+  const jsonformsCore = ref<any>(undefined);
 
   const readonly = ref(state().readonly);
   const data = ref(state().data);
   const additionalErrors = ref(state().additionalErrors);
   const ajvI18N = ref(state().i18n);
-  const ajv = shallowRef(state().ajv ?? createAjv(ajvI18N));
+  // Typed loosely: the `ajv` package's Ajv and the one bundled by
+  // @jsonforms/core are structurally distinct, so we avoid pinning the type.
+  const ajv = shallowRef<any>(state().ajv ?? createAjv(ajvI18N));
   const middleware = shallowRef(
     createMiddlewareWrapper(state().middleware ?? defaultMiddleware),
   );
 
-  const properties = computed<JsonFormsProps>(() => ({
-    ...state(),
-    readonly: readonly.value,
-    data: data.value,
-    additionalErrors: additionalErrors.value,
+  const properties = computed<JsonFormsProps>(() => {
+    const s = state();
+    return {
+      ...s,
+      readonly: readonly.value,
+      data: data.value,
+      additionalErrors: additionalErrors.value,
 
-    uischema: resolvedUiSchema.value,
-    config: configToUse.value,
-    schema: resolvedSchema.schema ?? state().schema,
-    renderers: state().renderers
-      ? markRaw(state().renderers)
-      : state().renderers,
-    cells: state().cells ? markRaw(state().cells) : state().cells,
-    ajv: ajv.value,
-    middleware: middleware.value,
-  }));
+      uischema: resolvedUiSchema.value,
+      config: configToUse.value,
+      schema: resolvedSchema.schema ?? s.schema,
+      renderers: s.renderers ? markRaw(s.renderers) : s.renderers,
+      cells: s.cells ? markRaw(s.cells) : s.cells,
+      ajv: ajv.value,
+      middleware: middleware.value,
+    };
+  });
 
-  const registerCurrentSchema = (schema: JsonSchema | undefined, ajv: Ajv) => {
+  const registerCurrentSchema = (schema: JsonSchema | undefined, ajv: any) => {
     // register the current schema using $id equal to '/' so that it can be used
     // by condition schema rules
     const currentSchemaId = '/';

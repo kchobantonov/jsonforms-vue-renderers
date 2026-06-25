@@ -44,6 +44,7 @@
   "devDependencies": {
     "@types/lodash": "^4.14.199",
     "jsdom": "^26.1.0",
+    "vite-plugin-node-polyfills": "^0.28.0",
     "vitest": "^3.2.4"
   }
 }

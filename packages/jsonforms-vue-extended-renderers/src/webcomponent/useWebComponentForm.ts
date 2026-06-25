@@ -113,7 +113,7 @@ export const useWebComponentForm = (
     uidata: reactive(uidataNormalized.value),
   });
 
-  const state = reactive<JsonFormsProps>({
+  const state = reactive({
     data: dataNormalized.value,
     schema: schemaNormalized.value,
     schemaUrl: props.schemaUrl,
@@ -156,5 +156,5 @@ export const useWebComponentForm = (
     deep: true,
   });
 
-  return { state, context, i18n };
+  return { state: state as JsonFormsProps, context, i18n };
 };

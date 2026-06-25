@@ -22,7 +22,6 @@
     "wc:vuetify:preview": "pnpm --filter @chobantonov/jsonforms-vue-vuetify-webcomponent preview",
     "demo-common:build": "pnpm --filter @chobantonov/jsonforms-vue-demo-common build",
     "demo-common:watch": "pnpm --filter @chobantonov/jsonforms-vue-demo-common watch",
-    "dev": "pnpm run example:primevue:dev",
     "build": "pnpm -r --if-present build",
     "build:libs": "pnpm --filter @chobantonov/jsonforms-vue-extended-renderers build && pnpm --filter @chobantonov/jsonforms-vue-primevue-renderers build && pnpm --filter @chobantonov/jsonforms-vue-primevue-extended-renderers build && pnpm --filter @chobantonov/jsonforms-vue-vuetify-extended-renderers build && pnpm --filter @chobantonov/jsonforms-vue-primevue-webcomponent build && pnpm --filter @chobantonov/jsonforms-vue-vuetify-webcomponent build",
     "test": "pnpm -r --if-present test",

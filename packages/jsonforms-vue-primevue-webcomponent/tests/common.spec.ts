@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseBoolean, parseData, parseJson, parseMode } from '../src/common';
+import {
+  parseBoolean,
+  parseData,
+  parseJson,
+  parseMode,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 
 describe('web component input parsing', () => {
   it('accepts both properties and JSON attributes', () => {

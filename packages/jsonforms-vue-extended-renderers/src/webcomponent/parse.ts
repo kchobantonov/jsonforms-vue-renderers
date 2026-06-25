@@ -36,8 +36,11 @@ export const parseJson = <T>(value: JsonInput, fallback: T): T => {
 /**
  * Normalize a JSON-ish value: parse strings when possible, otherwise return the
  * original value untouched (so a non-JSON string survives as a string).
+ *
+ * Returns `any` deliberately: these values flow straight into JsonForms props
+ * (schema/uischema/config/data) which are themselves loosely typed.
  */
-export const normalizeJson = (value: JsonInput): unknown => {
+export const normalizeJson = (value: JsonInput): any => {
   if (typeof value !== 'string') return value;
 
   try {
@@ -51,7 +54,7 @@ export const normalizeJson = (value: JsonInput): unknown => {
  * `data` is special: it may legitimately be a primitive (string, number) so we
  * never coerce it to a fallback — we only attempt to JSON-parse strings.
  */
-export const parseData = (value: JsonInput): unknown => normalizeJson(value);
+export const parseData = (value: JsonInput): any => normalizeJson(value);
 
 /**
  * Parse a tri-state boolean attribute. Returns `undefined` when the value is
