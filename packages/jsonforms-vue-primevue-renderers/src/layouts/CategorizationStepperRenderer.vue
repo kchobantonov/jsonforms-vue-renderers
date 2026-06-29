@@ -6,20 +6,21 @@
       v-bind="primevueProps('Stepper')"
     >
       <StepItem
-        v-for="(element, index) in visibleCategories"
-        :key="`${layout.path}-${visibleCategories.length}-${index}`"
-        :value="index + 1"
+        v-for="entry in visibleCategoriesWithIndex"
+        :key="`${layout.path}-${entry.originalIndex}`"
+        :value="entry.originalIndex + 1"
       >
-        <Step>{{ visibleCategoryLabels[index] }}</Step>
+        <Step>{{ entry.category.value.label }}</Step>
 
         <StepPanel v-slot="{ activateCallback }">
           <Card>
             <template #content>
               <dispatch-renderer
                 :schema="layout.schema"
-                :uischema="element.value.uischema"
+                :uischema="entry.category.value.uischema"
                 :path="layout.path"
                 :enabled="layout.enabled"
+                :readonly="layout.readonly"
                 :renderers="layout.renderers"
                 :cells="layout.cells"
               />
@@ -31,18 +32,18 @@
                 class="jsonforms-primevue-stepper-nav jsonforms-primevue-stepper-nav-vertical"
               >
                 <Button
-                  v-if="activeCategory > 1"
+                  v-if="!isFirstVisible(entry.originalIndex)"
                   label="Back"
                   severity="secondary"
                   icon="pi pi-arrow-left"
-                  @click="activateCallback(activeCategory - 1)"
+                  @click="activateCallback(prevStepValue(entry.originalIndex))"
                 />
                 <Button
-                  v-if="activeCategory < visibleCategories.length"
+                  v-if="!isLastVisible(entry.originalIndex)"
                   label="Next"
                   icon="pi pi-arrow-right"
                   iconPos="right"
-                  @click="activateCallback(activeCategory + 1)"
+                  @click="activateCallback(nextStepValue(entry.originalIndex))"
                 />
               </div>
             </template>
@@ -53,28 +54,29 @@
     <Stepper v-else v-model:value="activeCategory" v-bind="primevueProps('Stepper')">
       <StepList>
         <StepItem
-          v-for="(element, index) in visibleCategories"
-          :key="`${layout.path}-${visibleCategories.length}-${index}`"
-          :value="index + 1"
+          v-for="entry in visibleCategoriesWithIndex"
+          :key="`${layout.path}-${entry.originalIndex}`"
+          :value="entry.originalIndex + 1"
         >
-          <Step>{{ visibleCategoryLabels[index] }}</Step>
+          <Step>{{ entry.category.value.label }}</Step>
         </StepItem>
       </StepList>
 
       <StepPanels>
         <StepPanel
-          v-for="(element, index) in visibleCategories"
-          :key="`${layout.path}-${visibleCategories.length}-${index}`"
-          :value="index + 1"
+          v-for="entry in visibleCategoriesWithIndex"
+          :key="`${layout.path}-${entry.originalIndex}`"
+          :value="entry.originalIndex + 1"
           v-slot="{ activateCallback }"
         >
           <Card>
             <template #content>
               <dispatch-renderer
                 :schema="layout.schema"
-                :uischema="element.value.uischema"
+                :uischema="entry.category.value.uischema"
                 :path="layout.path"
                 :enabled="layout.enabled"
+                :readonly="layout.readonly"
                 :renderers="layout.renderers"
                 :cells="layout.cells"
               />
@@ -85,18 +87,18 @@
                 class="jsonforms-primevue-stepper-nav jsonforms-primevue-stepper-nav-horizontal"
               >
                 <Button
-                  v-if="activeCategory > 1"
+                  v-if="!isFirstVisible(entry.originalIndex)"
                   label="Back"
                   severity="secondary"
                   icon="pi pi-arrow-left"
-                  @click="activateCallback(activeCategory - 1)"
+                  @click="activateCallback(prevStepValue(entry.originalIndex))"
                 />
                 <Button
-                  v-if="activeCategory < visibleCategories.length"
+                  v-if="!isLastVisible(entry.originalIndex)"
                   label="Next"
                   icon="pi pi-arrow-right"
                   iconPos="right"
-                  @click="activateCallback(activeCategory + 1)"
+                  @click="activateCallback(nextStepValue(entry.originalIndex))"
                 />
               </div>
             </template>
@@ -115,7 +117,7 @@ import {
   useJsonFormsCategorization,
   type RendererProps,
 } from '@jsonforms/vue';
-import { defineComponent, ref } from 'vue';
+import { computed, defineComponent, ref, watch } from 'vue';
 import Stepper from 'primevue/stepper';
 import StepList from 'primevue/steplist';
 import StepPanels from 'primevue/steppanels';
@@ -144,20 +146,61 @@ const layoutRenderer = defineComponent({
   },
   setup(props: RendererProps<Layout>) {
     const activeCategory = ref(1);
+    const layout = usePrimeVueLayout(useJsonFormsCategorization(props));
+
+    // Stable original index per category so step values are tied to category
+    // identity (step value = originalIndex + 1), not to position in the
+    // filtered list which shifts when rules show/hide categories.
+    const visibleCategoriesWithIndex = computed(() =>
+      layout.categories
+        .map((category, originalIndex) => ({ category, originalIndex }))
+        .filter((e) => e.category.value.visible),
+    );
+
+    // When the active step becomes hidden, fall back to the first visible step.
+    watch(
+      visibleCategoriesWithIndex,
+      (visibleCategories) => {
+        if (
+          visibleCategories.length > 0 &&
+          !visibleCategories.some(
+            (entry) => entry.originalIndex + 1 === activeCategory.value,
+          )
+        ) {
+          activeCategory.value = visibleCategories[0].originalIndex + 1;
+        }
+      },
+      { immediate: true },
+    );
 
     return {
-      ...usePrimeVueLayout(useJsonFormsCategorization(props)),
+      ...layout,
+      visibleCategoriesWithIndex,
       activeCategory,
     };
   },
-  computed: {
-    visibleCategories() {
-      return this.categories.filter((category) => category.value.visible);
+  methods: {
+    visiblePosition(originalIndex: number): number {
+      return this.visibleCategoriesWithIndex.findIndex(
+        (e) => e.originalIndex === originalIndex,
+      );
     },
-    visibleCategoryLabels(): string[] {
-      return this.visibleCategories.map((element) => {
-        return element.value.label;
-      });
+    isFirstVisible(originalIndex: number): boolean {
+      return this.visiblePosition(originalIndex) <= 0;
+    },
+    isLastVisible(originalIndex: number): boolean {
+      const pos = this.visiblePosition(originalIndex);
+      return pos === -1 || pos >= this.visibleCategoriesWithIndex.length - 1;
+    },
+    prevStepValue(originalIndex: number): number {
+      const pos = this.visiblePosition(originalIndex);
+      const prev = this.visibleCategoriesWithIndex[pos - 1];
+      return prev ? prev.originalIndex + 1 : originalIndex + 1;
+    },
+    nextStepValue(originalIndex: number): number {
+      const pos = this.visiblePosition(originalIndex);
+      const next = this.visibleCategoriesWithIndex[pos + 1];
+      return next ? next.originalIndex + 1 : originalIndex + 1;
     },
   },
 });

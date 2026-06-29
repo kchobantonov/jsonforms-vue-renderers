@@ -1,4 +1,7 @@
 import Aura from '@primeuix/themes/aura';
+import rendererStyles from '@chobantonov/jsonforms-vue-primevue-renderers/lib/jsonforms-vue-primevue.css?inline';
+import extendedRendererStyles from '@chobantonov/jsonforms-vue-primevue-extended-renderers/lib/jsonforms-vue-primevue-extended-renderers.css?inline';
+import primeFlex from 'primeflex/primeflex.css?inline';
 import primeIcons from 'primeicons/primeicons.css?inline';
 import PrimeVue from 'primevue/config';
 import { defineCustomElement } from 'vue';
@@ -9,7 +12,16 @@ export const JSON_FORMS_PRIMEVUE_TAG = 'jsonforms-vue-primevue';
 const component = JsonFormsPrimeVueElementComponent as typeof JsonFormsPrimeVueElementComponent & {
   styles?: string[];
 };
-component.styles = [...(component.styles ?? []), primeIcons];
+// Inject the renderers' own (scoped) CSS, PrimeFlex (grid/col utility classes
+// used by the layout renderers), and PrimeIcons into the shadow DOM. PrimeVue's
+// runtime theme/component CSS is mirrored separately (see usePrimeVueShadowStyles).
+component.styles = [
+  ...(component.styles ?? []),
+  rendererStyles,
+  extendedRendererStyles,
+  primeFlex,
+  primeIcons,
+];
 
 export const JsonFormsPrimeVueElement = defineCustomElement(
   component,

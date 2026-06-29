@@ -1,7 +1,10 @@
 <template>
   <div class="jsonforms-primevue-mixed" v-if="control.visible">
     <template v-if="valueType === 'array' || valueType === 'object'">
-      <Accordion value="0" class="jsonforms-primevue-mixed-full">
+      <Accordion
+        v-model:value="currentlyExpanded"
+        class="jsonforms-primevue-mixed-full"
+      >
         <AccordionPanel value="0">
           <AccordionHeader>
             <div class="jsonforms-primevue-mixed-header">
@@ -13,7 +16,7 @@
                   (item: SchemaRenderInfo) => t(item.label, item.label)
                 "
                 optionValue="index"
-                :disabled="!control.enabled"
+                :disabled="!control.enabled || control.readonly"
                 :value="selectedIndex"
                 :required="control.required"
                 class="jsonforms-primevue-mixed-selector"
@@ -40,6 +43,7 @@
               :renderers="control.renderers"
               :cells="control.cells"
               :enabled="control.enabled"
+              :readonly="control.readonly"
             >
             </dispatch-renderer>
           </AccordionContent>
@@ -56,11 +60,11 @@
         optionValue="index"
         :required="control.required"
         :invalid="!!control.errors"
-        :disabled="!control.enabled"
+        :disabled="!control.enabled || control.readonly"
         v-model="selectedIndex"
         v-bind="primevueProps('Select')"
         checkmark
-        showClear
+        :showClear="clearable"
         :fluid="!(schema && !(nullable && control.data === null))"
         class="jsonforms-primevue-mixed-selector"
         @update:modelValue="handleSelectChange"
@@ -76,6 +80,7 @@
         :renderers="control.renderers"
         :cells="control.cells"
         :enabled="control.enabled"
+        :readonly="control.readonly"
       >
       </dispatch-renderer>
     </template>
@@ -416,10 +421,13 @@ const controlRenderer = defineComponent({
         : undefined,
     );
 
+    const currentlyExpanded = ref<string | null>('0');
+
     provide(IsDynamicPropertyContext, true);
 
     return {
       ...useCombinatorTranslations(usePrimeVueControl(input)),
+      currentlyExpanded,
       nullable,
       mixedRenderInfos,
       selectedIndex,
@@ -451,6 +459,8 @@ const controlRenderer = defineComponent({
         ? this.mixedRenderInfos[newIndex]?.resolvedSchema?.type
         : null;
       this.valueType = type as string | null;
+
+      this.currentlyExpanded = '0';
     },
   },
 });

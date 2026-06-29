@@ -10,6 +10,7 @@
       :id="control.id + '-input'"
       :class="styles.control.input"
       :disabled="!control.enabled"
+      :readonly="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder ?? appliedOptions.mask"
       :required="control.required"
@@ -18,7 +19,6 @@
         appliedOptions.restrict ? control.schema.maxLength : undefined
       "
       fluid
-      :counter="control.schema.maxLength ?? undefined"
       v-bind="primevueProps('InputText')"
       @focus="handleFocus"
       @blur="handleBlur"

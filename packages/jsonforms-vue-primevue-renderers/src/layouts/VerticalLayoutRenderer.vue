@@ -1,18 +1,19 @@
 <template>
   <div
     v-if="layout.visible && (layout.uischema as Layout).elements.length > 0"
-    :class="[styles.verticalLayout.root, 'jsonforms-primevue-vertical-layout']"
+    :class="[styles.verticalLayout.root, 'grid']"
   >
     <div
       v-for="(element, index) in (layout.uischema as Layout).elements"
       :key="`${layout.path}-${index}`"
-      :class="[styles.verticalLayout.item, 'jsonforms-primevue-vertical-layout-item']"
+      :class="[styles.verticalLayout.item, 'col-12']"
     >
       <dispatch-renderer
         :schema="layout.schema"
         :uischema="element"
         :path="layout.path"
         :enabled="layout.enabled"
+        :readonly="layout.readonly"
         :renderers="layout.renderers"
         :cells="layout.cells"
       />
@@ -40,23 +41,11 @@ const layoutRenderer = defineComponent({
     ...rendererProps<Layout>(),
   },
   setup(props: RendererProps<Layout>) {
+    // Each element is a full-width PrimeFlex column, so they stack vertically
+    // with consistent gutters (mirrors Vuetify's v-row + v-col cols=12).
     return usePrimeVueLayout(useJsonFormsLayout(props));
   },
 });
 
 export default layoutRenderer;
 </script>
-
-<style scoped>
-.jsonforms-primevue-vertical-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  width: 100%;
-}
-
-.jsonforms-primevue-vertical-layout-item {
-  min-width: 0;
-  width: 100%;
-}
-</style>

@@ -46,6 +46,57 @@ export const parseDateTime = (
   return dayjsData;
 };
 
+// Maps dayjs date tokens to PrimeVue DatePicker `dateFormat` tokens.
+// PrimeVue uses jQuery-UI-style tokens (d/dd, m/mm, M/MM, y/yy, D/DD) for the
+// *date* portion, which differ from dayjs tokens. The model value is still
+// parsed/saved with dayjs elsewhere; this converter only drives what the picker
+// displays. Only date tokens are mapped — time is controlled by the picker's
+// showTime/hourFormat/showSeconds props, not by `dateFormat`.
+const dayjsToPrimeDateTokenMap: Record<string, string> = {
+  YYYY: 'yy', // 4-digit year
+  YY: 'y', // 2-digit year
+  MMMM: 'MM', // full month name
+  MMM: 'M', // short month name
+  MM: 'mm', // 2-digit month
+  M: 'm', // month (no leading zero)
+  DD: 'dd', // 2-digit day of month
+  D: 'd', // day of month (no leading zero)
+  dddd: 'DD', // full weekday name
+  ddd: 'D', // short weekday name
+};
+
+const dayjsDateTokensByLength = Object.keys(dayjsToPrimeDateTokenMap).sort(
+  (a, b) => b.length - a.length,
+);
+
+export const convertDayjsToPrimeDateFormat = (dayjsFormat: string): string => {
+  let result = '';
+  let i = 0;
+  while (i < dayjsFormat.length) {
+    // dayjs escapes literal text with square brackets, e.g. [of]
+    if (dayjsFormat[i] === '[') {
+      const end = dayjsFormat.indexOf(']', i);
+      if (end !== -1) {
+        // PrimeVue escapes literal text with single quotes
+        result += `'${dayjsFormat.slice(i + 1, end)}'`;
+        i = end + 1;
+        continue;
+      }
+    }
+    const token = dayjsDateTokensByLength.find((t) =>
+      dayjsFormat.startsWith(t, i),
+    );
+    if (token) {
+      result += dayjsToPrimeDateTokenMap[token];
+      i += token.length;
+    } else {
+      result += dayjsFormat[i];
+      i += 1;
+    }
+  }
+  return result;
+};
+
 // defintions from - https://day.js.org/docs/en/parse/string-format#list-of-all-available-parsing-tokens
 const dayjsTokens = [
   'YYYY', // Four-digit year - example: 2001

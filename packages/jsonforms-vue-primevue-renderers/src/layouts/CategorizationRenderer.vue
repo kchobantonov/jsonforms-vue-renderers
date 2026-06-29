@@ -16,13 +16,13 @@
           :pt="tabListPassThrough"
         >
           <Tab
-            v-for="(_, index) in visibleCategories"
-            :key="`${layout.path}-${visibleCategories.length}-${index}`"
-            :value="index"
+            v-for="entry in visibleCategoriesWithIndex"
+            :key="`${layout.path}-${entry.originalIndex}`"
+            :value="entry.originalIndex"
             v-bind="primevueProps('Tab')"
-            :pt="getTabItemPassThrough(index)"
+            :pt="getTabItemPassThrough(entry.originalIndex)"
           >
-            {{ visibleCategoryLabels[index] }}
+            {{ entry.category.value.label }}
           </Tab>
         </TabList>
 
@@ -31,16 +31,17 @@
           v-bind="primevueProps('TabPanels')"
         >
           <TabPanel
-            v-for="(element, index) in visibleCategories"
-            :key="`${layout.path}-${visibleCategories.length}-${index}`"
-            :value="index"
+            v-for="entry in visibleCategoriesWithIndex"
+            :key="`${layout.path}-${entry.originalIndex}`"
+            :value="entry.originalIndex"
             v-bind="primevueProps('TabPanel')"
           >
             <dispatch-renderer
               :schema="layout.schema"
-              :uischema="element.value.uischema"
+              :uischema="entry.category.value.uischema"
               :path="layout.path"
               :enabled="layout.enabled"
+              :readonly="layout.readonly"
               :renderers="layout.renderers"
               :cells="layout.cells"
             />
@@ -59,7 +60,7 @@ import {
   useJsonFormsCategorization,
   type RendererProps,
 } from '@jsonforms/vue';
-import { defineComponent, ref } from 'vue';
+import { computed, defineComponent, ref, watch } from 'vue';
 import Tabs from 'primevue/tabs';
 import TabList from 'primevue/tablist';
 import Tab from 'primevue/tab';
@@ -82,14 +83,43 @@ const layoutRenderer = defineComponent({
   },
   setup(props: RendererProps<Layout>) {
     const activeCategory = ref(0);
+    const layout = usePrimeVueLayout(useJsonFormsCategorization(props));
+
+    // Keep a stable original index for each category so tab/panel selection is
+    // tied to the category identity, not to its position in the filtered list
+    // (which shifts when rules show/hide categories).
+    const visibleCategoriesWithIndex = computed(() =>
+      layout.categories
+        .map((category, originalIndex) => ({ category, originalIndex }))
+        .filter((e) => e.category.value.visible),
+    );
+
+    // When the currently selected category becomes hidden, fall back to the
+    // first visible one (mirrors the Vuetify renderer).
+    watch(
+      visibleCategoriesWithIndex,
+      (visibleCategories) => {
+        if (
+          visibleCategories.length > 0 &&
+          !visibleCategories.some(
+            (entry) => entry.originalIndex === activeCategory.value,
+          )
+        ) {
+          activeCategory.value = visibleCategories[0].originalIndex;
+        }
+      },
+      { immediate: true },
+    );
+
     return {
-      ...usePrimeVueLayout(useJsonFormsCategorization(props)),
+      ...layout,
+      visibleCategoriesWithIndex,
       activeCategory,
     };
   },
   methods: {
-    getTabItemPassThrough(index: number) {
-      const isActive = index === this.activeCategory;
+    getTabItemPassThrough(originalIndex: number) {
+      const isActive = originalIndex === this.activeCategory;
 
       if (this.isVertical) {
         return {
@@ -107,14 +137,6 @@ const layoutRenderer = defineComponent({
     },
   },
   computed: {
-    visibleCategories() {
-      return this.categories.filter((category) => category.value.visible);
-    },
-    visibleCategoryLabels(): string[] {
-      return this.visibleCategories.map((element) => {
-        return element.value.label;
-      });
-    },
     isVertical(): boolean {
       return this.appliedOptions?.vertical === true;
     },

@@ -20,7 +20,7 @@
           :aria-label="control.translations.addAriaLabel"
           :class="styles.arrayList.addButton"
           :disabled="
-            !control.enabled ||
+            !isControlEditable(control) ||
             (appliedOptions.restrict &&
               control.arraySchema?.maxItems !== undefined &&
               dataLength >= control.arraySchema.maxItems)
@@ -33,10 +33,7 @@
 
     <DataTable
       v-if="dataLength > 0"
-      :value="control.data"
-      paginator
-      :rows="5"
-      :rowsPerPageOptions="[5, 10, 20, 50]"
+      :value="tableData"
       class="jsonforms-primevue-array-table"
       v-bind="primevueProps('DataTable')"
       responsiveLayout="scroll"
@@ -53,6 +50,7 @@
             :uischema="resolveUiSchema(propName)"
             :path="composePaths(control.path, `${slotProps.index}`)"
             :enabled="control.enabled"
+            :readonly="control.readonly"
             :renderers="control.renderers"
             :cells="control.cells"
           />
@@ -60,7 +58,7 @@
       </Column>
 
       <Column
-        v-if="control.enabled"
+        v-if="isControlEditable(control)"
         :header="''"
         :class="[
           'jsonforms-primevue-array-actions-column',
@@ -77,7 +75,7 @@
               icon="pi pi-arrow-up"
               text
               :aria-label="control.translations.upAriaLabel"
-              :disabled="slotProps.index <= 0 || !control.enabled"
+              :disabled="slotProps.index <= 0 || !isControlEditable(control)"
               :class="styles.arrayList.itemMoveUp"
               @click="moveUpClick($event, slotProps.index)"
               v-tooltip="control.translations.up"
@@ -88,7 +86,9 @@
               icon="pi pi-arrow-down"
               text
               :aria-label="control.translations.downAriaLabel"
-              :disabled="slotProps.index >= dataLength - 1 || !control.enabled"
+              :disabled="
+                slotProps.index >= dataLength - 1 || !isControlEditable(control)
+              "
               :class="styles.arrayList.itemMoveDown"
               @click="moveDownClick($event, slotProps.index)"
               v-tooltip="control.translations.down"
@@ -100,7 +100,7 @@
               text
               :aria-label="control.translations.removeAriaLabel"
               :disabled="
-                !control.enabled ||
+                !isControlEditable(control) ||
                 (appliedOptions.restrict &&
                   control.arraySchema?.minItems !== undefined &&
                   dataLength <= control.arraySchema.minItems)
@@ -140,7 +140,7 @@ import Toolbar from 'primevue/toolbar';
 import Tooltip from 'primevue/tooltip';
 import { defineComponent } from 'vue';
 import { ValidationIcon } from '../controls/components/index';
-import { usePrimeVueArrayControl } from '../util';
+import { isControlEditable, usePrimeVueArrayControl } from '../util';
 
 const controlRenderer = defineComponent({
   name: 'array-control-renderer',
@@ -160,11 +160,24 @@ const controlRenderer = defineComponent({
   },
   setup(props: RendererProps<ControlElement>) {
     const input = useJsonFormsArrayControl(props);
-    return usePrimeVueArrayControl(input);
+    return {
+      ...usePrimeVueArrayControl(input),
+      isControlEditable,
+    };
   },
   computed: {
     dataLength(): number {
       return this.control.data ? this.control.data.length : 0;
+    },
+    // PrimeVue's DataTable expects each row to be an object. Primitive array
+    // items (e.g. a string/number array) would otherwise trigger
+    // "Invalid prop: type check failed for prop rowData". The cell content is
+    // rendered by the dispatch-renderer using the row index, so the wrapper
+    // shape is irrelevant — we only need an object per row.
+    tableData(): unknown[] {
+      return (this.control.data ?? []).map((item: unknown) =>
+        item !== null && typeof item === 'object' ? item : { value: item },
+      );
     },
     validColumnProps(): string[] {
       if (

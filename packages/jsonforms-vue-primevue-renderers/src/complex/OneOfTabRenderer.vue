@@ -10,7 +10,7 @@
     <Tabs
       v-model:value="selectIndex"
       @update:model-value="handleTabChange"
-      :disabled="!control.enabled"
+      :disabled="!isControlEditable(control)"
     >
       <TabList>
         <Tab
@@ -36,6 +36,7 @@
             :renderers="control.renderers"
             :cells="control.cells"
             :enabled="control.enabled"
+            :readonly="control.readonly"
           />
         </TabPanel>
       </TabPanels>
@@ -93,7 +94,6 @@ import {
   type RendererProps,
   useJsonFormsOneOfControl,
 } from '@jsonforms/vue';
-import isEmpty from 'lodash/isEmpty';
 import { defineComponent, ref } from 'vue';
 import Tabs from 'primevue/tabs';
 import TabList from 'primevue/tablist';
@@ -104,7 +104,11 @@ import Dialog from 'primevue/dialog';
 import Card from 'primevue/card';
 import Button from 'primevue/button';
 import { CombinatorProperties } from './components';
-import { useCombinatorTranslations, usePrimeVueControl } from '../util';
+import {
+  isControlEditable,
+  useCombinatorTranslations,
+  usePrimeVueControl,
+} from '../util';
 
 const controlRenderer = defineComponent({
   name: 'one-of-renderer',
@@ -134,6 +138,7 @@ const controlRenderer = defineComponent({
 
     return {
       ...useCombinatorTranslations(usePrimeVueControl(input)),
+      isControlEditable,
       selectedIndex,
       selectIndex,
       dialog,
@@ -160,7 +165,7 @@ const controlRenderer = defineComponent({
       // revert back to the orginal value until the dialog is done
       this.selectIndex = this.selectedIndex;
 
-      if (isEmpty(this.control.data)) {
+      if (this.control.data === undefined) {
         this.openNewTab(this.newSelectedIndex);
       } else {
         this.dialog = true;

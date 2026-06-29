@@ -1,9 +1,5 @@
 <template>
-  <Panel
-    v-if="control.visible"
-    :header="computedLabel"
-    :class="styles.listWithDetail.root"
-  >
+  <Panel v-if="control.visible" :class="styles.listWithDetail.root">
     <Toolbar
       :class="[
         styles.listWithDetail.toolbar,
@@ -54,10 +50,11 @@
             'jsonforms-primevue-list-with-detail-scroller-sort':
               appliedOptions.showSortButtons,
           }"
-          v-model:selected-item="selectedIndex"
         >
           <template #item="{ item, options }">
             <div
+              role="button"
+              tabindex="0"
               :class="[
                 styles.listWithDetail.item,
                 'jsonforms-primevue-list-with-detail-item',
@@ -66,6 +63,7 @@
                     selectedIndex === options.index,
                 },
               ]"
+              @click="selectedIndex = options.index"
             >
               <ValidationBadge :errors="childErrors(options.index)" overlap bordered>
                 <Avatar
@@ -90,7 +88,7 @@
                   icon="pi pi-arrow-up"
                   :class="styles.listWithDetail.itemMoveUp"
                   :aria-label="control.translations.upAriaLabel"
-                  :disabled="options.index <= 0 || !control.enabled"
+                  :disabled="options.index <= 0 || !isControlEditable(control)"
                   text
                   @click.stop="moveUpClick($event, options.index)"
                   v-tooltip="control.translations.up"
@@ -101,7 +99,10 @@
                   icon="pi pi-arrow-down"
                   :class="styles.listWithDetail.itemMoveDown"
                   :aria-label="control.translations.downAriaLabel"
-                  :disabled="options.index >= dataLength - 1 || !control.enabled"
+                  :disabled="
+                    options.index >= dataLength - 1 ||
+                    !isControlEditable(control)
+                  "
                   text
                   @click.stop="moveDownClick($event, options.index)"
                   v-tooltip="control.translations.down"
@@ -134,6 +135,7 @@
           :uischema="foundUISchema"
           :path="composePaths(control.path, `${selectedIndex}`)"
           :enabled="control.enabled"
+          :readonly="control.readonly"
           :renderers="control.renderers"
           :cells="control.cells"
         />
@@ -176,7 +178,7 @@ import Button from 'primevue/button';
 import Avatar from 'primevue/avatar';
 import Tooltip from 'primevue/tooltip';
 import { ValidationBadge, ValidationIcon } from '../controls/components';
-import { usePrimeVueArrayControl } from '../util';
+import { isControlEditable, usePrimeVueArrayControl } from '../util';
 
 const controlRenderer = defineComponent({
   name: 'list-with-detail-renderer',
@@ -197,7 +199,6 @@ const controlRenderer = defineComponent({
     ...rendererProps<ControlElement>(),
   },
   setup(props: RendererProps<ControlElement>) {
-    const selectedIndex = ref<number | undefined>(undefined);
     const input = usePrimeVueArrayControl(useJsonFormsArrayControl(props));
 
     const { control, appliedOptions, addItem, removeItems, moveUp, moveDown } =
@@ -207,6 +208,24 @@ const controlRenderer = defineComponent({
       control.value.data ? control.value.data.length : 0,
     );
 
+    const _selectedIndex = ref<number | undefined>(undefined);
+    const selectedIndex = computed<number | undefined>({
+      get: () => {
+        // If no index or out of bounds → undefined
+        if (
+          _selectedIndex.value === undefined ||
+          _selectedIndex.value >= dataLength.value
+        ) {
+          return undefined;
+        }
+
+        return _selectedIndex.value;
+      },
+      set: (val) => {
+        _selectedIndex.value = val;
+      },
+    });
+
     const foundUISchema = computed<UISchemaElement>(() =>
       findUISchema(
         control.value.uischemas,
@@ -215,12 +234,13 @@ const controlRenderer = defineComponent({
         control.value.path,
         undefined,
         control.value.uischema,
+        control.value.rootSchema,
       ),
     );
 
     const isAddDisabled = computed(() => {
       return (
-        !control.value.enabled ||
+        !isControlEditable(control.value) ||
         (appliedOptions.value.restrict &&
           control.value.arraySchema?.maxItems !== undefined &&
           dataLength.value >= control.value.arraySchema.maxItems)
@@ -229,7 +249,7 @@ const controlRenderer = defineComponent({
 
     const isRemoveDisabled = computed(() => {
       return (
-        !control.value.enabled ||
+        !isControlEditable(control.value) ||
         (appliedOptions.value.restrict &&
           control.value.arraySchema?.minItems !== undefined &&
           dataLength.value <= control.value.arraySchema.minItems)
@@ -264,6 +284,7 @@ const controlRenderer = defineComponent({
 
     return {
       ...input,
+      isControlEditable,
       selectedIndex,
       dataLength,
       foundUISchema,

@@ -84,6 +84,11 @@ export const useComputedLabel = <
   });
 };
 
+export const isControlEditable = (control: {
+  enabled: boolean;
+  readonly: boolean;
+}) => control.enabled && !control.readonly;
+
 /**
  * Adds styles, appliedOptions and primevueProps
  */
@@ -124,6 +129,7 @@ export const usePrimeVueLabel = <
  */
 export const usePrimeVueControl = <
   T extends {
+    schema: JsonSchema;
     uischema: ControlElement;
     path: string;
     config: any;
@@ -133,6 +139,8 @@ export const usePrimeVueControl = <
     errors: string;
     id: string;
     visible: boolean;
+    enabled: boolean;
+    readonly: boolean;
   },
   I extends {
     control: ComputedRef<T>;
@@ -166,6 +174,10 @@ export const usePrimeVueControl = <
   const handleBlur = () => {
     touched.value = true;
     isFocused.value = false;
+    // Flush any pending debounced change so the latest edit is committed on blur.
+    if (changeEmitter && (changeEmitter as any).flush) {
+      (changeEmitter as any).flush();
+    }
   };
 
   const filteredErrors = computed(() => {
@@ -217,6 +229,12 @@ export const usePrimeVueControl = <
 
   const rawErrors = computed(() => input.control.value.errors);
 
+  const clearable = computed(() => {
+    return appliedOptions.value.clearable !== undefined
+      ? appliedOptions.value.clearable && input.control.value.enabled
+      : isControlEditable(input.control.value);
+  });
+
   return {
     ...input,
     control: overwrittenControl,
@@ -228,6 +246,7 @@ export const usePrimeVueControl = <
     primevueProps,
     persistentHint,
     computedLabel,
+    clearable,
     touched,
     handleBlur,
     handleFocus,

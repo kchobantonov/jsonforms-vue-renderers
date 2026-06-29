@@ -13,12 +13,12 @@
       :options="control.options"
       optionLabel="label"
       optionValue="value"
-      :disabled="!control.enabled"
+      :disabled="!control.enabled || control.readonly"
       :placeholder="appliedOptions.placeholder"
-      :value="control.data"
+      :model-value="control.data"
       fluid
       checkmark
-      :showClear="control.enabled"
+      :showClear="clearable"
       v-bind="primevueProps('Select')"
       @update:model-value="onChange"
       @focus="handleFocus"
@@ -29,7 +29,7 @@
       v-disabled-icon-focus
       :id="control.id + '-input'"
       :class="styles.control.input"
-      :disabled="!control.enabled"
+      :disabled="!control.enabled || control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
       :invalid="!!control.errors"
@@ -99,11 +99,11 @@ const controlRenderer = defineComponent({
     const filteredItems = ref(items.value);
 
     const onComplete = (event: AutoCompleteCompleteEvent): void => {
-      const searchText = event.query;
+      const searchText = event.query.toLowerCase();
       filteredItems.value = !searchText
         ? items.value
         : items.value.filter((item) =>
-            item.value.toLowerCase().includes(searchText),
+            String(item.label).toLowerCase().includes(searchText),
           );
     };
 

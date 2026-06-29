@@ -10,7 +10,7 @@
       v-disabled-icon-focus
       :id="control.id + '-input'"
       :class="styles.control.input"
-      :disabled="!control.enabled"
+      :disabled="!control.enabled || control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
       :required="control.required"
@@ -37,6 +37,7 @@
       :id="control.id + '-input'"
       :class="styles.control.input"
       :disabled="!control.enabled"
+      :readonly="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
       :required="control.required"

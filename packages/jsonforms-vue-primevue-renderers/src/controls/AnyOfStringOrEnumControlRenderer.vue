@@ -9,7 +9,7 @@
       v-disabled-icon-focus
       :id="control.id + '-input'"
       :class="styles.control.input"
-      :disabled="!control.enabled"
+      :disabled="!control.enabled || control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
       :invalid="!!control.errors"
@@ -82,7 +82,7 @@ const controlRenderer = defineComponent({
     const filteredItems = ref(items.value);
 
     const onComplete = (event: AutoCompleteCompleteEvent): void => {
-      const searchText = event.query;
+      const searchText = event.query.toLowerCase();
       filteredItems.value = !searchText
         ? items.value
         : items.value.filter((item) => item.toLowerCase().includes(searchText));

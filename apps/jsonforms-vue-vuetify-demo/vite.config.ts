@@ -46,8 +46,19 @@ export default defineConfig({
     viteStaticCopy({
       targets: [
         {
-          src: 'node_modules/@chobantonov/jsonforms-vue-vuetify-webcomponent/dist/*',
+          // Recursive: the web component bundle code-splits into ./chunks/*
+          // (and ./assets/*), so we must copy the whole dist tree, not just the
+          // top-level files.
+          src: 'node_modules/@chobantonov/jsonforms-vue-vuetify-webcomponent/dist/**/*',
           dest: 'js', // Target directory
+          // vite-plugin-static-copy@4 preserves each matched file's source
+          // directory tree under `dest`, which would put the bundle at
+          // /js/node_modules/.../dist/vuetify-json-forms.js. Strip the 4-segment
+          // base (node_modules/@chobantonov/<pkg>/dist) so files land at /js/...
+          // while keeping the chunks/ and assets/ substructure the bundle's
+          // dynamic imports rely on (e.g. /js/vuetify-json-forms.js +
+          // /js/chunks/*.js).
+          rename: { stripBase: 4 },
         },
       ],
     }),

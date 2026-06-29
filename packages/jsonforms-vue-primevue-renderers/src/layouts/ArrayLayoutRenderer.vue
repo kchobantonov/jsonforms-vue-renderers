@@ -112,7 +112,7 @@
                         text
                         size="small"
                         :aria-label="control.translations.upAriaLabel"
-                        :disabled="index <= 0 || !control.enabled"
+                        :disabled="index <= 0 || !isControlEditable(control)"
                         :class="styles.arrayList.itemMoveUp"
                         @click="moveUpClick($event, index)"
                         v-tooltip.bottom="control.translations.up"
@@ -129,7 +129,9 @@
                         text
                         size="small"
                         :aria-label="control.translations.downAriaLabel"
-                        :disabled="index >= dataLength - 1 || !control.enabled"
+                        :disabled="
+                          index >= dataLength - 1 || !isControlEditable(control)
+                        "
                         :class="styles.arrayList.itemMoveDown"
                         @click="moveDownClick($event, index)"
                         v-tooltip.bottom="control.translations.down"
@@ -145,7 +147,7 @@
                         :aria-label="control.translations.removeAriaLabel"
                         :class="styles.arrayList.itemDelete"
                         :disabled="
-                          !control.enabled ||
+                          !isControlEditable(control) ||
                           (appliedOptions.restrict &&
                             control.arraySchema !== undefined &&
                             control.arraySchema.minItems !== undefined &&
@@ -171,6 +173,7 @@
                     :uischema="foundUISchema"
                     :path="composePaths(control.path, `${index}`)"
                     :enabled="control.enabled"
+                    :readonly="control.readonly"
                     :renderers="control.renderers"
                     :cells="control.cells"
                   />
@@ -273,7 +276,11 @@ import Dialog from 'primevue/dialog';
 import Tooltip from 'primevue/tooltip';
 import { computed, defineComponent, ref } from 'vue';
 import { ValidationBadge, ValidationIcon } from '../controls/components/index';
-import { useNested, usePrimeVueArrayControl } from '../util';
+import {
+  isControlEditable,
+  useNested,
+  usePrimeVueArrayControl,
+} from '../util';
 
 const controlRenderer = defineComponent({
   name: 'array-layout-renderer',
@@ -328,6 +335,7 @@ const controlRenderer = defineComponent({
 
     return {
       ...control,
+      isControlEditable,
       currentlyExpanded,
       expansionPanelsProps,
       suggestToDelete,
@@ -337,7 +345,7 @@ const controlRenderer = defineComponent({
   computed: {
     addDisabled(): boolean {
       return (
-        !this.control.enabled ||
+        !isControlEditable(this.control) ||
         (this.appliedOptions.restrict &&
           this.control.arraySchema !== undefined &&
           this.control.arraySchema.maxItems !== undefined &&

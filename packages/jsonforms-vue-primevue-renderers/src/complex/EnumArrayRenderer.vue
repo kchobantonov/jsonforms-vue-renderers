@@ -13,7 +13,7 @@
           :inputId="control.id + `-input-${index}`"
           :binary="true"
           :indeterminate="control.data === undefined"
-          :disabled="!control.enabled"
+          :disabled="!control.enabled || control.readonly"
           :modelValue="dataHasEnum(o.value)"
           v-bind="primevueProps(`Checkbox[${o.value}]`)"
           @update:modelValue="() => toggle(o.value)"

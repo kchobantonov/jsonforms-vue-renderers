@@ -17,7 +17,8 @@
       "types": "./src/index.ts",
       "import": "./lib/jsonforms-vue-primevue-extended.esm.js",
       "require": "./lib/jsonforms-vue-primevue-extended.cjs.js"
-    }
+    },
+    "./lib/jsonforms-vue-primevue-extended-renderers.css": "./lib/jsonforms-vue-primevue-extended-renderers.css"
   },
   "publishConfig": {
     "access": "public"
@@ -25,6 +26,7 @@
   "scripts": {
     "build": "pnpm type-check && pnpm build-only",
     "build-only": "vite build",
+    "watch": "vite build --watch",
     "clean": "rimraf lib",
     "type-check": "vue-tsc --noEmit -p tsconfig.json"
   },

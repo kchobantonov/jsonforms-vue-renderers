@@ -9,7 +9,7 @@
       v-disabled-icon-focus
       :id="control.id + '-input'"
       :class="styles.control.input"
-      :disabled="!control.enabled"
+      :disabled="!control.enabled || control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
       :invalid="!!control.errors"
@@ -20,7 +20,7 @@
       v-bind="primevueProps('Select')"
       checkmark
       fluid
-      :showClear="control.enabled"
+      :showClear="clearable"
       @update:model-value="onChange"
       @focus="handleFocus"
       @blur="handleBlur"

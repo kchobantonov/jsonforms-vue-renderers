@@ -9,6 +9,7 @@
       :id="control.id + '-input'"
       :model-value="control.data"
       :disabled="!control.enabled"
+      :readonly="control.readonly"
       :required="control.required"
       :invalid="!!control.errors"
       @update:model-value="onChange"

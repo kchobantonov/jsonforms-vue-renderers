@@ -12,7 +12,7 @@
         rounded
         @click="sidebarOpen = !sidebarOpen"
       />
-      <button class="brand" type="button" @click="home = true">
+      <button class="brand" type="button" @click="exampleName = ''">
         <span class="brand-mark"><PrimeVueLogo /></span>
         <span>
           <strong>JSON Forms</strong>
@@ -111,7 +111,11 @@
           </div>
         </div>
 
-        <div v-if="formOnly" class="form-card standalone">
+        <div
+          v-if="formOnly"
+          class="form-card standalone"
+          :key="currentExample?.name"
+        >
           <jsonforms-vue-primevue
             v-if="useWebComponent"
             :data.prop="jsonFormsProps.data"
@@ -168,7 +172,7 @@
                         />
                       </div>
                     </div>
-                    <div class="form-card">
+                    <div class="form-card" :key="currentExample?.name">
                       <jsonforms-vue-primevue
                         v-if="useWebComponent"
                         :data.prop="jsonFormsProps.data"
@@ -214,7 +218,7 @@
                     />
                   </div>
                 </div>
-                <div class="form-card">
+                <div class="form-card" :key="currentExample?.name">
                   <jsonforms-vue-primevue
                     v-if="useWebComponent"
                     :data.prop="jsonFormsProps.data"
@@ -340,13 +344,20 @@ import {
   computed,
   defineComponent,
   h,
+  markRaw,
   onBeforeUnmount,
   onMounted,
   provide,
   reactive,
   ref,
+  shallowReactive,
   watch,
 } from 'vue';
+import {
+  useHistoryHash,
+  useHistoryHashQuery,
+  useLocalStorage,
+} from './store/urlState';
 
 type EditorKey = 'schema' | 'uischema' | 'uischemas' | 'i18n' | 'config' | 'data';
 type PrimeVueLogoPath = {
@@ -432,15 +443,21 @@ const EditorPanel = defineComponent({
 });
 
 const toast = useToast();
-const locale = ref('en');
-const mode = ref<'system' | 'light' | 'dark'>('system');
+const locale = useLocalStorage<string>('primevue-example-locale', 'en');
+const mode = useLocalStorage<'system' | 'light' | 'dark'>(
+  'primevue-example-mode',
+  'system',
+);
 const systemDark = ref(false);
-const themeName = ref<'aura' | 'lara' | 'material' | 'nora'>('aura');
+const themeName = useLocalStorage<'aura' | 'lara' | 'material' | 'nora'>(
+  'primevue-example-theme',
+  'aura',
+);
 const rtl = ref(false);
-const readonly = ref(false);
-const formOnly = ref(false);
-const useWebComponent = ref(false);
-const sidebarOpen = ref(true);
+const readonly = useHistoryHashQuery<boolean>('read-only', false);
+const formOnly = useHistoryHashQuery<boolean>('form-only', false);
+const useWebComponent = useHistoryHashQuery<boolean>('use-webcomponent', false);
+const sidebarOpen = useHistoryHashQuery<boolean>('drawer', true);
 const themePopover = ref<InstanceType<typeof Popover> | null>(null);
 const hideRequiredAsterisk = ref(false);
 const showUnfocusedDescription = ref(false);
@@ -451,18 +468,28 @@ const initCollapsed = ref(false);
 const hideAvatar = ref(false);
 const enableFilterErrorsBeforeTouch = ref(false);
 const validationMode = ref<ValidationMode>('ValidateAndShow');
-const layout = ref<'' | 'demo-and-data'>('');
-const activeTab = ref('demo');
+const layout = useLocalStorage<'' | 'demo-and-data'>(
+  'primevue-example-layout',
+  '',
+);
+const activeTab = useHistoryHashQuery<string>('active-tab', 'demo');
 const settingsOpen = ref(false);
 const search = ref('');
-const home = ref(true);
-const currentName = ref('main');
-const state = reactive<Record<string, any>>({});
+const exampleName = useHistoryHash('');
+// shallowReactive (not reactive) so the schema/uischema/data objects are not
+// turned into deep reactive proxies. Matching the vuetify demo, this avoids
+// deep-reactivity cascades while JSON Forms compiles the schema (which, with
+// the additional-properties example, surfaced as Ajv "Identifier already
+// declared" errors when switching examples).
+const state = shallowReactive<Record<string, any>>({});
 const errors = ref<any[]>([]);
 const examples = computed(() =>
   createDemoExamples('primevue', () => locale.value),
 );
-const currentExample = computed(() => examples.value.find((item) => item.name === currentName.value));
+const currentExample = computed(() =>
+  examples.value.find((item) => item.name === exampleName.value),
+);
+const home = computed(() => !currentExample.value);
 const filteredExamples = computed(() => {
   const needle = search.value.trim().toLowerCase();
   return needle
@@ -522,7 +549,13 @@ const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
 const translations = computed(
   () => (state.i18n?.translations ?? {}) as Record<string, unknown>,
 );
-const renderers = [...extendedPrimeVueRenderers, ...primeVueExtendedRenderers];
+// markRaw so Vue does not wrap the renderer component objects in reactive
+// proxies (avoids "Vue received a Component that was made a reactive object"
+// warnings, matching the vuetify demo).
+const renderers = markRaw([
+  ...extendedPrimeVueRenderers,
+  ...primeVueExtendedRenderers,
+]);
 const jsonFormsProps = computed(() => ({
   data: state.data,
   schema: state.schema,
@@ -617,13 +650,12 @@ const loadExample = (example: DemoExample) => {
     originals[key] = models[key];
   }
   errors.value = [];
-  activeTab.value = 'demo';
 };
 const openExample = (name: string) => {
-  currentName.value = name;
-  const example = examples.value.find((item) => item.name === name);
-  if (example) loadExample(example);
-  home.value = false;
+  // reset to the demo tab when the user explicitly opens another example
+  // (initial load from the URL keeps the `active-tab` query parameter instead)
+  activeTab.value = 'demo';
+  exampleName.value = name;
 };
 const handleChange = (event: JsonFormsChangeEvent) => {
   state.data = event.data;
@@ -667,9 +699,13 @@ const applyExampleAction = (action: any) => {
   models.data = stringify(state.data);
 };
 
-watch(currentExample, (example) => {
-  if (!home.value && example) loadExample(example);
-});
+watch(
+  currentExample,
+  (example) => {
+    if (example) loadExample(example);
+  },
+  { immediate: true },
+);
 watch(locale, () => {
   if (currentExample.value) state.i18n = currentExample.value.i18n;
 });
@@ -680,6 +716,9 @@ watch(dark, (enabled) => {
 }, { immediate: true });
 
 onMounted(() => {
+  // Apply the persisted theme preset on load (themePresets is initialized
+  // below, so this can't run in an immediate watch during setup).
+  updatePreset(themePresets[themeName.value]);
   mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
   systemDark.value = mediaQuery?.matches ?? false;
   mediaQuery?.addEventListener('change', handleSystemThemeChange);
@@ -740,5 +779,4 @@ const toggleOptions = [
   { key: 'web-component', label: 'Web component view', description: 'Render JSON Forms inside a Vue custom element', model: useWebComponent },
 ];
 
-loadExample(examples.value.find((item) => item.name === 'main')!);
 </script>

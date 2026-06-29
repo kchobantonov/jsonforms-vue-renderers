@@ -25,6 +25,7 @@
   "scripts": {
     "build": "pnpm type-check && pnpm build-only",
     "build-only": "vite build",
+    "watch": "vite build --watch",
     "clean": "rimraf lib",
     "type-check": "vue-tsc --noEmit -p tsconfig.json"
   },

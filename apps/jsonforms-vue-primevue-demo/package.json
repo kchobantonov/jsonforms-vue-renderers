@@ -26,6 +26,7 @@
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "ajv-keywords": "^5.1.0",
+    "primeflex": "catalog:",
     "primeicons": "catalog:",
     "primevue": "catalog:",
     "vue": "catalog:"

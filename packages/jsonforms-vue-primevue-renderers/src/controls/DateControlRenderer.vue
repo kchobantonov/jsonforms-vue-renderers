@@ -9,9 +9,9 @@
       v-disabled-icon-focus
       :id="control.id + '-input'"
       :class="styles.control.input"
-      :disabled="!control.enabled"
+      :disabled="!control.enabled || control.readonly"
       :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder ?? dateFormat"
+      :placeholder="appliedOptions.placeholder ?? primeDateFormat"
       :required="control.required"
       :invalid="!!control.errors"
       v-model="pickerValue"
@@ -19,7 +19,7 @@
       showIcon
       fluid
       :icon="pickerIcon"
-      :dateFormat="dateFormat"
+      :dateFormat="primeDateFormat"
       :minDate="minDate"
       :maxDate="maxDate"
       :view="viewMode"
@@ -57,6 +57,7 @@ import {
   parseDateTime,
   determineClearValue,
   expandLocaleFormat,
+  convertDayjsToPrimeDateFormat,
   usePrimeVueControl,
   useTranslator,
 } from '../util';
@@ -91,6 +92,12 @@ const controlRenderer = defineComponent({
         ? (expandLocaleFormat(control.appliedOptions.value.dateFormat) ??
           control.appliedOptions.value.dateFormat)
         : (expandLocaleFormat('L') ?? 'mm/dd/yy'),
+    );
+
+    // PrimeVue's DatePicker expects jQuery-UI-style date tokens, not dayjs
+    // tokens, so convert for display/placeholder (model save still uses dayjs).
+    const primeDateFormat = computed<string>(() =>
+      convertDayjsToPrimeDateFormat(dateFormat.value),
     );
 
     const viewMode = ref<ViewModeType>('date');
@@ -281,6 +288,7 @@ const controlRenderer = defineComponent({
       maxDate,
       pickerIcon,
       dateFormat,
+      primeDateFormat,
       dateSaveFormat,
       showActions,
       cancelLabel,

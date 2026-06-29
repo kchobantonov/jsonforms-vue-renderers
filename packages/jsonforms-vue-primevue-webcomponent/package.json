@@ -23,6 +23,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "pnpm type-check && vite build",
+    "watch": "vite build --watch",
     "preview": "vite preview",
     "clean": "rimraf dist",
     "type-check": "vue-tsc --noEmit -p tsconfig.json",
@@ -37,6 +38,7 @@
     "@primeuix/themes": "^1.2.3",
     "ajv": "^8.6.1",
     "lodash": "^4.17.21",
+    "primeflex": "catalog:",
     "primeicons": "catalog:",
     "primevue": "catalog:",
     "vue": "catalog:"

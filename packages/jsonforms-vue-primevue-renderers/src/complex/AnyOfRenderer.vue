@@ -32,6 +32,7 @@
             :renderers="control.renderers"
             :cells="control.cells"
             :enabled="control.enabled"
+            :readonly="control.readonly"
           />
         </TabPanel>
       </TabPanels>

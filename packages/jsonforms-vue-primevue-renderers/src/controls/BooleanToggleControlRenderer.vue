@@ -9,6 +9,7 @@
       :id="control.id + '-input'"
       :class="styles.control.input"
       :disabled="!control.enabled"
+      :readonly="control.readonly"
       :invalid="!!control.errors"
       :model-value="control.data"
       :true-value="true"

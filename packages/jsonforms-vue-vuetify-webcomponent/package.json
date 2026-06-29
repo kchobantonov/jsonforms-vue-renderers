@@ -33,6 +33,7 @@
     "preview": "vite preview",
     "test:unit": "vitest",
     "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
+    "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build --watch",
     "type-check": "vue-tsc --build --force",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",

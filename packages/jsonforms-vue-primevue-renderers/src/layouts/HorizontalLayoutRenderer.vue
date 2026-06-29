@@ -1,26 +1,19 @@
 <template>
   <div
-    v-if="layout.visible && (layout.uischema as Layout).elements.length > 0"
-    :class="[
-      styles.horizontalLayout.root,
-      'jsonforms-primevue-horizontal-layout',
-      { 'jsonforms-primevue-horizontal-layout-collapsed': collapse },
-    ]"
+    v-if="layout.visible && elements.length > 0"
+    :class="[styles.horizontalLayout.root, 'grid']"
   >
     <div
-      v-for="(element, index) in (layout.uischema as Layout).elements"
+      v-for="(element, index) in elements"
       :key="`${layout.path}-${index}`"
-      :class="[
-        styles.horizontalLayout.item,
-        'jsonforms-primevue-horizontal-layout-item',
-        columnClass(cols[index]),
-      ]"
+      :class="[styles.horizontalLayout.item, columnClasses(index)]"
     >
       <dispatch-renderer
         :schema="layout.schema"
         :uischema="element"
         :path="layout.path"
         :enabled="layout.enabled"
+        :readonly="layout.readonly"
         :renderers="layout.renderers"
         :cells="layout.cells"
       />
@@ -29,7 +22,7 @@
 </template>
 
 <script lang="ts">
-import { type Layout } from '@jsonforms/core';
+import { type Layout, type UISchemaElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
@@ -39,115 +32,59 @@ import {
 import { defineComponent } from 'vue';
 import { usePrimeVueLayout } from '../util';
 
+// Maps the JSON Forms `breakHorizontal` option to a PrimeFlex responsive
+// breakpoint prefix. Below that breakpoint the columns stack full width
+// (`col-12`); at and above it the per-element width applies. PrimeFlex
+// breakpoints are sm=576px, md=768px, lg=992px, xl=1200px; it has no `xs`
+// prefix, so `xs` falls back to `sm`.
+const BREAK_PREFIX: Record<string, string> = {
+  xs: 'sm',
+  sm: 'sm',
+  md: 'md',
+  lg: 'lg',
+  xl: 'xl',
+};
+
 const layoutRenderer = defineComponent({
   name: 'horizontal-layout-renderer',
-  components: { DispatchRenderer },
+  components: {
+    DispatchRenderer,
+  },
   props: {
     ...rendererProps<Layout>(),
   },
   setup(props: RendererProps<Layout>) {
-    return {
-      ...usePrimeVueLayout(useJsonFormsLayout(props)),
-    };
+    // PrimeVue ships no Row/Col grid component; it recommends utility classes,
+    // so the horizontal layout uses the PrimeFlex grid (`grid` + `col`).
+    return usePrimeVueLayout(useJsonFormsLayout(props));
   },
   computed: {
-    collapse(): boolean {
-      const bp = this.appliedOptions.breakHorizontal;
-      if (bp === 'xs') return window.innerWidth < 640;
-      if (bp === 'sm') return window.innerWidth < 768;
-      if (bp === 'md') return window.innerWidth < 1024;
-      if (bp === 'lg') return window.innerWidth < 1280;
-      if (bp === 'xl') return window.innerWidth < 1536;
-      return false;
-    },
-    cols(): (number | false)[] {
-      return this.uischema.elements.map((_, index) => {
-        if (this.collapse) return 12;
-        const uiSchemaCols = this.appliedOptions?.cols?.[index];
-        return uiSchemaCols !== undefined ? uiSchemaCols : false;
-      });
+    elements(): UISchemaElement[] {
+      return (this.layout.uischema as Layout).elements;
     },
   },
   methods: {
-    columnClass(cols: number | false): string {
-      return cols ? `jsonforms-primevue-col-${cols}` : 'jsonforms-primevue-col-auto';
+    // Per-element PrimeFlex column classes, mirroring Vuetify's v-col semantics:
+    // - explicit width via options.primevue['Col[i]'].cols (1..12), falling
+    //   back to options.cols[i]; otherwise the element is auto-sized and shares
+    //   the row equally (PrimeFlex `col`).
+    // - with `breakHorizontal`, every element stacks full width below the
+    //   mapped breakpoint and takes its column width at/above it.
+    columnClasses(index: number): string {
+      const override =
+        this.primevueProps(`Col[${index}]`)?.cols ??
+        (this.appliedOptions.cols as number[] | undefined)?.[index];
+      const base =
+        typeof override === 'number'
+          ? `col-${Math.min(12, Math.max(1, Math.floor(override)))}`
+          : 'col';
+
+      const bp = this.appliedOptions.breakHorizontal as string | undefined;
+      const prefix = bp ? BREAK_PREFIX[bp] : undefined;
+      return prefix ? `col-12 ${prefix}:${base}` : base;
     },
   },
 });
 
 export default layoutRenderer;
 </script>
-
-<style scoped>
-.jsonforms-primevue-horizontal-layout {
-  align-items: flex-start;
-  display: flex;
-  flex-direction: row;
-  gap: 1rem;
-  width: 100%;
-}
-
-.jsonforms-primevue-horizontal-layout-collapsed {
-  flex-direction: column;
-}
-
-.jsonforms-primevue-horizontal-layout-item {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-width: 0;
-  width: 100%;
-}
-
-.jsonforms-primevue-col-auto {
-  flex-basis: 0;
-}
-
-.jsonforms-primevue-col-1 {
-  flex-basis: 8.333333%;
-}
-
-.jsonforms-primevue-col-2 {
-  flex-basis: 16.666667%;
-}
-
-.jsonforms-primevue-col-3 {
-  flex-basis: 25%;
-}
-
-.jsonforms-primevue-col-4 {
-  flex-basis: 33.333333%;
-}
-
-.jsonforms-primevue-col-5 {
-  flex-basis: 41.666667%;
-}
-
-.jsonforms-primevue-col-6 {
-  flex-basis: 50%;
-}
-
-.jsonforms-primevue-col-7 {
-  flex-basis: 58.333333%;
-}
-
-.jsonforms-primevue-col-8 {
-  flex-basis: 66.666667%;
-}
-
-.jsonforms-primevue-col-9 {
-  flex-basis: 75%;
-}
-
-.jsonforms-primevue-col-10 {
-  flex-basis: 83.333333%;
-}
-
-.jsonforms-primevue-col-11 {
-  flex-basis: 91.666667%;
-}
-
-.jsonforms-primevue-col-12 {
-  flex-basis: 100%;
-}
-</style>

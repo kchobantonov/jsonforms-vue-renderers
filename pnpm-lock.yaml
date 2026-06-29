@@ -18,6 +18,9 @@ catalogs:
     '@jsonforms/vue-vuetify':
       specifier: ^3.8.0
       version: 3.8.0
+    primeflex:
+      specifier: ^4.0.0
+      version: 4.0.0
     primeicons:
       specifier: ^7.0.0
       version: 7.0.0
@@ -125,6 +128,9 @@ importers:
       ajv-keywords:
         specifier: ^5.1.0
         version: 5.1.0(ajv@8.20.0)
+      primeflex:
+        specifier: 'catalog:'
+        version: 4.0.0
       primeicons:
         specifier: 'catalog:'
         version: 7.0.0
@@ -334,6 +340,10 @@ importers:
         version: 3.5.38(typescript@5.9.3)
 
   packages/jsonforms-vue-primevue-renderers:
+    dependencies:
+      primeflex:
+        specifier: ^4.0.0
+        version: 4.0.0
     devDependencies:
       '@jsonforms/core':
         specifier: 'catalog:'
@@ -401,6 +411,9 @@ importers:
       lodash:
         specifier: ^4.17.21
         version: 4.18.1
+      primeflex:
+        specifier: 'catalog:'
+        version: 4.0.0
       primeicons:
         specifier: 'catalog:'
         version: 7.0.0
@@ -3221,6 +3234,9 @@ packages:
   pretty-ms@9.3.0:
     resolution: {integrity: sha512-gjVS5hOP+M3wMm5nmNOucbIrqudzs9v/57bWRHQWLYklXqoXKrVfYW2W9+glfGsqtPgpiz5WwyEEB+ksXIx3gQ==}
     engines: {node: '>=18'}
+
+  primeflex@4.0.0:
+    resolution: {integrity: sha512-UOEZCRjR36+sm5bUpDhS1xbA068l9VC6y1aTNVqQPtXuKIdPTqAWHRUxj3mKAoPrQ9W373ooJJMgNVXfiaw04g==}
 
   primeicons@7.0.0:
     resolution: {integrity: sha512-jK3Et9UzwzTsd6tzl2RmwrVY/b8raJ3QZLzoDACj+oTJ0oX7L9Hy+XnVwgo4QVKlKpnP/Ur13SXV/pVh4LzaDw==}
@@ -6801,6 +6817,8 @@ snapshots:
   pretty-ms@9.3.0:
     dependencies:
       parse-ms: 4.0.0
+
+  primeflex@4.0.0: {}
 
   primeicons@7.0.0: {}
 

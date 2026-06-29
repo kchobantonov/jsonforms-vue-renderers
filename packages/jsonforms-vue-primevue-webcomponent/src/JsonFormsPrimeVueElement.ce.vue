@@ -45,6 +45,7 @@ import {
   ResolvedJsonForms,
 } from '@chobantonov/jsonforms-vue-primevue-extended-renderers';
 import { extendedPrimeVueRenderers } from '@chobantonov/jsonforms-vue-primevue-renderers';
+import { usePrimeVueShadowStyles } from './usePrimeVueShadowStyles';
 import type { ValidationMode } from '@jsonforms/core';
 import {
   computed,
@@ -124,6 +125,10 @@ useWebComponentChrome({
   fontStyleId: 'jsonforms-primevue-fonts',
   customFontStyleId: 'jsonforms-primevue-fonts-custom',
 });
+
+// PrimeVue's runtime-injected theme/component CSS lives in document.head and
+// does not cross the shadow boundary; mirror it into the shadow root.
+usePrimeVueShadowStyles(root);
 
 const onChange = (event: unknown) => emit('change', event);
 const onHandleAction = (event: unknown) => emit('handle-action', event);

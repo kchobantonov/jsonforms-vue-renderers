@@ -9,6 +9,7 @@
       :id="control.id + '-input'"
       :autofocus="appliedOptions.focus"
       :disabled="!control.enabled"
+      :readonly="control.readonly"
       :invalid="!!control.errors"
       @focus="handleFocus"
       @blur="handleBlur"

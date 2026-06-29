@@ -9,7 +9,7 @@
       v-disabled-icon-focus
       :id="control.id + '-input'"
       :class="styles.control.input"
-      :disabled="!control.enabled"
+      :disabled="!control.enabled || control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder ?? dateTimeFormat"
       :required="control.required"
@@ -22,6 +22,11 @@
       :minDate="minDate"
       :maxDate="maxDate"
       :timeOnly="false"
+      showTime
+      :stepMinute="1"
+      :stepSecond="useSeconds ? 1 : undefined"
+      :showSeconds="useSeconds"
+      :hourFormat="ampm ? '12' : '24'"
       :showButtonBar="showActions"
       :showOnFocus="false"
       :hideOnDateSelect="!showActions"
