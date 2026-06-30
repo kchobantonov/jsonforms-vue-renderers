@@ -20,6 +20,7 @@
       option-value="value"
       v-bind="primevueProps('Select')"
       fluid
+      append-to="self"
       :showClear="clearable"
       @update:model-value="onChange"
       @focus="handleFocus"

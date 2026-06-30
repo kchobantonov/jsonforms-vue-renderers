@@ -1,0 +1,53 @@
+{
+  "name": "@chobantonov/jsonforms-vue-reka-extended-renderers",
+  "version": "1.0.0",
+  "description": "Extended Reka UI renderers for JSON Forms with Vue 3",
+  "author": "Krasimir Chobantonov",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/jsonforms-vue-reka-extended.cjs.js",
+  "module": "lib/jsonforms-vue-reka-extended.esm.js",
+  "typings": "src/index.ts",
+  "files": [
+    "lib",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./lib/jsonforms-vue-reka-extended.esm.js",
+      "require": "./lib/jsonforms-vue-reka-extended.cjs.js"
+    },
+    "./lib/jsonforms-vue-reka-extended-renderers.css": "./lib/jsonforms-vue-reka-extended-renderers.css"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "pnpm type-check && pnpm build-only",
+    "build-only": "vite build",
+    "watch": "vite build --watch",
+    "clean": "rimraf lib",
+    "type-check": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
+    "@chobantonov/jsonforms-vue-reka-renderers": "workspace:*",
+    "@jsonforms/core": "^3.8.0",
+    "@jsonforms/vue": "^3.8.0",
+    "ajv": "^8.6.1",
+    "ractive": "^1.4.4",
+    "reka-ui": "^2.10.1",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
+    "@chobantonov/jsonforms-vue-reka-renderers": "workspace:*",
+    "@jsonforms/core": "catalog:",
+    "@jsonforms/vue": "catalog:",
+    "ajv": "^8.6.1",
+    "ractive": "^1.4.4",
+    "reka-ui": "catalog:",
+    "vue": "catalog:"
+  }
+}

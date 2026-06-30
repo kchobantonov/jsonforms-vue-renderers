@@ -6,7 +6,7 @@
     :appliedOptions="appliedOptions"
   >
     <AutoComplete
-      v-if="suggestions !== undefined"
+      v-if="items !== undefined"
       v-disabled-icon-focus
       :id="control.id + '-input'"
       :class="styles.control.input"
@@ -16,12 +16,11 @@
       :required="control.required"
       :invalid="!!control.errors"
       :model-value="control.data"
-      :suggestions="suggestions"
-      optionLabel="label"
-      optionValue="value"
-      :complete-method="onComplete"
+      :suggestions="filteredSuggestions"
       :force-selection="false"
+      :complete-on-focus="true"
       :dropdown="true"
+      append-to="self"
       :maxlength="
         appliedOptions.restrict ? control.schema.maxLength : undefined
       "
@@ -29,6 +28,7 @@
       @update:model-value="onChange"
       @focus="handleFocus"
       @blur="handleBlur"
+      @complete="onComplete"
       v-bind="primevueProps('AutoComplete')"
     />
     <InputText
@@ -109,18 +109,22 @@ const controlRenderer = defineComponent({
       return suggestions;
     });
 
-    const suggestions = ref(items.value);
+    const filteredSuggestions = ref<string[] | undefined>(
+      items.value ? [...items.value] : undefined,
+    );
 
     const onComplete = (event: AutoCompleteCompleteEvent): void => {
-      const searchText = event.query;
-      suggestions.value = !searchText
-        ? items.value
-        : items.value?.filter((item) =>
-            item.toLowerCase().includes(searchText),
-          );
+      const searchText = event.query.toLowerCase();
+      const source = items.value;
+
+      filteredSuggestions.value = !source
+        ? undefined
+        : !searchText
+          ? [...source]
+          : source.filter((item) => item.toLowerCase().includes(searchText));
     };
 
-    return { ...control, suggestions, onComplete };
+    return { ...control, items, filteredSuggestions, onComplete };
   },
 });
 

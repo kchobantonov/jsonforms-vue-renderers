@@ -63,7 +63,7 @@
                     selectedIndex === options.index,
                 },
               ]"
-              @click="selectedIndex = options.index"
+              @click="selectItem(options.index)"
             >
               <ValidationBadge :errors="childErrors(options.index)" overlap bordered>
                 <Avatar
@@ -170,7 +170,7 @@ import {
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { defineComponent, ref, computed } from 'vue';
+import { defineComponent, ref, computed, watch } from 'vue';
 import VirtualScroller from 'primevue/virtualscroller';
 import Panel from 'primevue/panel';
 import Toolbar from 'primevue/toolbar';
@@ -208,22 +208,24 @@ const controlRenderer = defineComponent({
       control.value.data ? control.value.data.length : 0,
     );
 
-    const _selectedIndex = ref<number | undefined>(undefined);
-    const selectedIndex = computed<number | undefined>({
-      get: () => {
-        // If no index or out of bounds → undefined
-        if (
-          _selectedIndex.value === undefined ||
-          _selectedIndex.value >= dataLength.value
-        ) {
-          return undefined;
-        }
+    const selectedIndex = ref<number | undefined>(undefined);
 
-        return _selectedIndex.value;
-      },
-      set: (val) => {
-        _selectedIndex.value = val;
-      },
+    const selectItem = (index: number) => {
+      if (
+        index < 0 ||
+        index >= dataLength.value ||
+        selectedIndex.value === index
+      ) {
+        return;
+      }
+
+      selectedIndex.value = index;
+    };
+
+    watch(dataLength, (length) => {
+      if (selectedIndex.value !== undefined && selectedIndex.value >= length) {
+        selectedIndex.value = undefined;
+      }
     });
 
     const foundUISchema = computed<UISchemaElement>(() =>
@@ -291,6 +293,7 @@ const controlRenderer = defineComponent({
       isAddDisabled,
       isRemoveDisabled,
       childErrors,
+      selectItem,
       addButtonClick,
       moveUpClick,
       moveDownClick,

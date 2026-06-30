@@ -32,14 +32,19 @@
         />
         <Button
           v-if="!home && currentExample"
-          icon="pi pi-box"
           :aria-label="useWebComponent ? 'Do not use web component' : 'Use web component'"
           :title="useWebComponent ? 'Do not use web component' : 'Use web component'"
           :severity="useWebComponent ? 'primary' : 'secondary'"
+          :aria-pressed="useWebComponent"
+          :class="{ 'webcomponent-toggle-active': useWebComponent }"
           text
           rounded
           @click="useWebComponent = !useWebComponent"
-        />
+        >
+          <template #icon="slotProps">
+            <WebComponentLogo :class="slotProps.class" height="1.25rem" width="1.25rem" />
+          </template>
+        </Button>
         <Button
           icon="pi pi-github"
           aria-label="Source"
@@ -132,7 +137,21 @@
             :mode.prop="mode"
             @change="handleElementChange"
             @handle-action="handleElementAction"
-          />
+          >
+            <div slot="form-header" class="webcomponent-form-header">
+              <span
+                v-tooltip.bottom="webComponentModeTooltip"
+                class="webcomponent-slot-icon"
+                tabindex="0"
+                :aria-label="webComponentModeTooltip"
+              >
+                <WebComponentLogo height="1.5rem" width="1.5rem" />
+              </span>
+            </div>
+            <div slot="form-footer" class="webcomponent-form-footer">
+              <span class="webcomponent-footer-mark" aria-hidden="true"></span>
+            </div>
+          </jsonforms-vue-primevue>
           <JsonForms
             v-else
             v-bind="jsonFormsProps"
@@ -189,7 +208,21 @@
                         :mode.prop="mode"
                         @change="handleElementChange"
                         @handle-action="handleElementAction"
-                      />
+                      >
+                        <div slot="form-header" class="webcomponent-form-header">
+                          <span
+                            v-tooltip.bottom="webComponentModeTooltip"
+                            class="webcomponent-slot-icon"
+                            tabindex="0"
+                            :aria-label="webComponentModeTooltip"
+                          >
+                            <WebComponentLogo height="1.5rem" width="1.5rem" />
+                          </span>
+                        </div>
+                        <div slot="form-footer" class="webcomponent-form-footer">
+                          <span class="webcomponent-footer-mark" aria-hidden="true"></span>
+                        </div>
+                      </jsonforms-vue-primevue>
                       <JsonForms v-else v-bind="jsonFormsProps" @change="handleChange" />
                     </div>
                   </div>
@@ -235,7 +268,21 @@
                     :mode.prop="mode"
                     @change="handleElementChange"
                     @handle-action="handleElementAction"
-                  />
+                  >
+                    <div slot="form-header" class="webcomponent-form-header">
+                      <span
+                        v-tooltip.bottom="webComponentModeTooltip"
+                        class="webcomponent-slot-icon"
+                        tabindex="0"
+                        :aria-label="webComponentModeTooltip"
+                      >
+                        <WebComponentLogo height="1.5rem" width="1.5rem" />
+                      </span>
+                    </div>
+                    <div slot="form-footer" class="webcomponent-form-footer">
+                      <span class="webcomponent-footer-mark" aria-hidden="true"></span>
+                    </div>
+                  </jsonforms-vue-primevue>
                   <JsonForms v-else v-bind="jsonFormsProps" @change="handleChange" />
                 </div>
               </div>
@@ -301,7 +348,7 @@ import {
   createTranslator,
   type DemoExample,
 } from '@chobantonov/jsonforms-vue-demo-common';
-import { updatePreset } from '@primeuix/themes';
+import { usePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 import Lara from '@primeuix/themes/lara';
 import Material from '@primeuix/themes/material';
@@ -339,6 +386,7 @@ import TabPanels from 'primevue/tabpanels';
 import Tabs from 'primevue/tabs';
 import Toast from 'primevue/toast';
 import ToggleSwitch from 'primevue/toggleswitch';
+import vTooltip from 'primevue/tooltip';
 import { useToast } from 'primevue/usetoast';
 import {
   computed,
@@ -353,6 +401,7 @@ import {
   shallowReactive,
   watch,
 } from 'vue';
+import WebComponentLogo from './assets/WebComponentLogo.vue';
 import {
   useHistoryHash,
   useHistoryHashQuery,
@@ -443,6 +492,7 @@ const EditorPanel = defineComponent({
 });
 
 const toast = useToast();
+const webComponentModeTooltip = 'Form is displayed in webcomponent mode';
 const locale = useLocalStorage<string>('primevue-example-locale', 'en');
 const mode = useLocalStorage<'system' | 'light' | 'dark'>(
   'primevue-example-mode',
@@ -662,11 +712,19 @@ const handleChange = (event: JsonFormsChangeEvent) => {
   errors.value = event.errors ?? [];
   models.data = stringify(event.data);
 };
-const handleElementChange = (event: CustomEvent<JsonFormsChangeEvent>) => {
-  handleChange(event.detail);
+const unwrapCustomElementDetail = <T,>(detail: T | T[]): T =>
+  Array.isArray(detail) ? detail[0] : detail;
+const handleElementChange = (
+  event: CustomEvent<JsonFormsChangeEvent | JsonFormsChangeEvent[]>,
+) => {
+  handleChange(unwrapCustomElementDetail(event.detail));
 };
-const handleElementAction = async (event: CustomEvent<ActionEvent>) => {
-  await currentExample.value?.onHandleAction?.(event.detail as any);
+const handleElementAction = async (
+  event: CustomEvent<ActionEvent | ActionEvent[]>,
+) => {
+  await currentExample.value?.onHandleAction?.(
+    unwrapCustomElementDetail(event.detail) as any,
+  );
 };
 const reloadModel = (key: EditorKey) => {
   models[key] = originals[key];
@@ -709,7 +767,7 @@ watch(
 watch(locale, () => {
   if (currentExample.value) state.i18n = currentExample.value.i18n;
 });
-watch(themeName, (name) => updatePreset(themePresets[name]));
+watch(themeName, (name) => usePreset(themePresets[name]));
 watch(dark, (enabled) => {
   syncDocumentTheme(enabled);
   formModeOverride.value = enabled ? 'dark' : 'light';
@@ -718,7 +776,7 @@ watch(dark, (enabled) => {
 onMounted(() => {
   // Apply the persisted theme preset on load (themePresets is initialized
   // below, so this can't run in an immediate watch during setup).
-  updatePreset(themePresets[themeName.value]);
+  usePreset(themePresets[themeName.value]);
   mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
   systemDark.value = mediaQuery?.matches ?? false;
   mediaQuery?.addEventListener('change', handleSystemThemeChange);

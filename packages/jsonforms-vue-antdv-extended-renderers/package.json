@@ -1,0 +1,53 @@
+{
+  "name": "@chobantonov/jsonforms-vue-antdv-extended-renderers",
+  "version": "1.0.0",
+  "description": "Extended Ant Design Vue renderers for JSON Forms with Vue 3",
+  "author": "Krasimir Chobantonov",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/jsonforms-vue-antdv-extended.cjs.js",
+  "module": "lib/jsonforms-vue-antdv-extended.esm.js",
+  "typings": "src/index.ts",
+  "files": [
+    "lib",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./lib/jsonforms-vue-antdv-extended.esm.js",
+      "require": "./lib/jsonforms-vue-antdv-extended.cjs.js"
+    },
+    "./lib/jsonforms-vue-antdv-extended-renderers.css": "./lib/jsonforms-vue-antdv-extended-renderers.css"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "pnpm type-check && pnpm build-only",
+    "build-only": "vite build",
+    "watch": "vite build --watch",
+    "clean": "rimraf lib",
+    "type-check": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "@chobantonov/jsonforms-vue-antdv-renderers": "workspace:*",
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
+    "@jsonforms/core": "^3.8.0",
+    "@jsonforms/vue": "^3.8.0",
+    "ajv": "^8.6.1",
+    "ant-design-vue": "^4.2.6",
+    "ractive": "^1.4.4",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@chobantonov/jsonforms-vue-antdv-renderers": "workspace:*",
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
+    "@jsonforms/core": "catalog:",
+    "@jsonforms/vue": "catalog:",
+    "ajv": "^8.6.1",
+    "ant-design-vue": "catalog:",
+    "ractive": "^1.4.4",
+    "vue": "catalog:"
+  }
+}

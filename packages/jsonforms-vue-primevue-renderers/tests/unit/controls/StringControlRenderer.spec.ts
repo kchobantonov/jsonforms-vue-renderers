@@ -119,6 +119,22 @@ describe('StringControlRenderer.vue with suggestion', () => {
     expect(wrapper.vm.$data.event.data).toEqual('Europe');
   });
 
+  it('filters predefined suggestions on complete', async () => {
+    const stringControl = wrapper.getComponent(StringControlRenderer);
+    const vm = stringControl.vm as unknown as {
+      onComplete: (event: { query: string }) => void;
+      filteredSuggestions: string[];
+    };
+
+    vm.onComplete({ query: '' });
+    await wrapper.vm.$nextTick();
+    expect(vm.filteredSuggestions).toEqual(uischema.options.suggestion);
+
+    vm.onComplete({ query: 'eu' });
+    await wrapper.vm.$nextTick();
+    expect(vm.filteredSuggestions).toEqual(['Europe']);
+  });
+
   it.todo('should have a placeholder', async () => {
     const input = wrapper.find('input[type="text"]');
     const placeholder = input.attributes('placeholder');

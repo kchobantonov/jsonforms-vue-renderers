@@ -212,6 +212,7 @@
     modal
     class="jsonforms-primevue-array-delete-dialog"
     :closable="true"
+    append-to="self"
     @keydown.esc="suggestToDelete = null"
   >
     <template #header>

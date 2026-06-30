@@ -2,7 +2,7 @@
   <div
     ref="root"
     class="jsonforms-primevue-webcomponent"
-    :class="{ dark: effectiveDark }"
+    :class="{ dark: effectiveDark, 'app-dark': effectiveDark }"
     :dir="rtlEnabled ? 'rtl' : 'ltr'"
   >
     <SlotElement name="styles"></SlotElement>
@@ -69,6 +69,8 @@ const props = withDefaults(
     readonly?: boolean | string;
     validationMode?: ValidationMode;
     locale?: string;
+    /** Deprecated alias for the shared `mode` contract. */
+    dark?: boolean | string;
     /** Shared dark/light contract: "system" | "dark" | "light". */
     mode?: boolean | string;
     rtl?: boolean | string;
@@ -115,6 +117,8 @@ provide(FormContextKey, context);
 const customStyleToUse = computed(() => props.customStyle);
 const rtlEnabled = computed(() => toBoolean(props.rtl) ?? false);
 const effectiveDark = computed(() => {
+  const dark = toBoolean(props.dark);
+  if (dark !== undefined) return dark;
   const mode = parseMode(props.mode);
   return mode === 'dark' || (mode === 'system' && prefersDark.value);
 });
@@ -178,6 +182,18 @@ watch(root, () => {});
   --p-form-field-color: #eef4ff;
   --p-form-field-border-color: #2a3852;
   --p-form-field-focus-border-color: var(--p-primary-color);
+  --p-inputtext-background: #18243a;
+  --p-inputtext-color: #eef4ff;
+  --p-inputtext-border-color: #2a3852;
+  --p-inputtext-placeholder-color: #9dafca;
+  --p-select-background: #18243a;
+  --p-select-color: #eef4ff;
+  --p-select-border-color: #2a3852;
+  --p-select-placeholder-color: #9dafca;
+  --p-select-dropdown-background: #23242a;
+  --p-select-dropdown-color: #cfd7e6;
+  --p-datepicker-dropdown-background: #23242a;
+  --p-datepicker-dropdown-color: #cfd7e6;
   background: var(--p-content-background);
   color: var(--p-text-color);
 }

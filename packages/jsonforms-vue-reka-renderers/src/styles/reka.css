@@ -1,0 +1,341 @@
+.jsonforms-reka-control {
+  display: grid;
+  gap: 0.35rem;
+  margin-block: 0.75rem;
+  min-width: 0;
+}
+
+.jsonforms-reka-control-label {
+  color: var(--jsonforms-reka-label-color, #1f2937);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.jsonforms-reka-control-label[data-required="true"]::after {
+  content: " *";
+  color: var(--jsonforms-reka-danger, #dc2626);
+}
+
+.jsonforms-reka-input,
+.jsonforms-reka-textarea,
+.jsonforms-reka-select-trigger,
+.jsonforms-reka-native-select {
+  width: 100%;
+  min-height: 2.35rem;
+  border: 1px solid var(--jsonforms-reka-border, #cbd5e1);
+  border-radius: 6px;
+  background: var(--jsonforms-reka-field-background, #ffffff);
+  color: var(--jsonforms-reka-text, #111827);
+  font: inherit;
+  padding: 0.45rem 0.65rem;
+}
+
+.jsonforms-reka-input[aria-invalid="true"],
+.jsonforms-reka-textarea[aria-invalid="true"],
+.jsonforms-reka-select-trigger[aria-invalid="true"],
+.jsonforms-reka-native-select[aria-invalid="true"] {
+  border-color: var(--jsonforms-reka-danger, #dc2626);
+}
+
+.jsonforms-reka-input:disabled,
+.jsonforms-reka-textarea:disabled,
+.jsonforms-reka-native-select:disabled,
+.jsonforms-reka-button:disabled,
+.jsonforms-reka-select-trigger[data-disabled],
+.jsonforms-reka-checkbox[data-disabled],
+.jsonforms-reka-switch[data-disabled],
+.jsonforms-reka-radio[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.jsonforms-reka-textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+.jsonforms-reka-control-description {
+  color: var(--jsonforms-reka-muted, #64748b);
+  font-size: 0.82rem;
+}
+
+.jsonforms-reka-control-error {
+  color: var(--jsonforms-reka-danger, #dc2626);
+  font-size: 0.82rem;
+}
+
+.jsonforms-reka-label {
+  display: block;
+  margin-block: 0.5rem;
+  color: var(--jsonforms-reka-text, #111827);
+  font-weight: 650;
+}
+
+.jsonforms-reka-vertical-layout {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.jsonforms-reka-horizontal-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+}
+
+.jsonforms-reka-horizontal-layout-item,
+.jsonforms-reka-vertical-layout-item,
+.jsonforms-reka-group-item,
+.jsonforms-reka-array-list-item-content {
+  min-width: 0;
+}
+
+.jsonforms-reka-group {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--jsonforms-reka-border, #cbd5e1);
+  border-radius: 8px;
+  background: var(--jsonforms-reka-surface, #ffffff);
+}
+
+.jsonforms-reka-group-bare {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.jsonforms-reka-group-label {
+  color: var(--jsonforms-reka-text, #111827);
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.jsonforms-reka-array-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+
+.jsonforms-reka-array-list-toolbar,
+.jsonforms-reka-array-list-item-header,
+.jsonforms-reka-categorization-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.jsonforms-reka-array-list-title {
+  color: var(--jsonforms-reka-text, #111827);
+  font-weight: 750;
+}
+
+.jsonforms-reka-array-list-item {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--jsonforms-reka-border, #cbd5e1);
+  border-radius: 8px;
+  background: var(--jsonforms-reka-surface, #ffffff);
+}
+
+.jsonforms-reka-array-list-item-label {
+  color: var(--jsonforms-reka-muted, #64748b);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.jsonforms-reka-array-list-no-data {
+  color: var(--jsonforms-reka-muted, #64748b);
+  padding: 0.75rem;
+  border: 1px dashed var(--jsonforms-reka-border, #cbd5e1);
+  border-radius: 8px;
+}
+
+.jsonforms-reka-button {
+  min-height: 2.25rem;
+  border: 1px solid var(--jsonforms-reka-border, #cbd5e1);
+  border-radius: 6px;
+  background: var(--jsonforms-reka-button-background, #ffffff);
+  color: var(--jsonforms-reka-text, #111827);
+  cursor: pointer;
+  font: inherit;
+  padding: 0.4rem 0.75rem;
+}
+
+.jsonforms-reka-button-primary {
+  border-color: var(--jsonforms-reka-primary, #2563eb);
+  background: var(--jsonforms-reka-primary, #2563eb);
+  color: #ffffff;
+}
+
+.jsonforms-reka-button-danger {
+  border-color: var(--jsonforms-reka-danger, #dc2626);
+  color: var(--jsonforms-reka-danger, #dc2626);
+}
+
+.jsonforms-reka-checkbox-row,
+.jsonforms-reka-radio-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.jsonforms-reka-checkbox,
+.jsonforms-reka-radio {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid var(--jsonforms-reka-border, #cbd5e1);
+  background: var(--jsonforms-reka-field-background, #ffffff);
+  color: #ffffff;
+}
+
+.jsonforms-reka-checkbox {
+  border-radius: 4px;
+}
+
+.jsonforms-reka-radio {
+  border-radius: 999px;
+}
+
+.jsonforms-reka-checkbox[data-state="checked"],
+.jsonforms-reka-radio[data-state="checked"] {
+  border-color: var(--jsonforms-reka-primary, #2563eb);
+  background: var(--jsonforms-reka-primary, #2563eb);
+}
+
+.jsonforms-reka-switch {
+  position: relative;
+  width: 2.35rem;
+  height: 1.35rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--jsonforms-reka-border, #cbd5e1);
+  cursor: pointer;
+  padding: 0;
+}
+
+.jsonforms-reka-switch[data-state="checked"] {
+  background: var(--jsonforms-reka-primary, #2563eb);
+}
+
+.jsonforms-reka-switch-thumb {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: #ffffff;
+  transform: translateX(0.18rem);
+  transition: transform 120ms ease;
+}
+
+.jsonforms-reka-switch-thumb[data-state="checked"] {
+  transform: translateX(1.16rem);
+}
+
+.jsonforms-reka-select-content {
+  z-index: 50;
+  min-width: var(--reka-select-trigger-width, 12rem);
+  max-height: 18rem;
+  overflow: auto;
+  border: 1px solid var(--jsonforms-reka-border, #cbd5e1);
+  border-radius: 8px;
+  background: var(--jsonforms-reka-surface, #ffffff);
+  color: var(--jsonforms-reka-text, #111827);
+  box-shadow: 0 16px 36px rgb(15 23 42 / 0.16);
+}
+
+.jsonforms-reka-select-item {
+  cursor: pointer;
+  padding: 0.45rem 0.65rem;
+}
+
+.jsonforms-reka-select-item[data-highlighted] {
+  background: color-mix(in srgb, var(--jsonforms-reka-primary, #2563eb) 12%, transparent);
+  outline: none;
+}
+
+.jsonforms-reka-radio-group {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.jsonforms-reka-slider {
+  display: flex;
+  align-items: center;
+  min-height: 1.5rem;
+  user-select: none;
+  touch-action: none;
+}
+
+.jsonforms-reka-slider-track {
+  position: relative;
+  flex: 1;
+  height: 0.35rem;
+  border-radius: 999px;
+  background: var(--jsonforms-reka-border, #cbd5e1);
+}
+
+.jsonforms-reka-slider-range {
+  position: absolute;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--jsonforms-reka-primary, #2563eb);
+}
+
+.jsonforms-reka-slider-thumb {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--jsonforms-reka-primary, #2563eb);
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.jsonforms-reka-categorization {
+  display: grid;
+  gap: 1rem;
+}
+
+.jsonforms-reka-tabs-list,
+.jsonforms-reka-stepper-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--jsonforms-reka-border, #cbd5e1);
+}
+
+.jsonforms-reka-tab-trigger,
+.jsonforms-reka-step-trigger {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--jsonforms-reka-muted, #64748b);
+  cursor: pointer;
+  font: inherit;
+  padding: 0.65rem 0.8rem;
+}
+
+.jsonforms-reka-tab-trigger[data-state="active"],
+.jsonforms-reka-step-trigger[aria-current="step"] {
+  border-color: var(--jsonforms-reka-primary, #2563eb);
+  color: var(--jsonforms-reka-text, #111827);
+}
+
+@media (prefers-color-scheme: dark) {
+  .jsonforms-reka-control,
+  .jsonforms-reka-group,
+  .jsonforms-reka-array-list,
+  .jsonforms-reka-categorization {
+    --jsonforms-reka-surface: #111827;
+    --jsonforms-reka-field-background: #0f172a;
+    --jsonforms-reka-text: #f8fafc;
+    --jsonforms-reka-label-color: #f8fafc;
+    --jsonforms-reka-muted: #94a3b8;
+    --jsonforms-reka-border: #334155;
+    --jsonforms-reka-button-background: #1e293b;
+  }
+}

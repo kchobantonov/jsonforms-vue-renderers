@@ -18,6 +18,7 @@
       :model-value="control.data"
       fluid
       checkmark
+      append-to="self"
       :showClear="clearable"
       v-bind="primevueProps('Select')"
       @update:model-value="onChange"
@@ -41,8 +42,9 @@
       optionLabel="label"
       optionValue="value"
       :forceSelection="false"
-      :completeOnFocus="true"
+      :complete-on-focus="true"
       dropdown
+      append-to="self"
       fluid
       v-bind="primevueProps('AutoComplete')"
       @update:model-value="onChange"
@@ -96,12 +98,12 @@ const controlRenderer = defineComponent({
       return control.control.value.options;
     });
 
-    const filteredItems = ref(items.value);
+    const filteredItems = ref([...items.value]);
 
     const onComplete = (event: AutoCompleteCompleteEvent): void => {
       const searchText = event.query.toLowerCase();
       filteredItems.value = !searchText
-        ? items.value
+        ? [...items.value]
         : items.value.filter((item) =>
             String(item.label).toLowerCase().includes(searchText),
           );

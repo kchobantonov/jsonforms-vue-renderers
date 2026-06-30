@@ -24,6 +24,7 @@
       :invalid="!!control.errors"
       :model-value="selectedIndex"
       checkmark
+      append-to="self"
       :showClear="clearable"
       @update:modelValue="handleSelectChange"
       v-bind="primevueProps('Select')"
@@ -47,6 +48,7 @@
       modal
       :closable="false"
       :maximizable="false"
+      append-to="self"
     >
       <Card>
         <template #title>

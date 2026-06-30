@@ -1,0 +1,49 @@
+{
+  "name": "@chobantonov/jsonforms-vue-antdv-webcomponent",
+  "version": "1.0.0",
+  "description": "Ant Design Vue-based JSON Forms Vue web component",
+  "author": "Krasimir Chobantonov",
+  "license": "MIT",
+  "type": "module",
+  "module": "dist/jsonforms-vue-antdv.js",
+  "types": "src/index.ts",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/jsonforms-vue-antdv.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "pnpm type-check && vite build",
+    "watch": "vite build --watch",
+    "preview": "vite preview",
+    "clean": "rimraf dist",
+    "type-check": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest --run"
+  },
+  "dependencies": {
+    "@chobantonov/jsonforms-vue-antdv-extended-renderers": "workspace:*",
+    "@chobantonov/jsonforms-vue-antdv-renderers": "workspace:*",
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
+    "@jsonforms/core": "catalog:",
+    "@jsonforms/vue": "catalog:",
+    "ajv": "^8.6.1",
+    "ant-design-vue": "catalog:",
+    "lodash": "^4.17.21",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@types/lodash": "^4.14.199",
+    "jsdom": "^26.1.0",
+    "vite-plugin-node-polyfills": "^0.28.0",
+    "vitest": "^3.2.4"
+  }
+}

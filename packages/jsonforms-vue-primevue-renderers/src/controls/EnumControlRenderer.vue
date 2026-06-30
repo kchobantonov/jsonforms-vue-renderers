@@ -19,6 +19,7 @@
       optionValue="value"
       v-bind="primevueProps('Select')"
       checkmark
+      append-to="self"
       fluid
       :showClear="clearable"
       @update:model-value="onChange"

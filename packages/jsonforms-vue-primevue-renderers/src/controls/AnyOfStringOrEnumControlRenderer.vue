@@ -18,11 +18,10 @@
         appliedOptions.restrict ? control.schema.maxLength : undefined
       "
       :suggestions="filteredItems"
-      optionLabel="label"
-      optionValue="value"
       :forceSelection="false"
-      :completeOnFocus="true"
+      :complete-on-focus="true"
       dropdown
+      append-to="self"
       fluid
       v-bind="primevueProps('AutoComplete')"
       @update:model-value="onChange"
@@ -79,12 +78,12 @@ const controlRenderer = defineComponent({
       return findEnumSchema(control.control.value.schema.anyOf!)!.enum!;
     });
 
-    const filteredItems = ref(items.value);
+    const filteredItems = ref([...items.value]);
 
     const onComplete = (event: AutoCompleteCompleteEvent): void => {
       const searchText = event.query.toLowerCase();
       filteredItems.value = !searchText
-        ? items.value
+        ? [...items.value]
         : items.value.filter((item) => item.toLowerCase().includes(searchText));
     };
 

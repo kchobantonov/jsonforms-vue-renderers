@@ -29,6 +29,7 @@
       :showButtonBar="showActions"
       :showOnFocus="false"
       :hideOnDateSelect="!showActions"
+      append-to="self"
       @focus="handleFocus"
       @blur="handleBlur"
       @dateSelect="onPickerChange"

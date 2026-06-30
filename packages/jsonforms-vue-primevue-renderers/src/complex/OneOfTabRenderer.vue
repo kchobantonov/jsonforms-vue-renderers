@@ -47,6 +47,7 @@
       modal
       :closable="false"
       :maximizable="false"
+      append-to="self"
     >
       <Card>
         <template #title>

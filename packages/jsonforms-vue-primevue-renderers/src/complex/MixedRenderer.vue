@@ -21,6 +21,7 @@
                 :required="control.required"
                 class="jsonforms-primevue-mixed-selector"
                 checkmark
+                append-to="self"
                 @update:modelValue="handleSelectChange"
                 v-model="selectedIndex"
                 v-bind="primevueProps('Select')"
@@ -64,6 +65,7 @@
         v-model="selectedIndex"
         v-bind="primevueProps('Select')"
         checkmark
+        append-to="self"
         :showClear="clearable"
         :fluid="!(schema && !(nullable && control.data === null))"
         class="jsonforms-primevue-mixed-selector"
