@@ -1,4 +1,4 @@
-import merge from 'lodash/merge';
+import { mergeRendererStyles, resolveRendererStyles } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { inject, provide } from 'vue';
 
 import { defaultStyles } from './defaultStyles';
@@ -10,8 +10,12 @@ export * from './styles';
 const StylesSymbol = Symbol('jsonforms-antdv-styles');
 
 export const provideStyles = (styles: Partial<Styles>) => {
-  provide(StylesSymbol, merge({}, defaultStyles, styles));
+  provide(StylesSymbol, mergeRendererStyles(defaultStyles, styles));
 };
 
-export const useStyles = (_uischema?: StyleContext): Styles =>
-  inject<Styles>(StylesSymbol, defaultStyles);
+export const useStyles = (uischema?: StyleContext): Styles =>
+  resolveRendererStyles(
+    uischema,
+    defaultStyles,
+    inject<Styles>(StylesSymbol, defaultStyles),
+  );

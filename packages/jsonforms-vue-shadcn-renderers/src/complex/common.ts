@@ -1,0 +1,60 @@
+import {
+  composePaths,
+  createCombinatorRenderInfos,
+  type CombinatorSubSchemaRenderInfo,
+  type ControlElement,
+  type UISchemaElement,
+} from '@jsonforms/core';
+import type { ComputedRef } from 'vue';
+
+export const dispatchProps = (
+  control: ComputedRef<any>,
+  schema: any,
+  uischema: UISchemaElement,
+  path = control.value.path,
+  key?: string,
+) => ({
+  key,
+  schema,
+  uischema,
+  path,
+  enabled: control.value.enabled,
+  readonly: control.value.readonly,
+  renderers: control.value.renderers,
+  cells: control.value.cells,
+});
+
+export const arrayItemUiSchema = (schema: any, propName?: string): ControlElement => ({
+  type: 'Control',
+  scope:
+    schema.type === 'object' && propName
+      ? '#/properties/' + propName
+      : '#',
+  label: false,
+});
+
+export const arrayDispatchProps = (
+  control: ComputedRef<any>,
+  propName: string,
+  index: number,
+) =>
+  dispatchProps(
+    control,
+    control.value.schema,
+    arrayItemUiSchema(control.value.schema, propName),
+    composePaths(control.value.path, String(index)),
+    control.value.path + '-' + index + '-' + propName + '-dispatch',
+  );
+
+export const renderInfos = (
+  control: ComputedRef<any>,
+  keyword: 'allOf' | 'anyOf' | 'oneOf',
+): CombinatorSubSchemaRenderInfo[] =>
+  createCombinatorRenderInfos(
+    control.value.schema[keyword],
+    control.value.rootSchema,
+    keyword,
+    control.value.uischema,
+    control.value.path,
+    control.value.uischemas,
+  ).filter((info) => info.uischema);

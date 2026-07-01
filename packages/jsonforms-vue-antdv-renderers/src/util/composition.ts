@@ -1,16 +1,20 @@
 import {
-  computeLabel,
   isDescriptionHidden,
   type ControlElement,
   type DispatchPropsOfControl,
   type DispatchPropsOfMultiEnumControl,
   type UISchemaElement,
 } from '@jsonforms/core';
-import cloneDeep from 'lodash/cloneDeep';
 import debounce from 'lodash/debounce';
-import get from 'lodash/get';
-import isPlainObject from 'lodash/isPlainObject';
-import merge from 'lodash/merge';
+import {
+  determineClearValue as resolveClearValue,
+  isControlEditable,
+  useComputedLabel,
+  useControlAppliedOptions,
+  useFrameworkProps,
+  useLabelAppliedOptions,
+  useLayoutAppliedOptions,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   computed,
   inject,
@@ -21,67 +25,19 @@ import {
 import { useStyles } from '../styles';
 import { IsDynamicPropertyContext } from './inject';
 
-export const useControlAppliedOptions = <
-  T extends { config: any; uischema: UISchemaElement },
-  I extends { control: ComputedRef<T> },
->(
-  input: I,
-) =>
-  computed(() =>
-    merge(
-      {},
-      cloneDeep(input.control.value.config),
-      cloneDeep(input.control.value.uischema.options),
-    ),
-  );
-
-export const useLayoutAppliedOptions = <
-  T extends { config: any; uischema: UISchemaElement },
-  I extends { layout: ComputedRef<T> },
->(
-  input: I,
-) =>
-  computed(() =>
-    merge(
-      {},
-      cloneDeep(input.layout.value.config),
-      cloneDeep(input.layout.value.uischema.options),
-    ),
-  );
-
-export const isControlEditable = (control: {
-  enabled: boolean;
-  readonly: boolean;
-}) => control.enabled && !control.readonly;
+export {
+  isControlEditable,
+  useControlAppliedOptions,
+  useLayoutAppliedOptions,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 
 export const determineClearValue = (defaultValue: any) => {
   const useDefaultValue = inject<boolean>(IsDynamicPropertyContext, false);
-  return useDefaultValue ? defaultValue : undefined;
+  return resolveClearValue(useDefaultValue, defaultValue);
 };
 
-export const useComputedLabel = <
-  T extends { label: string; required: boolean },
-  I extends { control: ComputedRef<T> },
->(
-  input: I,
-  appliedOptions: ReturnType<typeof useControlAppliedOptions>,
-) =>
-  computed(() =>
-    computeLabel(
-      input.control.value.label,
-      input.control.value.required,
-      !!appliedOptions.value?.hideRequiredAsterisk,
-    ),
-  );
-
-export const useAntdvProps = (appliedOptions: ComputedRef<any>) => {
-  return (path: string) => {
-    const props =
-      get(appliedOptions.value?.antdv, path) ??
-      get(appliedOptions.value?.antd, path);
-    return props && isPlainObject(props) ? props : {};
-  };
-};
+export const useAntdvProps = (appliedOptions: ComputedRef<any>) =>
+  useFrameworkProps(appliedOptions, ['antdv', 'antd']);
 
 export const useAntdvControl = <
   T extends {
@@ -219,13 +175,7 @@ export const useAntdvLabel = <
 >(
   input: I,
 ) => {
-  const appliedOptions = computed(() =>
-    merge(
-      {},
-      cloneDeep(input.label.value.config),
-      cloneDeep(input.label.value.uischema.options),
-    ),
-  );
+  const appliedOptions = useLabelAppliedOptions(input);
   return {
     ...input,
     appliedOptions,

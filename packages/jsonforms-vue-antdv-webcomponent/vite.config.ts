@@ -20,7 +20,7 @@ export default defineConfig({
     minify: 'esbuild',
     sourcemap: true,
     lib: {
-      entry: resolve(__dirname, 'src/webcomponent-entry.ts'),
+      entry: resolve(__dirname, 'src/web-component.ts'),
       name: 'JsonFormsVueAntdvWebComponent',
       formats: ['es'],
       fileName: () => 'jsonforms-vue-antdv.js',

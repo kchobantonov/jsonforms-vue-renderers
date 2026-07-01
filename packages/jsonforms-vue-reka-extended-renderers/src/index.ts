@@ -1,4 +1,4 @@
-import { advancedRekaRenderers } from './advanced';
+import { advancedRekaRenderers } from './renderers';
 
 /**
  * Optional advanced Reka UI renderers for actions, files, durations, null
@@ -7,4 +7,6 @@ import { advancedRekaRenderers } from './advanced';
 export const rekaExtendedRenderers = [...advancedRekaRenderers];
 
 export { advancedRekaRenderers };
-export * from './advanced';
+export * from './components';
+export * from './renderers';
+export * from './util';

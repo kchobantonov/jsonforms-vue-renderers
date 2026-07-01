@@ -19,6 +19,7 @@ export default defineConfig({
     rollupOptions: {
       external: [
         ...Object.keys(packageJson.peerDependencies),
+        ...Object.keys(packageJson.dependencies ?? {}),
         'vue',
         /^reka-ui\/.*/,
         /^lodash\/.*/,
@@ -26,6 +27,9 @@ export default defineConfig({
       output: {
         globals: (name: string) => {
           if (name === 'vue') return 'Vue';
+          if (name === '@chobantonov/jsonforms-vue-extended-renderers') {
+            return 'JsonFormsVueExtendedRenderers';
+          }
           if (name === 'reka-ui' || name.startsWith('reka-ui')) return 'RekaUI';
           if (name === 'lodash') return '_';
           if (name.startsWith('lodash/')) {

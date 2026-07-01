@@ -1,0 +1,83 @@
+{
+  "name": "@chobantonov/jsonforms-vue-shadcn-renderers",
+  "version": "1.0.0",
+  "description": "shadcn-vue renderers for JSON Forms with Vue 3",
+  "author": "Krasimir Chobantonov",
+  "homepage": "https://github.com/kchobantonov/jsonforms-vue-renderers/tree/master/packages/jsonforms-vue-shadcn-renderers#readme",
+  "license": "MIT",
+  "keywords": [
+    "vue",
+    "vue3",
+    "shadcn-vue",
+    "shadcn",
+    "reka-ui",
+    "form",
+    "forms",
+    "json",
+    "jsonforms",
+    "frontend",
+    "generator",
+    "input",
+    "renderengine",
+    "jsonschema",
+    "schema",
+    "uischema",
+    "layout"
+  ],
+  "main": "lib/jsonforms-vue-shadcn.cjs.js",
+  "module": "lib/jsonforms-vue-shadcn.esm.js",
+  "jsdelivr": "lib/jsonforms-vue-shadcn.umd.js",
+  "unpkg": "lib/jsonforms-vue-shadcn.umd.js",
+  "typings": "src/index.ts",
+  "type": "module",
+  "files": [
+    "lib",
+    "src"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./lib/jsonforms-vue-shadcn.esm.js",
+      "require": "./lib/jsonforms-vue-shadcn.cjs.js"
+    },
+    "./lib/jsonforms-vue-shadcn.css": "./lib/jsonforms-vue-shadcn.css"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kchobantonov/jsonforms-vue-renderers.git",
+    "directory": "packages/jsonforms-vue-shadcn-renderers"
+  },
+  "scripts": {
+    "build": "pnpm type-check && pnpm build-only",
+    "clean": "rimraf lib",
+    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
+    "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build --watch",
+    "type-check": "vue-tsc --noEmit -p tsconfig.check.json"
+  },
+  "peerDependencies": {
+    "@jsonforms/core": "^3.8.0",
+    "@jsonforms/vue": "^3.8.0",
+    "ajv": "^8.6.1",
+    "dayjs": "^1.10.6",
+    "lodash": "^4.17.21",
+    "reka-ui": "^2.10.1",
+    "vue": "^3.5.0"
+  },
+  "dependencies": {
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*"
+  },
+  "devDependencies": {
+    "@jsonforms/core": "catalog:",
+    "@jsonforms/vue": "catalog:",
+    "@types/lodash": "^4.14.199",
+    "ajv": "^8.6.1",
+    "dayjs": "^1.10.6",
+    "lodash": "^4.17.21",
+    "reka-ui": "catalog:",
+    "vitest": "^3.2.4",
+    "vue": "catalog:"
+  },
+  "bugs": {
+    "url": "https://github.com/kchobantonov/jsonforms-vue-renderers/issues"
+  }
+}

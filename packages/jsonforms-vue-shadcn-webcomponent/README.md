@@ -1,0 +1,20 @@
+# @chobantonov/jsonforms-vue-shadcn-webcomponent
+
+Self-registering shadcn-vue web component for JSON Forms.
+
+- Custom element tag: `jsonforms-vue-shadcn`
+- Bundle file: `jsonforms-vue-shadcn.js`
+
+```html
+<script type="module" src="./dist/jsonforms-vue-shadcn.js"></script>
+
+<jsonforms-vue-shadcn
+  schema='{"type":"object","properties":{"name":{"type":"string"}}}'
+  uischema='{"type":"Control","scope":"#/properties/name"}'
+  data='{"name":"Ada"}'
+  mode="system"
+></jsonforms-vue-shadcn>
+```
+
+Object-valued inputs can also be assigned as JavaScript properties. The element
+emits composed `change` and `handle-action` custom events.

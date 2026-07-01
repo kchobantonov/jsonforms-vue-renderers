@@ -20,6 +20,7 @@ export default defineConfig({
     rollupOptions: {
       external: [
         ...Object.keys(packageJson.peerDependencies),
+        ...Object.keys(packageJson.dependencies ?? {}),
         'vue',
         /^ant-design-vue\/.*/,
         /^dayjs\/.*/,
@@ -29,6 +30,9 @@ export default defineConfig({
         globals: (name: string) => {
           if (name === 'vue') {
             return 'Vue';
+          }
+          if (name === '@chobantonov/jsonforms-vue-extended-renderers') {
+            return 'JsonFormsVueExtendedRenderers';
           }
           if (name === 'ant-design-vue' || name.startsWith('ant-design-vue')) {
             return 'antd';

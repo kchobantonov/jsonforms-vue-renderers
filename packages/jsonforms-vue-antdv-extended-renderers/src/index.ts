@@ -1,4 +1,4 @@
-import { advancedAntdvRenderers } from './advanced';
+import { advancedAntdvRenderers } from './renderers';
 
 /**
  * Optional advanced Ant Design Vue renderers for actions, files, durations,
@@ -7,4 +7,6 @@ import { advancedAntdvRenderers } from './advanced';
 export const antdvExtendedRenderers = [...advancedAntdvRenderers];
 
 export { advancedAntdvRenderers };
-export * from './advanced';
+export * from './components';
+export * from './renderers';
+export * from './util';
