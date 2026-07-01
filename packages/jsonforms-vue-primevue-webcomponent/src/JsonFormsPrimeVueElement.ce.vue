@@ -44,7 +44,10 @@ import {
   primeVueExtendedRenderers,
   ResolvedJsonForms,
 } from '@chobantonov/jsonforms-vue-primevue-extended-renderers';
-import { extendedPrimeVueRenderers } from '@chobantonov/jsonforms-vue-primevue-renderers';
+import {
+  extendedPrimeVueRenderers,
+  primeVueCells,
+} from '@chobantonov/jsonforms-vue-primevue-renderers';
 import { usePrimeVueShadowStyles } from './usePrimeVueShadowStyles';
 import type { ValidationMode } from '@jsonforms/core';
 import {
@@ -99,6 +102,7 @@ const renderers = markRaw([
   ...extendedPrimeVueRenderers,
   ...primeVueExtendedRenderers,
 ]);
+const cells = markRaw([...primeVueCells]);
 
 const locale = computed(() => props.locale ?? 'en');
 
@@ -106,6 +110,7 @@ const locale = computed(() => props.locale ?? 'en');
 const { state, context } = useWebComponentForm({
   props,
   renderers,
+  cells,
   locale,
 });
 

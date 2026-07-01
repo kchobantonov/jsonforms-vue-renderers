@@ -46,7 +46,10 @@ import {
   antdvExtendedRenderers,
   ResolvedJsonForms,
 } from '@chobantonov/jsonforms-vue-antdv-extended-renderers';
-import { antdvRenderers } from '@chobantonov/jsonforms-vue-antdv-renderers';
+import {
+  antdvCells,
+  antdvRenderers,
+} from '@chobantonov/jsonforms-vue-antdv-renderers';
 import type { ValidationMode } from '@jsonforms/core';
 import { ConfigProvider, theme as antdTheme } from 'ant-design-vue';
 import {
@@ -98,11 +101,13 @@ const prefersDark = ref(false);
 let mediaQuery: MediaQueryList | undefined;
 
 const renderers = markRaw([...antdvRenderers, ...antdvExtendedRenderers]);
+const cells = markRaw([...antdvCells]);
 const locale = computed(() => props.locale ?? 'en');
 
 const { state, context } = useWebComponentForm({
   props,
   renderers,
+  cells,
   locale,
 });
 

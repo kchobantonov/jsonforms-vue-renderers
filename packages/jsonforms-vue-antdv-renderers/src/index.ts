@@ -1,5 +1,6 @@
 export * from './additional';
 export * from './array';
+export * from './cells';
 export * from './complex';
 export * from './controls';
 export * from './layouts';
