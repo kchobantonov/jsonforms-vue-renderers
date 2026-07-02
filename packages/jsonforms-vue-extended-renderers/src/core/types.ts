@@ -144,6 +144,16 @@ export const FormContextKey: InjectionKey<Ref<FormContext>> = Symbol.for(
   'jsonforms-vue-renderers:extended:form-context',
 );
 
+export interface DataProvider {
+  loading: boolean;
+  data: unknown;
+  error: unknown;
+}
+
+export const DataProviderKey: InjectionKey<DataProvider> = Symbol.for(
+  'jsonforms-vue-renderers:extended:data-provider',
+);
+
 export const TemplateSlotsKey: InjectionKey<Ref<Record<string, UISchemaElement>>> =
   Symbol.for('jsonforms-vue-renderers:extended:template-slots');
 

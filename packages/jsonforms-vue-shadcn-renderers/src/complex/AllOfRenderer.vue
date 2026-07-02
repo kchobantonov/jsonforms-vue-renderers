@@ -21,6 +21,7 @@
       :value="String(index)"
     >
       <DispatchRenderer
+        v-if="active === String(index)"
         :schema="info.schema"
         :uischema="info.uischema"
         :path="input.control.value.path"

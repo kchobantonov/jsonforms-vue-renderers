@@ -1,7 +1,9 @@
 .jsonforms-ark-control,
+.jsonforms-ark-mixed,
 .jsonforms-ark-group,
 .jsonforms-ark-array-list,
-.jsonforms-ark-categorization {
+.jsonforms-ark-categorization,
+.jsonforms-ark-additional-properties {
   --jsonforms-ark-background: hsl(0 0% 100%);
   --jsonforms-ark-surface: hsl(0 0% 100%);
   --jsonforms-ark-field-background: hsl(0 0% 100%);
@@ -17,7 +19,8 @@
   --jsonforms-ark-danger-background: hsl(0 84.2% 60.2% / 0.1);
 }
 
-.jsonforms-ark-control {
+.jsonforms-ark-control,
+.jsonforms-ark-mixed {
   display: grid;
   gap: 0.375rem;
   margin-block: 0.875rem;
@@ -147,6 +150,186 @@
   display: grid;
   gap: 0.75rem;
   margin-block: 0.75rem;
+}
+
+.jsonforms-ark-additional-properties {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+  min-width: 0;
+}
+
+.jsonforms-ark-additional-properties-new-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.jsonforms-ark-additional-properties-title {
+  align-self: center;
+  color: var(--jsonforms-ark-text, #111827);
+  font-size: 0.875rem;
+  font-weight: 650;
+  min-width: 0;
+}
+
+.jsonforms-ark-additional-properties-input,
+.jsonforms-ark-additional-properties-item-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.jsonforms-ark-additional-properties-items {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.jsonforms-ark-additional-properties-item-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.jsonforms-ark-additional-properties-add,
+.jsonforms-ark-additional-properties-remove {
+  flex: 0 0 auto;
+  min-width: 2.5rem;
+  padding-inline: 0.65rem;
+}
+
+.jsonforms-ark-mixed-selector-row {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.jsonforms-ark-mixed-selector {
+  max-width: 18rem;
+}
+
+.jsonforms-ark-mixed-panel {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.jsonforms-ark-mixed-summary {
+  color: var(--jsonforms-ark-muted);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.jsonforms-ark-mixed-content {
+  min-width: 0;
+}
+
+.jsonforms-ark-mixed-tree-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.jsonforms-ark-mixed-tree-search {
+  max-width: 18rem;
+}
+
+.jsonforms-ark-mixed-tree-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(12rem, 0.35fr) minmax(0, 1fr);
+  min-height: 18rem;
+  min-width: 0;
+}
+
+.jsonforms-ark-mixed-tree-pane,
+.jsonforms-ark-mixed-detail-pane {
+  min-width: 0;
+  border: 1px solid var(--jsonforms-ark-border);
+  border-radius: 8px;
+  background: var(--jsonforms-ark-surface);
+  padding: 0.75rem;
+}
+
+.jsonforms-ark-mixed-tree-pane {
+  overflow: auto;
+}
+
+.jsonforms-ark-mixed-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  border-radius: 6px;
+  padding: 0.15rem 0.25rem;
+}
+
+.jsonforms-ark-mixed-tree-row.active {
+  background: color-mix(in srgb, var(--jsonforms-ark-primary) 12%, transparent);
+}
+
+.jsonforms-ark-mixed-tree-expander {
+  flex: 0 0 1.4rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--jsonforms-ark-muted);
+  cursor: pointer;
+}
+
+.jsonforms-ark-mixed-tree-expander:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.jsonforms-ark-mixed-tree-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--jsonforms-ark-text);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: start;
+}
+
+.jsonforms-ark-mixed-tree-type {
+  flex: 0 0 auto;
+  color: var(--jsonforms-ark-muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.jsonforms-ark-mixed-tree-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.25rem;
+}
+
+.jsonforms-ark-mixed-tree-action {
+  min-height: 1.75rem;
+  padding: 0.15rem 0.45rem;
+}
+
+.jsonforms-ark-mixed-rename-input {
+  min-height: 1.9rem;
+}
+
+.jsonforms-ark-mixed-view-button {
+  justify-self: start;
+}
+
+@media (max-width: 720px) {
+  .jsonforms-ark-mixed-tree-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 .jsonforms-ark-array-list-toolbar,
@@ -375,9 +558,11 @@
 
 @media (prefers-color-scheme: dark) {
   .jsonforms-ark-control,
+  .jsonforms-ark-mixed,
   .jsonforms-ark-group,
   .jsonforms-ark-array-list,
-  .jsonforms-ark-categorization {
+  .jsonforms-ark-categorization,
+  .jsonforms-ark-additional-properties {
     --jsonforms-ark-background: hsl(222.2 84% 4.9%);
     --jsonforms-ark-surface: hsl(222.2 84% 4.9%);
     --jsonforms-ark-field-background: hsl(222.2 84% 4.9%);

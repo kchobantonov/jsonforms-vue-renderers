@@ -1,7 +1,9 @@
 .jsonforms-shadcn-control,
+.jsonforms-shadcn-mixed,
 .jsonforms-shadcn-group,
 .jsonforms-shadcn-array-list,
-.jsonforms-shadcn-categorization {
+.jsonforms-shadcn-categorization,
+.jsonforms-shadcn-additional-properties {
   --jsonforms-shadcn-background: hsl(0 0% 100%);
   --jsonforms-shadcn-surface: hsl(0 0% 100%);
   --jsonforms-shadcn-field-background: hsl(0 0% 100%);
@@ -17,7 +19,8 @@
   --jsonforms-shadcn-danger-background: hsl(0 84.2% 60.2% / 0.1);
 }
 
-.jsonforms-shadcn-control {
+.jsonforms-shadcn-control,
+.jsonforms-shadcn-mixed {
   display: grid;
   gap: 0.375rem;
   margin-block: 0.875rem;
@@ -143,10 +146,185 @@
   font-weight: 750;
 }
 
-.jsonforms-shadcn-array-list {
+.jsonforms-shadcn-array-list,
+.jsonforms-shadcn-additional-properties {
   display: grid;
   gap: 0.75rem;
   margin-block: 0.75rem;
+  min-width: 0;
+}
+
+.jsonforms-shadcn-additional-properties-new-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.jsonforms-shadcn-additional-properties-title {
+  align-self: center;
+  color: var(--jsonforms-shadcn-text, #111827);
+  font-size: 0.875rem;
+  font-weight: 650;
+  min-width: 0;
+}
+
+.jsonforms-shadcn-additional-properties-input,
+.jsonforms-shadcn-additional-properties-item-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.jsonforms-shadcn-additional-properties-items {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.jsonforms-shadcn-additional-properties-item-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.jsonforms-shadcn-additional-properties-add,
+.jsonforms-shadcn-additional-properties-remove {
+  flex: 0 0 auto;
+  min-width: 2.5rem;
+  padding-inline: 0.65rem;
+}
+
+.jsonforms-shadcn-mixed-selector-row {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.jsonforms-shadcn-mixed-selector {
+  max-width: 18rem;
+}
+
+.jsonforms-shadcn-mixed-panel {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.jsonforms-shadcn-mixed-summary {
+  color: var(--jsonforms-shadcn-muted);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.jsonforms-shadcn-mixed-content {
+  min-width: 0;
+}
+
+.jsonforms-shadcn-mixed-tree-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.jsonforms-shadcn-mixed-tree-search {
+  max-width: 18rem;
+}
+
+.jsonforms-shadcn-mixed-tree-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(12rem, 0.35fr) minmax(0, 1fr);
+  min-height: 18rem;
+  min-width: 0;
+}
+
+.jsonforms-shadcn-mixed-tree-pane,
+.jsonforms-shadcn-mixed-detail-pane {
+  min-width: 0;
+  border: 1px solid var(--jsonforms-shadcn-border);
+  border-radius: 8px;
+  background: var(--jsonforms-shadcn-surface);
+  padding: 0.75rem;
+}
+
+.jsonforms-shadcn-mixed-tree-pane {
+  overflow: auto;
+}
+
+.jsonforms-shadcn-mixed-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  border-radius: 6px;
+  padding: 0.15rem 0.25rem;
+}
+
+.jsonforms-shadcn-mixed-tree-row.active {
+  background: color-mix(in srgb, var(--jsonforms-shadcn-primary) 12%, transparent);
+}
+
+.jsonforms-shadcn-mixed-tree-expander {
+  flex: 0 0 1.4rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--jsonforms-shadcn-muted);
+  cursor: pointer;
+}
+
+.jsonforms-shadcn-mixed-tree-expander:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.jsonforms-shadcn-mixed-tree-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--jsonforms-shadcn-text);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: start;
+}
+
+.jsonforms-shadcn-mixed-tree-type {
+  flex: 0 0 auto;
+  color: var(--jsonforms-shadcn-muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.jsonforms-shadcn-mixed-tree-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.25rem;
+}
+
+.jsonforms-shadcn-mixed-tree-action {
+  min-height: 1.75rem;
+  padding: 0.15rem 0.45rem;
+}
+
+.jsonforms-shadcn-mixed-rename-input {
+  min-height: 1.9rem;
+}
+
+.jsonforms-shadcn-mixed-view-button {
+  justify-self: start;
+}
+
+@media (max-width: 720px) {
+  .jsonforms-shadcn-mixed-tree-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 .jsonforms-shadcn-array-list-toolbar,
@@ -375,9 +553,11 @@
 
 @media (prefers-color-scheme: dark) {
   .jsonforms-shadcn-control,
+  .jsonforms-shadcn-mixed,
   .jsonforms-shadcn-group,
   .jsonforms-shadcn-array-list,
-  .jsonforms-shadcn-categorization {
+  .jsonforms-shadcn-categorization,
+  .jsonforms-shadcn-additional-properties {
     --jsonforms-shadcn-background: hsl(222.2 84% 4.9%);
     --jsonforms-shadcn-surface: hsl(222.2 84% 4.9%);
     --jsonforms-shadcn-field-background: hsl(222.2 84% 4.9%);

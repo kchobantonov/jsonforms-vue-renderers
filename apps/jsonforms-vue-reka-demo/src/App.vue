@@ -5,7 +5,9 @@
         ☰
       </button>
       <button class="brand" type="button" @click="exampleName = ''">
-        <span class="brand-mark">R</span>
+        <span class="brand-mark">
+          <img :src="rekaLogo" alt="" />
+        </span>
         <span>
           <strong>JSON Forms</strong>
           <small>Vue · Reka UI</small>
@@ -47,7 +49,9 @@
 
     <main :class="{ 'form-only': formOnly, 'no-sidebar': !sidebarOpen || formOnly }">
       <section v-if="home" class="hero">
-        <div class="hero-logo">R</div>
+        <div class="hero-logo">
+          <img :src="rekaLogo" alt="Reka UI logo" />
+        </div>
         <div>
           <h1>JSON Forms Reka UI</h1>
           <p>
@@ -165,7 +169,21 @@
           <label><input v-model="hideRequiredAsterisk" type="checkbox" /> Hide required asterisk</label>
           <label><input v-model="showUnfocusedDescription" type="checkbox" /> Show descriptions</label>
           <label><input v-model="restrict" type="checkbox" /> Restrict max length/items</label>
+          <label><input v-model="trim" type="checkbox" /> Trim text values</label>
+          <label><input v-model="enableFilterErrorsBeforeTouch" type="checkbox" /> Filter errors before touch</label>
+          <label><input v-model="allowAdditionalPropertiesIfMissing" type="checkbox" /> Allow additional properties by default</label>
+          <label><input v-model="hideCheckboxLabel" type="checkbox" /> Hide checkbox labels</label>
           <label><input v-model="useWebComponent" type="checkbox" /> Web component view</label>
+        </div>
+        <div class="settings-section">
+          <label for="filter-error-keywords">Filtered error keywords</label>
+          <input
+            id="filter-error-keywords"
+            v-model="filterErrorKeywordsBeforeTouch"
+            class="search"
+            :disabled="!enableFilterErrorsBeforeTouch"
+            placeholder="required, minLength, pattern"
+          />
         </div>
       </aside>
     </div>
@@ -205,6 +223,7 @@ import {
   shallowReactive,
   watch,
 } from 'vue';
+import rekaLogo from './assets/reka-logo.svg';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import {
   useHistoryHash,
@@ -256,6 +275,11 @@ const exampleName = useHistoryHash('');
 const hideRequiredAsterisk = ref(false);
 const showUnfocusedDescription = ref(false);
 const restrict = ref(false);
+const trim = ref(false);
+const enableFilterErrorsBeforeTouch = ref(false);
+const filterErrorKeywordsBeforeTouch = ref('required');
+const allowAdditionalPropertiesIfMissing = ref(false);
+const hideCheckboxLabel = ref(false);
 const state = shallowReactive<Record<string, any>>({});
 const errors = ref<any[]>([]);
 let mediaQuery: MediaQueryList | undefined;
@@ -276,6 +300,12 @@ const dark = computed(() => {
   if (mode.value === 'light') return false;
   return systemDark.value;
 });
+const filterErrorKeywords = computed(() =>
+  filterErrorKeywordsBeforeTouch.value
+    .split(',')
+    .map((keyword) => keyword.trim())
+    .filter(Boolean),
+);
 
 const models = reactive<Record<EditorKey, string>>({
   schema: '',
@@ -321,6 +351,11 @@ const jsonFormsProps = computed(() => ({
     hideRequiredAsterisk: hideRequiredAsterisk.value,
     showUnfocusedDescription: showUnfocusedDescription.value,
     restrict: restrict.value,
+    trim: trim.value,
+    enableFilterErrorsBeforeTouch: enableFilterErrorsBeforeTouch.value,
+    filterErrorKeywordsBeforeTouch: filterErrorKeywords.value,
+    allowAdditionalPropertiesIfMissing: allowAdditionalPropertiesIfMissing.value,
+    hideCheckboxLabel: hideCheckboxLabel.value,
   },
   readonly: readonly.value,
   validationMode: validationMode.value,
@@ -336,7 +371,9 @@ const appStore = reactive({
     locale,
     readonly,
     validationMode,
-    config: jsonFormsProps.value.config,
+    get config() {
+      return jsonFormsProps.value.config;
+    },
   },
   mode,
 });

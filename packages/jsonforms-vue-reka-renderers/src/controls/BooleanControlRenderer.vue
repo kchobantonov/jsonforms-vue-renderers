@@ -1,5 +1,9 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
+  <ControlWrapper
+    v-bind="controlWrapper"
+    :styles="styles"
+    :applied-options="wrapperAppliedOptions"
+  >
     <span class="jsonforms-reka-checkbox-row">
       <CheckboxRoot
         :id="inputId(control)"
@@ -11,7 +15,9 @@
         @focus="handleFocus"
         @blur="handleBlur"
       >
-        <CheckboxIndicator>✓</CheckboxIndicator>
+        <CheckboxIndicator class="jsonforms-reka-checkbox-indicator">
+          ✓
+        </CheckboxIndicator>
       </CheckboxRoot>
       <span v-if="!appliedOptions.hideCheckboxLabel">{{ computedLabel }}</span>
     </span>
@@ -22,6 +28,7 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { CheckboxIndicator, CheckboxRoot } from 'reka-ui';
+import { computed } from 'vue';
 import { useRekaControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isDisabled } from './common';
@@ -38,4 +45,9 @@ const {
   onChange,
   styles,
 } = useRekaControl(useJsonFormsControl(props as RendererProps<ControlElement>));
+
+const wrapperAppliedOptions = computed(() => ({
+  ...appliedOptions.value,
+  hideLabel: true,
+}));
 </script>

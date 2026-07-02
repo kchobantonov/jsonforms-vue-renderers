@@ -1,81 +1,153 @@
 <template>
-  <div class="jsonforms-primevue-mixed" v-if="control.visible">
-    <template v-if="valueType === 'array' || valueType === 'object'">
-      <Accordion
-        v-model:value="currentlyExpanded"
-        class="jsonforms-primevue-mixed-full"
+  <div v-if="control.visible" class="jsonforms-primevue-mixed">
+    <div class="jsonforms-primevue-mixed-selector-row">
+      <label
+        class="jsonforms-primevue-control-label"
+        :data-required="control.required && !appliedOptions.hideRequiredAsterisk"
+        :for="`${control.id}-input-selector`"
       >
-        <AccordionPanel value="0">
-          <AccordionHeader>
-            <div class="jsonforms-primevue-mixed-header">
-              <Select
-                v-if="mixedRenderInfos"
-                :id="control.id + '-input-selector'"
-                :options="mixedRenderInfos"
-                :optionLabel="
-                  (item: SchemaRenderInfo) => t(item.label, item.label)
-                "
-                optionValue="index"
-                :disabled="!control.enabled || control.readonly"
-                :value="selectedIndex"
-                :required="control.required"
-                class="jsonforms-primevue-mixed-selector"
-                checkmark
-                append-to="self"
-                @update:modelValue="handleSelectChange"
-                v-model="selectedIndex"
-                v-bind="primevueProps('Select')"
-                @click.stop
-                @focus="handleFocus"
-                @blur="handleBlur"
-              />
-              <div class="jsonforms-primevue-mixed-label">
-                {{ computedLabel }}
-              </div>
-            </div>
-          </AccordionHeader>
-          <AccordionContent>
-            <dispatch-renderer
-              class="jsonforms-primevue-mixed-content"
-              v-if="schema && !(nullable && control.data === null)"
-              :schema="schema"
-              :uischema="uischema"
-              :path="path"
-              :renderers="control.renderers"
-              :cells="control.cells"
-              :enabled="control.enabled"
-              :readonly="control.readonly"
-            >
-            </dispatch-renderer>
-          </AccordionContent>
-        </AccordionPanel>
-      </Accordion>
-    </template>
-
-    <template v-else>
-      <Select
-        v-if="mixedRenderInfos"
-        :id="control.id + '-input-selector'"
-        :options="mixedRenderInfos"
-        :optionLabel="(item: SchemaRenderInfo) => t(item.label, item.label)"
-        optionValue="index"
-        :required="control.required"
-        :invalid="!!control.errors"
+        {{ computedLabel }}
+      </label>
+      <select
+        :id="`${control.id}-input-selector`"
+        class="jsonforms-primevue-native-select jsonforms-primevue-mixed-selector"
         :disabled="!control.enabled || control.readonly"
-        v-model="selectedIndex"
-        v-bind="primevueProps('Select')"
-        checkmark
-        append-to="self"
-        :showClear="clearable"
-        :fluid="!(schema && !(nullable && control.data === null))"
-        class="jsonforms-primevue-mixed-selector"
-        @update:modelValue="handleSelectChange"
+        :aria-invalid="control.errors ? 'true' : undefined"
+        :value="selectValue"
+        @change="handleSelectChange(($event.target as HTMLSelectElement).value)"
         @focus="handleFocus"
         @blur="handleBlur"
-      />
-      <dispatch-renderer
+      >
+        <option v-if="clearable" value=""></option>
+        <option
+          v-for="info in mixedRenderInfos"
+          :key="info.index"
+          :value="`${info.index}`"
+        >
+          {{ t(info.label, info.label) }}
+        </option>
+      </select>
+    </div>
+
+    <div v-if="control.errors" class="jsonforms-primevue-control-error">
+      {{ control.errors }}
+    </div>
+
+    <template v-if="showTreeView">
+      <div class="jsonforms-primevue-mixed-tree-toolbar">
+        <input
+          v-model="treeSearch"
+          class="jsonforms-primevue-input jsonforms-primevue-mixed-tree-search"
+          placeholder="Search"
+        />
+        <button
+          type="button"
+          class="jsonforms-primevue-button"
+          @click="toggleShowPrimitives"
+        >
+          {{ showPrimitivesInTree ? 'Hide primitives' : 'Show primitives' }}
+        </button>
+      </div>
+      <div class="jsonforms-primevue-mixed-tree-layout">
+        <div class="jsonforms-primevue-mixed-tree-pane">
+          <div
+            v-for="row in treeRows"
+            :key="row.node.nodeId"
+            class="jsonforms-primevue-mixed-tree-row"
+            :class="{ active: activeNodeId === row.node.nodeId }"
+            :style="{ paddingInlineStart: `${row.depth * 1.15}rem` }"
+          >
+            <button
+              type="button"
+              class="jsonforms-primevue-mixed-tree-expander"
+              :disabled="!(row.node.children?.length)"
+              @click="toggleNodeOpen(row.node)"
+            >
+              {{
+                row.node.children?.length
+                  ? openedNodeIds.includes(row.node.nodeId)
+                    ? '-'
+                    : '+'
+                  : ''
+              }}
+            </button>
+            <button
+              v-if="renamingNodeId !== row.node.nodeId"
+              type="button"
+              class="jsonforms-primevue-mixed-tree-label"
+              @click="activeNodeId = row.node.nodeId"
+            >
+              <span class="jsonforms-primevue-mixed-tree-type">
+                {{ row.node.jsonType }}
+              </span>
+              <span>{{ row.node.title }}</span>
+            </button>
+            <input
+              v-else
+              v-model="renameValue"
+              class="jsonforms-primevue-input jsonforms-primevue-mixed-rename-input"
+              autofocus
+              @keydown.enter="commitRename(row.node)"
+              @keydown.esc="cancelRename"
+              @blur="commitRename(row.node)"
+            />
+            <div class="jsonforms-primevue-mixed-tree-actions">
+              <button
+                v-if="row.node.canRename"
+                type="button"
+                class="jsonforms-primevue-button jsonforms-primevue-mixed-tree-action"
+                @click="startRename(row.node)"
+              >
+                Rename
+              </button>
+              <button
+                v-if="row.node.canDelete"
+                type="button"
+                class="jsonforms-primevue-button jsonforms-primevue-button-danger jsonforms-primevue-mixed-tree-action"
+                @click="deleteNode(row.node)"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+          <div v-if="renameError" class="jsonforms-primevue-control-error">
+            {{ renameError }}
+          </div>
+        </div>
+        <div class="jsonforms-primevue-mixed-detail-pane">
+          <DispatchRenderer
+            v-if="selectedNode"
+            class="jsonforms-primevue-mixed-content"
+            :schema="selectedNode.control.schema"
+            :uischema="selectedNode.control.uischema"
+            :path="selectedNode.control.path"
+            :renderers="control.renderers"
+            :cells="control.cells"
+            :enabled="selectedNode.control.enabled"
+            :readonly="selectedNode.control.readonly"
+          />
+        </div>
+      </div>
+    </template>
+
+    <button
+      v-else-if="isNestedComplexType"
+      type="button"
+      class="jsonforms-primevue-button jsonforms-primevue-mixed-view-button"
+      :disabled="!navigationContext"
+      @click="selectCurrentPath"
+    >
+      View in tree
+    </button>
+
+    <details
+      v-else-if="isComplexSelected && schema && uischema && !hideDispatch"
+      class="jsonforms-primevue-mixed-panel"
+      open
+    >
+      <summary class="jsonforms-primevue-mixed-summary">{{ computedLabel }}</summary>
+      <DispatchRenderer
         class="jsonforms-primevue-mixed-content"
-        v-if="schema && !(nullable && control.data === null)"
         :schema="schema"
         :uischema="uischema"
         :path="path"
@@ -83,424 +155,356 @@
         :cells="control.cells"
         :enabled="control.enabled"
         :readonly="control.readonly"
-      >
-      </dispatch-renderer>
-    </template>
+      />
+    </details>
+
+    <DispatchRenderer
+      v-else-if="schema && uischema && !hideDispatch"
+      class="jsonforms-primevue-mixed-content"
+      :schema="schema"
+      :uischema="uischema"
+      :path="path"
+      :renderers="control.renderers"
+      :cells="control.cells"
+      :enabled="control.enabled"
+      :readonly="control.readonly"
+    />
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import {
-  createControlElement,
   createDefaultValue,
-  findUISchema,
   type ControlElement,
-  type JsonFormsUISchemaRegistryEntry,
-  type JsonSchema,
-  type JsonSchema7,
-  type UISchemaElement,
 } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
+  useJsonForms,
   useJsonFormsControl,
+  useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import { computed, defineComponent, provide, ref, watch } from 'vue';
-import Select from 'primevue/select';
-import Accordion from 'primevue/accordion';
-import AccordionPanel from 'primevue/accordionpanel';
-import AccordionHeader from 'primevue/accordionheader';
-import AccordionContent from 'primevue/accordioncontent';
-import { DisabledIconFocus } from '../controls';
 import {
-  IsDynamicPropertyContext,
-  useCombinatorTranslations,
-  useJsonForms,
-  useTranslator,
-  usePrimeVueControl,
-} from '../util';
-import cloneDeep from 'lodash/cloneDeep';
-import set from 'lodash/set';
-import get from 'lodash/get';
-import isEqual from 'lodash/isEqual';
+  createMixedRenderInfos,
+  getJsonDataType,
+  schemaSupportsDataType,
+  useMixedTree,
+  type JsonDataType,
+} from './mixed';
+import { computed, provide, ref, watch } from 'vue';
+import { usePrimeVueControl, IsDynamicPropertyContext } from '../util';
 
-interface SchemaRenderInfo {
-  schema: JsonSchema;
-  resolvedSchema: JsonSchema;
-  uischema: UISchemaElement;
-  label: string;
-}
+const props = defineProps(rendererProps<ControlElement>());
+const path = props.path;
+const parentSchema = props.schema;
+const input = usePrimeVueControl(
+  useJsonFormsControl(props as RendererProps<ControlElement>),
+);
+const jsonforms = useJsonForms();
+const t = useTranslator();
 
-function cleanSchema(schema: JsonSchema) {
-  // Define valid keywords for each JSON Schema type
-  const validKeywords: Record<string, string[]> = {
-    array: ['items', 'minItems', 'maxItems', 'uniqueItems', 'contains'],
-    object: [
-      'properties',
-      'required',
-      'additionalProperties',
-      'minProperties',
-      'maxProperties',
-      'patternProperties',
-      'dependencies',
-      'propertyNames',
-    ],
-    string: ['minLength', 'maxLength', 'pattern', 'format'],
-    number: [
-      'minimum',
-      'maximum',
-      'exclusiveMinimum',
-      'exclusiveMaximum',
-      'multipleOf',
-    ],
-    integer: [
-      'minimum',
-      'maximum',
-      'exclusiveMinimum',
-      'exclusiveMaximum',
-      'multipleOf',
-    ],
-    boolean: [],
-    null: [],
-  };
+provide(IsDynamicPropertyContext, true);
 
-  // Function to remove invalid keywords based on type
-  function clean(schema: JsonSchema) {
-    for (const validType in validKeywords) {
-      if (validType !== schema.type) {
-        const keywords = validKeywords[validType];
-        keywords.forEach((key) => {
-          delete (schema as any)[key];
-        });
-      }
-    }
-  }
+const {
+  control,
+  appliedOptions,
+  clearable,
+  computedLabel,
+  handleBlur,
+  handleFocus,
+  handleChange,
+} = input;
+const valueType = ref<JsonDataType | null>(getJsonDataType(control.value.data));
 
-  return clean(schema);
-}
+const mixedRenderInfos = computed(() =>
+  createMixedRenderInfos(
+    parentSchema,
+    control.value.schema,
+    control.value.rootSchema,
+    control.value.uischema,
+    control.value.path,
+    jsonforms.uischemas || [],
+  )
+    .filter((info) => info.uischema)
+    .map((info, index) => ({ ...info, index })),
+);
 
-function getSchemaTypesAsArray(schema: JsonSchema): string[] {
-  if (typeof schema.type === 'string') {
-    return [schema.type];
-  }
-
-  if (Array.isArray(schema.type)) {
-    return schema.type;
-  }
-
-  if (Array.isArray(schema.enum)) {
-    const enumTypes = new Set(
-      schema.enum.map((value) => getJsonDataType(value)),
-    );
-    if (!enumTypes.has(null)) {
-      return Array.from(enumTypes).filter((type) => type !== null) as string[];
-    }
-  }
-
-  return ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'];
-}
-
-const createMixedRenderInfos = (
-  parentSchema: JsonSchema,
-  schema: JsonSchema,
-  rootSchema: JsonSchema,
-  control: ControlElement,
-  path: string,
-  uischemas: JsonFormsUISchemaRegistryEntry[],
-): SchemaRenderInfo[] => {
-  let resolvedSchemas: JsonSchema[] = [];
-
-  if (typeof schema.type === 'string') {
-    resolvedSchemas.push(schema);
-  } else {
-    const types = getSchemaTypesAsArray(schema);
-
-    types.forEach((type) => {
-      resolvedSchemas.push({
-        ...schema,
-        type,
-        default:
-          schema.default !== undefined &&
-          type === getJsonDataType(schema.default)
-            ? schema.default
-            : undefined,
-      });
-    });
-  }
-
-  return resolvedSchemas.map((resolvedSchema) => {
-    if (resolvedSchema.type === 'array') {
-      resolvedSchema.items = resolvedSchema.items ?? {};
-      if ((resolvedSchema.items as any) === true) {
-        resolvedSchema.items = {
-          type: [
-            'array',
-            'boolean',
-            'integer',
-            'null',
-            'number',
-            'object',
-            'string',
-          ],
-        };
-      } else if (
-        typeof (resolvedSchema.items as JsonSchema7).type !== 'string' &&
-        !Array.isArray((resolvedSchema.items as JsonSchema7).type)
-      ) {
-        (resolvedSchema.items as JsonSchema7).type = [
-          'array',
-          'boolean',
-          'integer',
-          'null',
-          'number',
-          'object',
-          'string',
-        ];
-      }
-    }
-
-    cleanSchema(resolvedSchema);
-
-    const detailsForSchema = control.options
-      ? control.options[resolvedSchema.type + '-detail']
-      : undefined;
-
-    const schemaControl = detailsForSchema
-      ? {
-          ...control,
-          options: { ...control.options, detail: detailsForSchema },
-        }
-      : control;
-
-    const _resolvedSchema = resolvedSchema;
-
-    if (
-      control.scope &&
-      (resolvedSchema.type === 'object' || resolvedSchema.type === 'array')
-    ) {
-      const segments = control.scope.split('/');
-      const startFromRoot = segments[0] === '#' || segments[0] === '';
-      const startIndex = startFromRoot ? 1 : 0;
-
-      if (segments.length > startIndex) {
-        const schemaPath = segments.slice(startIndex).join('.');
-        if (schemaPath && isEqual(get(parentSchema, schemaPath), schema)) {
-          const newSchema = cloneDeep(parentSchema);
-          set(newSchema, schemaPath, resolvedSchema);
-          resolvedSchema = newSchema;
-        }
-      }
-    }
-
-    const uischema = findUISchema(
-      uischemas,
-      resolvedSchema,
-      control.scope,
-      path,
-      () => createControlElement(control.scope ?? '#'),
-      schemaControl,
-      rootSchema,
-    );
-
-    return {
-      schema: resolvedSchema,
-      resolvedSchema: _resolvedSchema,
-      uischema,
-      label: `${_resolvedSchema.type}`,
-    };
-  });
-};
-
-export function getJsonDataType(value: any): string | null {
-  if (typeof value === 'string') return 'string';
-  if (typeof value === 'number')
-    return Number.isInteger(value) ? 'integer' : 'number';
-  if (typeof value === 'boolean') return 'boolean';
-  if (Array.isArray(value)) return 'array';
-  if (value === null) return 'null';
-  if (typeof value === 'object') return 'object';
-  return null;
-}
-
-const controlRenderer = defineComponent({
-  name: 'mixed-renderer',
-  components: {
-    DispatchRenderer,
-    Select,
-    Accordion,
-    AccordionPanel,
-    AccordionHeader,
-    AccordionContent,
-  },
-  directives: {
-    DisabledIconFocus,
-  },
-  props: {
-    ...rendererProps<ControlElement>(),
-  },
-  setup(props: RendererProps<ControlElement>) {
-    const path = props.path;
-    const parentSchema = props.schema;
-    const input = useJsonFormsControl(props);
-
-    const control = input.control.value;
-    const valueType = ref(getJsonDataType(control.data));
-    const jsonforms = useJsonForms();
-
-    watch(
-      () => input.control.value.data,
-      (newValue, oldValue) => {
-        if (newValue !== oldValue) {
-          const oldValueType = valueType.value;
-          valueType.value = getJsonDataType(newValue);
-
-          if (oldValueType !== valueType.value) {
-            selectedIndex.value = matchingSchema.value?.index;
-          }
-        }
-      },
-      { deep: false },
-    );
-
-    const mixedRenderInfos = computed<(SchemaRenderInfo & { index: number })[]>(
-      () => {
-        const result = createMixedRenderInfos(
-          parentSchema,
-          control.schema,
-          control.rootSchema,
-          control.uischema,
-          control.path,
-          jsonforms.uischemas || [],
-        );
-
-        return result
-          .filter((info) => info.uischema)
-          .map((info, index) => ({ ...info, index: index }));
-      },
-    );
-
-    const nullable = computed(() =>
-      mixedRenderInfos.value.some(
-        (info) => info.resolvedSchema.type === 'null',
-      ),
-    );
-
-    const matchingSchema = computed(() => {
-      let result = mixedRenderInfos.value.find(
-        (entry) => entry.resolvedSchema.type === valueType.value,
-      );
-      if (!result) {
-        result = mixedRenderInfos.value.find(
-          (entry) =>
-            entry.resolvedSchema.type === 'number' &&
-            valueType.value === 'integer',
-        );
-      }
-      return result;
-    });
-
-    const selectedIndex = ref<number | undefined | null>(
-      matchingSchema.value?.index,
-    );
-
-    const t = useTranslator();
-
-    const schema = computed(() =>
-      selectedIndex.value !== null && selectedIndex.value !== undefined
-        ? mixedRenderInfos.value[selectedIndex.value].schema
-        : undefined,
-    );
-    const resolvedSchema = computed(() =>
-      selectedIndex.value !== null && selectedIndex.value !== undefined
-        ? mixedRenderInfos.value[selectedIndex.value].resolvedSchema
-        : undefined,
-    );
-
-    const uischema = computed(() =>
-      selectedIndex.value !== null && selectedIndex.value !== undefined
-        ? mixedRenderInfos.value[selectedIndex.value].uischema
-        : undefined,
-    );
-
-    const currentlyExpanded = ref<string | null>('0');
-
-    provide(IsDynamicPropertyContext, true);
-
-    return {
-      ...useCombinatorTranslations(usePrimeVueControl(input)),
-      currentlyExpanded,
-      nullable,
-      mixedRenderInfos,
-      selectedIndex,
-      t,
-      valueType,
-      schema,
-      resolvedSchema,
-      uischema,
-      path,
-    };
-  },
-  methods: {
-    setToNull(): void {
-      this.handleChange(this.control.path, null);
-    },
-    handleSelectChange(newIndex: number): void {
-      const newData =
-        newIndex != null
-          ? createDefaultValue(
-              this.mixedRenderInfos[newIndex].resolvedSchema,
-              this.control.rootSchema,
-            )
-          : undefined;
-
-      this.handleChange(this.control.path, newData);
-      this.selectedIndex = newIndex;
-
-      const type = newIndex
-        ? this.mixedRenderInfos[newIndex]?.resolvedSchema?.type
-        : null;
-      this.valueType = type as string | null;
-
-      this.currentlyExpanded = '0';
-    },
-  },
+const matchingSchema = computed(() =>
+  mixedRenderInfos.value.find((entry) =>
+    schemaSupportsDataType(entry.resolvedSchema.type, valueType.value),
+  ),
+);
+const selectedIndex = ref<number | undefined>(matchingSchema.value?.index);
+const selectValue = computed(() =>
+  selectedIndex.value === undefined ? '' : `${selectedIndex.value}`,
+);
+const schema = computed(() =>
+  selectedIndex.value === undefined
+    ? undefined
+    : mixedRenderInfos.value[selectedIndex.value]?.schema,
+);
+const resolvedSchema = computed(() =>
+  selectedIndex.value === undefined
+    ? undefined
+    : mixedRenderInfos.value[selectedIndex.value]?.resolvedSchema,
+);
+const uischema = computed(() =>
+  selectedIndex.value === undefined
+    ? undefined
+    : mixedRenderInfos.value[selectedIndex.value]?.uischema,
+);
+const isComplexSelected = computed(
+  () =>
+    resolvedSchema.value?.type === 'array' ||
+    resolvedSchema.value?.type === 'object',
+);
+const hideDispatch = computed(
+  () => resolvedSchema.value?.type === 'null' && control.value.data === null,
+);
+const {
+  activeNodeId,
+  cancelRename,
+  commitRename,
+  deleteNode,
+  isNestedComplexType,
+  navigationContext,
+  openedNodeIds,
+  renameError,
+  renameValue,
+  renamingNodeId,
+  selectedNode,
+  selectCurrentPath,
+  showPrimitivesInTree,
+  showTreeView,
+  startRename,
+  toggleNodeOpen,
+  toggleShowPrimitives,
+  treeRows,
+  treeSearch,
+} = useMixedTree({
+  control,
+  computedLabel,
+  resolvedSchema,
+  valueType: computed(() => valueType.value),
+  handleChange,
 });
 
-export default controlRenderer;
+watch(
+  () => control.value.data,
+  (newValue, oldValue) => {
+    if (newValue !== oldValue) {
+      valueType.value = getJsonDataType(newValue);
+      selectedIndex.value = matchingSchema.value?.index;
+    }
+  },
+);
+
+const handleSelectChange = (value: string) => {
+  const nextIndex = value === '' ? undefined : Number(value);
+  const nextData =
+    nextIndex !== undefined
+      ? createDefaultValue(
+          mixedRenderInfos.value[nextIndex].resolvedSchema,
+          control.value.rootSchema,
+        )
+      : undefined;
+
+  handleChange(control.value.path, nextData);
+  selectedIndex.value = nextIndex;
+  valueType.value = getJsonDataType(nextData);
+  activeNodeId.value = `$path:${control.value.path}`;
+};
 </script>
 
 <style scoped>
 .jsonforms-primevue-mixed {
-  align-items: center;
-  display: flex;
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 0.75rem;
+  min-width: 0;
 }
 
-.jsonforms-primevue-mixed-full {
+.jsonforms-primevue-mixed-selector-row {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.jsonforms-primevue-control-label {
+  color: rgb(31 41 55);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.jsonforms-primevue-control-label[data-required="true"]::after {
+  content: " *";
+  color: #dc2626;
+}
+
+.jsonforms-primevue-input,
+.jsonforms-primevue-native-select {
   width: 100%;
+  min-height: 2.35rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: rgb(17 24 39);
+  font: inherit;
+  padding: 0.45rem 0.65rem;
 }
 
-.jsonforms-primevue-mixed-header {
-  align-items: center;
+.jsonforms-primevue-mixed-selector,
+.jsonforms-primevue-mixed-tree-search {
+  max-width: 18rem;
+}
+
+.jsonforms-primevue-control-error {
+  color: #dc2626;
+  font-size: 0.82rem;
+}
+
+.jsonforms-primevue-button {
+  min-height: 2.25rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: rgb(17 24 39);
+  cursor: pointer;
+  font: inherit;
+  padding: 0.4rem 0.75rem;
+}
+
+.jsonforms-primevue-button-danger {
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
+.jsonforms-primevue-button:disabled,
+.jsonforms-primevue-input:disabled,
+.jsonforms-primevue-native-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.jsonforms-primevue-mixed-panel,
+.jsonforms-primevue-mixed-tree-toolbar {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.jsonforms-primevue-mixed-tree-toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  width: 100%;
+  align-items: center;
 }
 
-.jsonforms-primevue-mixed-selector {
-  flex-shrink: 0;
-  min-width: 12rem;
+.jsonforms-primevue-mixed-summary {
+  color: rgb(100 116 139);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 650;
 }
 
-.jsonforms-primevue-mixed-label {
-  flex: 0 0 25%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.jsonforms-primevue-mixed-tree-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(12rem, 0.35fr) minmax(0, 1fr);
+  min-height: 18rem;
+  min-width: 0;
+}
+
+.jsonforms-primevue-mixed-tree-pane,
+.jsonforms-primevue-mixed-detail-pane {
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 0.75rem;
+}
+
+.jsonforms-primevue-mixed-tree-pane {
+  overflow: auto;
+}
+
+.jsonforms-primevue-mixed-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  border-radius: 6px;
+  padding: 0.15rem 0.25rem;
+}
+
+.jsonforms-primevue-mixed-tree-row.active {
+  background: rgb(16 185 129 / 0.12);
+}
+
+.jsonforms-primevue-mixed-tree-expander {
+  flex: 0 0 1.4rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 0;
+  background: transparent;
+  color: rgb(100 116 139);
+  cursor: pointer;
+}
+
+.jsonforms-primevue-mixed-tree-expander:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.jsonforms-primevue-mixed-tree-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(17 24 39);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: start;
+}
+
+.jsonforms-primevue-mixed-tree-type {
+  flex: 0 0 auto;
+  color: rgb(100 116 139);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.jsonforms-primevue-mixed-tree-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.25rem;
+}
+
+.jsonforms-primevue-mixed-tree-action {
+  min-height: 1.75rem;
+  padding: 0.15rem 0.45rem;
+}
+
+.jsonforms-primevue-mixed-rename-input {
+  min-height: 1.9rem;
 }
 
 .jsonforms-primevue-mixed-content {
-  flex-grow: 1;
-  width: 100%;
+  min-width: 0;
+}
+
+.jsonforms-primevue-mixed-view-button {
+  justify-self: start;
+}
+
+@media (max-width: 720px) {
+  .jsonforms-primevue-mixed-tree-layout {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

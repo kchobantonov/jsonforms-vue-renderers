@@ -1,4 +1,5 @@
-.jsonforms-reka-control {
+.jsonforms-reka-control,
+.jsonforms-reka-mixed {
   display: grid;
   gap: 0.35rem;
   margin-block: 0.75rem;
@@ -111,10 +112,185 @@
   font-weight: 750;
 }
 
-.jsonforms-reka-array-list {
+.jsonforms-reka-array-list,
+.jsonforms-reka-additional-properties {
   display: grid;
   gap: 0.75rem;
   margin-block: 0.75rem;
+  min-width: 0;
+}
+
+.jsonforms-reka-additional-properties-new-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.jsonforms-reka-additional-properties-title {
+  align-self: center;
+  color: var(--jsonforms-reka-text, #111827);
+  font-size: 0.875rem;
+  font-weight: 650;
+  min-width: 0;
+}
+
+.jsonforms-reka-additional-properties-input,
+.jsonforms-reka-additional-properties-item-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.jsonforms-reka-additional-properties-items {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.jsonforms-reka-additional-properties-item-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.jsonforms-reka-additional-properties-add,
+.jsonforms-reka-additional-properties-remove {
+  flex: 0 0 auto;
+  min-width: 2.5rem;
+  padding-inline: 0.65rem;
+}
+
+.jsonforms-reka-mixed-selector-row {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.jsonforms-reka-mixed-selector {
+  max-width: 18rem;
+}
+
+.jsonforms-reka-mixed-panel {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.jsonforms-reka-mixed-summary {
+  color: var(--jsonforms-reka-muted, #64748b);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.jsonforms-reka-mixed-content {
+  min-width: 0;
+}
+
+.jsonforms-reka-mixed-tree-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.jsonforms-reka-mixed-tree-search {
+  max-width: 18rem;
+}
+
+.jsonforms-reka-mixed-tree-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(12rem, 0.35fr) minmax(0, 1fr);
+  min-height: 18rem;
+  min-width: 0;
+}
+
+.jsonforms-reka-mixed-tree-pane,
+.jsonforms-reka-mixed-detail-pane {
+  min-width: 0;
+  border: 1px solid var(--jsonforms-reka-border, #cbd5e1);
+  border-radius: 8px;
+  background: var(--jsonforms-reka-surface, #ffffff);
+  padding: 0.75rem;
+}
+
+.jsonforms-reka-mixed-tree-pane {
+  overflow: auto;
+}
+
+.jsonforms-reka-mixed-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  border-radius: 6px;
+  padding: 0.15rem 0.25rem;
+}
+
+.jsonforms-reka-mixed-tree-row.active {
+  background: color-mix(in srgb, var(--jsonforms-reka-primary, #2563eb) 12%, transparent);
+}
+
+.jsonforms-reka-mixed-tree-expander {
+  flex: 0 0 1.4rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--jsonforms-reka-muted, #64748b);
+  cursor: pointer;
+}
+
+.jsonforms-reka-mixed-tree-expander:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.jsonforms-reka-mixed-tree-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--jsonforms-reka-text, #111827);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: start;
+}
+
+.jsonforms-reka-mixed-tree-type {
+  flex: 0 0 auto;
+  color: var(--jsonforms-reka-muted, #64748b);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.jsonforms-reka-mixed-tree-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.25rem;
+}
+
+.jsonforms-reka-mixed-tree-action {
+  min-height: 1.75rem;
+  padding: 0.15rem 0.45rem;
+}
+
+.jsonforms-reka-mixed-rename-input {
+  min-height: 1.9rem;
+}
+
+.jsonforms-reka-mixed-view-button {
+  justify-self: start;
+}
+
+@media (max-width: 720px) {
+  .jsonforms-reka-mixed-tree-layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 .jsonforms-reka-array-list-toolbar,
@@ -184,17 +360,31 @@
 
 .jsonforms-reka-checkbox,
 .jsonforms-reka-radio {
+  box-sizing: border-box;
   display: inline-grid;
+  flex: 0 0 auto;
   place-items: center;
   width: 1.1rem;
   height: 1.1rem;
   border: 1px solid var(--jsonforms-reka-border, #cbd5e1);
   background: var(--jsonforms-reka-field-background, #ffffff);
   color: #ffffff;
+  line-height: 1;
+  padding: 0;
 }
 
 .jsonforms-reka-checkbox {
   border-radius: 4px;
+}
+
+.jsonforms-reka-checkbox-indicator {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .jsonforms-reka-radio {
@@ -327,9 +517,11 @@
 
 @media (prefers-color-scheme: dark) {
   .jsonforms-reka-control,
+  .jsonforms-reka-mixed,
   .jsonforms-reka-group,
   .jsonforms-reka-array-list,
-  .jsonforms-reka-categorization {
+  .jsonforms-reka-categorization,
+  .jsonforms-reka-additional-properties {
     --jsonforms-reka-surface: #111827;
     --jsonforms-reka-field-background: #0f172a;
     --jsonforms-reka-text: #f8fafc;
