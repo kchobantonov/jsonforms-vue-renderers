@@ -337,6 +337,16 @@
           <span><strong>{{ option.label }}</strong><small>{{ option.description }}</small></span>
         </label>
       </div>
+      <div class="settings-section">
+        <label for="filter-error-keywords">Filtered error keywords</label>
+        <InputText
+          id="filter-error-keywords"
+          v-model="filterErrorKeywordsBeforeTouch"
+          :disabled="!enableFilterErrorsBeforeTouch"
+          placeholder="required, minLength, pattern"
+          fluid
+        />
+      </div>
     </Drawer>
   </div>
 </template>
@@ -512,11 +522,16 @@ const themePopover = ref<InstanceType<typeof Popover> | null>(null);
 const hideRequiredAsterisk = ref(false);
 const showUnfocusedDescription = ref(false);
 const restrict = ref(false);
+const trim = ref(false);
+const breakHorizontal = ref(false);
 const collapseNewItems = ref(false);
 const hideArraySummaryValidation = ref(false);
 const initCollapsed = ref(false);
 const hideAvatar = ref(false);
 const enableFilterErrorsBeforeTouch = ref(false);
+const filterErrorKeywordsBeforeTouch = ref('required');
+const allowAdditionalPropertiesIfMissing = ref(false);
+const hideCheckboxLabel = ref(false);
 const validationMode = ref<ValidationMode>('ValidateAndShow');
 const layout = useLocalStorage<'' | 'demo-and-data'>(
   'primevue-example-layout',
@@ -551,6 +566,12 @@ const dark = computed(() => {
   if (mode.value === 'light') return false;
   return systemDark.value;
 });
+const filterErrorKeywords = computed(() =>
+  filterErrorKeywordsBeforeTouch.value
+    .split(',')
+    .map((keyword) => keyword.trim())
+    .filter(Boolean),
+);
 let mediaQuery: MediaQueryList | undefined;
 
 const syncDocumentTheme = (enabled: boolean) => {
@@ -617,11 +638,16 @@ const jsonFormsProps = computed(() => ({
     hideRequiredAsterisk: hideRequiredAsterisk.value,
     showUnfocusedDescription: showUnfocusedDescription.value,
     restrict: restrict.value,
+    trim: trim.value,
+    breakHorizontal: breakHorizontal.value,
     collapseNewItems: collapseNewItems.value,
     hideArraySummaryValidation: hideArraySummaryValidation.value,
     initCollapsed: initCollapsed.value,
     hideAvatar: hideAvatar.value,
     enableFilterErrorsBeforeTouch: enableFilterErrorsBeforeTouch.value,
+    filterErrorKeywordsBeforeTouch: filterErrorKeywords.value,
+    allowAdditionalPropertiesIfMissing: allowAdditionalPropertiesIfMissing.value,
+    hideCheckboxLabel: hideCheckboxLabel.value,
   },
   readonly: readonly.value,
   validationMode: validationMode.value,
@@ -637,7 +663,9 @@ const appStore = reactive({
     locale,
     readonly,
     validationMode,
-    config: jsonFormsProps.value.config,
+    get config() {
+      return jsonFormsProps.value.config;
+    },
   },
   mode,
 });
@@ -827,14 +855,17 @@ const toggleOptions = [
   { key: 'required', label: 'Hide required asterisk', description: 'Hide asterisks in required labels', model: hideRequiredAsterisk },
   { key: 'description', label: 'Show unfocused description', description: 'Keep descriptions visible', model: showUnfocusedDescription },
   { key: 'restrict', label: 'Restrict', description: 'Restrict strings to maxLength', model: restrict },
+  { key: 'trim', label: 'Trim text values', description: 'Trim text values before committing changes', model: trim },
+  { key: 'break-horizontal', label: 'Break horizontal layouts', description: 'Stack horizontal layout controls', model: breakHorizontal },
   { key: 'readonly', label: 'Read-only', description: 'Disable all controls', model: readonly },
   { key: 'collapse-new', label: 'Collapse new array items', description: 'Keep newly added items closed', model: collapseNewItems },
   { key: 'array-errors', label: 'Hide array summary validation', description: 'Hide array validation summaries', model: hideArraySummaryValidation },
   { key: 'collapsed', label: 'Collapse arrays initially', description: 'Start arrays collapsed', model: initCollapsed },
   { key: 'avatar', label: 'Hide array item avatar', description: 'Hide array index avatars', model: hideAvatar },
   { key: 'touch', label: 'Filter errors before touch', description: 'Delay field errors until interaction', model: enableFilterErrorsBeforeTouch },
+  { key: 'additional-properties', label: 'Allow additional properties by default', description: 'Allow new properties when additionalProperties is omitted', model: allowAdditionalPropertiesIfMissing },
+  { key: 'checkbox-label', label: 'Hide checkbox labels', description: 'Hide labels next to boolean checkboxes', model: hideCheckboxLabel },
   { key: 'form-only', label: 'Form only', description: 'Hide the demo chrome', model: formOnly },
-  { key: 'web-component', label: 'Web component view', description: 'Render JSON Forms inside a Vue custom element', model: useWebComponent },
 ];
 
 </script>

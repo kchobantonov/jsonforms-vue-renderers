@@ -4,9 +4,9 @@
       v-if="!appliedOptions?.hideLabel"
       :class="styles?.control.label"
       :for="id ? id + '-input' : undefined"
-      :data-required="required ? 'true' : undefined"
+      :data-required="showRequiredMarker ? 'true' : undefined"
     >
-      {{ computedLabel }}
+      {{ displayLabel }}
     </label>
     <slot />
     <div v-if="errors" :class="styles?.control.error">{{ errors }}</div>
@@ -17,9 +17,10 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { Styles } from '../styles';
 
-defineProps<{
+const props = defineProps<{
   id?: string;
   description?: string;
   errors?: string;
@@ -31,4 +32,11 @@ defineProps<{
   styles?: Styles;
   appliedOptions?: Record<string, any>;
 }>();
+
+const displayLabel = computed(() =>
+  props.label ?? props.computedLabel?.replace(/ \*$/, '') ?? '',
+);
+const showRequiredMarker = computed(
+  () => !!props.required && !props.appliedOptions?.hideRequiredAsterisk,
+);
 </script>

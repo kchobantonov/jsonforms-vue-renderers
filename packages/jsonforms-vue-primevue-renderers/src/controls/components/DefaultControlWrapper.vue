@@ -8,9 +8,11 @@
     >
       <slot></slot>
       <label
+        v-if="!normalizedAppliedOptions?.hideLabel"
         :for="id + '-input'"
         class="jsonforms-primevue-control-label"
-        >{{ computedLabel }}</label
+        :data-required="showRequiredMarker ? 'true' : undefined"
+        >{{ displayLabel }}</label
       >
     </FloatLabel>
 
@@ -67,6 +69,18 @@ export default defineComponent({
       if (this.showDescription) return this.description;
       return '';
     },
+    normalizedAppliedOptions(): Record<string, any> | undefined {
+      return (this.appliedOptions as any)?.value ?? this.appliedOptions;
+    },
+    displayLabel(): string {
+      return this.label ?? this.computedLabel?.replace(/ \*$/, '') ?? '';
+    },
+    showRequiredMarker(): boolean {
+      return (
+        !!this.required &&
+        !this.normalizedAppliedOptions?.hideRequiredAsterisk
+      );
+    },
   },
 }) as ControlWrapperType;
 </script>
@@ -91,6 +105,11 @@ export default defineComponent({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.jsonforms-primevue-control-label[data-required="true"]::after {
+  content: " *";
+  color: #dc2626;
 }
 
 .jsonforms-primevue-help-message {

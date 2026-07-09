@@ -1,32 +1,49 @@
 <template>
   <div v-if="control.visible" class="jsonforms-shadcn-mixed">
-    <div class="jsonforms-shadcn-mixed-selector-row">
-      <label
-        class="jsonforms-shadcn-control-label"
-        :data-required="control.required && !appliedOptions.hideRequiredAsterisk"
-        :for="`${control.id}-input-selector`"
-      >
-        {{ computedLabel }}
-      </label>
-      <select
-        :id="`${control.id}-input-selector`"
-        class="jsonforms-shadcn-native-select jsonforms-shadcn-mixed-selector"
-        :disabled="!control.enabled || control.readonly"
-        :aria-invalid="control.errors ? 'true' : undefined"
-        :value="selectValue"
-        @change="handleSelectChange(($event.target as HTMLSelectElement).value)"
-        @focus="handleFocus"
-        @blur="handleBlur"
-      >
-        <option v-if="clearable" value=""></option>
-        <option
-          v-for="info in mixedRenderInfos"
-          :key="info.index"
-          :value="`${info.index}`"
+    <div
+      class="jsonforms-shadcn-mixed-selector-row"
+      :class="{ 'jsonforms-shadcn-mixed-selector-row-inline': showPrimitiveInline }"
+    >
+      <div class="jsonforms-shadcn-mixed-selector-field">
+        <label
+          class="jsonforms-shadcn-control-label"
+          :data-required="control.required && !appliedOptions.hideRequiredAsterisk"
+          :for="`${control.id}-input-selector`"
         >
-          {{ t(info.label, info.label) }}
-        </option>
-      </select>
+          {{ displayLabel }}
+        </label>
+        <select
+          :id="`${control.id}-input-selector`"
+          class="jsonforms-shadcn-native-select jsonforms-shadcn-mixed-selector"
+          :disabled="!control.enabled || control.readonly"
+          :aria-invalid="control.errors ? 'true' : undefined"
+          :value="selectValue"
+          @change="handleSelectChange(($event.target as HTMLSelectElement).value)"
+          @focus="handleFocus"
+          @blur="handleBlur"
+        >
+          <option v-if="clearable" value=""></option>
+          <option
+            v-for="info in mixedRenderInfos"
+            :key="info.index"
+            :value="`${info.index}`"
+          >
+            {{ t(info.label, info.label) }}
+          </option>
+        </select>
+      </div>
+
+      <DispatchRenderer
+        v-if="showPrimitiveInline && schema && uischema"
+        class="jsonforms-shadcn-mixed-content jsonforms-shadcn-mixed-inline-content"
+        :schema="schema"
+        :uischema="uischema"
+        :path="path"
+        :renderers="control.renderers"
+        :cells="control.cells"
+        :enabled="control.enabled"
+        :readonly="control.readonly"
+      />
     </div>
 
     <div v-if="control.errors" class="jsonforms-shadcn-control-error">
@@ -159,7 +176,7 @@
     </details>
 
     <DispatchRenderer
-      v-else-if="schema && uischema && !hideDispatch"
+      v-else-if="!showPrimitiveInline && schema && uischema && !hideDispatch"
       class="jsonforms-shadcn-mixed-content"
       :schema="schema"
       :uischema="uischema"
@@ -289,6 +306,18 @@ const {
   valueType: computed(() => valueType.value),
   handleChange,
 });
+const showPrimitiveInline = computed(
+  () =>
+    !!schema.value &&
+    !!uischema.value &&
+    !hideDispatch.value &&
+    !showTreeView.value &&
+    !isNestedComplexType.value &&
+    !isComplexSelected.value,
+);
+const displayLabel = computed(
+  () => control.value.label ?? computedLabel.value.replace(/ \*$/, ''),
+);
 
 watch(
   () => control.value.data,

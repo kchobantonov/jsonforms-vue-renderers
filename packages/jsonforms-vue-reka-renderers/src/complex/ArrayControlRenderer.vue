@@ -4,12 +4,14 @@
       <strong :class="styles.arrayList.title">{{ control.label }}</strong>
       <button
         type="button"
-        class="jsonforms-reka-button jsonforms-reka-button-primary"
+        class="jsonforms-reka-button jsonforms-reka-button-primary jsonforms-reka-button-icon"
         :disabled="!canAdd"
+        aria-label="Add item"
+        title="Add item"
         v-bind="rekaProps('AddButton')"
         @click="add"
       >
-        Add
+        <PlusIcon />
       </button>
     </div>
     <div v-if="dataLength === 0" :class="styles.arrayList.noData">No items</div>
@@ -24,12 +26,14 @@
         <strong>{{ control.label ?? 'Item' }} {{ index + 1 }}</strong>
         <button
           type="button"
-          class="jsonforms-reka-button jsonforms-reka-button-danger"
+          class="jsonforms-reka-button jsonforms-reka-button-danger jsonforms-reka-button-icon"
           :disabled="!canRemove"
+          :aria-label="`Remove item ${index + 1}`"
+          :title="`Remove item ${index + 1}`"
           v-bind="rekaProps('RemoveButton')"
           @click="remove(index)"
         >
-          Remove
+          <TrashIcon />
         </button>
       </div>
       <div
@@ -55,7 +59,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import startCase from 'lodash/startCase';
-import { computed } from 'vue';
+import { computed, defineComponent, h } from 'vue';
 import {
   isControlEditable,
   useRekaProps,
@@ -63,6 +67,37 @@ import {
 } from '../util';
 import { useStyles } from '../styles';
 import { arrayDispatchProps } from './common';
+
+const createIcon = (name: string, paths: string[]) =>
+  defineComponent({
+    name,
+    setup() {
+      return () =>
+        h(
+          'svg',
+          {
+            viewBox: '0 0 24 24',
+            fill: 'none',
+            stroke: 'currentColor',
+            'stroke-width': 2,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            focusable: 'false',
+            'aria-hidden': 'true',
+          },
+          paths.map((d) => h('path', { d })),
+        );
+    },
+  });
+
+const PlusIcon = createIcon('PlusIcon', ['M12 5v14', 'M5 12h14']);
+const TrashIcon = createIcon('TrashIcon', [
+  'M3 6h18',
+  'M8 6V4h8v2',
+  'M19 6l-1 14H6L5 6',
+  'M10 11v6',
+  'M14 11v6',
+]);
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);

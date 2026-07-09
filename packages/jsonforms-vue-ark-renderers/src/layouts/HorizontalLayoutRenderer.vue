@@ -1,7 +1,10 @@
 <template>
   <div
     v-if="input.layout.value.visible && elements.length > 0"
-    :class="input.styles.horizontalLayout.root"
+    :class="[
+      input.styles.horizontalLayout.root,
+      { 'jsonforms-ark-horizontal-layout-break': input.appliedOptions.value.breakHorizontal },
+    ]"
     v-bind="input.arkProps('HorizontalLayout')"
   >
     <div

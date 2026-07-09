@@ -1,8 +1,8 @@
 <template>
   <div class="app-shell" :class="{ 'app-dark': dark, 'app-rtl': rtl }" :dir="rtl ? 'rtl' : 'ltr'">
     <header class="topbar">
-      <button class="icon-button" type="button" aria-label="Toggle navigation" @click="sidebarOpen = !sidebarOpen">
-        ☰
+      <button class="icon-button" type="button" aria-label="Toggle navigation" title="Toggle navigation" @click="sidebarOpen = !sidebarOpen">
+        <IconMenu />
       </button>
       <button class="brand" type="button" @click="exampleName = ''">
         <span class="brand-mark">
@@ -14,21 +14,42 @@
         </span>
       </button>
       <div class="topbar-actions">
-        <button v-if="!home && currentExample" class="button" type="button" @click="formOnly = !formOnly">
-          {{ formOnly ? 'Full App' : 'Form Only' }}
+        <button
+          v-if="!home && currentExample"
+          class="icon-button"
+          type="button"
+          :aria-label="formOnly ? 'Show full app' : 'Show form only'"
+          :title="formOnly ? 'Show full app' : 'Show form only'"
+          @click="formOnly = !formOnly"
+        >
+          <IconEye v-if="formOnly" />
+          <IconEyeOff v-else />
         </button>
         <button
           v-if="!home && currentExample"
-          class="button"
-          :class="{ primary: useWebComponent }"
+          class="icon-button topbar-toggle"
+          :class="{ 'topbar-toggle-active': useWebComponent }"
           type="button"
+          :aria-label="useWebComponent ? 'Use Vue renderer' : 'Use web component'"
           :aria-pressed="useWebComponent"
+          :title="useWebComponent ? 'Use Vue renderer' : 'Use web component'"
           @click="useWebComponent = !useWebComponent"
         >
           <WebComponentLogo />
-          Web Component
         </button>
-        <button class="button primary" type="button" @click="settingsOpen = true">Settings</button>
+        <a
+          class="icon-button"
+          aria-label="GitHub"
+          title="GitHub"
+          href="https://github.com/kchobantonov/jsonforms-vue-renderers"
+          rel="noopener"
+          target="_blank"
+        >
+          <IconGithub />
+        </a>
+        <button class="icon-button primary" type="button" aria-label="Settings" title="Settings" @click="settingsOpen = true">
+          <IconSettings />
+        </button>
       </div>
     </header>
 
@@ -86,28 +107,28 @@
             </button>
           </div>
 
-          <div v-if="activeTab === 'demo'" class="panel">
-            <div class="jsonform-toolbar">
-              <h2>JSON Forms</h2>
-              <div class="action-row">
-                <button
-                  v-for="action in currentExample.actions ?? []"
-                  :key="action.label"
-                  class="button"
-                  type="button"
-                  @click="applyExampleAction(action)"
-                >
-                  {{ action.label }}
-                </button>
+          <template v-if="activeTab === 'demo'">
+            <div v-if="layout === 'demo-and-data'" class="demo-splitter">
+              <div class="demo-splitter-main">
+                <DemoPanel />
+              </div>
+              <div class="demo-splitter-data">
+                <EditorPanel
+                  v-model="models.data"
+                  title="Data"
+                  :dark="dark"
+                  @reload="reloadModel('data')"
+                  @apply="applyModel('data')"
+                />
               </div>
             </div>
-            <div class="form-card" :key="currentExample.name">
-              <JsonFormsHost />
+            <div v-else class="panel">
+              <DemoPanel />
             </div>
-          </div>
+          </template>
 
           <EditorPanel
-            v-for="tab in editorTabs"
+            v-for="tab in visibleEditorTabs"
             v-show="activeTab === tab.key"
             :key="tab.key"
             v-model="models[tab.key]"
@@ -143,6 +164,14 @@
           </div>
         </div>
         <div class="settings-section">
+          <label for="layout">Demo layout</label>
+          <select id="layout" v-model="layout" class="search">
+            <option v-for="option in layoutOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </div>
+        <div class="settings-section">
           <label>
             <input v-model="rtl" type="checkbox" />
             RTL direction
@@ -170,10 +199,10 @@
           <label><input v-model="showUnfocusedDescription" type="checkbox" /> Show descriptions</label>
           <label><input v-model="restrict" type="checkbox" /> Restrict max length/items</label>
           <label><input v-model="trim" type="checkbox" /> Trim text values</label>
+          <label><input v-model="breakHorizontal" type="checkbox" /> Break horizontal layouts</label>
           <label><input v-model="enableFilterErrorsBeforeTouch" type="checkbox" /> Filter errors before touch</label>
           <label><input v-model="allowAdditionalPropertiesIfMissing" type="checkbox" /> Allow additional properties by default</label>
           <label><input v-model="hideCheckboxLabel" type="checkbox" /> Hide checkbox labels</label>
-          <label><input v-model="useWebComponent" type="checkbox" /> Web component view</label>
         </div>
         <div class="settings-section">
           <label for="filter-error-keywords">Filtered error keywords</label>
@@ -259,6 +288,34 @@ const EditorPanel = defineComponent({
   },
 });
 
+const createIcon = (name: string, paths: string[]) =>
+  defineComponent({
+    name,
+    setup() {
+      return () =>
+        h(
+          'svg',
+          {
+            viewBox: '0 0 24 24',
+            fill: 'none',
+            stroke: 'currentColor',
+            'stroke-width': 2,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            focusable: 'false',
+            'aria-hidden': 'true',
+          },
+          paths.map((d) => h('path', { d })),
+        );
+    },
+  });
+
+const IconMenu = createIcon('IconMenu', ['M4 6h16', 'M4 12h16', 'M4 18h16']);
+const IconEye = createIcon('IconEye', ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z', 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z']);
+const IconEyeOff = createIcon('IconEyeOff', ['M3 3l18 18', 'M10.6 10.6A3 3 0 0 0 13.4 13.4', 'M9.9 4.2A10.5 10.5 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-3.1 4.3', 'M6.6 6.6C3.6 8.7 2 12 2 12s3.5 8 10 8c1.6 0 3-.4 4.2-1']);
+const IconGithub = createIcon('IconGithub', ['M9 19c-5 1.5-5-2.5-7-3', 'M15 22v-3.9a3.4 3.4 0 0 0-1-2.6c3.3-.4 6.8-1.6 6.8-7.3A5.6 5.6 0 0 0 19.3 4a5.2 5.2 0 0 0-.1-3.8s-1.3-.4-4 1.5a13.8 13.8 0 0 0-7.2 0C5.3-.2 4 .2 4 .2A5.2 5.2 0 0 0 3.9 4a5.6 5.6 0 0 0-1.5 4.2c0 5.7 3.5 6.9 6.8 7.3a3.4 3.4 0 0 0-1 2.6V22']);
+const IconSettings = createIcon('IconSettings', ['M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z', 'M19.4 15a1.8 1.8 0 0 0 .4 2l.1.1a2.1 2.1 0 0 1-3 3l-.1-.1a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1.1 1.7V22a2.1 2.1 0 0 1-4.2 0v-.2a1.8 1.8 0 0 0-1.1-1.7 1.8 1.8 0 0 0-2 .4l-.1.1a2.1 2.1 0 0 1-3-3l.1-.1a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.7-1.1H2a2.1 2.1 0 0 1 0-4.2h.2a1.8 1.8 0 0 0 1.7-1.1 1.8 1.8 0 0 0-.4-2l-.1-.1a2.1 2.1 0 0 1 3-3l.1.1a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1.1-1.7V2a2.1 2.1 0 0 1 4.2 0v.2a1.8 1.8 0 0 0 1.1 1.7 1.8 1.8 0 0 0 2-.4l.1-.1a2.1 2.1 0 0 1 3 3l-.1.1a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.7 1.1H22a2.1 2.1 0 0 1 0 4.2h-.2a1.8 1.8 0 0 0-1.7 1.1Z']);
+
 const locale = useLocalStorage<string>('reka-example-locale', 'en');
 const mode = useLocalStorage<'system' | 'light' | 'dark'>('reka-example-mode', 'system');
 const systemDark = ref(false);
@@ -268,6 +325,7 @@ const formOnly = useHistoryHashQuery<boolean>('form-only', false);
 const useWebComponent = useHistoryHashQuery<boolean>('use-webcomponent', false);
 const sidebarOpen = useHistoryHashQuery<boolean>('drawer', true);
 const validationMode = ref<ValidationMode>('ValidateAndShow');
+const layout = useLocalStorage<'' | 'demo-and-data'>('reka-example-layout', '');
 const activeTab = useHistoryHashQuery<string>('active-tab', 'demo');
 const settingsOpen = ref(false);
 const search = ref('');
@@ -276,6 +334,7 @@ const hideRequiredAsterisk = ref(false);
 const showUnfocusedDescription = ref(false);
 const restrict = ref(false);
 const trim = ref(false);
+const breakHorizontal = ref(false);
 const enableFilterErrorsBeforeTouch = ref(false);
 const filterErrorKeywordsBeforeTouch = ref('required');
 const allowAdditionalPropertiesIfMissing = ref(false);
@@ -324,7 +383,12 @@ const editorTabs: Array<{ key: EditorKey; label: string }> = [
   { key: 'config', label: 'Config' },
   { key: 'data', label: 'Data' },
 ];
-const allTabs = [{ key: 'demo', label: 'Demo' }, ...editorTabs];
+const visibleEditorTabs = computed(() =>
+  layout.value === 'demo-and-data'
+    ? editorTabs.filter((tab) => tab.key !== 'data')
+    : editorTabs,
+);
+const allTabs = computed(() => [{ key: 'demo', label: 'Demo' }, ...visibleEditorTabs.value]);
 
 const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
   if (!Array.isArray(value)) return [];
@@ -352,6 +416,7 @@ const jsonFormsProps = computed(() => ({
     showUnfocusedDescription: showUnfocusedDescription.value,
     restrict: restrict.value,
     trim: trim.value,
+    breakHorizontal: breakHorizontal.value,
     enableFilterErrorsBeforeTouch: enableFilterErrorsBeforeTouch.value,
     filterErrorKeywordsBeforeTouch: filterErrorKeywords.value,
     allowAdditionalPropertiesIfMissing: allowAdditionalPropertiesIfMissing.value,
@@ -443,6 +508,34 @@ const JsonFormsHost = defineComponent({
   },
 });
 
+const DemoPanel = defineComponent({
+  setup() {
+    return () =>
+      h('div', [
+        h('div', { class: 'jsonform-toolbar' }, [
+          h('h2', 'JSON Forms'),
+          h(
+            'div',
+            { class: 'action-row' },
+            (currentExample.value?.actions ?? []).map((action: any) =>
+              h(
+                'button',
+                {
+                  key: action.label,
+                  class: 'button',
+                  type: 'button',
+                  onClick: () => applyExampleAction(action),
+                },
+                () => action.label,
+              ),
+            ),
+          ),
+        ]),
+        h('div', { class: 'form-card', key: currentExample.value?.name }, [h(JsonFormsHost)]),
+      ]);
+  },
+});
+
 const stringify = (value: unknown) =>
   value === undefined ? '' : JSON.stringify(value, null, 2);
 const loadExample = (example: DemoExample) => {
@@ -525,6 +618,11 @@ watch(currentExample, (example) => example && loadExample(example), {
 watch(locale, () => {
   if (currentExample.value) state.i18n = currentExample.value.i18n;
 });
+watch(layout, () => {
+  if (activeTab.value === 'data' && layout.value === 'demo-and-data') {
+    activeTab.value = 'demo';
+  }
+});
 watch(dark, syncDocumentTheme, { immediate: true });
 
 onMounted(() => {
@@ -553,5 +651,9 @@ const localeOptions = [
   { label: 'German (de)', value: 'de' },
   { label: 'Bulgarian (bg)', value: 'bg' },
   { label: 'Browser language', value: navigator.language },
+];
+const layoutOptions = [
+  { label: 'Default', value: '' },
+  { label: 'Demo and data', value: 'demo-and-data' },
 ];
 </script>

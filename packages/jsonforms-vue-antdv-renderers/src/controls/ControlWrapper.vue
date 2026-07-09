@@ -1,11 +1,14 @@
 <template>
   <FormItem
     v-if="visible !== false"
-    :class="styles?.control.root"
+    :class="[styles?.control.root, 'jsonforms-antdv-control-item']"
+    :colon="false"
     :html-for="id ? id + '-input' : undefined"
-    :label="appliedOptions?.hideLabel === true ? undefined : computedLabel"
-    :required="required"
+    :label="appliedOptions?.hideLabel === true ? undefined : displayLabel"
+    :label-col="{ span: 24 }"
+    :required="showRequiredMarker"
     :validate-status="errors ? 'error' : undefined"
+    :wrapper-col="{ span: 24 }"
     :help="help"
   >
     <slot />
@@ -34,4 +37,35 @@ const FormItem = Form.Item;
 const help = computed(() =>
   props.errors || (props.persistentHint && props.description) || undefined,
 );
+const displayLabel = computed(() =>
+  props.label ?? props.computedLabel?.replace(/ \*$/, '') ?? '',
+);
+const showRequiredMarker = computed(
+  () => !!props.required && !props.appliedOptions?.hideRequiredAsterisk,
+);
 </script>
+
+<style scoped>
+.jsonforms-antdv-control-item {
+  margin-bottom: 0.75rem;
+}
+
+.jsonforms-antdv-control-item :deep(.ant-form-item-row) {
+  display: block;
+}
+
+.jsonforms-antdv-control-item :deep(.ant-form-item-label) {
+  overflow: visible;
+  padding: 0 0 0.25rem;
+  text-align: start;
+  white-space: normal;
+}
+
+.jsonforms-antdv-control-item :deep(.ant-form-item-label > label) {
+  height: auto;
+}
+
+.jsonforms-antdv-control-item :deep(.ant-form-item-control) {
+  max-width: 100%;
+}
+</style>

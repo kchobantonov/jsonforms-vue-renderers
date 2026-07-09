@@ -1,5 +1,9 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
+  <ControlWrapper
+    v-bind="controlWrapper"
+    :styles="styles"
+    :applied-options="wrapperAppliedOptions"
+  >
     <span class="jsonforms-ark-checkbox-row">
       <CheckboxRoot
         :id="inputId(control)"
@@ -22,6 +26,7 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { CheckboxIndicator, CheckboxRoot } from '@ark-ui/vue/checkbox';
+import { computed } from 'vue';
 import { useArkControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isDisabled } from './common';
@@ -42,4 +47,9 @@ const {
 const onCheckedChange = (details: { checked: boolean | 'indeterminate' }) => {
   onChange(details.checked === true);
 };
+
+const wrapperAppliedOptions = computed(() => ({
+  ...appliedOptions.value,
+  hideLabel: true,
+}));
 </script>

@@ -27,7 +27,7 @@
 <script lang="ts">
 import { type ControlElement } from '@jsonforms/core'
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue'
-import { defineComponent } from 'vue'
+import { computed, defineComponent } from 'vue'
 import Checkbox from 'primevue/checkbox'
 import { usePrimeVueControl } from '../util'
 import { default as ControlWrapper } from './ControlWrapper.vue'
@@ -42,7 +42,18 @@ const controlRenderer = defineComponent({
     ...rendererProps<ControlElement>()
   },
   setup(props: RendererProps<ControlElement>) {
-    return usePrimeVueControl(useJsonFormsControl(props))
+    const input = usePrimeVueControl(useJsonFormsControl(props))
+    const booleanAppliedOptions = computed(() => ({
+      ...input.appliedOptions.value,
+      hideLabel:
+        input.appliedOptions.value.hideCheckboxLabel ||
+        input.appliedOptions.value.hideLabel,
+    }))
+
+    return {
+      ...input,
+      appliedOptions: booleanAppliedOptions,
+    }
   }
 })
 

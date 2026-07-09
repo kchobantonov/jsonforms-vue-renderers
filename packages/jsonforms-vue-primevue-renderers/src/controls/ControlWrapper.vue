@@ -22,8 +22,10 @@ export default defineComponent({
     description: { type: String },
     errors: { type: String },
     label: { type: String },
+    computedLabel: { type: String },
     visible: { type: Boolean },
     required: { type: Boolean },
+    persistentHint: { type: Boolean },
     isFocused: { type: Boolean },
     styles: { type: Object as PropType<Styles> },
     appliedOptions: {

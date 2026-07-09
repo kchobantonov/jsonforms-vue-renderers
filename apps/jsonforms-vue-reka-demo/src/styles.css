@@ -146,7 +146,8 @@ body.app-dark,
   gap: 0.4rem;
 }
 
-.button.primary {
+.button.primary,
+.icon-button.primary {
   border-color: var(--brand);
   background: var(--brand);
   color: #ffffff;
@@ -160,6 +161,27 @@ body.app-dark,
 .icon-button {
   min-width: 2.35rem;
   padding-inline: 0.5rem;
+  text-decoration: none;
+}
+
+.topbar-actions .icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+}
+
+.topbar-actions .icon-button svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.topbar-toggle-active {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface-card));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 22%, transparent);
+  color: var(--brand);
 }
 
 .sidebar {
@@ -331,6 +353,25 @@ main.no-sidebar {
   margin: auto;
 }
 
+.demo-splitter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 28%);
+  gap: 1rem;
+  min-height: calc(100vh - 15rem);
+}
+
+.demo-splitter-main,
+.demo-splitter-data {
+  min-width: 0;
+}
+
+.demo-splitter-data {
+  resize: horizontal;
+  overflow: auto;
+  min-width: 18rem;
+  max-width: 48rem;
+}
+
 .webcomponent-form-header {
   display: flex;
   justify-content: flex-end;
@@ -471,5 +512,14 @@ main.no-sidebar {
   .jsonform-toolbar {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .demo-splitter {
+    grid-template-columns: 1fr;
+  }
+
+  .demo-splitter-data {
+    resize: none;
+    max-width: none;
   }
 }

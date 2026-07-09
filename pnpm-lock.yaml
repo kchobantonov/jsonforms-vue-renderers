@@ -107,6 +107,9 @@ importers:
 
   apps/jsonforms-vue-antdv-demo:
     dependencies:
+      '@ant-design/icons-vue':
+        specifier: ^7.0.1
+        version: 7.0.1(vue@3.5.38(typescript@5.9.3))
       '@chobantonov/jsonforms-vue-antdv-extended-renderers':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-antdv-extended-renderers
@@ -443,6 +446,9 @@ importers:
 
   packages/jsonforms-vue-antdv-renderers:
     dependencies:
+      '@ant-design/icons-vue':
+        specifier: ^7.0.1
+        version: 7.0.1(vue@3.5.38(typescript@5.9.3))
       '@chobantonov/jsonforms-vue-extended-renderers':
         specifier: workspace:*
         version: link:../jsonforms-vue-extended-renderers

@@ -1,32 +1,49 @@
 <template>
   <div v-if="control.visible" class="jsonforms-primevue-mixed">
-    <div class="jsonforms-primevue-mixed-selector-row">
-      <label
-        class="jsonforms-primevue-control-label"
-        :data-required="control.required && !appliedOptions.hideRequiredAsterisk"
-        :for="`${control.id}-input-selector`"
-      >
-        {{ computedLabel }}
-      </label>
-      <select
-        :id="`${control.id}-input-selector`"
-        class="jsonforms-primevue-native-select jsonforms-primevue-mixed-selector"
-        :disabled="!control.enabled || control.readonly"
-        :aria-invalid="control.errors ? 'true' : undefined"
-        :value="selectValue"
-        @change="handleSelectChange(($event.target as HTMLSelectElement).value)"
-        @focus="handleFocus"
-        @blur="handleBlur"
-      >
-        <option v-if="clearable" value=""></option>
-        <option
-          v-for="info in mixedRenderInfos"
-          :key="info.index"
-          :value="`${info.index}`"
+    <div
+      class="jsonforms-primevue-mixed-selector-row"
+      :class="{ 'jsonforms-primevue-mixed-selector-row-inline': showPrimitiveInline }"
+    >
+      <div class="jsonforms-primevue-mixed-selector-field">
+        <label
+          class="jsonforms-primevue-control-label"
+          :data-required="control.required && !appliedOptions.hideRequiredAsterisk"
+          :for="`${control.id}-input-selector`"
         >
-          {{ t(info.label, info.label) }}
-        </option>
-      </select>
+          {{ displayLabel }}
+        </label>
+        <select
+          :id="`${control.id}-input-selector`"
+          class="jsonforms-primevue-native-select jsonforms-primevue-mixed-selector"
+          :disabled="!control.enabled || control.readonly"
+          :aria-invalid="control.errors ? 'true' : undefined"
+          :value="selectValue"
+          @change="handleSelectChange(($event.target as HTMLSelectElement).value)"
+          @focus="handleFocus"
+          @blur="handleBlur"
+        >
+          <option v-if="clearable" value=""></option>
+          <option
+            v-for="info in mixedRenderInfos"
+            :key="info.index"
+            :value="`${info.index}`"
+          >
+            {{ t(info.label, info.label) }}
+          </option>
+        </select>
+      </div>
+
+      <DispatchRenderer
+        v-if="showPrimitiveInline && schema && uischema"
+        class="jsonforms-primevue-mixed-content jsonforms-primevue-mixed-inline-content"
+        :schema="schema"
+        :uischema="uischema"
+        :path="path"
+        :renderers="control.renderers"
+        :cells="control.cells"
+        :enabled="control.enabled"
+        :readonly="control.readonly"
+      />
     </div>
 
     <div v-if="control.errors" class="jsonforms-primevue-control-error">
@@ -159,7 +176,7 @@
     </details>
 
     <DispatchRenderer
-      v-else-if="schema && uischema && !hideDispatch"
+      v-else-if="!showPrimitiveInline && schema && uischema && !hideDispatch"
       class="jsonforms-primevue-mixed-content"
       :schema="schema"
       :uischema="uischema"
@@ -289,6 +306,18 @@ const {
   valueType: computed(() => valueType.value),
   handleChange,
 });
+const showPrimitiveInline = computed(
+  () =>
+    !!schema.value &&
+    !!uischema.value &&
+    !hideDispatch.value &&
+    !showTreeView.value &&
+    !isNestedComplexType.value &&
+    !isComplexSelected.value,
+);
+const displayLabel = computed(
+  () => control.value.label ?? computedLabel.value.replace(/ \*$/, ''),
+);
 
 watch(
   () => control.value.data,
@@ -326,6 +355,18 @@ const handleSelectChange = (value: string) => {
 }
 
 .jsonforms-primevue-mixed-selector-row {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.jsonforms-primevue-mixed-selector-row-inline {
+  align-items: start;
+  gap: 1rem;
+  grid-template-columns: minmax(10rem, 18rem) minmax(0, 1fr);
+}
+
+.jsonforms-primevue-mixed-selector-field {
   display: grid;
   gap: 0.35rem;
   min-width: 0;
@@ -498,11 +539,16 @@ const handleSelectChange = (value: string) => {
   min-width: 0;
 }
 
+.jsonforms-primevue-mixed-inline-content {
+  margin-block-start: 0;
+}
+
 .jsonforms-primevue-mixed-view-button {
   justify-self: start;
 }
 
 @media (max-width: 720px) {
+  .jsonforms-primevue-mixed-selector-row-inline,
   .jsonforms-primevue-mixed-tree-layout {
     grid-template-columns: 1fr;
   }

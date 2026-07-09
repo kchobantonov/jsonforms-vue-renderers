@@ -1,5 +1,9 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
+  <ControlWrapper
+    v-bind="controlWrapper"
+    :styles="styles"
+    :applied-options="wrapperAppliedOptions"
+  >
     <span class="jsonforms-shadcn-checkbox-row">
       <CheckboxRoot
         :id="inputId(control)"
@@ -22,6 +26,7 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { CheckboxIndicator, CheckboxRoot } from 'reka-ui';
+import { computed } from 'vue';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isDisabled } from './common';
@@ -38,4 +43,9 @@ const {
   onChange,
   styles,
 } = useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>));
+
+const wrapperAppliedOptions = computed(() => ({
+  ...appliedOptions.value,
+  hideLabel: true,
+}));
 </script>

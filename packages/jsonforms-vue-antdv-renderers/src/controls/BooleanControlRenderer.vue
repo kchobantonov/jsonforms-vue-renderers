@@ -1,5 +1,9 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
+  <ControlWrapper
+    v-bind="controlWrapper"
+    :styles="styles"
+    :applied-options="wrapperAppliedOptions"
+  >
     <Checkbox
       :checked="!!control.data"
       :disabled="isReadonlyDisabled(control)"
@@ -17,6 +21,7 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { Checkbox } from 'ant-design-vue';
+import { computed } from 'vue';
 import { useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { isReadonlyDisabled } from './common';
@@ -33,4 +38,9 @@ const {
   onChange,
   styles,
 } = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
+
+const wrapperAppliedOptions = computed(() => ({
+  ...appliedOptions.value,
+  hideLabel: true,
+}));
 </script>

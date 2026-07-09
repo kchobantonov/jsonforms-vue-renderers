@@ -73,7 +73,11 @@ export const useArkControl = <
 
   const onChange = (value: any) => {
     if (changeEmitter) {
-      changeEmitter(input.control.value.path, adaptValue(value));
+      const nextValue =
+        appliedOptions.value.trim && typeof value === 'string'
+          ? value.trim()
+          : value;
+      changeEmitter(input.control.value.path, adaptValue(nextValue));
     }
   };
 
@@ -89,11 +93,38 @@ export const useArkControl = <
     }
   };
 
-  const filteredErrors = computed(() =>
-    touched.value || !appliedOptions.value.enableFilterErrorsBeforeTouch
-      ? input.control.value.errors
-      : '',
-  );
+  const filteredErrors = computed(() => {
+    if (touched.value || !appliedOptions.value.enableFilterErrorsBeforeTouch) {
+      return input.control.value.errors;
+    }
+
+    const errors = input.control.value.errors;
+    if (!errors) {
+      return '';
+    }
+
+    const keywords = appliedOptions.value.filterErrorKeywordsBeforeTouch;
+    if (!Array.isArray(keywords) || keywords.length === 0) {
+      return '';
+    }
+
+    const normalizedKeywords = keywords
+      .filter((keyword) => typeof keyword === 'string')
+      .map((keyword) => keyword.toLowerCase());
+    if (normalizedKeywords.length === 0) {
+      return '';
+    }
+
+    return errors
+      .split('\n')
+      .filter((message) => {
+        const normalizedMessage = message.toLowerCase();
+        return !normalizedKeywords.some((keyword) =>
+          normalizedMessage.includes(keyword),
+        );
+      })
+      .join('\n');
+  });
 
   const persistentHint = computed(() =>
     !isDescriptionHidden(

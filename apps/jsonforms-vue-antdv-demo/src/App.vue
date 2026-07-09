@@ -2,9 +2,17 @@
   <ConfigProvider :theme="themeConfig" :direction="rtl ? 'rtl' : 'ltr'">
     <div class="app-shell" :class="{ 'app-dark': dark, 'app-rtl': rtl }" :dir="rtl ? 'rtl' : 'ltr'">
       <header class="topbar">
-        <Button type="text" aria-label="Toggle navigation" @click="sidebarOpen = !sidebarOpen">
-          Menu
-        </Button>
+        <Tooltip :title="sidebarOpen ? 'Hide navigation' : 'Show navigation'">
+          <Button
+            type="text"
+            shape="circle"
+            :aria-label="sidebarOpen ? 'Hide navigation' : 'Show navigation'"
+            @click="sidebarOpen = !sidebarOpen"
+          >
+            <MenuFoldOutlined v-if="sidebarOpen" />
+            <MenuUnfoldOutlined v-else />
+          </Button>
+        </Tooltip>
         <button class="brand" type="button" @click="exampleName = ''">
           <span class="brand-mark">A</span>
           <span>
@@ -13,19 +21,57 @@
           </span>
         </button>
         <div class="topbar-actions">
-          <Button v-if="!home && currentExample" @click="formOnly = !formOnly">
-            {{ formOnly ? 'Full App' : 'Form Only' }}
-          </Button>
-          <Button
+          <Tooltip
             v-if="!home && currentExample"
-            :type="useWebComponent ? 'primary' : 'default'"
-            :aria-pressed="useWebComponent"
-            @click="useWebComponent = !useWebComponent"
+            :title="formOnly ? 'Show full app' : 'Show form only'"
           >
-            <WebComponentLogo />
-            Web Component
-          </Button>
-          <Button @click="settingsOpen = true">Settings</Button>
+            <Button
+              type="text"
+              shape="circle"
+              :aria-label="formOnly ? 'Show full app' : 'Show form only'"
+              @click="formOnly = !formOnly"
+            >
+              <FullscreenOutlined v-if="formOnly" />
+              <FullscreenExitOutlined v-else />
+            </Button>
+          </Tooltip>
+          <Tooltip
+            v-if="!home && currentExample"
+            :title="useWebComponent ? 'Use Vue renderer' : 'Use web component'"
+          >
+            <Button
+              type="text"
+              shape="circle"
+              :class="{ 'topbar-toggle-active': useWebComponent }"
+              :aria-label="useWebComponent ? 'Use Vue renderer' : 'Use web component'"
+              :aria-pressed="useWebComponent"
+              @click="useWebComponent = !useWebComponent"
+            >
+              <WebComponentLogo />
+            </Button>
+          </Tooltip>
+          <Tooltip title="GitHub">
+            <Button
+              type="text"
+              shape="circle"
+              aria-label="GitHub"
+              href="https://github.com/kchobantonov/jsonforms-vue-renderers"
+              rel="noopener"
+              target="_blank"
+            >
+              <GithubOutlined />
+            </Button>
+          </Tooltip>
+          <Tooltip title="Settings">
+            <Button
+              type="text"
+              shape="circle"
+              aria-label="Settings"
+              @click="settingsOpen = true"
+            >
+              <SettingOutlined />
+            </Button>
+          </Tooltip>
         </div>
       </header>
 
@@ -69,26 +115,29 @@
           </div>
 
           <Tabs v-else v-model:active-key="activeTab" class="demo-tabs">
-            <TabPane key="demo" :tab="errors.length ? `Demo (${errors.length})` : 'Demo'">
-              <div class="panel">
-                <div class="jsonform-toolbar">
-                  <h2>JSON Forms</h2>
-                  <Space wrap>
-                    <Button
-                      v-for="action in currentExample.actions ?? []"
-                      :key="action.label"
-                      @click="applyExampleAction(action)"
-                    >
-                      {{ action.label }}
-                    </Button>
-                  </Space>
+            <TabPane
+              key="demo"
+              :tab="errors.length ? `${layout === 'demo-and-data' ? 'Demo and Data' : 'Demo'} (${errors.length})` : layout === 'demo-and-data' ? 'Demo and Data' : 'Demo'"
+            >
+              <div v-if="layout === 'demo-and-data'" class="demo-splitter">
+                <div class="demo-splitter-main">
+                  <DemoPanel />
                 </div>
-                <div class="form-card" :key="currentExample.name">
-                  <JsonFormsHost />
+                <div class="demo-splitter-data">
+                  <EditorPanel
+                    v-model="models.data"
+                    title="Data"
+                    :dark="dark"
+                    @reload="reloadModel('data')"
+                    @apply="applyModel('data')"
+                  />
                 </div>
               </div>
+              <div v-else class="panel">
+                <DemoPanel />
+              </div>
             </TabPane>
-            <TabPane v-for="tab in editorTabs" :key="tab.key" :tab="tab.label">
+            <TabPane v-for="tab in visibleEditorTabs" :key="tab.key" :tab="tab.label">
               <EditorPanel
                 v-model="models[tab.key]"
                 :title="tab.label"
@@ -118,12 +167,33 @@
           <label>Validation</label>
           <Select v-model:value="validationMode" :options="validationOptions" />
         </div>
+        <div class="settings-section">
+          <label>Demo layout</label>
+          <Select v-model:value="layout" :options="layoutOptions" />
+        </div>
         <div class="settings-section toggles">
           <Checkbox v-model:checked="readonly">Read-only</Checkbox>
           <Checkbox v-model:checked="hideRequiredAsterisk">Hide required asterisk</Checkbox>
           <Checkbox v-model:checked="showUnfocusedDescription">Show descriptions</Checkbox>
           <Checkbox v-model:checked="restrict">Restrict max length/items</Checkbox>
-          <Checkbox v-model:checked="useWebComponent">Web component view</Checkbox>
+          <Checkbox v-model:checked="trim">Trim text values</Checkbox>
+          <Checkbox v-model:checked="breakHorizontal">Break horizontal layouts</Checkbox>
+          <Checkbox v-model:checked="enableFilterErrorsBeforeTouch">
+            Filter errors before touch
+          </Checkbox>
+          <Checkbox v-model:checked="allowAdditionalPropertiesIfMissing">
+            Allow additional properties by default
+          </Checkbox>
+          <Checkbox v-model:checked="hideCheckboxLabel">Hide checkbox labels</Checkbox>
+        </div>
+        <div class="settings-section">
+          <label for="filter-error-keywords">Filtered error keywords</label>
+          <Input
+            id="filter-error-keywords"
+            v-model:value="filterErrorKeywordsBeforeTouch"
+            placeholder="required, minLength, pattern"
+            :disabled="!enableFilterErrorsBeforeTouch"
+          />
         </div>
       </Drawer>
     </div>
@@ -151,6 +221,14 @@ import type {
 import { NOT_APPLICABLE } from '@jsonforms/core';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
 import {
+  FullscreenExitOutlined,
+  FullscreenOutlined,
+  GithubOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  SettingOutlined,
+} from '@ant-design/icons-vue';
+import {
   Button,
   Checkbox,
   ConfigProvider,
@@ -162,6 +240,7 @@ import {
   Switch,
   TabPane,
   Tabs,
+  Tooltip,
   message,
   theme as antdTheme,
 } from 'ant-design-vue';
@@ -223,6 +302,7 @@ const formOnly = useHistoryHashQuery<boolean>('form-only', false);
 const useWebComponent = useHistoryHashQuery<boolean>('use-webcomponent', false);
 const sidebarOpen = useHistoryHashQuery<boolean>('drawer', true);
 const validationMode = ref<ValidationMode>('ValidateAndShow');
+const layout = useLocalStorage<'' | 'demo-and-data'>('antdv-example-layout', '');
 const activeTab = useHistoryHashQuery<string>('active-tab', 'demo');
 const settingsOpen = ref(false);
 const search = ref('');
@@ -230,6 +310,12 @@ const exampleName = useHistoryHash('');
 const hideRequiredAsterisk = ref(false);
 const showUnfocusedDescription = ref(false);
 const restrict = ref(false);
+const trim = ref(false);
+const breakHorizontal = ref(false);
+const enableFilterErrorsBeforeTouch = ref(false);
+const filterErrorKeywordsBeforeTouch = ref('required');
+const allowAdditionalPropertiesIfMissing = ref(false);
+const hideCheckboxLabel = ref(false);
 const state = shallowReactive<Record<string, any>>({});
 const errors = ref<any[]>([]);
 let mediaQuery: MediaQueryList | undefined;
@@ -253,6 +339,12 @@ const dark = computed(() => {
 const themeConfig = computed(() => ({
   algorithm: dark.value ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
 }));
+const filterErrorKeywords = computed(() =>
+  filterErrorKeywordsBeforeTouch.value
+    .split(',')
+    .map((keyword) => keyword.trim())
+    .filter(Boolean),
+);
 
 const models = reactive<Record<EditorKey, string>>({
   schema: '',
@@ -271,6 +363,11 @@ const editorTabs: Array<{ key: EditorKey; label: string }> = [
   { key: 'config', label: 'Config' },
   { key: 'data', label: 'Data' },
 ];
+const visibleEditorTabs = computed(() =>
+  layout.value === 'demo-and-data'
+    ? editorTabs.filter((tab) => tab.key !== 'data')
+    : editorTabs,
+);
 
 const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
   if (!Array.isArray(value)) return [];
@@ -297,6 +394,12 @@ const jsonFormsProps = computed(() => ({
     hideRequiredAsterisk: hideRequiredAsterisk.value,
     showUnfocusedDescription: showUnfocusedDescription.value,
     restrict: restrict.value,
+    trim: trim.value,
+    breakHorizontal: breakHorizontal.value,
+    enableFilterErrorsBeforeTouch: enableFilterErrorsBeforeTouch.value,
+    filterErrorKeywordsBeforeTouch: filterErrorKeywords.value,
+    allowAdditionalPropertiesIfMissing: allowAdditionalPropertiesIfMissing.value,
+    hideCheckboxLabel: hideCheckboxLabel.value,
   },
   readonly: readonly.value,
   validationMode: validationMode.value,
@@ -312,7 +415,9 @@ const appStore = reactive({
     locale,
     readonly,
     validationMode,
-    config: jsonFormsProps.value.config,
+    get config() {
+      return jsonFormsProps.value.config;
+    },
   },
   mode,
 });
@@ -379,6 +484,33 @@ const JsonFormsHost = defineComponent({
             ...jsonFormsProps.value,
             onChange: handleChange,
           });
+  },
+});
+
+const DemoPanel = defineComponent({
+  setup() {
+    return () =>
+      h('div', [
+        h('div', { class: 'jsonform-toolbar' }, [
+          h('h2', 'JSON Forms'),
+          h(
+            Space,
+            { wrap: true },
+            () =>
+              (currentExample.value?.actions ?? []).map((action: any) =>
+                h(
+                  Button,
+                  {
+                    key: action.label,
+                    onClick: () => applyExampleAction(action),
+                  },
+                  () => action.label,
+                ),
+              ),
+          ),
+        ]),
+        h('div', { class: 'form-card', key: currentExample.value?.name }, [h(JsonFormsHost)]),
+      ]);
   },
 });
 
@@ -470,6 +602,11 @@ watch(currentExample, (example) => example && loadExample(example), {
 watch(locale, () => {
   if (currentExample.value) state.i18n = currentExample.value.i18n;
 });
+watch(layout, () => {
+  if (activeTab.value === 'data' && layout.value === 'demo-and-data') {
+    activeTab.value = 'demo';
+  }
+});
 watch(dark, syncDocumentTheme, { immediate: true });
 
 onMounted(() => {
@@ -498,5 +635,9 @@ const localeOptions = [
   { label: 'German (de)', value: 'de' },
   { label: 'Bulgarian (bg)', value: 'bg' },
   { label: 'Browser language', value: navigator.language },
+];
+const layoutOptions = [
+  { label: 'Default', value: '' },
+  { label: 'Demo and data', value: 'demo-and-data' },
 ];
 </script>

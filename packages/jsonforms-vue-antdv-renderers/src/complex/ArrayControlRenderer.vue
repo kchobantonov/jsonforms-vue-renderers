@@ -9,10 +9,12 @@
         type="primary"
         :class="styles.arrayList.addButton"
         :disabled="!canAdd"
+        aria-label="Add item"
+        title="Add item"
         v-bind="antdvProps('AddButton')"
         @click="add"
       >
-        Add
+        <PlusOutlined />
       </Button>
     </Space>
     <Empty
@@ -34,10 +36,12 @@
           danger
           size="small"
           :disabled="!canRemove"
+          aria-label="Remove item"
+          title="Remove item"
           v-bind="antdvProps('RemoveButton')"
           @click="remove(index)"
         >
-          Remove
+          <DeleteOutlined />
         </Button>
       </template>
       <div
@@ -63,6 +67,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { Button, Card, Empty, Space } from 'ant-design-vue';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import startCase from 'lodash/startCase';
 import { computed } from 'vue';
 import {
