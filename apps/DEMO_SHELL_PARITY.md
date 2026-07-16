@@ -37,12 +37,6 @@ application behavior while using their own UI library components.
 
 ## Remaining Demo Sets
 
-- Reka: common settings and top-level actions aligned; renderer-specific
-  options remain out of scope. Array add/remove controls are icon buttons with
-  accessible labels.
-- Ark: common settings and top-level actions aligned; renderer-specific
-  options remain out of scope. Array add/remove controls are icon buttons with
-  accessible labels.
 - Shadcn: common settings and top-level actions aligned; renderer-specific
   options remain out of scope. Array add/remove controls are icon buttons with
   accessible labels.

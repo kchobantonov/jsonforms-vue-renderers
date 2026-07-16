@@ -13,7 +13,6 @@ catalog:
   "@jsonforms/examples": "^3.8.0"
   "@jsonforms/vue": "^3.8.0"
   "@jsonforms/vue-vuetify": "^3.8.0"
-  "@ark-ui/vue": "^5.37.2"
   "ant-design-vue": "^4.2.6"
   "primeflex": "^4.0.0"
   "primeicons": "^7.0.0"
