@@ -71,6 +71,16 @@
               class="jsonforms-primevue-additional-properties-item-actions"
             >
               <Button
+                icon="pi pi-pencil"
+                severity="secondary"
+                text
+                size="small"
+                aria-label="Rename property"
+                title="Rename property"
+                :disabled="!isControlEditable(control)"
+                @click="openRenameDialog(element.propertyName)"
+              />
+              <Button
                 icon="pi pi-trash"
                 severity="danger"
                 text
@@ -86,6 +96,57 @@
       </div>
     </template>
   </Card>
+
+  <Dialog
+    v-if="control.visible"
+    v-model:visible="renameDialogVisible"
+    modal
+    append-to="self"
+    class="jsonforms-primevue-rename-dialog"
+    header="Rename property"
+    @hide="cancelRename"
+    @keydown.esc="cancelRename"
+  >
+    <div class="jsonforms-primevue-rename-dialog-content">
+      <label
+        class="jsonforms-primevue-rename-dialog-label"
+        :for="`${control.id}-rename-property`"
+      >
+        Property name
+      </label>
+      <InputText
+        :id="`${control.id}-rename-property`"
+        v-model="renameValue"
+        autofocus
+        fluid
+        :invalid="!!renameError"
+        @keydown.enter.prevent="renameProperty"
+      />
+      <small
+        v-if="renameError"
+        class="jsonforms-primevue-rename-dialog-error"
+        role="alert"
+      >
+        {{ renameError }}
+      </small>
+    </div>
+
+    <template #footer>
+      <div class="jsonforms-primevue-rename-dialog-footer">
+        <Button
+          label="Cancel"
+          severity="secondary"
+          text
+          @click="cancelRename"
+        />
+        <Button
+          label="Rename"
+          :disabled="renamePropertyDisabled"
+          @click="renameProperty"
+        />
+      </div>
+    </template>
+  </Dialog>
 </template>
 
 <script lang="ts">
@@ -120,6 +181,8 @@ import startCase from 'lodash/startCase';
 import { IsDynamicPropertyContext } from '../../util/inject';
 import Button from 'primevue/button';
 import Card from 'primevue/card';
+import Dialog from 'primevue/dialog';
+import InputText from 'primevue/inputtext';
 import Tooltip from 'primevue/tooltip';
 import {
   computed,
@@ -153,6 +216,8 @@ const controlRenderer = defineComponent({
     DispatchRenderer,
     Card,
     Button,
+    Dialog,
+    InputText,
     JsonForms,
   },
   directives: {
@@ -278,6 +343,9 @@ const controlRenderer = defineComponent({
     const newPropertyName = ref<string | null>('');
     const newPropertyErrors = ref<ErrorObject[] | undefined>(undefined);
     const additionalErrors = ref<ErrorObject[]>([]);
+    const renameDialogVisible = ref(false);
+    const renamingPropertyName = ref<string | null>(null);
+    const renameValue = ref('');
 
     const propertyNameSchema = computed<JsonSchema7>(() => {
       let result: JsonSchema7 = {
@@ -395,6 +463,39 @@ const controlRenderer = defineComponent({
       ajv,
     } = useJsonForms();
 
+    const renameError = computed(() => {
+      const propertyName = renameValue.value.trim();
+      if (!propertyName || propertyName === renamingPropertyName.value) {
+        return '';
+      }
+
+      if (
+        Object.prototype.hasOwnProperty.call(
+          control.value.data ?? {},
+          propertyName,
+        )
+      ) {
+        return `Property "${propertyName}" is already defined`;
+      }
+
+      if (
+        propertyName.includes('[') ||
+        propertyName.includes(']') ||
+        propertyName.includes('.')
+      ) {
+        return 'Property names cannot contain ".", "[" or "]"';
+      }
+
+      if (!ajv) {
+        return '';
+      }
+
+      const validate = ajv.compile(propertyNameSchema.value);
+      return validate(propertyName)
+        ? ''
+        : (validate.errors?.[0]?.message ?? 'Property name is invalid');
+    });
+
     // if the new property name is not specified then hide any errors
     const validationMode = computed(() =>
       newPropertyName.value ? parentValidationMode : 'ValidateAndHide',
@@ -434,6 +535,10 @@ const controlRenderer = defineComponent({
       newPropertyErrors,
       additionalErrors,
       propertyNameSchema,
+      renameDialogVisible,
+      renamingPropertyName,
+      renameValue,
+      renameError,
       translations,
       addAriaLabel,
       removeAriaLabel,
@@ -467,6 +572,13 @@ const controlRenderer = defineComponent({
         !this.isControlEditable(this.control) ||
         // add is disabled because of contraints
         (this.appliedOptions.restrict && this.minPropertiesReached)
+      );
+    },
+    renamePropertyDisabled(): boolean {
+      return (
+        !this.isControlEditable(this.control) ||
+        !this.renameValue.trim() ||
+        !!this.renameError
       );
     },
     minPropertiesReached(): boolean {
@@ -563,6 +675,37 @@ const controlRenderer = defineComponent({
         this.input.handleChange(this.control.path, updatedData);
       }
     },
+    openRenameDialog(propName: string): void {
+      this.renamingPropertyName = propName;
+      this.renameValue = propName;
+      this.renameDialogVisible = true;
+    },
+    cancelRename(): void {
+      this.renameDialogVisible = false;
+      this.renamingPropertyName = null;
+      this.renameValue = '';
+    },
+    renameProperty(): void {
+      const from = this.renamingPropertyName;
+      const to = this.renameValue.trim();
+      if (!from || !to || this.renameError) {
+        return;
+      }
+
+      if (from === to) {
+        this.cancelRename();
+        return;
+      }
+
+      const updatedData = Object.fromEntries(
+        Object.entries(this.control.data ?? {}).map(([key, value]) => [
+          key === from ? to : key,
+          value,
+        ]),
+      );
+      this.input.handleChange(this.control.path, updatedData);
+      this.cancelRename();
+    },
   },
 });
 
@@ -572,6 +715,8 @@ export default controlRenderer;
 <style scoped>
 .jsonforms-primevue-additional-properties {
   border: 0;
+  background: var(--p-content-background);
+  color: var(--p-content-color);
   box-shadow: none;
 }
 
@@ -609,6 +754,31 @@ export default controlRenderer;
 }
 
 .jsonforms-primevue-additional-properties-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
   flex-shrink: 0;
+}
+
+.jsonforms-primevue-rename-dialog-content {
+  display: grid;
+  gap: 0.5rem;
+  min-width: min(24rem, 80vw);
+}
+
+.jsonforms-primevue-rename-dialog-label {
+  color: var(--p-text-color);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.jsonforms-primevue-rename-dialog-error {
+  color: var(--p-inputtext-invalid-border-color);
+}
+
+.jsonforms-primevue-rename-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 </style>
