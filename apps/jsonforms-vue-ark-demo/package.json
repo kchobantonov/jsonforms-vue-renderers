@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@chobantonov/jsonforms-vue-demo-common": "workspace:*",
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-ark-extended-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-ark-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-ark-webcomponent": "workspace:*",

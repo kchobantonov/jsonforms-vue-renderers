@@ -1,12 +1,5 @@
-import {
-  isBooleanControl,
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isBooleanControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import BooleanControlRenderer from './BooleanControlRenderer.vue';
-
-
-
 
 export const booleanControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: BooleanControlRenderer,

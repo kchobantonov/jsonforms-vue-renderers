@@ -1,12 +1,5 @@
-import {
-  isTimeControl,
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isTimeControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import TimeControlRenderer from './TimeControlRenderer.vue';
-
-
-
 
 export const timeControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: TimeControlRenderer,

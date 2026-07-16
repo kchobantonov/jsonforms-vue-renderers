@@ -144,12 +144,22 @@ watch(root, () => {});
 <style>
 :host {
   display: block;
-  color-scheme: light dark;
+  min-width: 0;
+  color-scheme: light;
+  font: inherit;
+}
+
+:host,
+:host *,
+:host *::before,
+:host *::after {
+  box-sizing: border-box;
 }
 
 .jsonforms-ark-webcomponent {
-  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
+  font: inherit;
   --jsonforms-ark-background: hsl(0 0% 100%);
   --jsonforms-ark-surface: hsl(0 0% 100%);
   --jsonforms-ark-field-background: hsl(0 0% 100%);

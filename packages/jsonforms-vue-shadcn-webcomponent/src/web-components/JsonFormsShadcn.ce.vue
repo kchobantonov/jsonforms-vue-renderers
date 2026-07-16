@@ -134,9 +134,7 @@ onMounted(() => {
   mediaQuery.addEventListener('change', handleMediaChange);
 });
 
-onBeforeUnmount(() =>
-  mediaQuery?.removeEventListener('change', handleMediaChange),
-);
+onBeforeUnmount(() => mediaQuery?.removeEventListener('change', handleMediaChange));
 
 watch(root, () => {});
 </script>
@@ -144,43 +142,89 @@ watch(root, () => {});
 <style>
 :host {
   display: block;
-  color-scheme: light dark;
+  min-width: 0;
+  color-scheme: light;
+  font: inherit;
+}
+
+:host,
+:host *,
+:host *::before,
+:host *::after {
+  box-sizing: border-box;
 }
 
 .jsonforms-shadcn-webcomponent {
-  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
-  --jsonforms-shadcn-background: hsl(0 0% 100%);
-  --jsonforms-shadcn-surface: hsl(0 0% 100%);
-  --jsonforms-shadcn-field-background: hsl(0 0% 100%);
-  --jsonforms-shadcn-text: hsl(222.2 84% 4.9%);
-  --jsonforms-shadcn-label-color: hsl(222.2 84% 4.9%);
-  --jsonforms-shadcn-muted: hsl(215.4 16.3% 46.9%);
-  --jsonforms-shadcn-muted-background: hsl(210 40% 96.1%);
-  --jsonforms-shadcn-border: hsl(214.3 31.8% 91.4%);
-  --jsonforms-shadcn-ring: hsl(222.2 84% 4.9%);
-  --jsonforms-shadcn-primary: hsl(222.2 47.4% 11.2%);
-  --jsonforms-shadcn-primary-foreground: hsl(210 40% 98%);
-  --jsonforms-shadcn-danger: hsl(0 84.2% 60.2%);
-  --jsonforms-shadcn-danger-background: hsl(0 84.2% 60.2% / 0.1);
+  --jsonforms-shadcn-wc-background: hsl(0 0% 100%);
+  --jsonforms-shadcn-wc-surface: hsl(0 0% 100%);
+  --jsonforms-shadcn-wc-field-background: hsl(0 0% 100%);
+  --jsonforms-shadcn-wc-text: hsl(222.2 84% 4.9%);
+  --jsonforms-shadcn-wc-label-color: hsl(222.2 84% 4.9%);
+  --jsonforms-shadcn-wc-muted: hsl(215.4 16.3% 46.9%);
+  --jsonforms-shadcn-wc-muted-background: hsl(210 40% 96.1%);
+  --jsonforms-shadcn-wc-border: hsl(214.3 31.8% 91.4%);
+  --jsonforms-shadcn-wc-ring: hsl(222.2 84% 4.9%);
+  --jsonforms-shadcn-wc-primary: hsl(222.2 47.4% 11.2%);
+  --jsonforms-shadcn-wc-primary-foreground: hsl(210 40% 98%);
+  --jsonforms-shadcn-wc-danger: hsl(0 84.2% 60.2%);
+  --jsonforms-shadcn-wc-danger-background: hsl(0 84.2% 60.2% / 0.1);
+  --jsonforms-shadcn-background: var(--jsonforms-shadcn-wc-background);
+  --jsonforms-shadcn-surface: var(--jsonforms-shadcn-wc-surface);
+  --jsonforms-shadcn-field-background: var(--jsonforms-shadcn-wc-field-background);
+  --jsonforms-shadcn-text: var(--jsonforms-shadcn-wc-text);
+  --jsonforms-shadcn-label-color: var(--jsonforms-shadcn-wc-label-color);
+  --jsonforms-shadcn-muted: var(--jsonforms-shadcn-wc-muted);
+  --jsonforms-shadcn-muted-background: var(--jsonforms-shadcn-wc-muted-background);
+  --jsonforms-shadcn-border: var(--jsonforms-shadcn-wc-border);
+  --jsonforms-shadcn-ring: var(--jsonforms-shadcn-wc-ring);
+  --jsonforms-shadcn-primary: var(--jsonforms-shadcn-wc-primary);
+  --jsonforms-shadcn-primary-foreground: var(--jsonforms-shadcn-wc-primary-foreground);
+  --jsonforms-shadcn-danger: var(--jsonforms-shadcn-wc-danger);
+  --jsonforms-shadcn-danger-background: var(--jsonforms-shadcn-wc-danger-background);
   color: var(--jsonforms-shadcn-text);
   background: var(--jsonforms-shadcn-surface);
 }
 
+.jsonforms-shadcn-webcomponent
+  :is(
+    .jsonforms-shadcn-control,
+    .jsonforms-shadcn-mixed,
+    .jsonforms-shadcn-group,
+    .jsonforms-shadcn-array-list,
+    .jsonforms-shadcn-categorization,
+    .jsonforms-shadcn-additional-properties
+  ) {
+  --jsonforms-shadcn-background: var(--jsonforms-shadcn-wc-background);
+  --jsonforms-shadcn-surface: var(--jsonforms-shadcn-wc-surface);
+  --jsonforms-shadcn-field-background: var(--jsonforms-shadcn-wc-field-background);
+  --jsonforms-shadcn-text: var(--jsonforms-shadcn-wc-text);
+  --jsonforms-shadcn-label-color: var(--jsonforms-shadcn-wc-label-color);
+  --jsonforms-shadcn-muted: var(--jsonforms-shadcn-wc-muted);
+  --jsonforms-shadcn-muted-background: var(--jsonforms-shadcn-wc-muted-background);
+  --jsonforms-shadcn-border: var(--jsonforms-shadcn-wc-border);
+  --jsonforms-shadcn-ring: var(--jsonforms-shadcn-wc-ring);
+  --jsonforms-shadcn-primary: var(--jsonforms-shadcn-wc-primary);
+  --jsonforms-shadcn-primary-foreground: var(--jsonforms-shadcn-wc-primary-foreground);
+  --jsonforms-shadcn-danger: var(--jsonforms-shadcn-wc-danger);
+  --jsonforms-shadcn-danger-background: var(--jsonforms-shadcn-wc-danger-background);
+}
+
 .jsonforms-shadcn-webcomponent.dark {
   color-scheme: dark;
-  --jsonforms-shadcn-background: hsl(222.2 84% 4.9%);
-  --jsonforms-shadcn-surface: hsl(222.2 84% 4.9%);
-  --jsonforms-shadcn-field-background: hsl(222.2 84% 4.9%);
-  --jsonforms-shadcn-text: hsl(210 40% 98%);
-  --jsonforms-shadcn-label-color: hsl(210 40% 98%);
-  --jsonforms-shadcn-muted: hsl(215 20.2% 65.1%);
-  --jsonforms-shadcn-muted-background: hsl(217.2 32.6% 17.5%);
-  --jsonforms-shadcn-border: hsl(217.2 32.6% 17.5%);
-  --jsonforms-shadcn-ring: hsl(212.7 26.8% 83.9%);
-  --jsonforms-shadcn-primary: hsl(210 40% 98%);
-  --jsonforms-shadcn-primary-foreground: hsl(222.2 47.4% 11.2%);
-  --jsonforms-shadcn-button-background: hsl(222.2 84% 4.9%);
+  --jsonforms-shadcn-wc-background: hsl(222.2 84% 4.9%);
+  --jsonforms-shadcn-wc-surface: hsl(222.2 84% 4.9%);
+  --jsonforms-shadcn-wc-field-background: hsl(222.2 84% 4.9%);
+  --jsonforms-shadcn-wc-text: hsl(210 40% 98%);
+  --jsonforms-shadcn-wc-label-color: hsl(210 40% 98%);
+  --jsonforms-shadcn-wc-muted: hsl(215 20.2% 65.1%);
+  --jsonforms-shadcn-wc-muted-background: hsl(217.2 32.6% 17.5%);
+  --jsonforms-shadcn-wc-border: hsl(217.2 32.6% 17.5%);
+  --jsonforms-shadcn-wc-ring: hsl(212.7 26.8% 83.9%);
+  --jsonforms-shadcn-wc-primary: hsl(210 40% 98%);
+  --jsonforms-shadcn-wc-primary-foreground: hsl(222.2 47.4% 11.2%);
+  --jsonforms-shadcn-button-background: var(--jsonforms-shadcn-wc-background);
 }
 
 .jsonforms-resolving-schema {

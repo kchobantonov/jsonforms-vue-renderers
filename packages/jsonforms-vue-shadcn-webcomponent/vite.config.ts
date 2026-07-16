@@ -35,6 +35,10 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      'vite-plugin-node-polyfills/shims/buffer': resolve(
+        __dirname,
+        'node_modules/vite-plugin-node-polyfills/shims/buffer/dist/index.js',
+      ),
       'vite-plugin-node-polyfills/shims/global': resolve(
         __dirname,
         'node_modules/vite-plugin-node-polyfills/shims/global/dist/index.js',

@@ -8,7 +8,6 @@ import {
 } from '@jsonforms/core';
 import EnumArrayRenderer from './EnumArrayRenderer.vue';
 
-
 const enumArrayTester = and(
   uiTypeIs('Control'),
   schemaMatches(
@@ -17,8 +16,8 @@ const enumArrayTester = and(
       schema.uniqueItems === true &&
       typeof schema.items === 'object' &&
       !Array.isArray(schema.items) &&
-      ((((schema.items as JsonSchema).enum?.length ?? 0) > 0) ||
-        (((schema.items as JsonSchema).oneOf?.length ?? 0) > 0)),
+      (((schema.items as JsonSchema).enum?.length ?? 0) > 0 ||
+        ((schema.items as JsonSchema).oneOf?.length ?? 0) > 0),
   ),
 );
 

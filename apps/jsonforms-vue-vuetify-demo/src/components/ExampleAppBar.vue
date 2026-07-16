@@ -33,7 +33,7 @@ const { smAndUp } = useDisplay();
               <div class="font-weight-medium">JSON Forms</div>
             </div>
           </v-tooltip>
-          <v-col>JSON Forms </v-col>
+          <v-col>JSON Forms Vuetify</v-col>
         </v-row>
       </v-container>
     </v-toolbar-title>
@@ -90,8 +90,8 @@ const { smAndUp } = useDisplay();
               </template>
               {{
                 appStore.useWebComponentView
-                  ? `Do not use webcomponent`
-                  : `Use webcomponent`
+                  ? `Use Vue renderer`
+                  : `Use web component`
               }}
             </v-tooltip>
           </v-col>
@@ -109,7 +109,7 @@ const { smAndUp } = useDisplay();
                   variant="text"
                   rounded="circle"
                   size="48"
-                  href="https://github.com/kchobantonov/jsonforms-vue-vuetify-webcomponent"
+                  href="https://github.com/kchobantonov/jsonforms-vue-renderers"
                   rel="noopener"
                   target="_blank"
                   v-bind="props"

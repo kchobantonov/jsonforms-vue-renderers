@@ -1,11 +1,11 @@
 <template>
-  <div
+  <Label
     v-if="input.label.value.visible"
     :class="input.styles.label.root"
     v-bind="input.shadcnProps('Label')"
   >
     {{ translatedLabel }}
-  </div>
+  </Label>
 </template>
 
 <script setup lang="ts">
@@ -23,7 +23,7 @@ import {
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { computed } from 'vue';
 import { useFormContext } from '../util';
-import { useShadcnLabel } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Label, useShadcnLabel } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 
 const props = defineProps(rendererProps<LabelElement>());
 const input = useShadcnLabel(useJsonFormsLabel(props as RendererProps<LabelElement>));

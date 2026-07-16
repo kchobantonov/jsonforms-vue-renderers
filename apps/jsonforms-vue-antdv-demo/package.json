@@ -21,6 +21,7 @@
     "@chobantonov/jsonforms-vue-antdv-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-antdv-webcomponent": "workspace:*",
     "@chobantonov/jsonforms-vue-demo-common": "workspace:*",
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
     "ajv": "^8.17.1",

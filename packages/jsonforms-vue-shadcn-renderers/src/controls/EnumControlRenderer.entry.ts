@@ -1,12 +1,5 @@
-import {
-  isEnumControl,
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isEnumControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import EnumControlRenderer from './EnumControlRenderer.vue';
-
-
-
 
 export const enumControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: EnumControlRenderer,

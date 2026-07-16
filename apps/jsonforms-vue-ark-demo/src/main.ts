@@ -2,6 +2,7 @@ import { registerJsonFormsArk } from '@chobantonov/jsonforms-vue-ark-webcomponen
 import { createApp } from 'vue';
 import App from './App.vue';
 import '@chobantonov/jsonforms-vue-ark-renderers/lib/jsonforms-vue-ark.css';
+import '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css';
 import '@chobantonov/jsonforms-vue-ark-extended-renderers/lib/jsonforms-vue-ark-extended-renderers.css';
 import './styles.css';
 

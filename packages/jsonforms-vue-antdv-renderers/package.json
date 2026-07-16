@@ -39,7 +39,8 @@
       "types": "./src/index.ts",
       "import": "./lib/jsonforms-vue-antdv.esm.js",
       "require": "./lib/jsonforms-vue-antdv.cjs.js"
-    }
+    },
+    "./lib/jsonforms-vue-antdv-renderers.css": "./lib/jsonforms-vue-antdv-renderers.css"
   },
   "repository": {
     "type": "git",

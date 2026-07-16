@@ -74,20 +74,10 @@ body.app-dark,
   text-align: start;
 }
 
-.brand-mark,
-.hero-logo {
-  display: grid;
-  place-items: center;
-  color: #ffffff;
-  background: var(--brand);
-  box-shadow: 0 14px 32px rgb(22 119 255 / 0.2);
-  font-weight: 800;
-}
-
-.brand-mark {
+.brand-logo {
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 0.7rem;
+  filter: drop-shadow(0 8px 12px rgb(22 119 255 / 0.2));
 }
 
 .brand span:last-child {
@@ -197,9 +187,9 @@ main.no-sidebar {
 }
 
 .hero-logo {
-  aspect-ratio: 1;
-  border-radius: 24%;
-  font-size: clamp(5rem, 15vw, 9rem);
+  width: 100%;
+  max-width: 18rem;
+  filter: drop-shadow(0 18px 24px rgb(22 119 255 / 0.2));
 }
 
 .hero h1 {
@@ -217,8 +207,7 @@ main.no-sidebar {
 }
 
 .workspace {
-  max-width: 100rem;
-  margin: auto;
+  width: 100%;
 }
 
 .workspace-title {
@@ -238,6 +227,18 @@ main.no-sidebar {
 .form-card,
 .panel {
   min-width: 0;
+}
+
+.demo-tabs > .ant-tabs-nav .ant-tabs-nav-wrap,
+.demo-tabs > div > .ant-tabs-nav .ant-tabs-nav-wrap,
+.demo-tabs > .ant-tabs-nav .ant-tabs-nav-list,
+.demo-tabs > div > .ant-tabs-nav .ant-tabs-nav-list {
+  width: 100%;
+}
+
+.demo-tabs > .ant-tabs-nav .ant-tabs-nav-list > .ant-tabs-tab:nth-child(2),
+.demo-tabs > div > .ant-tabs-nav .ant-tabs-nav-list > .ant-tabs-tab:nth-child(2) {
+  margin-inline-start: auto;
 }
 
 .jsonform-toolbar {

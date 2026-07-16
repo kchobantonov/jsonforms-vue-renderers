@@ -28,24 +28,15 @@
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsOneOfEnumControl, type RendererProps } from '@jsonforms/vue';
-import {
-  RadioGroupIndicator,
-  RadioGroupItem,
-  RadioGroupRoot,
-} from 'reka-ui';
+import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from 'reka-ui';
 import { computed } from 'vue';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { enumOptions, isDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const {
-  control,
-  appliedOptions,
-  shadcnProps,
-  controlWrapper,
-  onChange,
-  styles,
-} = useShadcnControl(useJsonFormsOneOfEnumControl(props as RendererProps<ControlElement>));
+const { control, appliedOptions, shadcnProps, controlWrapper, onChange, styles } = useShadcnControl(
+  useJsonFormsOneOfEnumControl(props as RendererProps<ControlElement>),
+);
 const options = computed(() => enumOptions(control.value));
 </script>

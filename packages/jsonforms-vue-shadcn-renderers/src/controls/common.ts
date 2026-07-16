@@ -19,12 +19,8 @@ export const enumOptions = (control: any): EnumOption[] =>
     value: option.value,
   }));
 
-export const dateInputValue = (
-  value: any,
-  format: string,
-  saveFormat: string,
-  formats: string[],
-) => parseDateTime(value, [saveFormat, format, ...formats])?.format(format) ?? '';
+export const dateInputValue = (value: any, format: string, saveFormat: string, formats: string[]) =>
+  parseDateTime(value, [saveFormat, format, ...formats])?.format(format) ?? '';
 
 export const dateOutputValue = (value: string, saveFormat: string) =>
   value ? dayjs(value).format(saveFormat) : determineClearValue('');
@@ -41,8 +37,7 @@ export const dateTimeFormats = [
 export const findEnumSchema = (schemas: JsonSchema[]) =>
   schemas.find(
     (schema) =>
-      schema.enum !== undefined &&
-      (schema.type === 'string' || schema.type === undefined),
+      schema.enum !== undefined && (schema.type === 'string' || schema.type === undefined),
   );
 
 export const findTextSchema = (schemas: JsonSchema[]) =>

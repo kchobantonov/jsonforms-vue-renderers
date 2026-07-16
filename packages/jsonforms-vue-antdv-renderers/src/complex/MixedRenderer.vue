@@ -1,37 +1,26 @@
 <template>
   <div v-if="control.visible" class="jsonforms-antdv-mixed">
     <div
+      v-if="!showTreeView"
       class="jsonforms-antdv-mixed-selector-row"
       :class="{ 'jsonforms-antdv-mixed-selector-row-inline': showPrimitiveInline }"
     >
-      <div class="jsonforms-antdv-mixed-selector-field">
-        <label
-          class="jsonforms-antdv-control-label"
-          :data-required="control.required && !appliedOptions.hideRequiredAsterisk"
-          :for="`${control.id}-input-selector`"
-        >
-          {{ displayLabel }}
-        </label>
-        <select
-          :id="`${control.id}-input-selector`"
-          class="jsonforms-antdv-native-select jsonforms-antdv-mixed-selector"
-          :disabled="!control.enabled || control.readonly"
-          :aria-invalid="control.errors ? 'true' : undefined"
-          :value="selectValue"
-          @change="handleSelectChange(($event.target as HTMLSelectElement).value)"
-          @focus="handleFocus"
-          @blur="handleBlur"
-        >
-          <option v-if="clearable" value=""></option>
-          <option
-            v-for="info in mixedRenderInfos"
-            :key="info.index"
-            :value="`${info.index}`"
-          >
-            {{ t(info.label, info.label) }}
-          </option>
-        </select>
-      </div>
+      <MixedTypeSelector
+        :id="`${control.id}-input-selector`"
+        field-class="jsonforms-antdv-mixed-selector-field"
+        label-class="jsonforms-antdv-control-label"
+        select-class="jsonforms-antdv-native-select jsonforms-antdv-mixed-selector"
+        :label="displayLabel"
+        :value="selectValue"
+        :items="mixedTypeOptions"
+        :required="control.required && !appliedOptions.hideRequiredAsterisk"
+        :clearable="clearable"
+        :disabled="!control.enabled || control.readonly"
+        :invalid="!!control.errors"
+        @change="handleSelectChange"
+        @focus="handleFocus"
+        @blur="handleBlur"
+      />
 
       <DispatchRenderer
         v-if="showPrimitiveInline && schema && uischema"
@@ -50,26 +39,40 @@
       {{ control.errors }}
     </div>
 
-    <template v-if="showTreeView">
-      <div class="jsonforms-antdv-mixed-tree-toolbar">
-        <Input
-          v-model:value="treeSearch"
-          allow-clear
-          class="jsonforms-antdv-mixed-tree-search"
-          placeholder="Search"
+    <details v-if="showTreeView" class="jsonforms-antdv-mixed-panel jsonforms-antdv-mixed-tree-panel">
+      <summary class="jsonforms-antdv-mixed-summary jsonforms-antdv-mixed-tree-summary">
+        <MixedTypeSelector
+          :id="`${control.id}-tree-input-selector`"
+          field-class="jsonforms-antdv-mixed-selector-field"
+          label-class="jsonforms-antdv-control-label"
+          select-class="jsonforms-antdv-native-select jsonforms-antdv-mixed-selector"
+          :label="displayLabel"
+          :value="selectValue"
+          :items="mixedTypeOptions"
+          :required="control.required && !appliedOptions.hideRequiredAsterisk"
+          :clearable="clearable"
+          :disabled="!control.enabled || control.readonly"
+          :invalid="!!control.errors"
+          @click.stop
+          @change="handleSelectChange"
+          @focus="handleFocus"
+          @blur="handleBlur"
         />
-        <Button
-          @click="toggleShowPrimitives"
-        >
-          {{ showPrimitivesInTree ? 'Hide primitives' : 'Show primitives' }}
-        </Button>
-      </div>
+      </summary>
       <div
         ref="splitterRoot"
         class="jsonforms-antdv-mixed-tree-layout"
         :style="splitterStyle"
       >
         <div class="jsonforms-antdv-mixed-tree-pane">
+          <div class="jsonforms-antdv-mixed-tree-toolbar">
+            <Input
+              v-model:value="treeSearch"
+              allow-clear
+              class="jsonforms-antdv-mixed-tree-search"
+              placeholder="Search tree..."
+            />
+          </div>
           <Tree
             block-node
             show-line
@@ -95,9 +98,11 @@
                   @blur="commitSlotRename(slotProps)"
                 />
                 <template v-else>
-                  <span class="jsonforms-antdv-mixed-tree-type">
-                    {{ slotTreeNode(slotProps)?.jsonType }}
-                  </span>
+                  <JsonTypeIcon
+                    v-if="slotTreeNode(slotProps)?.jsonType"
+                    class="jsonforms-antdv-mixed-tree-type"
+                    :type="slotTreeNode(slotProps)!.jsonType"
+                  />
                   <span class="jsonforms-antdv-mixed-tree-label">
                     {{ slotTreeNode(slotProps)?.title ?? slotProps.title }}
                   </span>
@@ -105,21 +110,42 @@
 
                 <div class="jsonforms-antdv-mixed-tree-actions">
                   <Button
-                    v-if="slotTreeNode(slotProps)?.canRename"
+                    v-if="slotTreeNode(slotProps)?.control.path === control.path"
+                    class="jsonforms-antdv-mixed-tree-action"
                     size="small"
                     type="text"
+                    shape="circle"
+                    :aria-label="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
+                    :aria-pressed="showPrimitivesInTree"
+                    :title="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
+                    @click.stop="toggleShowPrimitives"
+                  >
+                    <MixedTreeIcon :name="showPrimitivesInTree ? 'eye' : 'eye-off'" :size="12" />
+                  </Button>
+                  <Button
+                    v-if="slotTreeNode(slotProps)?.canRename"
+                    class="jsonforms-antdv-mixed-tree-action jsonforms-antdv-mixed-tree-secondary-action"
+                    size="small"
+                    type="text"
+                    shape="circle"
+                    aria-label="Rename"
+                    title="Rename"
                     @click.stop="startSlotRename(slotProps)"
                   >
-                    Rename
+                    <MixedTreeIcon name="pencil" :size="12" />
                   </Button>
                   <Button
                     v-if="slotTreeNode(slotProps)?.canDelete"
+                    class="jsonforms-antdv-mixed-tree-action jsonforms-antdv-mixed-tree-secondary-action"
                     danger
                     size="small"
                     type="text"
+                    shape="circle"
+                    aria-label="Delete"
+                    title="Delete"
                     @click.stop="deleteSlotNode(slotProps)"
                   >
-                    Delete
+                    <MixedTreeIcon name="trash" :size="12" />
                   </Button>
                 </div>
               </div>
@@ -134,6 +160,9 @@
           role="separator"
           tabindex="0"
           aria-orientation="vertical"
+          aria-valuemin="15"
+          aria-valuemax="70"
+          :aria-valuenow="Math.round(treePanePercent)"
           @pointerdown="startSplitterDrag"
           @keydown.left.prevent="nudgeSplitter(-5)"
           @keydown.right.prevent="nudgeSplitter(5)"
@@ -155,7 +184,7 @@
           />
         </div>
       </div>
-    </template>
+    </details>
 
     <Button
       v-else-if="isNestedComplexType"
@@ -215,6 +244,9 @@ import {
   createMixedRenderInfos,
   flattenMixedTree,
   getJsonDataType,
+  JsonTypeIcon,
+  MixedTreeIcon,
+  MixedTypeSelector,
   schemaSupportsDataType,
   useMixedTree,
   type JsonDataType,
@@ -274,6 +306,12 @@ const matchingSchema = computed(() =>
 const selectedIndex = ref<number | undefined>(matchingSchema.value?.index);
 const selectValue = computed(() =>
   selectedIndex.value === undefined ? '' : `${selectedIndex.value}`,
+);
+const mixedTypeOptions = computed(() =>
+  mixedRenderInfos.value.map((info) => ({
+    value: `${info.index}`,
+    label: t.value(info.label, info.label),
+  })),
 );
 const schema = computed(() =>
   selectedIndex.value === undefined
@@ -417,7 +455,7 @@ const deleteSlotNode = (slotProps: any) => {
 };
 
 const splitterRoot = ref<HTMLElement | null>(null);
-const treePanePercent = ref(28);
+const treePanePercent = ref(25);
 const splitterStyle = computed(() => ({
   gridTemplateColumns: `${treePanePercent.value}% 6px minmax(0, 1fr)`,
 }));
@@ -428,7 +466,7 @@ const setTreePanePercentFromClientX = (clientX: number) => {
     return;
   }
   const next = ((clientX - rect.left) / rect.width) * 100;
-  treePanePercent.value = Math.min(55, Math.max(18, next));
+  treePanePercent.value = Math.min(70, Math.max(15, next));
 };
 
 const handleSplitterPointerMove = (event: PointerEvent) => {
@@ -438,20 +476,23 @@ const handleSplitterPointerMove = (event: PointerEvent) => {
 const stopSplitterDrag = () => {
   window.removeEventListener('pointermove', handleSplitterPointerMove);
   window.removeEventListener('pointerup', stopSplitterDrag);
+  window.removeEventListener('pointercancel', stopSplitterDrag);
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
 };
 
 const startSplitterDrag = (event: PointerEvent) => {
   event.preventDefault();
   setTreePanePercentFromClientX(event.clientX);
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
   window.addEventListener('pointermove', handleSplitterPointerMove);
   window.addEventListener('pointerup', stopSplitterDrag);
+  window.addEventListener('pointercancel', stopSplitterDrag);
 };
 
 const nudgeSplitter = (amount: number) => {
-  treePanePercent.value = Math.min(
-    55,
-    Math.max(18, treePanePercent.value + amount),
-  );
+  treePanePercent.value = Math.min(70, Math.max(15, treePanePercent.value + amount));
 };
 
 onBeforeUnmount(stopSplitterDrag);
@@ -537,8 +578,8 @@ const handleSelectChange = (value: string) => {
 }
 
 .jsonforms-antdv-mixed-tree-search {
-  flex: 1 1 12rem;
-  max-width: 100%;
+  width: 100%;
+  max-width: none;
 }
 
 .jsonforms-antdv-control-error {
@@ -577,10 +618,27 @@ const handleSelectChange = (value: string) => {
 }
 
 .jsonforms-antdv-mixed-tree-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
+  display: block;
+  margin-block-end: 0.75rem;
+}
+
+.jsonforms-antdv-mixed-tree-panel {
+  display: block;
+  overflow: hidden;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+}
+
+.jsonforms-antdv-mixed-tree-summary {
+  padding: 0.75rem;
+}
+
+.jsonforms-antdv-mixed-tree-panel[open] > .jsonforms-antdv-mixed-tree-summary {
+  border-block-end: 1px solid #d9d9d9;
+}
+
+.jsonforms-antdv-mixed-tree-panel > .jsonforms-antdv-mixed-tree-layout {
+  padding: 0.75rem;
 }
 
 .jsonforms-antdv-mixed-summary {
@@ -643,13 +701,38 @@ const handleSelectChange = (value: string) => {
   display: flex;
   flex: 0 0 auto;
   gap: 0.25rem;
-  opacity: 0;
-  transition: opacity 120ms ease;
 }
 
-.jsonforms-antdv-mixed-tree-title:hover .jsonforms-antdv-mixed-tree-actions,
-:deep(.ant-tree-treenode-selected) .jsonforms-antdv-mixed-tree-actions {
+.jsonforms-antdv-mixed-tree-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  min-height: 1.35rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0;
+}
+
+.jsonforms-antdv-mixed-tree-action:hover,
+.jsonforms-antdv-mixed-tree-action:focus-visible {
+  border-color: #d9d9d9;
+  background: rgb(15 23 42 / 0.07);
+}
+
+.jsonforms-antdv-mixed-tree-secondary-action {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms ease,
+    visibility 120ms ease;
+}
+
+.jsonforms-antdv-mixed-tree-title:hover .jsonforms-antdv-mixed-tree-secondary-action {
   opacity: 1;
+  visibility: visible;
 }
 
 .jsonforms-antdv-mixed-rename-input {
@@ -663,6 +746,7 @@ const handleSelectChange = (value: string) => {
     linear-gradient(#d9d9d9, #d9d9d9) center / 1px 100% no-repeat;
   cursor: col-resize;
   outline: none;
+  touch-action: none;
 }
 
 .jsonforms-antdv-mixed-splitter:hover,

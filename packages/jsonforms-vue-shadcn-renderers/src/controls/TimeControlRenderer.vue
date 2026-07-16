@@ -1,20 +1,26 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <input
-      :id="inputId(control)"
-      type="time"
-      :class="styles.control.input"
+    <ClearableField
+      :show="clearable && control.data !== '' && control.data != null"
       :disabled="isDisabled(control)"
-      :readonly="control.readonly"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder"
-      :aria-invalid="!!control.errors"
-      :value="dateInputValue(control.data, 'HH:mm:ss', saveFormat, timeFormats)"
-      v-bind="shadcnProps('Input')"
-      @input="onChange(dateOutputValue(($event.target as HTMLInputElement).value, saveFormat))"
-      @focus="handleFocus"
-      @blur="handleBlur"
-    />
+      @clear="onChange(clearValue)"
+    >
+      <Input
+        :id="inputId(control)"
+        type="time"
+        :class="styles.control.input"
+        :disabled="isDisabled(control)"
+        :readonly="control.readonly"
+        :autofocus="appliedOptions.focus"
+        :placeholder="appliedOptions.placeholder"
+        :aria-invalid="!!control.errors"
+        :value="dateInputValue(control.data, 'HH:mm:ss', saveFormat, timeFormats)"
+        v-bind="shadcnProps('Input')"
+        @input="onChange(dateOutputValue(($event.target as HTMLInputElement).value, saveFormat))"
+        @focus="handleFocus"
+        @blur="handleBlur"
+      />
+    </ClearableField>
   </ControlWrapper>
 </template>
 
@@ -22,19 +28,17 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
+import { Input } from '../components/ui/input';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
-import {
-  dateInputValue,
-  dateOutputValue,
-  timeFormats,
-  inputId,
-  isDisabled,
-} from './common';
+import ClearableField from './ClearableField.vue';
+import { dateInputValue, dateOutputValue, timeFormats, inputId, isDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
+const clearValue = determineClearValue('');
 const {
   control,
+  clearable,
   appliedOptions,
   shadcnProps,
   controlWrapper,
@@ -44,7 +48,7 @@ const {
   styles,
 } = useShadcnControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => value || determineClearValue(''),
+  (value) => value || clearValue,
 );
 const saveFormat = computed(() => appliedOptions.value.timeSaveFormat ?? 'HH:mm:ss');
 </script>

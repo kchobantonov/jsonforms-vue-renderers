@@ -1,33 +1,39 @@
 <template>
   <div v-if="button.visible" class="jsonforms-shadcn-button-wrapper">
-    <button
+    <Button
+      v-bind="componentProps"
       type="button"
-      class="jsonforms-shadcn-button"
-      :class="buttonClass"
+      class="jsonforms-shadcn-extended-button"
+      :class="colorClass"
       :disabled="!button.enabled || loading"
+      :aria-busy="loading || undefined"
       @click="click"
     >
-      <span v-if="button.icon" class="jsonforms-shadcn-button-icon">{{ button.icon }}</span>
+      <span v-if="button.icon" aria-hidden="true" class="jsonforms-shadcn-extended-button-icon">
+        {{ button.icon }}
+      </span>
       {{ loading ? `${button.label ?? 'Running'}...` : button.label }}
-    </button>
+    </Button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { computed, ref } from 'vue';
+import { Button } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import { useFormContext, useJsonFormsButton } from '../util';
 import { AsyncFunction, type ActionEvent, type ButtonElement } from './types';
+import { mapButtonColorToShadcnClass } from './buttonColors';
 
 const props = defineProps(rendererProps<ButtonElement>());
 const { button } = useJsonFormsButton(props as RendererProps<ButtonElement>);
 const context = useFormContext();
 const loading = ref(false);
-const buttonClass = computed(() => ({
-  'jsonforms-shadcn-button-primary':
-    button.value.color === 'primary' || button.value.color === 'success',
-  'jsonforms-shadcn-button-danger': button.value.color === 'error',
-}));
+const colorClass = computed(() => mapButtonColorToShadcnClass(button.value.color));
+const componentProps = computed(() => {
+  const configured = button.value.uischema.options?.button;
+  return configured && typeof configured === 'object' ? configured : {};
+});
 
 const click = async (event: MouseEvent) => {
   if (loading.value || !button.value.enabled || !context) return;
@@ -35,11 +41,7 @@ const click = async (event: MouseEvent) => {
   try {
     const element = event.currentTarget as Element;
     if (button.value.action) {
-      await context.value.fireActionEvent?.(
-        button.value.action,
-        button.value.params,
-        element,
-      );
+      await context.value.fireActionEvent?.(button.value.action, button.value.params, element);
     } else if (button.value.script) {
       const actionEvent: ActionEvent = {
         action: '',
@@ -57,10 +59,17 @@ const click = async (event: MouseEvent) => {
 
 <style scoped>
 .jsonforms-shadcn-button-wrapper {
+  width: 100%;
   margin-block: 0.25rem;
 }
 
-.jsonforms-shadcn-button-icon {
-  margin-inline-end: 0.35rem;
+.jsonforms-shadcn-extended-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.jsonforms-shadcn-extended-button-icon {
+  flex-shrink: 0;
 }
 </style>

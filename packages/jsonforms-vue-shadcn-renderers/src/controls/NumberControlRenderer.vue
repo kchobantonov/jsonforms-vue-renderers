@@ -1,37 +1,46 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <input
-      :id="inputId(control)"
-      type="number"
-      :class="styles.control.input"
+    <ClearableField
+      :show="clearable && control.data !== '' && control.data != null"
       :disabled="isDisabled(control)"
-      :readonly="control.readonly"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder"
-      :aria-invalid="!!control.errors"
-      :value="control.data ?? ''"
-      :min="control.schema.minimum"
-      :max="control.schema.maximum"
-      :step="appliedOptions.step ?? 'any'"
-      v-bind="shadcnProps('NumberInput')"
-      @input="change(($event.target as HTMLInputElement).value)"
-      @focus="handleFocus"
-      @blur="handleBlur"
-    />
+      @clear="onChange(clearValue)"
+    >
+      <Input
+        :id="inputId(control)"
+        type="number"
+        :class="styles.control.input"
+        :disabled="isDisabled(control)"
+        :readonly="control.readonly"
+        :autofocus="appliedOptions.focus"
+        :placeholder="appliedOptions.placeholder"
+        :aria-invalid="!!control.errors"
+        :value="control.data ?? ''"
+        :min="control.schema.minimum"
+        :max="control.schema.maximum"
+        :step="appliedOptions.step ?? 'any'"
+        v-bind="shadcnProps('NumberInput')"
+        @input="change(($event.target as HTMLInputElement).value)"
+        @focus="handleFocus"
+        @blur="handleBlur"
+      />
+    </ClearableField>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
+import { Input } from '../components/ui/input';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
+import ClearableField from './ClearableField.vue';
 import { inputId, isDisabled, numberValue } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue(undefined);
 const {
   control,
+  clearable,
   appliedOptions,
   shadcnProps,
   controlWrapper,

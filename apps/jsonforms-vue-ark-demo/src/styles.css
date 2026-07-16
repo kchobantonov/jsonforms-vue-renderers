@@ -79,6 +79,22 @@ body.app-dark,
   backdrop-filter: blur(14px);
 }
 
+.theme-popover {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-end: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+  width: 16rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface-card);
+  color: var(--text);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.22);
+}
+
 .brand {
   border: 0;
   background: none;
@@ -90,20 +106,12 @@ body.app-dark,
   text-align: start;
 }
 
-.brand-mark,
-.hero-logo {
-  display: grid;
-  place-items: center;
-  color: #ffffff;
-  background: var(--brand);
-  box-shadow: 0 14px 32px rgb(37 99 235 / 0.2);
-  font-weight: 800;
-}
-
-.brand-mark {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.7rem;
+.brand-logo {
+  width: 4.6rem;
+  height: auto;
+  flex: none;
+  color: var(--text);
+  filter: drop-shadow(0 8px 12px rgb(37 99 235 / 0.18));
 }
 
 .brand span:last-child {
@@ -258,9 +266,10 @@ main.no-sidebar {
 }
 
 .hero-logo {
-  aspect-ratio: 1;
-  border-radius: 24%;
-  font-size: clamp(5rem, 15vw, 9rem);
+  width: 100%;
+  max-width: 18rem;
+  color: var(--text);
+  filter: drop-shadow(0 18px 24px rgb(37 99 235 / 0.18));
 }
 
 .hero h1 {
@@ -278,8 +287,7 @@ main.no-sidebar {
 }
 
 .workspace {
-  max-width: 100rem;
-  margin: auto;
+  width: 100%;
 }
 
 .workspace-title {

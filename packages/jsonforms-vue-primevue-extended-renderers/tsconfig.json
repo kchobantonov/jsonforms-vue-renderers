@@ -4,6 +4,7 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
-    "baseUrl": "."
+    "baseUrl": ".",
+    "types": ["vite/client"]
   }
 }

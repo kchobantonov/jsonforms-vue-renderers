@@ -14,7 +14,7 @@
           </Button>
         </Tooltip>
         <button class="brand" type="button" @click="exampleName = ''">
-          <span class="brand-mark">A</span>
+          <AntDesignVueLogo class="brand-logo" />
           <span>
             <strong>JSON Forms</strong>
             <small>Vue · Ant Design</small>
@@ -47,7 +47,10 @@
               :aria-pressed="useWebComponent"
               @click="useWebComponent = !useWebComponent"
             >
-              <WebComponentLogo />
+              <WebComponentLogo
+                :animate="useWebComponent"
+                :on-surface-color="dark ? '#f9fafb' : '#111827'"
+              />
             </Button>
           </Tooltip>
           <Tooltip title="GitHub">
@@ -62,6 +65,16 @@
               <GithubOutlined />
             </Button>
           </Tooltip>
+          <Popover title="Theme mode" trigger="click" placement="bottomRight">
+            <template #content>
+              <div class="theme-popover-content">
+                <Segmented v-model:value="mode" :options="modeOptions" />
+              </div>
+            </template>
+            <Button type="text" shape="circle" aria-label="Customize theme" title="Customize theme">
+              <BgColorsOutlined />
+            </Button>
+          </Popover>
           <Tooltip title="Settings">
             <Button
               type="text"
@@ -92,7 +105,7 @@
 
       <main :class="{ 'form-only': formOnly, 'no-sidebar': !sidebarOpen || formOnly }">
         <section v-if="home" class="hero">
-          <div class="hero-logo">A</div>
+          <AntDesignVueLogo class="hero-logo" />
           <div>
             <h1>JSON Forms Ant Design Vue</h1>
             <p>
@@ -221,6 +234,7 @@ import type {
 import { NOT_APPLICABLE } from '@jsonforms/core';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
 import {
+  BgColorsOutlined,
   FullscreenExitOutlined,
   FullscreenOutlined,
   GithubOutlined,
@@ -234,6 +248,7 @@ import {
   ConfigProvider,
   Drawer,
   Input,
+  Popover,
   Segmented,
   Select,
   Space,
@@ -257,6 +272,7 @@ import {
   shallowReactive,
   watch,
 } from 'vue';
+import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import {
   useHistoryHash,
@@ -383,6 +399,11 @@ const translations = computed(
   () => (state.i18n?.translations ?? {}) as Record<string, unknown>,
 );
 const renderers = markRaw([...antdvRenderers, ...antdvExtendedRenderers]);
+const webComponentCustomStyle = `
+  .jsonforms-antdv-webcomponent {
+    background: var(--surface-card);
+  }
+`;
 const jsonFormsProps = computed(() => ({
   data: state.data,
   schema: state.schema,
@@ -469,8 +490,10 @@ const JsonFormsHost = defineComponent({
               locale: locale.value,
               translations: translations.value,
               additionalErrors: jsonFormsProps.value.additionalErrors,
+              customStyle: webComponentCustomStyle,
               dark: dark.value,
               mode: mode.value,
+              rtl: rtl.value,
               onChange: handleElementChange,
               onHandleAction: handleElementAction,
             },
@@ -504,7 +527,7 @@ const DemoPanel = defineComponent({
                     key: action.label,
                     onClick: () => applyExampleAction(action),
                   },
-                  () => action.label,
+                  action.label,
                 ),
               ),
           ),
@@ -557,9 +580,9 @@ const handleElementChange = (
 const handleElementAction = async (
   event: CustomEvent<ActionEvent | ActionEvent[]>,
 ) => {
-  await currentExample.value?.onHandleAction?.(
-    unwrapCustomElementDetail(event.detail) as any,
-  );
+  const actionEvent = unwrapCustomElementDetail(event.detail);
+  actionEvent.context.appStore = appStore;
+  await currentExample.value?.onHandleAction?.(actionEvent as any);
 };
 const reloadModel = (key: EditorKey) => {
   models[key] = originals[key];

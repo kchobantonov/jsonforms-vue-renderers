@@ -28,14 +28,7 @@ import { isDisabled, numberValue } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue(undefined);
-const {
-  control,
-  appliedOptions,
-  shadcnProps,
-  controlWrapper,
-  onChange,
-  styles,
-} = useShadcnControl(
+const { control, appliedOptions, shadcnProps, controlWrapper, onChange, styles } = useShadcnControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
   (value) => numberValue(Array.isArray(value) ? value[0] : value, clearValue),
 );

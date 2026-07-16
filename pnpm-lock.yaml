@@ -122,6 +122,9 @@ importers:
       '@chobantonov/jsonforms-vue-demo-common':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-demo-common
+      '@chobantonov/jsonforms-vue-extended-renderers':
+        specifier: workspace:*
+        version: link:../../packages/jsonforms-vue-extended-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0
@@ -165,6 +168,9 @@ importers:
       '@chobantonov/jsonforms-vue-demo-common':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-demo-common
+      '@chobantonov/jsonforms-vue-extended-renderers':
+        specifier: workspace:*
+        version: link:../../packages/jsonforms-vue-extended-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0
@@ -193,6 +199,9 @@ importers:
       '@chobantonov/jsonforms-vue-demo-common':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-demo-common
+      '@chobantonov/jsonforms-vue-extended-renderers':
+        specifier: workspace:*
+        version: link:../../packages/jsonforms-vue-extended-renderers
       '@chobantonov/jsonforms-vue-primevue-extended-renderers':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-primevue-extended-renderers
@@ -242,6 +251,9 @@ importers:
       '@chobantonov/jsonforms-vue-demo-common':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-demo-common
+      '@chobantonov/jsonforms-vue-extended-renderers':
+        specifier: workspace:*
+        version: link:../../packages/jsonforms-vue-extended-renderers
       '@chobantonov/jsonforms-vue-reka-extended-renderers':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-reka-extended-renderers
@@ -282,6 +294,9 @@ importers:
       '@chobantonov/jsonforms-vue-demo-common':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-demo-common
+      '@chobantonov/jsonforms-vue-extended-renderers':
+        specifier: workspace:*
+        version: link:../../packages/jsonforms-vue-extended-renderers
       '@chobantonov/jsonforms-vue-shadcn-extended-renderers':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-shadcn-extended-renderers
@@ -319,6 +334,9 @@ importers:
 
   apps/jsonforms-vue-vuetify-demo:
     dependencies:
+      '@chobantonov/jsonforms-vue-demo-common':
+        specifier: workspace:*
+        version: link:../../packages/jsonforms-vue-demo-common
       '@chobantonov/jsonforms-vue-vuetify-extended-renderers':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-vuetify-extended-renderers
@@ -688,12 +706,18 @@ importers:
       lodash:
         specifier: ^4.17.21
         version: 4.18.1
+      monaco-editor:
+        specifier: ^0.52.2
+        version: 0.52.2
       ractive:
         specifier: ^1.4.4
         version: 1.4.4
       shady-css-parser:
         specifier: ^0.1.0
         version: 0.1.0
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0)
       vue:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
@@ -856,6 +880,9 @@ importers:
         specifier: workspace:*
         version: link:../jsonforms-vue-extended-renderers
     devDependencies:
+      '@internationalized/date':
+        specifier: ^3.12.0
+        version: 3.12.2
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0

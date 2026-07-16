@@ -12,6 +12,7 @@ import {
   isDurationControl,
   isNullControl,
   langIs,
+  monacoControlTester,
   optionVariantIs,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import ButtonRenderer from './ButtonRenderer.vue';
@@ -20,6 +21,7 @@ import DataProviderSelectRenderer from './DataProviderSelectRenderer.vue';
 import DurationControlRenderer from './DurationControlRenderer.vue';
 import FileControlRenderer from './FileControlRenderer.vue';
 import NullControlRenderer from './NullControlRenderer.vue';
+import MonacoRenderer from './MonacoRenderer.vue';
 import ResolvedJsonForms from './ResolvedJsonForms.vue';
 import SlotRenderer from './SlotRenderer.vue';
 import SplitLayoutRenderer from './SplitLayoutRenderer.vue';
@@ -35,6 +37,7 @@ export {
   DurationControlRenderer,
   FileControlRenderer,
   NullControlRenderer,
+  MonacoRenderer,
   ResolvedJsonForms,
   SlotRenderer,
   SplitLayoutRenderer,
@@ -65,6 +68,10 @@ export const advancedPrimeVueRenderers: JsonFormsRendererRegistryEntry[] = [
   {
     renderer: NullControlRenderer,
     tester: rankWith(3, isNullControl),
+  },
+  {
+    renderer: MonacoRenderer,
+    tester: monacoControlTester,
   },
   {
     renderer: SplitLayoutRenderer,

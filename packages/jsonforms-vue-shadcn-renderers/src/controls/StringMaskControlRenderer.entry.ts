@@ -7,9 +7,6 @@ import {
 } from '@jsonforms/core';
 import StringMaskControlRenderer from './StringMaskControlRenderer.vue';
 
-
-
-
 export const stringMaskControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: StringMaskControlRenderer,
   tester: rankWith(4, and(isStringControl, hasOption('mask'))),

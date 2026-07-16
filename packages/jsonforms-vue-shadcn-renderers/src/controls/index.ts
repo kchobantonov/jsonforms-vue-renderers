@@ -1,6 +1,7 @@
 export { default as AnyOfStringOrEnumControlRenderer } from './AnyOfStringOrEnumControlRenderer.vue';
 export { default as BooleanControlRenderer } from './BooleanControlRenderer.vue';
 export { default as BooleanToggleControlRenderer } from './BooleanToggleControlRenderer.vue';
+export { default as ClearableField } from './ClearableField.vue';
 export { default as ControlWrapper } from './ControlWrapper.vue';
 export { default as DateControlRenderer } from './DateControlRenderer.vue';
 export { default as DateTimeControlRenderer } from './DateTimeControlRenderer.vue';

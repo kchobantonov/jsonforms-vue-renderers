@@ -11,10 +11,11 @@ const handleExampleClick = (exampleName: string) => {
 const search = ref(''); // Search term
 
 const filteredExamples = computed(() => {
+  const query = search.value.trim().toLowerCase();
   return appStore.examples.filter(
     (example) =>
-      example.name.toLowerCase().includes(search.value.toLowerCase()) ||
-      example.label.toLowerCase().includes(search.value.toLowerCase()),
+      example.name.toLowerCase().includes(query) ||
+      example.label.toLowerCase().includes(query),
   );
 });
 </script>
@@ -38,19 +39,22 @@ const filteredExamples = computed(() => {
       <v-text-field
         v-model="search"
         append-inner-icon="mdi-magnify"
+        clearable
         density="compact"
         label="Search examples"
+        hide-details
+        class="mb-3"
       />
       <v-list-item
         v-for="example in filteredExamples"
         :key="example.name"
         :value="example.name"
+        :active="appStore.exampleName === example.name"
         link
         color="primary"
+        @click="handleExampleClick(example.name)"
       >
-        <v-list-item-title @click="handleExampleClick(example.name)">{{
-          example.label
-        }}</v-list-item-title>
+        <v-list-item-title>{{ example.label }}</v-list-item-title>
       </v-list-item>
     </v-list>
   </v-navigation-drawer>

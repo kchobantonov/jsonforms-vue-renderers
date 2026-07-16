@@ -1,16 +1,19 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
     <SwitchRoot
-      :id="inputId(control)"
-      class="jsonforms-ark-switch"
+      :id="control.id"
+      class="jsonforms-ark-switch-root"
       :checked="!!control.data"
       :disabled="isDisabled(control)"
+      :invalid="!!control.errors"
+      :required="control.required"
       v-bind="arkProps('SwitchRoot')"
       @checked-change="onCheckedChange"
-      @focus="handleFocus"
-      @blur="handleBlur"
     >
-      <SwitchThumb class="jsonforms-ark-switch-thumb" />
+      <SwitchControl class="jsonforms-ark-switch" v-bind="arkProps('SwitchControl')">
+        <SwitchThumb class="jsonforms-ark-switch-thumb" v-bind="arkProps('SwitchThumb')" />
+      </SwitchControl>
+      <SwitchHiddenInput :id="inputId(control)" @focus="handleFocus" @blur="handleBlur" />
     </SwitchRoot>
   </ControlWrapper>
 </template>
@@ -18,7 +21,7 @@
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { SwitchRoot, SwitchThumb } from '@ark-ui/vue/switch';
+import { SwitchControl, SwitchHiddenInput, SwitchRoot, SwitchThumb } from '@ark-ui/vue/switch';
 import { useArkControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isDisabled } from './common';

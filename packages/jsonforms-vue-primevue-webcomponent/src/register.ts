@@ -1,6 +1,7 @@
 import Aura from '@primeuix/themes/aura';
 import rendererStyles from '@chobantonov/jsonforms-vue-primevue-renderers/lib/jsonforms-vue-primevue.css?inline';
 import extendedRendererStyles from '@chobantonov/jsonforms-vue-primevue-extended-renderers/lib/jsonforms-vue-primevue-extended-renderers.css?inline';
+import sharedExtendedRendererStyles from '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline';
 import primeFlex from 'primeflex/primeflex.css?inline';
 import primeIcons from 'primeicons/primeicons.css?inline';
 import PrimeVue from 'primevue/config';
@@ -18,27 +19,25 @@ const component = JsonFormsPrimeVueElementComponent as typeof JsonFormsPrimeVueE
 component.styles = [
   ...(component.styles ?? []),
   rendererStyles,
+  sharedExtendedRendererStyles,
   extendedRendererStyles,
   primeFlex,
   primeIcons,
 ];
 
-export const JsonFormsPrimeVueElement = defineCustomElement(
-  component,
-  {
-    configureApp(app) {
-      app.use(PrimeVue, {
-        theme: {
-          preset: Aura,
-          options: {
-            darkModeSelector: '.dark',
-          },
+export const JsonFormsPrimeVueElement = defineCustomElement(component, {
+  configureApp(app) {
+    app.use(PrimeVue, {
+      theme: {
+        preset: Aura,
+        options: {
+          darkModeSelector: '.dark',
         },
-        ripple: true,
-      });
-    },
+      },
+      ripple: true,
+    });
   },
-);
+});
 
 export const registerJsonFormsPrimeVue = (
   tagName = JSON_FORMS_PRIMEVUE_TAG,

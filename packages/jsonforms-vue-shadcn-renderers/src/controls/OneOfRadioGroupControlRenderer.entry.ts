@@ -7,9 +7,6 @@ import {
 } from '@jsonforms/core';
 import OneOfRadioGroupControlRenderer from './OneOfRadioGroupControlRenderer.vue';
 
-
-
-
 export const oneOfRadioGroupControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: OneOfRadioGroupControlRenderer,
   tester: rankWith(4, and(isOneOfEnumControl, optionIs('format', 'radio'))),

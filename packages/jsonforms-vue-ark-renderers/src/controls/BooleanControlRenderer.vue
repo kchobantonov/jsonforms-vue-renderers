@@ -1,31 +1,36 @@
 <template>
-  <ControlWrapper
-    v-bind="controlWrapper"
-    :styles="styles"
-    :applied-options="wrapperAppliedOptions"
-  >
-    <span class="jsonforms-ark-checkbox-row">
-      <CheckboxRoot
-        :id="inputId(control)"
-        class="jsonforms-ark-checkbox"
-        :checked="!!control.data"
-        :disabled="isDisabled(control)"
-        v-bind="arkProps('CheckboxRoot')"
-        @checked-change="onCheckedChange"
-        @focus="handleFocus"
-        @blur="handleBlur"
-      >
-        <CheckboxIndicator>✓</CheckboxIndicator>
-      </CheckboxRoot>
-      <span v-if="!appliedOptions.hideCheckboxLabel">{{ computedLabel }}</span>
-    </span>
+  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="wrapperAppliedOptions">
+    <CheckboxRoot
+      :id="control.id"
+      class="jsonforms-ark-checkbox-row"
+      :checked="!!control.data"
+      :disabled="isDisabled(control)"
+      :invalid="!!control.errors"
+      :required="control.required"
+      v-bind="arkProps('CheckboxRoot')"
+      @checked-change="onCheckedChange"
+    >
+      <CheckboxControl class="jsonforms-ark-checkbox" v-bind="arkProps('CheckboxControl')">
+        <CheckboxIndicator v-bind="arkProps('CheckboxIndicator')">✓</CheckboxIndicator>
+      </CheckboxControl>
+      <CheckboxLabel v-if="!appliedOptions.hideCheckboxLabel">
+        {{ computedLabel }}
+      </CheckboxLabel>
+      <CheckboxHiddenInput :id="inputId(control)" @focus="handleFocus" @blur="handleBlur" />
+    </CheckboxRoot>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { CheckboxIndicator, CheckboxRoot } from '@ark-ui/vue/checkbox';
+import {
+  CheckboxControl,
+  CheckboxHiddenInput,
+  CheckboxIndicator,
+  CheckboxLabel,
+  CheckboxRoot,
+} from '@ark-ui/vue/checkbox';
 import { computed } from 'vue';
 import { useArkControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';

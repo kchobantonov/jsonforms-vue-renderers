@@ -1,12 +1,5 @@
-import {
-  isNumberControl,
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isNumberControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import NumberControlRenderer from './NumberControlRenderer.vue';
-
-
-
 
 export const numberControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: NumberControlRenderer,

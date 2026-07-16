@@ -1,34 +1,43 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <SelectRoot
-      :model-value="control.data"
+    <ClearableField
+      select
+      :show="
+        clearable && control.data !== undefined && control.data !== null && control.data !== ''
+      "
       :disabled="isDisabled(control)"
-      v-bind="shadcnProps('SelectRoot')"
-      @update:model-value="onChange"
+      @clear="onChange(clearValue)"
     >
-      <SelectTrigger
-        :id="inputId(control)"
-        class="jsonforms-shadcn-select-trigger"
-        :aria-invalid="!!control.errors"
-        v-bind="shadcnProps('SelectTrigger')"
+      <SelectRoot
+        :model-value="control.data"
+        :disabled="isDisabled(control)"
+        v-bind="shadcnProps('SelectRoot')"
+        @update:model-value="onChange"
       >
-        <SelectValue :placeholder="appliedOptions.placeholder ?? 'Select...'" />
-      </SelectTrigger>
-      <SelectPortal>
-        <SelectContent class="jsonforms-shadcn-select-content">
-          <SelectViewport>
-            <SelectItem
-              v-for="option in options"
-              :key="String(option.value)"
-              :value="option.value"
-              class="jsonforms-shadcn-select-item"
-            >
-              <SelectItemText>{{ option.label }}</SelectItemText>
-            </SelectItem>
-          </SelectViewport>
-        </SelectContent>
-      </SelectPortal>
-    </SelectRoot>
+        <SelectTrigger
+          :id="inputId(control)"
+          class="jsonforms-shadcn-select-trigger"
+          :aria-invalid="!!control.errors"
+          v-bind="shadcnProps('SelectTrigger')"
+        >
+          <SelectValue :placeholder="appliedOptions.placeholder ?? 'Select...'" />
+        </SelectTrigger>
+        <SelectPortal>
+          <SelectContent class="jsonforms-shadcn-select-content">
+            <SelectViewport>
+              <SelectItem
+                v-for="option in options"
+                :key="String(option.value)"
+                :value="option.value"
+                class="jsonforms-shadcn-select-item"
+              >
+                <SelectItemText>{{ option.label }}</SelectItemText>
+              </SelectItem>
+            </SelectViewport>
+          </SelectContent>
+        </SelectPortal>
+      </SelectRoot>
+    </ClearableField>
   </ControlWrapper>
 </template>
 
@@ -48,20 +57,14 @@ import {
 import { computed } from 'vue';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
+import ClearableField from './ClearableField.vue';
 import { enumOptions, inputId, isDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
-const {
-  control,
-  appliedOptions,
-  shadcnProps,
-  controlWrapper,
-  onChange,
-  styles,
-} = useShadcnControl(
-  useJsonFormsOneOfEnumControl(props as RendererProps<ControlElement>),
-  (value) => (value === null ? clearValue : value),
-);
+const { control, clearable, appliedOptions, shadcnProps, controlWrapper, onChange, styles } =
+  useShadcnControl(useJsonFormsOneOfEnumControl(props as RendererProps<ControlElement>), (value) =>
+    value === null ? clearValue : value,
+  );
 const options = computed(() => enumOptions(control.value));
 </script>

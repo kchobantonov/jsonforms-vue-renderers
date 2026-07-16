@@ -1,5 +1,7 @@
 import antdResetStyles from 'ant-design-vue/dist/reset.css?inline';
+import rendererStyles from '@chobantonov/jsonforms-vue-antdv-renderers/lib/jsonforms-vue-antdv-renderers.css?inline';
 import extendedRendererStyles from '@chobantonov/jsonforms-vue-antdv-extended-renderers/lib/jsonforms-vue-antdv-extended-renderers.css?inline';
+import sharedExtendedRendererStyles from '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline';
 import Antd from 'ant-design-vue';
 import { defineCustomElement } from 'vue';
 import JsonFormsAntdvElementComponent from './web-components/JsonFormsAntdv.ce.vue';
@@ -13,6 +15,8 @@ const component = JsonFormsAntdvElementComponent as typeof JsonFormsAntdvElement
 component.styles = [
   ...(component.styles ?? []),
   antdResetStyles,
+  rendererStyles,
+  sharedExtendedRendererStyles,
   extendedRendererStyles,
 ];
 

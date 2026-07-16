@@ -93,9 +93,17 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      'vite-plugin-node-polyfills/shims/buffer': resolve(
+        __dirname,
+        'node_modules/vite-plugin-node-polyfills/shims/buffer/dist/index.js',
+      ),
       'vite-plugin-node-polyfills/shims/global': resolve(
         __dirname,
         'node_modules/vite-plugin-node-polyfills/shims/global/dist/index.js',
+      ),
+      'vite-plugin-node-polyfills/shims/process': resolve(
+        __dirname,
+        'node_modules/vite-plugin-node-polyfills/shims/process/dist/index.js',
       ),
       // support runtime compilation of Vue components
       vue: 'vue/dist/vue.esm-bundler.js',

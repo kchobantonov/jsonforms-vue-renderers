@@ -1,34 +1,42 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <SelectRoot
-      :model-value="control.data"
+    <ClearableField
+      :show="
+        clearable && control.data !== undefined && control.data !== null && control.data !== ''
+      "
       :disabled="isDisabled(control)"
-      v-bind="rekaProps('SelectRoot')"
-      @update:model-value="onChange"
+      @clear="onChange(clearValue)"
     >
-      <SelectTrigger
-        :id="inputId(control)"
-        class="jsonforms-reka-select-trigger"
-        :aria-invalid="!!control.errors"
-        v-bind="rekaProps('SelectTrigger')"
+      <SelectRoot
+        :model-value="control.data"
+        :disabled="isDisabled(control)"
+        v-bind="rekaProps('SelectRoot')"
+        @update:model-value="onChange"
       >
-        <SelectValue :placeholder="appliedOptions.placeholder ?? 'Select...'" />
-      </SelectTrigger>
-      <SelectPortal>
-        <SelectContent class="jsonforms-reka-select-content">
-          <SelectViewport>
-            <SelectItem
-              v-for="option in options"
-              :key="String(option.value)"
-              :value="option.value"
-              class="jsonforms-reka-select-item"
-            >
-              <SelectItemText>{{ option.label }}</SelectItemText>
-            </SelectItem>
-          </SelectViewport>
-        </SelectContent>
-      </SelectPortal>
-    </SelectRoot>
+        <SelectTrigger
+          :id="inputId(control)"
+          class="jsonforms-reka-select-trigger"
+          :aria-invalid="!!control.errors"
+          v-bind="rekaProps('SelectTrigger')"
+        >
+          <SelectValue :placeholder="appliedOptions.placeholder ?? 'Select...'" />
+        </SelectTrigger>
+        <SelectPortal>
+          <SelectContent class="jsonforms-reka-select-content">
+            <SelectViewport>
+              <SelectItem
+                v-for="option in options"
+                :key="String(option.value)"
+                :value="option.value"
+                class="jsonforms-reka-select-item"
+              >
+                <SelectItemText>{{ option.label }}</SelectItemText>
+              </SelectItem>
+            </SelectViewport>
+          </SelectContent>
+        </SelectPortal>
+      </SelectRoot>
+    </ClearableField>
   </ControlWrapper>
 </template>
 
@@ -47,21 +55,15 @@ import {
 } from 'reka-ui';
 import { computed } from 'vue';
 import { determineClearValue, useRekaControl } from '../util';
+import ClearableField from './ClearableField.vue';
 import ControlWrapper from './ControlWrapper.vue';
 import { enumOptions, inputId, isDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
-const {
-  control,
-  appliedOptions,
-  rekaProps,
-  controlWrapper,
-  onChange,
-  styles,
-} = useRekaControl(
-  useJsonFormsEnumControl(props as RendererProps<ControlElement>),
-  (value) => (value === null ? clearValue : value),
-);
+const { control, clearable, appliedOptions, rekaProps, controlWrapper, onChange, styles } =
+  useRekaControl(useJsonFormsEnumControl(props as RendererProps<ControlElement>), (value) =>
+    value === null ? clearValue : value,
+  );
 const options = computed(() => enumOptions(control.value));
 </script>

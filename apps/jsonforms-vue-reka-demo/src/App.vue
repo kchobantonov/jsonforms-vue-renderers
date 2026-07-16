@@ -22,8 +22,7 @@
           :title="formOnly ? 'Show full app' : 'Show form only'"
           @click="formOnly = !formOnly"
         >
-          <IconEye v-if="formOnly" />
-          <IconEyeOff v-else />
+          <IconPanels />
         </button>
         <button
           v-if="!home && currentExample"
@@ -35,7 +34,10 @@
           :title="useWebComponent ? 'Use Vue renderer' : 'Use web component'"
           @click="useWebComponent = !useWebComponent"
         >
-          <WebComponentLogo />
+          <WebComponentLogo
+            :animate="useWebComponent"
+            :on-surface-color="dark ? '#f9fafb' : '#111827'"
+          />
         </button>
         <a
           class="icon-button"
@@ -47,9 +49,33 @@
         >
           <IconGithub />
         </a>
+        <button
+          class="icon-button"
+          :class="{ 'topbar-toggle-active': themeOpen }"
+          type="button"
+          aria-label="Customize theme"
+          title="Customize theme"
+          @click="themeOpen = !themeOpen"
+        >
+          <IconPalette />
+        </button>
         <button class="icon-button primary" type="button" aria-label="Settings" title="Settings" @click="settingsOpen = true">
           <IconSettings />
         </button>
+      </div>
+      <div v-if="themeOpen" class="theme-popover">
+        <strong>Theme mode</strong>
+        <div class="segmented">
+          <button
+            v-for="option in modeOptions"
+            :key="option.value"
+            type="button"
+            :class="{ active: mode === option.value }"
+            @click="mode = option.value"
+          >
+            {{ option.label }}
+          </button>
+        </div>
       </div>
     </header>
 
@@ -103,7 +129,9 @@
               :class="{ active: activeTab === tab.key }"
               @click="activeTab = tab.key"
             >
-              {{ tab.key === 'demo' && errors.length ? `Demo (${errors.length})` : tab.label }}
+              {{
+                tab.key === 'demo' && errors.length ? `${tab.label} (${errors.length})` : tab.label
+              }}
             </button>
           </div>
 
@@ -311,9 +339,14 @@ const createIcon = (name: string, paths: string[]) =>
   });
 
 const IconMenu = createIcon('IconMenu', ['M4 6h16', 'M4 12h16', 'M4 18h16']);
-const IconEye = createIcon('IconEye', ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z', 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z']);
-const IconEyeOff = createIcon('IconEyeOff', ['M3 3l18 18', 'M10.6 10.6A3 3 0 0 0 13.4 13.4', 'M9.9 4.2A10.5 10.5 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-3.1 4.3', 'M6.6 6.6C3.6 8.7 2 12 2 12s3.5 8 10 8c1.6 0 3-.4 4.2-1']);
+const IconPanels = createIcon('IconPanels', ['M3 3h18v18H3z', 'M9 3v18', 'M9 9h12']);
 const IconGithub = createIcon('IconGithub', ['M9 19c-5 1.5-5-2.5-7-3', 'M15 22v-3.9a3.4 3.4 0 0 0-1-2.6c3.3-.4 6.8-1.6 6.8-7.3A5.6 5.6 0 0 0 19.3 4a5.2 5.2 0 0 0-.1-3.8s-1.3-.4-4 1.5a13.8 13.8 0 0 0-7.2 0C5.3-.2 4 .2 4 .2A5.2 5.2 0 0 0 3.9 4a5.6 5.6 0 0 0-1.5 4.2c0 5.7 3.5 6.9 6.8 7.3a3.4 3.4 0 0 0-1 2.6V22']);
+const IconPalette = createIcon('IconPalette', [
+  'M12 22a10 10 0 1 1 10-10c0 2.2-1.8 4-4 4h-1.5a2.5 2.5 0 0 0-2.5 2.5A3.5 3.5 0 0 1 10.5 22Z',
+  'M7.5 10.5h.01',
+  'M10.5 6.5h.01',
+  'M15 7.5h.01',
+]);
 const IconSettings = createIcon('IconSettings', ['M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z', 'M19.4 15a1.8 1.8 0 0 0 .4 2l.1.1a2.1 2.1 0 0 1-3 3l-.1-.1a1.8 1.8 0 0 0-2-.4 1.8 1.8 0 0 0-1.1 1.7V22a2.1 2.1 0 0 1-4.2 0v-.2a1.8 1.8 0 0 0-1.1-1.7 1.8 1.8 0 0 0-2 .4l-.1.1a2.1 2.1 0 0 1-3-3l.1-.1a1.8 1.8 0 0 0 .4-2 1.8 1.8 0 0 0-1.7-1.1H2a2.1 2.1 0 0 1 0-4.2h.2a1.8 1.8 0 0 0 1.7-1.1 1.8 1.8 0 0 0-.4-2l-.1-.1a2.1 2.1 0 0 1 3-3l.1.1a1.8 1.8 0 0 0 2 .4 1.8 1.8 0 0 0 1.1-1.7V2a2.1 2.1 0 0 1 4.2 0v.2a1.8 1.8 0 0 0 1.1 1.7 1.8 1.8 0 0 0 2-.4l.1-.1a2.1 2.1 0 0 1 3 3l-.1.1a1.8 1.8 0 0 0-.4 2 1.8 1.8 0 0 0 1.7 1.1H22a2.1 2.1 0 0 1 0 4.2h-.2a1.8 1.8 0 0 0-1.7 1.1Z']);
 
 const locale = useLocalStorage<string>('reka-example-locale', 'en');
@@ -328,6 +361,7 @@ const validationMode = ref<ValidationMode>('ValidateAndShow');
 const layout = useLocalStorage<'' | 'demo-and-data'>('reka-example-layout', '');
 const activeTab = useHistoryHashQuery<string>('active-tab', 'demo');
 const settingsOpen = ref(false);
+const themeOpen = ref(false);
 const search = ref('');
 const exampleName = useHistoryHash('');
 const hideRequiredAsterisk = ref(false);
@@ -388,7 +422,13 @@ const visibleEditorTabs = computed(() =>
     ? editorTabs.filter((tab) => tab.key !== 'data')
     : editorTabs,
 );
-const allTabs = computed(() => [{ key: 'demo', label: 'Demo' }, ...visibleEditorTabs.value]);
+const allTabs = computed(() => [
+  {
+    key: 'demo',
+    label: layout.value === 'demo-and-data' ? 'Demo and Data' : 'Demo',
+  },
+  ...visibleEditorTabs.value,
+]);
 
 const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
   if (!Array.isArray(value)) return [];
@@ -404,6 +444,11 @@ const translations = computed(
   () => (state.i18n?.translations ?? {}) as Record<string, unknown>,
 );
 const renderers = markRaw([...rekaRenderers, ...rekaExtendedRenderers]);
+const webComponentCustomStyle = `
+  .jsonforms-reka-webcomponent {
+    background: var(--surface-card);
+  }
+`;
 const jsonFormsProps = computed(() => ({
   data: state.data,
   schema: state.schema,
@@ -490,8 +535,10 @@ const JsonFormsHost = defineComponent({
               locale: locale.value,
               translations: translations.value,
               additionalErrors: jsonFormsProps.value.additionalErrors,
+              customStyle: webComponentCustomStyle,
               dark: dark.value,
               mode: mode.value,
+              rtl: rtl.value,
               onChange: handleElementChange,
               onHandleAction: handleElementAction,
             },
@@ -526,7 +573,7 @@ const DemoPanel = defineComponent({
                   type: 'button',
                   onClick: () => applyExampleAction(action),
                 },
-                () => action.label,
+                action.label,
               ),
             ),
           ),
@@ -579,9 +626,9 @@ const handleElementChange = (
 const handleElementAction = async (
   event: CustomEvent<ActionEvent | ActionEvent[]>,
 ) => {
-  await currentExample.value?.onHandleAction?.(
-    unwrapCustomElementDetail(event.detail) as any,
-  );
+  const actionEvent = unwrapCustomElementDetail(event.detail);
+  actionEvent.context.appStore = appStore;
+  await currentExample.value?.onHandleAction?.(actionEvent as any);
 };
 const reloadModel = (key: EditorKey) => {
   models[key] = originals[key];

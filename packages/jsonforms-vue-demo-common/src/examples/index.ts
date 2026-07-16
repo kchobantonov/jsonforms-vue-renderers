@@ -3,16 +3,13 @@ import { createButtonExample } from './button/index.js';
 import { createCombinatorPropertiesExample } from './combinator-properties/index.js';
 import { createDurationExample } from './duration/index.js';
 import { createErrorMessageExample } from './error-message/index.js';
-import {
-  createExtendedControlOptionsExample,
-} from './extended-control-options/index.js';
+import { createExtendedControlOptionsExample } from './extended-control-options/index.js';
 import { createFileExample } from './file/index.js';
-import {
-  type DemoExample,
-  type DemoExamplesVariant,
-} from './definitions.js';
+import { type DemoExample, type DemoExamplesVariant } from './definitions.js';
 import { createJobExample } from './job/index.js';
+import { getMigratedExamples } from './legacy-examples.js';
 import { createMainExample } from './main/index.js';
+import { createMonacoEditorExample } from './monaco-editor/index.js';
 import { createNullControlExample } from './null-control/index.js';
 import { createSplitLayoutExample } from './split-layout/index.js';
 import { createTemplateLayoutExample } from './template-layout/index.js';
@@ -37,6 +34,8 @@ export const createDemoExamples = (
     createFileExample(getLocale),
     createJobExample(getLocale),
     createMainExample(getLocale),
+    createMonacoEditorExample(),
+    ...getMigratedExamples(),
   ];
 
   const builtinExamples = getExamples() as DemoExample[];

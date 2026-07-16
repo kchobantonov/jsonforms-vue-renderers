@@ -134,9 +134,7 @@ onMounted(() => {
   mediaQuery.addEventListener('change', handleMediaChange);
 });
 
-onBeforeUnmount(() =>
-  mediaQuery?.removeEventListener('change', handleMediaChange),
-);
+onBeforeUnmount(() => mediaQuery?.removeEventListener('change', handleMediaChange));
 
 watch(root, () => {});
 </script>
@@ -144,11 +142,20 @@ watch(root, () => {});
 <style>
 :host {
   display: block;
-  color-scheme: light dark;
+  min-width: 0;
+  color-scheme: light;
+  font: inherit;
+}
+
+:host,
+:host *,
+:host *::before,
+:host *::after {
+  box-sizing: border-box;
 }
 
 .jsonforms-reka-webcomponent {
-  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
   --jsonforms-reka-surface: #ffffff;
   --jsonforms-reka-field-background: #ffffff;

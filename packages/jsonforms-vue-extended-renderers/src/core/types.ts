@@ -52,11 +52,28 @@ import {
   type SetupContext,
 } from 'vue';
 
+export const buttonSemanticColors = [
+  'primary',
+  'secondary',
+  'alternative',
+  'success',
+  'warning',
+  'error',
+] as const;
+
+export type ButtonSemanticColor = (typeof buttonSemanticColors)[number];
+
+export const toButtonSemanticColor = (value: unknown): ButtonSemanticColor | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().toLowerCase();
+  return buttonSemanticColors.find((color) => color === normalized);
+};
+
 export interface ButtonElement extends BaseUISchemaElement, Internationalizable {
   type: 'Button';
   label?: string;
   icon?: string;
-  color?: string;
+  color?: ButtonSemanticColor;
   params?: Record<string, unknown>;
   action?: string;
   script?: string;
@@ -154,11 +171,13 @@ export const DataProviderKey: InjectionKey<DataProvider> = Symbol.for(
   'jsonforms-vue-renderers:extended:data-provider',
 );
 
-export const TemplateSlotsKey: InjectionKey<Ref<Record<string, UISchemaElement>>> =
-  Symbol.for('jsonforms-vue-renderers:extended:template-slots');
+export const TemplateSlotsKey: InjectionKey<Ref<Record<string, UISchemaElement>>> = Symbol.for(
+  'jsonforms-vue-renderers:extended:template-slots',
+);
 
-export const TemplateDirectivesKey: InjectionKey<Record<string, Directive>> =
-  Symbol.for('jsonforms-vue-renderers:extended:template-directives');
+export const TemplateDirectivesKey: InjectionKey<Record<string, Directive>> = Symbol.for(
+  'jsonforms-vue-renderers:extended:template-directives',
+);
 
 export const TemplateComputedKey: InjectionKey<ComputedOptions> = Symbol.for(
   'jsonforms-vue-renderers:extended:template-computed',
@@ -172,24 +191,23 @@ export const TemplateFiltersKey: InjectionKey<MethodOptions> = Symbol.for(
   'jsonforms-vue-renderers:extended:template-filters',
 );
 
-export const TemplateComponentsKey: InjectionKey<Record<string, Component>> =
-  Symbol.for('jsonforms-vue-renderers:extended:template-components');
+export const TemplateComponentsKey: InjectionKey<Record<string, Component>> = Symbol.for(
+  'jsonforms-vue-renderers:extended:template-components',
+);
 
 export const TemplateRenderSlotContentsKey: InjectionKey<
   ComputedRef<Record<string, UISchemaElement>>
 > = Symbol.for('jsonforms-vue-renderers:extended:template-render-slot-contents');
 
-export const HandleActionEmitterKey: InjectionKey<SetupContext['emit']> =
-  Symbol.for('jsonforms-vue-renderers:extended:handle-action-emitter');
+export const HandleActionEmitterKey: InjectionKey<SetupContext['emit']> = Symbol.for(
+  'jsonforms-vue-renderers:extended:handle-action-emitter',
+);
 
 interface OwnPropsOfButton extends OwnPropsOfRenderer {
   uischema: ButtonElement;
 }
 
-const mapStateToButtonProps = (
-  state: JsonFormsState,
-  ownProps: OwnPropsOfButton,
-) => {
+const mapStateToButtonProps = (state: JsonFormsState, ownProps: OwnPropsOfButton) => {
   const data = getData(state);
   const config = getConfig(state);
   const { uischema } = ownProps;
@@ -209,14 +227,7 @@ const mapStateToButtonProps = (
     params: uischema.params,
     color: uischema.color,
     visible,
-    enabled: isInherentlyEnabled(
-      state,
-      ownProps,
-      uischema,
-      undefined,
-      data,
-      config,
-    ),
+    enabled: isInherentlyEnabled(state, ownProps, uischema, undefined, data, config),
     config,
     renderers: ownProps.renderers || getRenderers(state),
     cells: ownProps.cells || getCells(state),
@@ -228,9 +239,7 @@ export const useJsonFormsButton = (props: RendererProps<ButtonElement>) => {
   return { button: control, ...other };
 };
 
-export const useElementArrayControl = <I extends { control: Ref<any> }>(
-  input: I,
-) => {
+export const useElementArrayControl = <I extends { control: Ref<any> }>(input: I) => {
   const childUiSchema = computed(() =>
     findUISchema(
       input.control.value.uischemas,
@@ -272,15 +281,11 @@ export const hasStringValueOption =
 export const optionVariantIs =
   (variant: string): Tester =>
   (uischema: UISchemaElement): boolean =>
-    (uischema as { options?: { variant?: unknown } }).options?.variant
-      ?.toString()
-      .toLowerCase() === variant.toLowerCase();
+    (uischema as { options?: { variant?: unknown } }).options?.variant?.toString().toLowerCase() ===
+    variant.toLowerCase();
 
 export const langIs =
-  (
-    expected: string,
-    options: { matchMissingDefault?: boolean } = {},
-  ): Tester =>
+  (expected: string, options: { matchMissingDefault?: boolean } = {}): Tester =>
   (
     uischema: UISchemaElement & { lang?: string },
     _schema: JsonSchema,

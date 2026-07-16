@@ -2,33 +2,51 @@
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
     <SelectRoot
       :collection="collection"
-      :value="selectedValue"
+      :model-value="selectedValue"
       :disabled="isDisabled(control)"
+      :read-only="control.readonly"
+      :invalid="!!control.errors"
+      :required="control.required"
       v-bind="arkProps('SelectRoot')"
       @value-change="onValueChange"
     >
-      <SelectTrigger
-        :id="inputId(control)"
-        class="jsonforms-ark-select-trigger"
-        :aria-invalid="!!control.errors"
-        v-bind="arkProps('SelectTrigger')"
-      >
-        <SelectValueText :placeholder="appliedOptions.placeholder ?? 'Select...'" />
-      </SelectTrigger>
-      <SelectPositioner>
+      <SelectControl class="jsonforms-ark-select-control">
+        <SelectTrigger
+          :id="inputId(control)"
+          class="jsonforms-ark-select-trigger"
+          :aria-invalid="!!control.errors"
+          v-bind="arkProps('SelectTrigger')"
+        >
+          <SelectValueText :placeholder="appliedOptions.placeholder ?? 'Select...'" />
+          <SelectIndicator class="jsonforms-ark-select-indicator">⌄</SelectIndicator>
+        </SelectTrigger>
+        <SelectClearTrigger
+          v-if="clearable && selectedValue?.length"
+          class="jsonforms-ark-select-clear-trigger"
+          aria-label="Clear value"
+          title="Clear value"
+        >
+          ×
+        </SelectClearTrigger>
+      </SelectControl>
+      <SelectPositioner class="jsonforms-ark-select-positioner">
         <SelectContent class="jsonforms-ark-select-content">
           <SelectList>
             <SelectItem
-              v-for="option in options"
-              :key="String(option.value)"
-              :item="{ label: option.label, value: String(option.value) }"
+              v-for="item in collection.items"
+              :key="item.value"
+              :item="item"
               class="jsonforms-ark-select-item"
             >
-              <SelectItemText>{{ option.label }}</SelectItemText>
+              <SelectItemText>{{ item.label }}</SelectItemText>
+              <SelectItemIndicator class="jsonforms-ark-select-item-indicator"
+                >✓</SelectItemIndicator
+              >
             </SelectItem>
           </SelectList>
         </SelectContent>
       </SelectPositioner>
+      <SelectHiddenSelect />
     </SelectRoot>
   </ControlWrapper>
 </template>
@@ -38,7 +56,12 @@ import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsOneOfEnumControl, type RendererProps } from '@jsonforms/vue';
 import {
   SelectContent,
+  SelectControl,
+  SelectClearTrigger,
+  SelectHiddenSelect,
+  SelectIndicator,
   SelectItem,
+  SelectItemIndicator,
   SelectItemText,
   SelectList,
   SelectPositioner,
@@ -54,17 +77,10 @@ import { enumOptions, inputId, isDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
-const {
-  control,
-  appliedOptions,
-  arkProps,
-  controlWrapper,
-  onChange,
-  styles,
-} = useArkControl(
-  useJsonFormsOneOfEnumControl(props as RendererProps<ControlElement>),
-  (value) => (value === null ? clearValue : value),
-);
+const { control, clearable, appliedOptions, arkProps, controlWrapper, onChange, styles } =
+  useArkControl(useJsonFormsOneOfEnumControl(props as RendererProps<ControlElement>), (value) =>
+    value === null ? clearValue : value,
+  );
 
 const options = computed(() => enumOptions(control.value));
 const collection = computed(() =>

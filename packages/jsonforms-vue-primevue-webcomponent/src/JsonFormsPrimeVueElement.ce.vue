@@ -34,6 +34,7 @@ import {
   FormContextKey,
   HandleActionEmitterKey,
   SlotElementComponent as SlotElement,
+  normalizeJson,
   parseMode,
   toBoolean,
   useWebComponentChrome,
@@ -49,6 +50,7 @@ import {
   primeVueCells,
 } from '@chobantonov/jsonforms-vue-primevue-renderers';
 import { usePrimeVueShadowStyles } from './usePrimeVueShadowStyles';
+import { usePreset } from '@primeuix/themes';
 import type { ValidationMode } from '@jsonforms/core';
 import {
   computed,
@@ -80,6 +82,8 @@ const props = withDefaults(
     translations?: JsonInput;
     additionalErrors?: JsonInput;
     uidata?: JsonInput;
+    /** PrimeVue-specific runtime options. Currently supports theme.preset. */
+    primevueOptions?: JsonInput;
     customStyle?: string;
   }>(),
   {
@@ -105,6 +109,17 @@ const renderers = markRaw([
 const cells = markRaw([...primeVueCells]);
 
 const locale = computed(() => props.locale ?? 'en');
+const primevueOptions = computed<Record<string, any>>(
+  () => normalizeJson(props.primevueOptions) ?? {},
+);
+
+watch(
+  () => primevueOptions.value.theme?.preset,
+  (preset) => {
+    if (preset) usePreset(preset);
+  },
+  { deep: true, immediate: true },
+);
 
 // Build the shared reactive JsonForms state + form context + i18n.
 const { state, context } = useWebComponentForm({

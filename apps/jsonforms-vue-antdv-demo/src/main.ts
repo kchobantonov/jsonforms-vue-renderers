@@ -3,6 +3,8 @@ import Antd from 'ant-design-vue';
 import { createApp } from 'vue';
 import App from './App.vue';
 import 'ant-design-vue/dist/reset.css';
+import '@chobantonov/jsonforms-vue-antdv-renderers/lib/jsonforms-vue-antdv-renderers.css';
+import '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css';
 import '@chobantonov/jsonforms-vue-antdv-extended-renderers/lib/jsonforms-vue-antdv-extended-renderers.css';
 import './styles.css';
 

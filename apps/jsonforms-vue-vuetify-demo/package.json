@@ -14,7 +14,7 @@
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "test:unit": "vitest",
-    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
+    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=8192\" vite build",
     "type-check": "vue-tsc --build --force",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
@@ -22,6 +22,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
+    "@chobantonov/jsonforms-vue-demo-common": "workspace:*",
     "@chobantonov/jsonforms-vue-vuetify-webcomponent": "workspace:*",
     "@chobantonov/jsonforms-vue-vuetify-extended-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",

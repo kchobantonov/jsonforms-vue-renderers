@@ -31,6 +31,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      'vite-plugin-node-polyfills/shims/process': fileURLToPath(
+        new URL('./node_modules/vite-plugin-node-polyfills/shims/process/dist/index.js', import.meta.url),
+      ),
     },
   },
 });

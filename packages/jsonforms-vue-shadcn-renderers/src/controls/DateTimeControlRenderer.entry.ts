@@ -1,12 +1,5 @@
-import {
-  isDateTimeControl,
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isDateTimeControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import DateTimeControlRenderer from './DateTimeControlRenderer.vue';
-
-
-
 
 export const dateTimeControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: DateTimeControlRenderer,

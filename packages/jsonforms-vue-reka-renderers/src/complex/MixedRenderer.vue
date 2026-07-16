@@ -1,37 +1,26 @@
 <template>
   <div v-if="control.visible" class="jsonforms-reka-mixed">
     <div
+      v-if="!showTreeView"
       class="jsonforms-reka-mixed-selector-row"
       :class="{ 'jsonforms-reka-mixed-selector-row-inline': showPrimitiveInline }"
     >
-      <div class="jsonforms-reka-mixed-selector-field">
-        <label
-          class="jsonforms-reka-control-label"
-          :data-required="control.required && !appliedOptions.hideRequiredAsterisk"
-          :for="`${control.id}-input-selector`"
-        >
-          {{ displayLabel }}
-        </label>
-        <select
-          :id="`${control.id}-input-selector`"
-          class="jsonforms-reka-native-select jsonforms-reka-mixed-selector"
-          :disabled="!control.enabled || control.readonly"
-          :aria-invalid="control.errors ? 'true' : undefined"
-          :value="selectValue"
-          @change="handleSelectChange(($event.target as HTMLSelectElement).value)"
-          @focus="handleFocus"
-          @blur="handleBlur"
-        >
-          <option v-if="clearable" value=""></option>
-          <option
-            v-for="info in mixedRenderInfos"
-            :key="info.index"
-            :value="`${info.index}`"
-          >
-            {{ t(info.label, info.label) }}
-          </option>
-        </select>
-      </div>
+      <MixedTypeSelector
+        :id="`${control.id}-input-selector`"
+        field-class="jsonforms-reka-mixed-selector-field"
+        label-class="jsonforms-reka-control-label"
+        select-class="jsonforms-reka-native-select jsonforms-reka-mixed-selector"
+        :label="displayLabel"
+        :value="selectValue"
+        :items="mixedTypeOptions"
+        :required="control.required && !appliedOptions.hideRequiredAsterisk"
+        :clearable="clearable"
+        :disabled="!control.enabled || control.readonly"
+        :invalid="!!control.errors"
+        @change="handleSelectChange"
+        @focus="handleFocus"
+        @blur="handleBlur"
+      />
 
       <DispatchRenderer
         v-if="showPrimitiveInline && schema && uischema"
@@ -50,23 +39,39 @@
       {{ control.errors }}
     </div>
 
-    <template v-if="showTreeView">
-      <div class="jsonforms-reka-mixed-tree-toolbar">
-        <input
-          v-model="treeSearch"
-          class="jsonforms-reka-input jsonforms-reka-mixed-tree-search"
-          placeholder="Search"
+    <details v-if="showTreeView" class="jsonforms-reka-mixed-panel jsonforms-reka-mixed-tree-panel">
+      <summary class="jsonforms-reka-mixed-summary jsonforms-reka-mixed-tree-summary">
+        <MixedTypeSelector
+          :id="`${control.id}-tree-input-selector`"
+          field-class="jsonforms-reka-mixed-selector-field"
+          label-class="jsonforms-reka-control-label"
+          select-class="jsonforms-reka-native-select jsonforms-reka-mixed-selector"
+          :label="displayLabel"
+          :value="selectValue"
+          :items="mixedTypeOptions"
+          :required="control.required && !appliedOptions.hideRequiredAsterisk"
+          :clearable="clearable"
+          :disabled="!control.enabled || control.readonly"
+          :invalid="!!control.errors"
+          @click.stop
+          @change="handleSelectChange"
+          @focus="handleFocus"
+          @blur="handleBlur"
         />
-        <button
-          type="button"
-          class="jsonforms-reka-button"
-          @click="toggleShowPrimitives"
-        >
-          {{ showPrimitivesInTree ? 'Hide primitives' : 'Show primitives' }}
-        </button>
-      </div>
-      <div class="jsonforms-reka-mixed-tree-layout">
+      </summary>
+      <div
+        ref="splitterRoot"
+        class="jsonforms-reka-mixed-tree-layout"
+        :style="splitterStyle"
+      >
         <div class="jsonforms-reka-mixed-tree-pane">
+          <div class="jsonforms-reka-mixed-tree-toolbar">
+            <input
+              v-model="treeSearch"
+              class="jsonforms-reka-input jsonforms-reka-mixed-tree-search"
+              placeholder="Search tree..."
+            />
+          </div>
           <div
             v-for="row in treeRows"
             :key="row.node.nodeId"
@@ -80,13 +85,15 @@
               :disabled="!(row.node.children?.length)"
               @click="toggleNodeOpen(row.node)"
             >
-              {{
-                row.node.children?.length
-                  ? openedNodeIds.includes(row.node.nodeId)
-                    ? '-'
-                    : '+'
-                  : ''
-              }}
+              <MixedTreeIcon
+                v-if="row.node.children?.length"
+                name="chevron-right"
+                :class="{
+                  'jsonforms-reka-mixed-tree-expander-open': openedNodeIds.includes(
+                    row.node.nodeId,
+                  ),
+                }"
+              />
             </button>
             <button
               v-if="renamingNodeId !== row.node.nodeId"
@@ -94,9 +101,10 @@
               class="jsonforms-reka-mixed-tree-label"
               @click="activeNodeId = row.node.nodeId"
             >
-              <span class="jsonforms-reka-mixed-tree-type">
-                {{ row.node.jsonType }}
-              </span>
+              <JsonTypeIcon
+                class="jsonforms-reka-mixed-tree-type"
+                :type="row.node.jsonType"
+              />
               <span>{{ row.node.title }}</span>
             </button>
             <input
@@ -110,20 +118,35 @@
             />
             <div class="jsonforms-reka-mixed-tree-actions">
               <button
-                v-if="row.node.canRename"
+                v-if="row.node.control.path === control.path"
                 type="button"
                 class="jsonforms-reka-button jsonforms-reka-mixed-tree-action"
-                @click="startRename(row.node)"
+                :aria-label="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
+                :aria-pressed="showPrimitivesInTree"
+                :title="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
+                @click.stop="toggleShowPrimitives"
               >
-                Rename
+                <MixedTreeIcon :name="showPrimitivesInTree ? 'eye' : 'eye-off'" :size="12" />
+              </button>
+              <button
+                v-if="row.node.canRename"
+                type="button"
+                class="jsonforms-reka-button jsonforms-reka-mixed-tree-action jsonforms-reka-mixed-tree-secondary-action"
+                aria-label="Rename"
+                title="Rename"
+                @click.stop="startRename(row.node)"
+              >
+                <MixedTreeIcon name="pencil" :size="12" />
               </button>
               <button
                 v-if="row.node.canDelete"
                 type="button"
-                class="jsonforms-reka-button jsonforms-reka-button-danger jsonforms-reka-mixed-tree-action"
-                @click="deleteNode(row.node)"
+                class="jsonforms-reka-button jsonforms-reka-button-danger jsonforms-reka-mixed-tree-action jsonforms-reka-mixed-tree-secondary-action"
+                aria-label="Delete"
+                title="Delete"
+                @click.stop="deleteNode(row.node)"
               >
-                Delete
+                <MixedTreeIcon name="trash" :size="12" />
               </button>
             </div>
           </div>
@@ -131,6 +154,18 @@
             {{ renameError }}
           </div>
         </div>
+        <div
+          class="jsonforms-reka-mixed-splitter"
+          role="separator"
+          tabindex="0"
+          aria-orientation="vertical"
+          aria-valuemin="15"
+          aria-valuemax="70"
+          :aria-valuenow="Math.round(treePanePercent)"
+          @pointerdown="startSplitterDrag"
+          @keydown.left.prevent="nudgeSplitter(-5)"
+          @keydown.right.prevent="nudgeSplitter(5)"
+        />
         <div class="jsonforms-reka-mixed-detail-pane">
           <DispatchRenderer
             v-if="selectedNode"
@@ -145,7 +180,7 @@
           />
         </div>
       </div>
-    </template>
+    </details>
 
     <button
       v-else-if="isNestedComplexType"
@@ -205,11 +240,14 @@ import {
 import {
   createMixedRenderInfos,
   getJsonDataType,
+  JsonTypeIcon,
+  MixedTreeIcon,
+  MixedTypeSelector,
   schemaSupportsDataType,
   useMixedTree,
   type JsonDataType,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { computed, provide, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, provide, ref, watch } from 'vue';
 import { IsDynamicPropertyContext, useRekaControl } from '../util';
 
 const props = defineProps(rendererProps<ControlElement>());
@@ -255,6 +293,12 @@ const matchingSchema = computed(() =>
 const selectedIndex = ref<number | undefined>(matchingSchema.value?.index);
 const selectValue = computed(() =>
   selectedIndex.value === undefined ? '' : `${selectedIndex.value}`,
+);
+const mixedTypeOptions = computed(() =>
+  mixedRenderInfos.value.map((info) => ({
+    value: `${info.index}`,
+    label: t.value(info.label, info.label),
+  })),
 );
 const schema = computed(() =>
   selectedIndex.value === undefined
@@ -344,4 +388,46 @@ const handleSelectChange = (value: string) => {
   valueType.value = getJsonDataType(nextData);
   activeNodeId.value = `$path:${control.value.path}`;
 };
+
+const splitterRoot = ref<HTMLElement | null>(null);
+const treePanePercent = ref(25);
+const splitterStyle = computed(() => ({
+  gridTemplateColumns: `${treePanePercent.value}% 6px minmax(0, 1fr)`,
+}));
+
+const setTreePanePercentFromClientX = (clientX: number) => {
+  const rect = splitterRoot.value?.getBoundingClientRect();
+  if (!rect || rect.width === 0) return;
+
+  const next = ((clientX - rect.left) / rect.width) * 100;
+  treePanePercent.value = Math.min(70, Math.max(15, next));
+};
+
+const handleSplitterPointerMove = (event: PointerEvent) => {
+  setTreePanePercentFromClientX(event.clientX);
+};
+
+const stopSplitterDrag = () => {
+  window.removeEventListener('pointermove', handleSplitterPointerMove);
+  window.removeEventListener('pointerup', stopSplitterDrag);
+  window.removeEventListener('pointercancel', stopSplitterDrag);
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
+};
+
+const startSplitterDrag = (event: PointerEvent) => {
+  event.preventDefault();
+  setTreePanePercentFromClientX(event.clientX);
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
+  window.addEventListener('pointermove', handleSplitterPointerMove);
+  window.addEventListener('pointerup', stopSplitterDrag);
+  window.addEventListener('pointercancel', stopSplitterDrag);
+};
+
+const nudgeSplitter = (amount: number) => {
+  treePanePercent.value = Math.min(70, Math.max(15, treePanePercent.value + amount));
+};
+
+onBeforeUnmount(stopSplitterDrag);
 </script>

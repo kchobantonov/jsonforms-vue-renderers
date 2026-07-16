@@ -42,7 +42,13 @@
           @click="useWebComponent = !useWebComponent"
         >
           <template #icon="slotProps">
-            <WebComponentLogo :class="slotProps.class" height="1.25rem" width="1.25rem" />
+            <WebComponentLogo
+              :class="slotProps.class"
+              :animate="useWebComponent"
+              :on-surface-color="dark ? '#f9fafb' : '#111827'"
+              height="1.25rem"
+              width="1.25rem"
+            />
           </template>
         </Button>
         <Button
@@ -133,8 +139,11 @@
             :locale.prop="locale"
             :translations.prop="translations"
             :additional-errors.prop="jsonFormsProps.additionalErrors"
+            :custom-style.prop="webComponentCustomStyle"
             :dark.prop="dark"
             :mode.prop="mode"
+            :rtl.prop="rtl"
+            :primevue-options.prop="{ theme: { preset: themePresets[themeName] } }"
             @change="handleElementChange"
             @handle-action="handleElementAction"
           >
@@ -147,9 +156,6 @@
               >
                 <WebComponentLogo height="1.5rem" width="1.5rem" />
               </span>
-            </div>
-            <div slot="form-footer" class="webcomponent-form-footer">
-              <span class="webcomponent-footer-mark" aria-hidden="true"></span>
             </div>
           </jsonforms-vue-primevue>
           <JsonForms
@@ -204,8 +210,11 @@
                         :locale.prop="locale"
                         :translations.prop="translations"
                         :additional-errors.prop="jsonFormsProps.additionalErrors"
+                        :custom-style.prop="webComponentCustomStyle"
                         :dark.prop="dark"
                         :mode.prop="mode"
+                        :rtl.prop="rtl"
+                        :primevue-options.prop="{ theme: { preset: themePresets[themeName] } }"
                         @change="handleElementChange"
                         @handle-action="handleElementAction"
                       >
@@ -218,9 +227,6 @@
                           >
                             <WebComponentLogo height="1.5rem" width="1.5rem" />
                           </span>
-                        </div>
-                        <div slot="form-footer" class="webcomponent-form-footer">
-                          <span class="webcomponent-footer-mark" aria-hidden="true"></span>
                         </div>
                       </jsonforms-vue-primevue>
                       <JsonForms v-else v-bind="jsonFormsProps" @change="handleChange" />
@@ -264,8 +270,11 @@
                     :locale.prop="locale"
                     :translations.prop="translations"
                     :additional-errors.prop="jsonFormsProps.additionalErrors"
+                    :custom-style.prop="webComponentCustomStyle"
                     :dark.prop="dark"
                     :mode.prop="mode"
+                    :rtl.prop="rtl"
+                    :primevue-options.prop="{ theme: { preset: themePresets[themeName] } }"
                     @change="handleElementChange"
                     @handle-action="handleElementAction"
                   >
@@ -278,9 +287,6 @@
                       >
                         <WebComponentLogo height="1.5rem" width="1.5rem" />
                       </span>
-                    </div>
-                    <div slot="form-footer" class="webcomponent-form-footer">
-                      <span class="webcomponent-footer-mark" aria-hidden="true"></span>
                     </div>
                   </jsonforms-vue-primevue>
                   <JsonForms v-else v-bind="jsonFormsProps" @change="handleChange" />
@@ -503,6 +509,11 @@ const EditorPanel = defineComponent({
 
 const toast = useToast();
 const webComponentModeTooltip = 'Form is displayed in webcomponent mode';
+const webComponentCustomStyle = `
+  .jsonforms-primevue-webcomponent {
+    background: var(--surface-card);
+  }
+`;
 const locale = useLocalStorage<string>('primevue-example-locale', 'en');
 const mode = useLocalStorage<'system' | 'light' | 'dark'>(
   'primevue-example-mode',
@@ -669,7 +680,6 @@ const appStore = reactive({
   },
   mode,
 });
-const formModeOverride = ref<'light' | 'dark'>();
 const formContext = ref<FormContext>({
   get data() {
     return state.data;
@@ -688,9 +698,9 @@ const formContext = ref<FormContext>({
     return errors.value;
   },
   appStore,
-  getFormModeOverride: () => formModeOverride.value,
+  getFormModeOverride: () => (dark.value ? 'dark' : 'light'),
   setFormModeOverride: (value: 'light' | 'dark') => {
-    formModeOverride.value = value;
+    mode.value = value;
   },
   async fireActionEvent(action, params, element) {
     const event: ActionEvent = {
@@ -750,9 +760,9 @@ const handleElementChange = (
 const handleElementAction = async (
   event: CustomEvent<ActionEvent | ActionEvent[]>,
 ) => {
-  await currentExample.value?.onHandleAction?.(
-    unwrapCustomElementDetail(event.detail) as any,
-  );
+  const actionEvent = unwrapCustomElementDetail(event.detail);
+  actionEvent.context.appStore = appStore;
+  await currentExample.value?.onHandleAction?.(actionEvent as any);
 };
 const reloadModel = (key: EditorKey) => {
   models[key] = originals[key];
@@ -798,7 +808,6 @@ watch(locale, () => {
 watch(themeName, (name) => usePreset(themePresets[name]));
 watch(dark, (enabled) => {
   syncDocumentTheme(enabled);
-  formModeOverride.value = enabled ? 'dark' : 'light';
 }, { immediate: true });
 
 onMounted(() => {

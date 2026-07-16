@@ -1,6 +1,6 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <select
+    <NativeSelect
       :id="inputId(control)"
       class="jsonforms-shadcn-native-select"
       multiple
@@ -17,7 +17,7 @@
       >
         {{ option.label }}
       </option>
-    </select>
+    </NativeSelect>
   </ControlWrapper>
 </template>
 
@@ -25,6 +25,7 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
+import { NativeSelect } from '../components/ui/native-select';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { enumOptions, inputId, isDisabled } from './common';

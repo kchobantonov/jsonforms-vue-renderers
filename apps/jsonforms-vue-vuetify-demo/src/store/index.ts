@@ -1,30 +1,47 @@
 import type { ExampleDescription } from '@/core/types';
 import { getExamples } from '@/examples';
+import {
+  createDemoExamples,
+  type DemoExample,
+} from '@chobantonov/jsonforms-vue-demo-common';
 import type { ValidationMode } from '@jsonforms/core';
-import { getExamples as getJsonFormsExamples } from '@jsonforms/examples';
 import { useLocalStorage } from '@vueuse/core';
 import { markRaw, reactive, ref, watch } from 'vue';
 
 export const appstoreLayouts = ['', 'demo-and-data'] as const;
 export type AppstoreLayouts = (typeof appstoreLayouts)[number];
 
-const examples = getExamples();
-const jsonFormExamples: ExampleDescription[] = getJsonFormsExamples()
-  .map((example) => ({
-    name: 'jsonforms-' + example.name,
-    label: 'JsonForms - ' + example.label,
-    input: {
-      schema: example.schema,
-      uischema: example.uischema,
-      uischemas: example.uischemas,
-      actions: example.actions,
-      data: example.data,
-    },
-  }))
-  .sort((a, b) => a.label.localeCompare(b.label));
+const locale = useLocalStorage('vuetify-example-locale', 'en');
+const toExampleDescription = (example: DemoExample): ExampleDescription => ({
+  name: example.name,
+  label: example.label,
+  input: {
+    schema: example.schema,
+    uischema: example.uischema,
+    uischemas: example.uischemas,
+    actions: example.actions,
+    data: example.data,
+    i18n: example.i18n as ExampleDescription['input']['i18n'],
+    config: example.config,
+    onHandleAction:
+      example.onHandleAction as ExampleDescription['input']['onHandleAction'],
+  },
+});
+const sharedExamples = createDemoExamples('vuetify', () => locale.value).map(
+  toExampleDescription,
+);
+const vuetifyExamples = getExamples();
+const examples = Array.from(
+  new Map(
+    [...sharedExamples, ...vuetifyExamples].map((example) => [
+      example.name,
+      example,
+    ]),
+  ).values(),
+).sort((a, b) => a.label.localeCompare(b.label));
 
 const appstore = reactive({
-  examples: markRaw([...examples, ...jsonFormExamples]),
+  examples: markRaw(examples),
   exampleName: useHistoryHash(''),
   rtl: false,
   layout: useLocalStorage('vuetify-example-layout', ''),
@@ -71,7 +88,7 @@ const appstore = reactive({
       filterErrorKeywordsBeforeTouch: ['required'],
       allowAdditionalPropertiesIfMissing: false,
     },
-    locale: useLocalStorage('vuetify-example-locale', 'en'),
+    locale,
   },
 });
 

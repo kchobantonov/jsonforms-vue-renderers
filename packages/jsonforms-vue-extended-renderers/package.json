@@ -17,7 +17,8 @@
       "types": "./src/index.ts",
       "import": "./lib/jsonforms-vue-extended.esm.js",
       "require": "./lib/jsonforms-vue-extended.cjs.js"
-    }
+    },
+    "./lib/jsonforms-vue-extended-renderers.css": "./lib/jsonforms-vue-extended-renderers.css"
   },
   "publishConfig": {
     "access": "public"
@@ -27,7 +28,8 @@
     "build-only": "vite build",
     "watch": "vite build --watch",
     "clean": "rimraf lib",
-    "type-check": "vue-tsc --noEmit -p tsconfig.json"
+    "type-check": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest --run"
   },
   "peerDependencies": {
     "@jsonforms/core": "^3.8.0",
@@ -39,6 +41,7 @@
     "dayjs": "^1.10.6",
     "json-refs": "3.0.15",
     "lodash": "^4.17.21",
+    "monaco-editor": "^0.52.2",
     "ractive": "^1.4.4",
     "shady-css-parser": "^0.1.0",
     "vue": "^3.5.0"
@@ -55,8 +58,10 @@
     "dayjs": "^1.10.6",
     "json-refs": "3.0.15",
     "lodash": "^4.17.21",
+    "monaco-editor": "^0.52.2",
     "ractive": "^1.4.4",
     "shady-css-parser": "^0.1.0",
+    "vitest": "^3.2.4",
     "vue": "catalog:"
   }
 }

@@ -1,5 +1,6 @@
 import rendererStyles from '@chobantonov/jsonforms-vue-shadcn-renderers/lib/jsonforms-vue-shadcn.css?inline';
 import extendedRendererStyles from '@chobantonov/jsonforms-vue-shadcn-extended-renderers/lib/jsonforms-vue-shadcn-extended-renderers.css?inline';
+import sharedExtendedRendererStyles from '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline';
 import { defineCustomElement } from 'vue';
 import JsonFormsShadcnElementComponent from './web-components/JsonFormsShadcn.ce.vue';
 
@@ -12,6 +13,7 @@ const component = JsonFormsShadcnElementComponent as typeof JsonFormsShadcnEleme
 component.styles = [
   ...(component.styles ?? []),
   rendererStyles,
+  sharedExtendedRendererStyles,
   extendedRendererStyles,
 ];
 

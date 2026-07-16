@@ -1,17 +1,18 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <input
+    <ArkDatePicker
       :id="inputId(control)"
-      type="date"
-      :class="styles.control.input"
+      :model-value="dateInputValue(control.data, 'YYYY-MM-DD', saveFormat, dateFormats)"
+      :input-class="styles.control.input"
       :disabled="isDisabled(control)"
-      :readonly="control.readonly"
+      :read-only="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
-      :aria-invalid="!!control.errors"
-      :value="dateInputValue(control.data, 'YYYY-MM-DD', saveFormat, dateFormats)"
-      v-bind="arkProps('Input')"
-      @input="onChange(dateOutputValue(($event.target as HTMLInputElement).value, saveFormat))"
+      :invalid="!!control.errors"
+      :required="control.required"
+      :clearable="clearable"
+      :ark-props="arkProps"
+      @change="onChange(dateOutputValue($event, saveFormat))"
       @focus="handleFocus"
       @blur="handleBlur"
     />
@@ -23,18 +24,15 @@ import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
 import { determineClearValue, useArkControl } from '../util';
+import ArkDatePicker from './ArkDatePicker.vue';
 import ControlWrapper from './ControlWrapper.vue';
-import {
-  dateInputValue,
-  dateOutputValue,
-  dateFormats,
-  inputId,
-  isDisabled,
-} from './common';
+import { dateInputValue, dateOutputValue, dateFormats, inputId, isDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
+const clearValue = determineClearValue('');
 const {
   control,
+  clearable,
   appliedOptions,
   arkProps,
   controlWrapper,
@@ -44,7 +42,7 @@ const {
   styles,
 } = useArkControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => value || determineClearValue(''),
+  (value) => value || clearValue,
 );
 const saveFormat = computed(() => appliedOptions.value.dateSaveFormat ?? 'YYYY-MM-DD');
 </script>

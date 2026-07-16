@@ -1,9 +1,5 @@
 <template>
-  <ControlWrapper
-    v-bind="controlWrapper"
-    :styles="styles"
-    :applied-options="wrapperAppliedOptions"
-  >
+  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="wrapperAppliedOptions">
     <span class="jsonforms-shadcn-checkbox-row">
       <CheckboxRoot
         :id="inputId(control)"

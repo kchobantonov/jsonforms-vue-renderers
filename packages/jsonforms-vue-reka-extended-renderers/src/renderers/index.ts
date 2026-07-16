@@ -9,6 +9,8 @@ import { entry as durationRendererEntry } from './DurationRenderer.entry';
 import DurationRenderer from './DurationRenderer.vue';
 import { entry as fileRendererEntry } from './FileRenderer.entry';
 import FileRenderer from './FileRenderer.vue';
+import { entry as monacoRendererEntry } from './MonacoRenderer.entry';
+import MonacoRenderer from './MonacoRenderer.vue';
 import { entry as nullControlRendererEntry } from './NullControlRenderer.entry';
 import NullControlRenderer from './NullControlRenderer.vue';
 import { entry as slotRendererEntry } from './SlotRenderer.entry';
@@ -30,6 +32,7 @@ export {
   DataProviderSelectRenderer,
   DurationRenderer,
   FileRenderer,
+  MonacoRenderer,
   NullControlRenderer,
   SlotRenderer,
   SplitLayoutRenderer,
@@ -45,6 +48,7 @@ export const advancedRekaRenderers: JsonFormsRendererRegistryEntry[] = [
   dataProviderSelectRendererEntry,
   durationRendererEntry,
   fileRendererEntry,
+  monacoRendererEntry,
   nullControlRendererEntry,
   splitLayoutRendererEntry,
   templateLabelRendererEntry,
