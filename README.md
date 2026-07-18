@@ -1,28 +1,176 @@
-# JSON Forms Vue PrimeVue Renderers
+# JSON Forms Vue Renderers
 
-A Vue 3 renderer monorepo for JSON Forms `^3.8.0`. It currently contains a
-PrimeVue 4 renderer set, a renderer-specific demo application, and a shared
-demo package designed for reuse by additional renderer sets.
+A Vue 3 monorepo providing renderer sets, advanced renderers, web components,
+and demo applications for [JSON Forms](https://jsonforms.io/).
 
-## Workspace
+The project supports JSON Forms `^3.8.0` and four Vue UI libraries:
 
-- `packages/jsonforms-vue-primevue-renderers` — PrimeVue 4 renderer set.
-- `packages/jsonforms-vue-primevue-extended-renderers` — optional advanced PrimeVue renderers.
-- `packages/jsonforms-vue-primevue-webcomponent` — self-registering PrimeVue custom element.
-- `packages/jsonforms-vue-demo-common` — shared examples, localization, Monaco
-  setup, and demo components.
-- `apps/jsonforms-vue-primevue-demo` — PrimeVue renderer demo.
+- [Ant Design Vue](https://antdv.com/) 4
+- [PrimeVue](https://primevue.org/) 4
+- [shadcn-vue](https://www.shadcn-vue.com/)
+- [Vuetify](https://vuetifyjs.com/) 3
+
+Ant Design Vue, PrimeVue, and shadcn-vue have complete renderer sets in this
+repository. The Vuetify packages build on the official
+[`@jsonforms/vue-vuetify`](https://www.npmjs.com/package/@jsonforms/vue-vuetify)
+renderer set.
+
+## Packages
+
+### Renderer packages
+
+| UI library     | Standard renderers                                                                           | Advanced renderers                                                                                             |
+| -------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Ant Design Vue | [`@chobantonov/jsonforms-vue-antdv-renderers`](packages/jsonforms-vue-antdv-renderers)       | [`@chobantonov/jsonforms-vue-antdv-extended-renderers`](packages/jsonforms-vue-antdv-extended-renderers)       |
+| PrimeVue       | [`@chobantonov/jsonforms-vue-primevue-renderers`](packages/jsonforms-vue-primevue-renderers) | [`@chobantonov/jsonforms-vue-primevue-extended-renderers`](packages/jsonforms-vue-primevue-extended-renderers) |
+| shadcn-vue     | [`@chobantonov/jsonforms-vue-shadcn-renderers`](packages/jsonforms-vue-shadcn-renderers)     | [`@chobantonov/jsonforms-vue-shadcn-extended-renderers`](packages/jsonforms-vue-shadcn-extended-renderers)     |
+| Vuetify        | [`@jsonforms/vue-vuetify`](https://www.npmjs.com/package/@jsonforms/vue-vuetify)             | [`@chobantonov/jsonforms-vue-vuetify-extended-renderers`](packages/jsonforms-vue-vuetify-extended-renderers)   |
+
+The advanced packages add renderer support for actions, data providers, file
+and duration values, Monaco editors, null values, split layouts, templates,
+and slots. The Vuetify package also includes an AG Grid array renderer.
+
+[`@chobantonov/jsonforms-vue-extended-renderers`](packages/jsonforms-vue-extended-renderers)
+contains the shared components, composition utilities, localization helpers,
+and web-component utilities used by the UI-library-specific advanced packages.
+
+### Web components
+
+Each UI library has a standalone package that bundles its standard and
+advanced renderers into a custom element.
+
+| Package                                                                                            | Custom element             |
+| -------------------------------------------------------------------------------------------------- | -------------------------- |
+| [`@chobantonov/jsonforms-vue-antdv-webcomponent`](packages/jsonforms-vue-antdv-webcomponent)       | `<jsonforms-vue-antdv>`    |
+| [`@chobantonov/jsonforms-vue-primevue-webcomponent`](packages/jsonforms-vue-primevue-webcomponent) | `<jsonforms-vue-primevue>` |
+| [`@chobantonov/jsonforms-vue-shadcn-webcomponent`](packages/jsonforms-vue-shadcn-webcomponent)     | `<jsonforms-vue-shadcn>`   |
+| [`@chobantonov/jsonforms-vue-vuetify-webcomponent`](packages/jsonforms-vue-vuetify-webcomponent)   | `<vuetify-json-forms>`     |
+
+The package READMEs document their attributes, JavaScript properties, events,
+slots, and styling hooks.
+
+### Demos
+
+The four applications under [`apps`](apps) exercise the standard renderers,
+advanced renderers, and web components against the same collection of schemas
+and UI schemas:
+
+- [`jsonforms-vue-antdv-demo`](apps/jsonforms-vue-antdv-demo)
+- [`jsonforms-vue-primevue-demo`](apps/jsonforms-vue-primevue-demo)
+- [`jsonforms-vue-shadcn-demo`](apps/jsonforms-vue-shadcn-demo)
+- [`jsonforms-vue-vuetify-demo`](apps/jsonforms-vue-vuetify-demo)
+
+They share examples, localization, Monaco setup, and demo components through
+[`@chobantonov/jsonforms-vue-demo-common`](packages/jsonforms-vue-demo-common).
+
+## Using a renderer set
+
+Install the standard package for the chosen UI library, along with the peer
+dependencies declared in its `package.json`. Install the corresponding
+advanced package only when those renderers are needed.
+
+The renderer and cell registries can then be combined and passed to JSON
+Forms. PrimeVue, for example, is configured as follows:
+
+```vue
+<script setup lang="ts">
+import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
+import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
+import { primeVueCells, primeVueRenderers } from '@chobantonov/jsonforms-vue-primevue-renderers';
+import {
+  primeVueExtendedCells,
+  primeVueExtendedRenderers,
+} from '@chobantonov/jsonforms-vue-primevue-extended-renderers';
+import '@chobantonov/jsonforms-vue-primevue-renderers/lib/jsonforms-vue-primevue.css';
+import '@chobantonov/jsonforms-vue-primevue-extended-renderers/lib/jsonforms-vue-primevue-extended-renderers.css';
+import { markRaw, ref } from 'vue';
+
+const data = ref({ name: '' });
+const schema: JsonSchema = {
+  type: 'object',
+  properties: {
+    name: { type: 'string' },
+  },
+};
+const uischema: UISchemaElement = {
+  type: 'Control',
+  scope: '#/properties/name',
+};
+const renderers = markRaw([...primeVueRenderers, ...primeVueExtendedRenderers]);
+const cells = markRaw([...primeVueExtendedCells, ...primeVueCells]);
+const handleChange = (event: JsonFormsChangeEvent) => {
+  data.value = event.data;
+};
+</script>
+
+<template>
+  <JsonForms
+    :data="data"
+    :schema="schema"
+    :uischema="uischema"
+    :renderers="renderers"
+    :cells="cells"
+    @change="handleChange"
+  />
+</template>
+```
+
+See the individual package READMEs for UI-library setup and package-specific
+options.
 
 ## Development
 
-Requires Node.js 22 and pnpm 10.
+The workspace requires Node.js 22 and pnpm 10 or newer.
 
 ```sh
 pnpm install
 pnpm build
+```
+
+Run a demo with:
+
+```sh
+pnpm example:antdv:dev
+pnpm example:primevue:dev
+pnpm example:shadcn:dev
+pnpm example:vuetify:dev
+```
+
+To rebuild one renderer family while developing, run its library watcher in
+one terminal and its demo in another:
+
+```sh
+pnpm watch:primevue:libs
 pnpm example:primevue:dev
 ```
 
-The renderer packages are published as
-`@chobantonov/jsonforms-vue-primevue-renderers` and
-`@chobantonov/jsonforms-vue-primevue-extended-renderers`.
+Replace `primevue` with `antdv`, `shadcn`, or `vuetify` for the other
+families.
+
+Web-component development servers use the `wc:<library>:dev` scripts:
+
+```sh
+pnpm wc:antdv:dev
+pnpm wc:primevue:dev
+pnpm wc:shadcn:dev
+pnpm wc:vuetify:dev
+```
+
+### Workspace commands
+
+| Command                  | Purpose                                                                   |
+| ------------------------ | ------------------------------------------------------------------------- |
+| `pnpm build`             | Build every workspace package and application that defines a build script |
+| `pnpm build:libs`        | Build the publishable renderer and web-component packages                 |
+| `pnpm test`              | Run tests in every workspace package that defines them                    |
+| `pnpm type-check`        | Type-check every workspace package that defines the script                |
+| `pnpm clean`             | Remove generated output across the workspace                              |
+| `pnpm demo-common:watch` | Watch the shared demo package                                             |
+
+Each demo also has `example:<library>:build` and
+`example:<library>:preview` commands. Each web component has corresponding
+`wc:<library>:build` and `wc:<library>:preview` commands.
+
+## License
+
+[MIT](LICENSE)
