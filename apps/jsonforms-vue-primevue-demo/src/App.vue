@@ -169,9 +169,20 @@
           <TabList>
             <Tab value="demo">
               {{ layout === 'demo-and-data' ? 'Demo and Data' : 'Demo' }}
-              <Badge v-if="errors.length" :value="errors.length" severity="danger" />
+              <span
+                v-if="errors.length"
+                v-tooltip.bottom="validationTooltipText"
+                class="demo-tab-validation"
+                tabindex="0"
+                :aria-label="`${errors.length} validation errors`"
+              >
+                <i class="pi pi-exclamation-circle demo-tab-validation-icon" aria-hidden="true"></i>
+                <span class="demo-tab-validation-badge" aria-hidden="true">
+                  {{ errors.length }}
+                </span>
+              </span>
             </Tab>
-            <Tab value="schema">Schema</Tab>
+            <Tab value="schema" class="demo-tabs-editor-start">Schema</Tab>
             <Tab value="uischema">UI Schema</Tab>
             <Tab value="uischemas">UI Schemas</Tab>
             <Tab value="i18n">Internationalization</Tab>
@@ -362,6 +373,7 @@ import {
   MonacoEditor,
   createDemoExamples,
   createTranslator,
+  formatValidationErrors,
   type DemoExample,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import { usePreset } from '@primeuix/themes';
@@ -371,9 +383,11 @@ import Material from '@primeuix/themes/material';
 import Nora from '@primeuix/themes/nora';
 import {
   extendedPrimeVueRenderers,
+  primeVueCells,
 } from '@chobantonov/jsonforms-vue-primevue-renderers';
 import {
   FormContextKey,
+  primeVueExtendedCells,
   primeVueExtendedRenderers,
   type ActionEvent,
   type FormContext,
@@ -384,7 +398,6 @@ import type {
 } from '@jsonforms/core';
 import { NOT_APPLICABLE } from '@jsonforms/core';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
-import Badge from 'primevue/badge';
 import Button from 'primevue/button';
 import Drawer from 'primevue/drawer';
 import IconField from 'primevue/iconfield';
@@ -530,9 +543,9 @@ const formOnly = useHistoryHashQuery<boolean>('form-only', false);
 const useWebComponent = useHistoryHashQuery<boolean>('use-webcomponent', false);
 const sidebarOpen = useHistoryHashQuery<boolean>('drawer', true);
 const themePopover = ref<InstanceType<typeof Popover> | null>(null);
-const hideRequiredAsterisk = ref(false);
+const hideRequiredAsterisk = ref(true);
 const showUnfocusedDescription = ref(false);
-const restrict = ref(false);
+const restrict = ref(true);
 const trim = ref(false);
 const breakHorizontal = ref(false);
 const collapseNewItems = ref(false);
@@ -559,6 +572,10 @@ const exampleName = useHistoryHash('');
 // declared" errors when switching examples).
 const state = shallowReactive<Record<string, any>>({});
 const errors = ref<any[]>([]);
+const validationMessages = computed(() => formatValidationErrors(errors.value));
+const validationTooltipText = computed(() =>
+  ['Validation Errors', ...validationMessages.value].join('\n'),
+);
 const examples = computed(() =>
   createDemoExamples('primevue', () => locale.value),
 );
@@ -638,6 +655,7 @@ const renderers = markRaw([
   ...extendedPrimeVueRenderers,
   ...primeVueExtendedRenderers,
 ]);
+const cells = markRaw([...primeVueExtendedCells, ...primeVueCells]);
 const jsonFormsProps = computed(() => ({
   data: state.data,
   schema: state.schema,
@@ -663,6 +681,7 @@ const jsonFormsProps = computed(() => ({
   readonly: readonly.value,
   validationMode: validationMode.value,
   renderers,
+  cells,
   i18n: {
     locale: locale.value,
     translate: createTranslator(locale.value, translations.value),

@@ -39,176 +39,201 @@
       {{ control.errors }}
     </div>
 
-    <details v-if="showTreeView" class="jsonforms-shadcn-mixed-panel jsonforms-shadcn-mixed-tree-panel">
-      <summary class="jsonforms-shadcn-mixed-summary jsonforms-shadcn-mixed-tree-summary">
-        <MixedTypeSelector
-          :id="`${control.id}-tree-input-selector`"
-          field-class="jsonforms-shadcn-mixed-selector-field"
-          label-class="jsonforms-shadcn-control-label"
-          select-class="jsonforms-shadcn-native-select jsonforms-shadcn-mixed-selector"
-          :label="displayLabel"
-          :value="selectValue"
-          :items="mixedTypeOptions"
-          :required="control.required && !appliedOptions.hideRequiredAsterisk"
-          :clearable="clearable"
-          :disabled="!control.enabled || control.readonly"
-          :invalid="!!control.errors"
-          @click.stop
-          @change="handleSelectChange"
-          @focus="handleFocus"
-          @blur="handleBlur"
-        />
-      </summary>
-      <div
-        ref="splitterRoot"
-        class="jsonforms-shadcn-mixed-tree-layout"
-        :style="splitterStyle"
+    <Accordion
+      v-if="showTreeView"
+      type="single"
+      collapsible
+      :model-value="treePanelOpen ? 'mixed-tree' : undefined"
+      @update:model-value="treePanelOpen = $event === 'mixed-tree'"
+    >
+      <AccordionItem
+        value="mixed-tree"
+        class="jsonforms-shadcn-mixed-panel jsonforms-shadcn-mixed-tree-panel"
       >
-        <div class="jsonforms-shadcn-mixed-tree-pane">
-          <div class="jsonforms-shadcn-mixed-tree-toolbar">
-            <input
-              v-model="treeSearch"
-              class="jsonforms-shadcn-input jsonforms-shadcn-mixed-tree-search"
-              placeholder="Search tree..."
-            />
-          </div>
-          <div
-            v-for="row in treeRows"
-            :key="row.node.nodeId"
-            class="jsonforms-shadcn-mixed-tree-row"
-            :class="{ active: activeNodeId === row.node.nodeId }"
-            :style="{ paddingInlineStart: `${row.depth * 1.15}rem` }"
-          >
-            <button
-              type="button"
-              class="jsonforms-shadcn-mixed-tree-expander"
-              :disabled="!(row.node.children?.length)"
-              @click="toggleNodeOpen(row.node)"
-            >
-              <MixedTreeIcon
-                v-if="row.node.children?.length"
-                name="chevron-right"
-                :class="{
-                  'jsonforms-shadcn-mixed-tree-expander-open': openedNodeIds.includes(
-                    row.node.nodeId,
-                  ),
-                }"
-              />
-            </button>
-            <button
-              v-if="renamingNodeId !== row.node.nodeId"
-              type="button"
-              class="jsonforms-shadcn-mixed-tree-label"
-              @click="activeNodeId = row.node.nodeId"
-            >
-              <JsonTypeIcon
-                class="jsonforms-shadcn-mixed-tree-type"
-                :type="row.node.jsonType"
-              />
-              <span>{{ row.node.title }}</span>
-            </button>
-            <input
-              v-else
-              v-model="renameValue"
-              class="jsonforms-shadcn-input jsonforms-shadcn-mixed-rename-input"
-              autofocus
-              @keydown.enter="commitRename(row.node)"
-              @keydown.esc="cancelRename"
-              @blur="commitRename(row.node)"
-            />
-            <div class="jsonforms-shadcn-mixed-tree-actions">
-              <button
-                v-if="row.node.control.path === control.path"
-                type="button"
-                class="jsonforms-shadcn-button jsonforms-shadcn-mixed-tree-action"
-                :aria-label="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
-                :aria-pressed="showPrimitivesInTree"
-                :title="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
-                @click.stop="toggleShowPrimitives"
-              >
-                <MixedTreeIcon :name="showPrimitivesInTree ? 'eye' : 'eye-off'" :size="12" />
-              </button>
-              <button
-                v-if="row.node.canRename"
-                type="button"
-                class="jsonforms-shadcn-button jsonforms-shadcn-mixed-tree-action jsonforms-shadcn-mixed-tree-secondary-action"
-                aria-label="Rename"
-                title="Rename"
-                @click.stop="startRename(row.node)"
-              >
-                <MixedTreeIcon name="pencil" :size="12" />
-              </button>
-              <button
-                v-if="row.node.canDelete"
-                type="button"
-                class="jsonforms-shadcn-button jsonforms-shadcn-button-danger jsonforms-shadcn-mixed-tree-action jsonforms-shadcn-mixed-tree-secondary-action"
-                aria-label="Delete"
-                title="Delete"
-                @click.stop="deleteNode(row.node)"
-              >
-                <MixedTreeIcon name="trash" :size="12" />
-              </button>
-            </div>
-          </div>
-          <div v-if="renameError" class="jsonforms-shadcn-control-error">
-            {{ renameError }}
-          </div>
-        </div>
-        <div
-          class="jsonforms-shadcn-mixed-splitter"
-          role="separator"
-          tabindex="0"
-          aria-orientation="vertical"
-          aria-valuemin="15"
-          aria-valuemax="70"
-          :aria-valuenow="Math.round(treePanePercent)"
-          @pointerdown="startSplitterDrag"
-          @keydown.left.prevent="nudgeSplitter(-5)"
-          @keydown.right.prevent="nudgeSplitter(5)"
-        />
-        <div class="jsonforms-shadcn-mixed-detail-pane">
-          <DispatchRenderer
-            v-if="selectedNode"
-            class="jsonforms-shadcn-mixed-content"
-            :schema="selectedNode.control.schema"
-            :uischema="selectedNode.control.uischema"
-            :path="selectedNode.control.path"
-            :renderers="control.renderers"
-            :cells="control.cells"
-            :enabled="selectedNode.control.enabled"
-            :readonly="selectedNode.control.readonly"
+        <div class="jsonforms-shadcn-mixed-summary jsonforms-shadcn-mixed-tree-summary">
+          <MixedTypeSelector
+            :id="`${control.id}-tree-input-selector`"
+            field-class="jsonforms-shadcn-mixed-selector-field"
+            label-class="jsonforms-shadcn-control-label"
+            select-class="jsonforms-shadcn-native-select jsonforms-shadcn-mixed-selector"
+            :label="displayLabel"
+            :value="selectValue"
+            :items="mixedTypeOptions"
+            :required="control.required && !appliedOptions.hideRequiredAsterisk"
+            :clearable="clearable"
+            :disabled="!control.enabled || control.readonly"
+            :invalid="!!control.errors"
+            @click.stop
+            @change="handleSelectChange"
+            @focus="handleFocus"
+            @blur="handleBlur"
+          />
+          <AccordionTrigger
+            class="jsonforms-shadcn-mixed-tree-panel-trigger"
+            :aria-label="treePanelOpen ? 'Collapse editor' : 'Expand editor'"
           />
         </div>
-      </div>
-    </details>
+        <AccordionContent>
+          <ResizablePanelGroup class="jsonforms-shadcn-mixed-tree-layout" direction="horizontal">
+            <ResizablePanel
+              :default-size="25"
+              :min-size="15"
+              :max-size="70"
+              class="jsonforms-shadcn-mixed-tree-pane"
+            >
+              <div class="jsonforms-shadcn-mixed-tree-toolbar">
+                <Input
+                  v-model="treeSearch"
+                  class="jsonforms-shadcn-input jsonforms-shadcn-mixed-tree-search"
+                  placeholder="Search tree..."
+                />
+              </div>
+              <div
+                v-for="row in treeRows"
+                :key="row.node.nodeId"
+                class="jsonforms-shadcn-mixed-tree-row"
+                :class="{ active: activeNodeId === row.node.nodeId }"
+                :style="{ paddingInlineStart: `${row.depth * 1.15}rem` }"
+              >
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  class="jsonforms-shadcn-mixed-tree-expander"
+                  :disabled="!row.node.children?.length"
+                  @click="toggleNodeOpen(row.node)"
+                >
+                  <MixedTreeIcon
+                    v-if="row.node.children?.length"
+                    name="chevron-right"
+                    :class="{
+                      'jsonforms-shadcn-mixed-tree-expander-open': openedNodeIds.includes(
+                        row.node.nodeId,
+                      ),
+                    }"
+                  />
+                </Button>
+                <Button
+                  v-if="renamingNodeId !== row.node.nodeId"
+                  type="button"
+                  variant="ghost"
+                  class="jsonforms-shadcn-mixed-tree-label"
+                  @click="activeNodeId = row.node.nodeId"
+                >
+                  <JsonTypeIcon
+                    class="jsonforms-shadcn-mixed-tree-type"
+                    :type="row.node.jsonType"
+                  />
+                  <span>{{ row.node.title }}</span>
+                </Button>
+                <Input
+                  v-else
+                  v-model="renameValue"
+                  class="jsonforms-shadcn-input jsonforms-shadcn-mixed-rename-input"
+                  autofocus
+                  @keydown.enter="commitRename(row.node)"
+                  @keydown.esc="cancelRename"
+                  @blur="commitRename(row.node)"
+                />
+                <div class="jsonforms-shadcn-mixed-tree-actions">
+                  <Button
+                    v-if="row.node.control.path === control.path"
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    class="jsonforms-shadcn-mixed-tree-action"
+                    :aria-label="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
+                    :aria-pressed="showPrimitivesInTree"
+                    :title="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
+                    @click.stop="toggleShowPrimitives"
+                  >
+                    <MixedTreeIcon :name="showPrimitivesInTree ? 'eye' : 'eye-off'" :size="12" />
+                  </Button>
+                  <Button
+                    v-if="row.node.canRename"
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    class="jsonforms-shadcn-mixed-tree-action jsonforms-shadcn-mixed-tree-secondary-action"
+                    aria-label="Rename"
+                    title="Rename"
+                    @click.stop="startRename(row.node)"
+                  >
+                    <MixedTreeIcon name="pencil" :size="12" />
+                  </Button>
+                  <Button
+                    v-if="row.node.canDelete"
+                    type="button"
+                    variant="destructive"
+                    size="icon-xs"
+                    class="jsonforms-shadcn-mixed-tree-action jsonforms-shadcn-mixed-tree-secondary-action"
+                    aria-label="Delete"
+                    title="Delete"
+                    @click.stop="deleteNode(row.node)"
+                  >
+                    <MixedTreeIcon name="trash" :size="12" />
+                  </Button>
+                </div>
+              </div>
+              <div v-if="renameError" class="jsonforms-shadcn-control-error">
+                {{ renameError }}
+              </div>
+            </ResizablePanel>
+            <ResizableHandle class="jsonforms-shadcn-mixed-splitter" />
+            <ResizablePanel class="jsonforms-shadcn-mixed-detail-pane">
+              <DispatchRenderer
+                v-if="selectedNode"
+                class="jsonforms-shadcn-mixed-content"
+                :schema="selectedNode.control.schema"
+                :uischema="selectedNode.control.uischema"
+                :path="selectedNode.control.path"
+                :renderers="control.renderers"
+                :cells="control.cells"
+                :enabled="selectedNode.control.enabled"
+                :readonly="selectedNode.control.readonly"
+              />
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
 
-    <button
+    <Button
       v-else-if="isNestedComplexType"
       type="button"
-      class="jsonforms-shadcn-button jsonforms-shadcn-mixed-view-button"
+      variant="outline"
+      class="jsonforms-shadcn-mixed-view-button"
       :disabled="!navigationContext"
       @click="selectCurrentPath"
     >
       View in tree
-    </button>
+    </Button>
 
-    <details
+    <Accordion
       v-else-if="isComplexSelected && schema && uischema && !hideDispatch"
-      class="jsonforms-shadcn-mixed-panel"
-      open
+      type="single"
+      collapsible
+      :model-value="complexPanelOpen ? 'mixed-complex' : undefined"
+      @update:model-value="complexPanelOpen = $event === 'mixed-complex'"
     >
-      <summary class="jsonforms-shadcn-mixed-summary">{{ computedLabel }}</summary>
-      <DispatchRenderer
-        class="jsonforms-shadcn-mixed-content"
-        :schema="schema"
-        :uischema="uischema"
-        :path="path"
-        :renderers="control.renderers"
-        :cells="control.cells"
-        :enabled="control.enabled"
-        :readonly="control.readonly"
-      />
-    </details>
+      <AccordionItem value="mixed-complex" class="jsonforms-shadcn-mixed-panel">
+        <AccordionTrigger class="jsonforms-shadcn-mixed-summary">
+          {{ computedLabel }}
+        </AccordionTrigger>
+        <AccordionContent>
+          <DispatchRenderer
+            class="jsonforms-shadcn-mixed-content"
+            :schema="schema"
+            :uischema="uischema"
+            :path="path"
+            :renderers="control.renderers"
+            :cells="control.cells"
+            :enabled="control.enabled"
+            :readonly="control.readonly"
+          />
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
 
     <DispatchRenderer
       v-else-if="!showPrimitiveInline && schema && uischema && !hideDispatch"
@@ -225,10 +250,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  createDefaultValue,
-  type ControlElement,
-} from '@jsonforms/core';
+import { createDefaultValue, type ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
@@ -247,30 +269,32 @@ import {
   useMixedTree,
   type JsonDataType,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { computed, onBeforeUnmount, provide, ref, watch } from 'vue';
+import { computed, provide, ref, watch } from 'vue';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '../components/ui/accordion';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '../components/ui/resizable';
 import { IsDynamicPropertyContext, useShadcnControl } from '../util';
 
 const props = defineProps(rendererProps<ControlElement>());
 const path = props.path;
 const parentSchema = props.schema;
-const input = useShadcnControl(
-  useJsonFormsControl(props as RendererProps<ControlElement>),
-);
+const input = useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 const jsonforms = useJsonForms();
 const t = useTranslator();
 
 provide(IsDynamicPropertyContext, true);
 
-const {
-  control,
-  appliedOptions,
-  clearable,
-  computedLabel,
-  handleBlur,
-  handleFocus,
-  handleChange,
-} = input;
+const { control, appliedOptions, clearable, computedLabel, handleBlur, handleFocus, handleChange } =
+  input;
 const valueType = ref<JsonDataType | null>(getJsonDataType(control.value.data));
+const treePanelOpen = ref(true);
+const complexPanelOpen = ref(true);
 
 const mixedRenderInfos = computed(() =>
   createMixedRenderInfos(
@@ -316,9 +340,7 @@ const uischema = computed(() =>
     : mixedRenderInfos.value[selectedIndex.value]?.uischema,
 );
 const isComplexSelected = computed(
-  () =>
-    resolvedSchema.value?.type === 'array' ||
-    resolvedSchema.value?.type === 'object',
+  () => resolvedSchema.value?.type === 'array' || resolvedSchema.value?.type === 'object',
 );
 const hideDispatch = computed(
   () => resolvedSchema.value?.type === 'null' && control.value.data === null,
@@ -359,9 +381,7 @@ const showPrimitiveInline = computed(
     !isNestedComplexType.value &&
     !isComplexSelected.value,
 );
-const displayLabel = computed(
-  () => control.value.label ?? computedLabel.value.replace(/ \*$/, ''),
-);
+const displayLabel = computed(() => control.value.label ?? computedLabel.value.replace(/ \*$/, ''));
 
 watch(
   () => control.value.data,
@@ -388,46 +408,4 @@ const handleSelectChange = (value: string) => {
   valueType.value = getJsonDataType(nextData);
   activeNodeId.value = `$path:${control.value.path}`;
 };
-
-const splitterRoot = ref<HTMLElement | null>(null);
-const treePanePercent = ref(25);
-const splitterStyle = computed(() => ({
-  gridTemplateColumns: `${treePanePercent.value}% 6px minmax(0, 1fr)`,
-}));
-
-const setTreePanePercentFromClientX = (clientX: number) => {
-  const rect = splitterRoot.value?.getBoundingClientRect();
-  if (!rect || rect.width === 0) return;
-
-  const next = ((clientX - rect.left) / rect.width) * 100;
-  treePanePercent.value = Math.min(70, Math.max(15, next));
-};
-
-const handleSplitterPointerMove = (event: PointerEvent) => {
-  setTreePanePercentFromClientX(event.clientX);
-};
-
-const stopSplitterDrag = () => {
-  window.removeEventListener('pointermove', handleSplitterPointerMove);
-  window.removeEventListener('pointerup', stopSplitterDrag);
-  window.removeEventListener('pointercancel', stopSplitterDrag);
-  document.body.style.cursor = '';
-  document.body.style.userSelect = '';
-};
-
-const startSplitterDrag = (event: PointerEvent) => {
-  event.preventDefault();
-  setTreePanePercentFromClientX(event.clientX);
-  document.body.style.cursor = 'col-resize';
-  document.body.style.userSelect = 'none';
-  window.addEventListener('pointermove', handleSplitterPointerMove);
-  window.addEventListener('pointerup', stopSplitterDrag);
-  window.addEventListener('pointercancel', stopSplitterDrag);
-};
-
-const nudgeSplitter = (amount: number) => {
-  treePanePercent.value = Math.min(70, Math.max(15, treePanePercent.value + amount));
-};
-
-onBeforeUnmount(stopSplitterDrag);
 </script>

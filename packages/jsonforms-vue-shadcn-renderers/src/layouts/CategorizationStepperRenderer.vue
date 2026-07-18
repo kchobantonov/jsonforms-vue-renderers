@@ -1,51 +1,97 @@
 <template>
-  <div v-if="input.layout.value.visible" :class="input.styles.categorization.root">
+  <Stepper
+    v-if="input.layout.value.visible"
+    v-model="current"
+    :class="input.styles.categorization.root"
+  >
     <div class="jsonforms-shadcn-stepper-list">
-      <button
-        v-for="(element, index) in categories"
-        :key="'step-' + index"
-        type="button"
-        class="jsonforms-shadcn-step-trigger"
-        :aria-current="current === index ? 'step' : undefined"
-        @click="current = index"
+      <StepperItem
+        v-for="entry in visibleCategoriesWithIndex"
+        :key="'step-' + entry.originalIndex"
+        :step="entry.originalIndex + 1"
       >
-        {{ element.label }}
-      </button>
+        <StepperTrigger class="jsonforms-shadcn-step-trigger">
+          <StepperTitle>{{ entry.category.value.label }}</StepperTitle>
+        </StepperTrigger>
+      </StepperItem>
     </div>
     <DispatchRenderer
-      v-if="categories[current]"
-      v-bind="dispatchProps(input.layout, categories[current], current)"
+      v-if="activeEntry"
+      v-bind="
+        dispatchProps(input.layout, activeEntry.category.value.uischema, activeEntry.originalIndex)
+      "
     />
-    <div class="jsonforms-shadcn-categorization-actions">
-      <button
+    <div
+      v-if="input.appliedOptions.value.showNavButtons"
+      class="jsonforms-shadcn-categorization-actions"
+    >
+      <Button
         type="button"
-        class="jsonforms-shadcn-button"
-        :disabled="current === 0"
-        @click="current = Math.max(0, current - 1)"
+        variant="outline"
+        :disabled="isFirstVisible"
+        @click="selectRelativeCategory(-1)"
       >
         Previous
-      </button>
-      <button
-        type="button"
-        class="jsonforms-shadcn-button jsonforms-shadcn-button-primary"
-        :disabled="current >= categories.length - 1"
-        @click="current = Math.min(categories.length - 1, current + 1)"
-      >
+      </Button>
+      <Button type="button" :disabled="isLastVisible" @click="selectRelativeCategory(1)">
         Next
-      </button>
+      </Button>
     </div>
-  </div>
+  </Stepper>
 </template>
 
 <script setup lang="ts">
 import { type Categorization } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
-import { computed, ref } from 'vue';
+import {
+  DispatchRenderer,
+  rendererProps,
+  useJsonFormsCategorization,
+  type RendererProps,
+} from '@jsonforms/vue';
+import { computed, ref, watch } from 'vue';
+import { Button } from '../components/ui/button';
+import { Stepper, StepperItem, StepperTitle, StepperTrigger } from '../components/ui/stepper';
 import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Categorization>());
-const input = useShadcnLayout(useJsonFormsLayout(props as RendererProps<Categorization>));
-const current = ref(0);
-const categories = computed(() => (input.layout.value.uischema as Categorization).elements ?? []);
+const input = useShadcnLayout(useJsonFormsCategorization(props as RendererProps<Categorization>));
+const current = ref(1);
+const visibleCategoriesWithIndex = computed(() =>
+  input.categories
+    .map((category, originalIndex) => ({ category, originalIndex }))
+    .filter((entry) => entry.category.value.visible),
+);
+const activeEntry = computed(() =>
+  visibleCategoriesWithIndex.value.find((entry) => entry.originalIndex + 1 === current.value),
+);
+const activePosition = computed(() =>
+  visibleCategoriesWithIndex.value.findIndex((entry) => entry.originalIndex + 1 === current.value),
+);
+const isFirstVisible = computed(() => activePosition.value <= 0);
+const isLastVisible = computed(
+  () =>
+    activePosition.value === -1 ||
+    activePosition.value >= visibleCategoriesWithIndex.value.length - 1,
+);
+
+const selectRelativeCategory = (offset: number) => {
+  const entry = visibleCategoriesWithIndex.value[activePosition.value + offset];
+  if (entry) {
+    current.value = entry.originalIndex + 1;
+  }
+};
+
+watch(
+  visibleCategoriesWithIndex,
+  (visibleCategories) => {
+    if (
+      visibleCategories.length > 0 &&
+      !visibleCategories.some((entry) => entry.originalIndex + 1 === current.value)
+    ) {
+      current.value = visibleCategories[0].originalIndex + 1;
+    }
+  },
+  { immediate: true },
+);
 </script>

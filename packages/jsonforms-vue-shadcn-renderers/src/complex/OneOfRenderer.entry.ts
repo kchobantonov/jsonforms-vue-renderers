@@ -9,7 +9,7 @@ import OneOfRenderer from './OneOfRenderer.vue';
 
 export const oneOfRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: OneOfRenderer,
-  tester: rankWith(3, and(isOneOfControl, optionIs('format', 'tabs'))),
+  tester: rankWith(4, and(isOneOfControl, optionIs('format', 'tabs'))),
 };
 
 export { oneOfRendererEntry as entry };

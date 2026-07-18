@@ -2,9 +2,9 @@
   <div v-if="control.visible" :class="styles.arrayList.root">
     <div :class="styles.arrayList.toolbar">
       <strong :class="styles.arrayList.title">{{ control.label }}</strong>
-      <button
+      <Button
         type="button"
-        class="jsonforms-shadcn-button jsonforms-shadcn-button-primary jsonforms-shadcn-button-icon"
+        size="icon"
         :disabled="!canAdd"
         aria-label="Add item"
         title="Add item"
@@ -12,58 +12,61 @@
         @click="add"
       >
         <PlusIcon />
-      </button>
+      </Button>
     </div>
     <div class="jsonforms-shadcn-array-table-wrap">
-      <table class="jsonforms-shadcn-array-table">
-        <thead v-if="control.schema.type === 'object'">
-          <tr>
-            <th v-for="propName in validColumnProps" :key="propName">
+      <Table class="jsonforms-shadcn-array-table">
+        <TableHeader v-if="control.schema.type === 'object'">
+          <TableRow>
+            <TableHead v-for="propName in validColumnProps" :key="propName">
               {{ title(propName) }}
               <span v-if="isRequired(propName)" class="jsonforms-shadcn-array-required">*</span>
-            </th>
-            <th v-if="control.enabled" class="jsonforms-shadcn-array-actions-column"></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
+            </TableHead>
+            <TableHead v-if="control.enabled" class="jsonforms-shadcn-array-actions-column" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow
             v-for="(_item, index) in control.data ?? []"
             :key="control.path + '-' + index"
             :class="styles.arrayList.item"
           >
-            <td
+            <TableCell
               v-for="propName in validColumnProps"
               :key="control.path + '-' + index + '-' + propName"
             >
-              <DispatchRenderer v-bind="arrayDispatchProps(input.control, propName, index)" />
-            </td>
-            <td v-if="control.enabled" class="jsonforms-shadcn-array-actions-column">
+              <DispatchCell v-bind="arrayDispatchProps(input.control, propName, index)" />
+            </TableCell>
+            <TableCell v-if="control.enabled" class="jsonforms-shadcn-array-actions-column">
               <div class="jsonforms-shadcn-array-actions">
-                <button
+                <Button
                   v-if="appliedOptions.showSortButtons"
                   type="button"
-                  class="jsonforms-shadcn-button jsonforms-shadcn-button-outline jsonforms-shadcn-button-icon jsonforms-shadcn-button-icon-xs"
+                  variant="outline"
+                  size="icon-xs"
                   :disabled="index === 0"
                   aria-label="Move up"
                   title="Move up"
                   @click="moveUp(index)"
                 >
                   <ChevronUpIcon />
-                </button>
-                <button
+                </Button>
+                <Button
                   v-if="appliedOptions.showSortButtons"
                   type="button"
-                  class="jsonforms-shadcn-button jsonforms-shadcn-button-outline jsonforms-shadcn-button-icon jsonforms-shadcn-button-icon-xs"
+                  variant="outline"
+                  size="icon-xs"
                   :disabled="index === dataLength - 1"
                   aria-label="Move down"
                   title="Move down"
                   @click="moveDown(index)"
                 >
                   <ChevronDownIcon />
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  class="jsonforms-shadcn-button jsonforms-shadcn-button-danger jsonforms-shadcn-button-icon jsonforms-shadcn-button-icon-xs"
+                  variant="destructive"
+                  size="icon-xs"
                   :disabled="!canRemove"
                   :aria-label="`Remove item ${index + 1}`"
                   :title="`Remove item ${index + 1}`"
@@ -71,20 +74,20 @@
                   @click="remove(index)"
                 >
                   <TrashIcon />
-                </button>
+                </Button>
               </div>
-            </td>
-          </tr>
-          <tr v-if="dataLength === 0">
-            <td
+            </TableCell>
+          </TableRow>
+          <TableRow v-if="dataLength === 0">
+            <TableCell
               :colspan="validColumnProps.length + (control.enabled ? 1 : 0)"
               :class="styles.arrayList.noData"
             >
               No data
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
     </div>
   </div>
 </template>
@@ -92,13 +95,22 @@
 <script setup lang="ts">
 import { createDefaultValue, type ControlElement } from '@jsonforms/core';
 import {
-  DispatchRenderer,
+  DispatchCell,
   rendererProps,
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
 import startCase from 'lodash/startCase';
 import { computed, defineComponent, h } from 'vue';
+import { Button } from '../components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../components/ui/table';
 import { isControlEditable, useShadcnProps, useControlAppliedOptions } from '../util';
 import { useStyles } from '../styles';
 import { arrayDispatchProps } from './common';
@@ -146,9 +158,7 @@ const dataLength = computed(() => control.value.data?.length ?? 0);
 const validColumnProps = computed(() => {
   const schema = control.value.schema;
   if (schema.type === 'object' && typeof schema.properties === 'object') {
-    return Object.keys(schema.properties).filter(
-      (prop) => schema.properties![prop].type !== 'array',
-    );
+    return Object.keys(schema.properties);
   }
   return [''];
 });

@@ -1,6 +1,22 @@
 import { onBeforeUnmount, onMounted, type Ref } from 'vue';
 
 const PRIMEVUE_STYLE_SELECTOR = 'style[data-primevue-style-id]';
+const WEB_COMPONENT_ROOT_SELECTOR = '.jsonforms-primevue-webcomponent';
+
+/**
+ * PrimeVue emits its variable declarations against `:root`. A `:root`
+ * selector copied into a shadow tree does not select the component's inner
+ * root, so those declarations otherwise continue to come from the host page.
+ * Scope them to the web component root while preserving PrimeVue's generated
+ * `.dark`, `.app-dark`, attribute, and media-query selectors.
+ */
+const scopeVariablesToWebComponent = (css: string) =>
+  css.replace(/:root/g, WEB_COMPONENT_ROOT_SELECTOR);
+
+const escapeAttributeValue = (value: string) =>
+  globalThis.CSS?.escape
+    ? globalThis.CSS.escape(value)
+    : value.replace(/["\\]/g, '\\$&');
 
 /**
  * PrimeVue 4 (styled mode) injects its theme and component CSS as `<style>`
@@ -37,13 +53,17 @@ export function usePrimeVueShadowStyles(
         if (!id) {
           return;
         }
-        const selector = `style[data-primevue-style-id="${CSS.escape(id)}"]`;
+        const selector = `style[data-primevue-style-id="${escapeAttributeValue(id)}"]`;
+        const scopedCss = scopeVariablesToWebComponent(
+          source.textContent ?? '',
+        );
         let target = shadow.querySelector<HTMLStyleElement>(selector);
         if (!target) {
           target = source.cloneNode(true) as HTMLStyleElement;
+          target.textContent = scopedCss;
           shadow.appendChild(target);
-        } else if (target.textContent !== source.textContent) {
-          target.textContent = source.textContent;
+        } else if (target.textContent !== scopedCss) {
+          target.textContent = scopedCss;
         }
       });
   };

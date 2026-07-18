@@ -27,6 +27,240 @@
   min-width: 0;
 }
 
+.jsonforms-shadcn-field {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.jsonforms-shadcn-field[data-invalid='true'] {
+  color: var(--jsonforms-shadcn-danger);
+}
+
+.jsonforms-shadcn-field-horizontal {
+  flex-direction: row;
+  align-items: center;
+}
+
+.jsonforms-shadcn-field-responsive {
+  flex-direction: column;
+}
+
+.jsonforms-shadcn-field-content {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.jsonforms-shadcn-field-group,
+.jsonforms-shadcn-field-set {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.jsonforms-shadcn-field-set {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.jsonforms-shadcn-field-label,
+.jsonforms-shadcn-field-title,
+.jsonforms-shadcn-field-legend {
+  width: fit-content;
+  color: var(--jsonforms-shadcn-label-color);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.jsonforms-shadcn-field-legend {
+  margin-block-end: 0.375rem;
+}
+
+.jsonforms-shadcn-field-description,
+.jsonforms-shadcn-field-error {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.jsonforms-shadcn-field-description {
+  color: var(--jsonforms-shadcn-muted);
+}
+
+.jsonforms-shadcn-field-error {
+  color: var(--jsonforms-shadcn-danger);
+}
+
+.jsonforms-shadcn-field-separator {
+  display: flex;
+  align-items: center;
+  min-height: 1.25rem;
+  color: var(--jsonforms-shadcn-muted);
+  font-size: 0.82rem;
+}
+
+.jsonforms-shadcn-field-separator::before,
+.jsonforms-shadcn-field-separator::after {
+  height: 1px;
+  flex: 1;
+  background: var(--jsonforms-shadcn-border);
+  content: '';
+}
+
+.jsonforms-shadcn-field-separator > span {
+  padding-inline: 0.5rem;
+}
+
+.jsonforms-shadcn-accordion {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.jsonforms-shadcn-accordion-item {
+  border-block-end: 1px solid var(--jsonforms-shadcn-border);
+}
+
+.jsonforms-shadcn-accordion-header {
+  display: flex;
+  margin: 0;
+}
+
+.jsonforms-shadcn-accordion-trigger {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: start;
+}
+
+.jsonforms-shadcn-accordion-trigger:hover {
+  text-decoration: underline;
+}
+
+.jsonforms-shadcn-accordion-trigger:focus-visible {
+  outline: 2px solid var(--jsonforms-shadcn-primary);
+  outline-offset: 2px;
+}
+
+.jsonforms-shadcn-accordion-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.jsonforms-shadcn-accordion-trigger-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  color: var(--jsonforms-shadcn-muted);
+  transition: transform 150ms ease;
+}
+
+.jsonforms-shadcn-accordion-trigger[data-state='open'] > .jsonforms-shadcn-accordion-trigger-icon {
+  transform: rotate(180deg);
+}
+
+.jsonforms-shadcn-accordion-content {
+  overflow: hidden;
+  font-size: 0.875rem;
+}
+
+.jsonforms-shadcn-accordion-content-inner {
+  padding-block-end: 1rem;
+}
+
+.jsonforms-shadcn-dialog-overlay {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  background: rgb(15 23 42 / 0.55);
+}
+
+.jsonforms-shadcn-dialog-content {
+  position: fixed;
+  z-index: 1001;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: grid;
+  gap: 1rem;
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: 85vh;
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--jsonforms-shadcn-border);
+  border-radius: 10px;
+  background: var(--jsonforms-shadcn-surface);
+  color: var(--jsonforms-shadcn-text);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+  transform: translate(-50%, -50%);
+}
+
+.jsonforms-shadcn-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.jsonforms-shadcn-dialog-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.jsonforms-shadcn-dialog-description {
+  margin: 0;
+  color: var(--jsonforms-shadcn-muted);
+  font-size: 0.875rem;
+}
+
+.jsonforms-shadcn-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.jsonforms-shadcn-tooltip-content {
+  z-index: 1100;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 2rem));
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.375rem;
+  background: var(--jsonforms-shadcn-text, #111827);
+  color: var(--jsonforms-shadcn-surface, #fff);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  white-space: pre-line;
+}
+
+@media (min-width: 48rem) {
+  .jsonforms-shadcn-field-responsive {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
 .jsonforms-shadcn-control-label {
   color: var(--jsonforms-shadcn-label-color);
   font-size: 0.875rem;
@@ -91,10 +325,12 @@
 
 .jsonforms-shadcn-clearable-field > .jsonforms-shadcn-input,
 .jsonforms-shadcn-clearable-field > .jsonforms-shadcn-textarea,
+.jsonforms-shadcn-clearable-field > .jsonforms-shadcn-native-select,
 .jsonforms-shadcn-clearable-field .jsonforms-shadcn-select-trigger {
   padding-inline-end: 2.5rem;
 }
 
+.jsonforms-shadcn-clearable-field-select > .jsonforms-shadcn-native-select,
 .jsonforms-shadcn-clearable-field-select .jsonforms-shadcn-select-trigger {
   padding-inline-end: 4rem;
 }
@@ -147,6 +383,221 @@
   height: 1rem;
   stroke-width: 2;
   stroke-linecap: round;
+}
+
+.jsonforms-shadcn-temporal-field {
+  position: relative;
+  width: 100%;
+}
+
+.jsonforms-shadcn-temporal-field > .jsonforms-shadcn-input {
+  padding-inline-start: 2.5rem;
+}
+
+.jsonforms-shadcn-temporal-field-clearable > .jsonforms-shadcn-input {
+  padding-inline-end: 2.5rem;
+}
+
+.jsonforms-shadcn-temporal-trigger {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  inset-inline-start: 0.25rem;
+  margin-block: auto;
+}
+
+.jsonforms-shadcn-temporal-trigger svg,
+.jsonforms-shadcn-calendar-nav-button svg,
+.jsonforms-shadcn-time-picker svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.jsonforms-shadcn-popover-content,
+.jsonforms-shadcn-temporal-popover {
+  z-index: 50;
+  border: 1px solid var(--jsonforms-shadcn-border);
+  border-radius: 8px;
+  background: var(--jsonforms-shadcn-surface);
+  color: var(--jsonforms-shadcn-text);
+  box-shadow: 0 16px 36px rgb(15 23 42 / 0.18);
+}
+
+.jsonforms-shadcn-temporal-popover {
+  display: grid;
+  width: auto;
+  min-width: min(20rem, calc(100vw - 2rem));
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+.jsonforms-shadcn-calendar {
+  display: grid;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.jsonforms-shadcn-calendar-header {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) 2rem;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.jsonforms-shadcn-calendar-caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+}
+
+.jsonforms-shadcn-calendar-select {
+  width: 100%;
+  min-width: 0;
+  height: 2rem;
+  border: 1px solid var(--jsonforms-shadcn-border);
+  border-radius: 6px;
+  background: var(--jsonforms-shadcn-field-background);
+  color: var(--jsonforms-shadcn-text);
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 0 1.6rem 0 0.5rem;
+}
+
+.jsonforms-shadcn-calendar-select:focus-visible,
+.jsonforms-shadcn-calendar-nav-button:focus-visible,
+.jsonforms-shadcn-calendar-day:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--jsonforms-shadcn-ring) 25%, transparent);
+  outline: none;
+}
+
+.jsonforms-shadcn-calendar-nav-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--jsonforms-shadcn-muted);
+  cursor: pointer;
+}
+
+.jsonforms-shadcn-calendar-nav-button:hover {
+  background: var(--jsonforms-shadcn-muted-background);
+  color: var(--jsonforms-shadcn-text);
+}
+
+.jsonforms-shadcn-calendar-grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.jsonforms-shadcn-calendar-head-cell {
+  width: 2.25rem;
+  height: 1.8rem;
+  color: var(--jsonforms-shadcn-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-align: center;
+}
+
+.jsonforms-shadcn-calendar-cell {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  text-align: center;
+}
+
+.jsonforms-shadcn-calendar-day {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--jsonforms-shadcn-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.jsonforms-shadcn-calendar-day:hover {
+  background: var(--jsonforms-shadcn-muted-background);
+}
+
+.jsonforms-shadcn-calendar-day[data-selected] {
+  background: var(--jsonforms-shadcn-primary);
+  color: var(--jsonforms-shadcn-primary-foreground);
+}
+
+.jsonforms-shadcn-calendar-day[data-today]:not([data-selected]) {
+  border-color: var(--jsonforms-shadcn-ring);
+}
+
+.jsonforms-shadcn-calendar-day[data-outside-view] {
+  color: var(--jsonforms-shadcn-muted);
+  opacity: 0.5;
+}
+
+.jsonforms-shadcn-calendar-day[data-disabled],
+.jsonforms-shadcn-calendar-nav-button:disabled,
+.jsonforms-shadcn-calendar-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.jsonforms-shadcn-time-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.jsonforms-shadcn-time-picker-part {
+  display: grid;
+  grid-template-rows: 1.5rem 2.5rem 1.5rem auto;
+  justify-items: center;
+  gap: 0.15rem;
+  min-width: 3.5rem;
+}
+
+.jsonforms-shadcn-time-picker-part > .jsonforms-shadcn-input {
+  width: 3.5rem;
+  padding-inline: 0.25rem;
+  text-align: center;
+  appearance: textfield;
+}
+
+.jsonforms-shadcn-time-picker-part > .jsonforms-shadcn-input::-webkit-inner-spin-button,
+.jsonforms-shadcn-time-picker-part > .jsonforms-shadcn-input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.jsonforms-shadcn-time-picker-part > span {
+  color: var(--jsonforms-shadcn-muted);
+  font-size: 0.72rem;
+}
+
+.jsonforms-shadcn-time-picker-period {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.jsonforms-shadcn-temporal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--jsonforms-shadcn-border);
 }
 
 .jsonforms-shadcn-textarea {
@@ -271,41 +722,13 @@
   gap: 0.25rem;
 }
 
-.jsonforms-shadcn-rename-dialog {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: rgb(15 23 42 / 0.45);
+.jsonforms-shadcn-rename-dialog-content {
+  width: min(24rem, calc(100vw - 2rem));
 }
 
-.jsonforms-shadcn-rename-dialog-card {
+.jsonforms-shadcn-rename-dialog-form {
   display: grid;
   gap: 0.75rem;
-  width: min(24rem, calc(100% - 2rem));
-  margin: 18vh auto 0;
-  padding: 1.25rem;
-  border: 1px solid var(--jsonforms-shadcn-border);
-  border-radius: 10px;
-  background: var(--jsonforms-shadcn-surface);
-  color: var(--jsonforms-shadcn-text);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
-}
-
-.jsonforms-shadcn-rename-dialog-card h3 {
-  margin: 0 0 0.25rem;
-}
-.jsonforms-shadcn-rename-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
 }
 
 .jsonforms-shadcn-additional-properties-add,
@@ -396,10 +819,16 @@
 }
 
 .jsonforms-shadcn-mixed-summary {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--jsonforms-shadcn-muted);
   cursor: pointer;
+  font: inherit;
   font-size: 0.82rem;
   font-weight: 650;
+  text-align: start;
 }
 
 .jsonforms-shadcn-mixed-content {
@@ -428,20 +857,51 @@
 }
 
 .jsonforms-shadcn-mixed-tree-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   padding: 0.75rem;
 }
 
-.jsonforms-shadcn-mixed-tree-panel[open] > .jsonforms-shadcn-mixed-tree-summary {
+.jsonforms-shadcn-mixed-tree-panel[data-state='open'] > .jsonforms-shadcn-mixed-tree-summary {
   border-block-end: 1px solid var(--jsonforms-shadcn-border);
 }
 
-.jsonforms-shadcn-mixed-tree-panel > .jsonforms-shadcn-mixed-tree-layout {
+.jsonforms-shadcn-mixed-tree-panel
+  > [data-slot='accordion-content']
+  > .jsonforms-shadcn-accordion-content-inner
+  > .jsonforms-shadcn-mixed-tree-layout {
   padding: 0.75rem;
 }
 
+.jsonforms-shadcn-mixed-tree-panel-trigger {
+  display: inline-grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--jsonforms-shadcn-muted);
+  cursor: pointer;
+}
+
+.jsonforms-shadcn-mixed-tree-panel-trigger:hover,
+.jsonforms-shadcn-mixed-tree-panel-trigger:focus-visible {
+  background: var(--jsonforms-shadcn-muted-background);
+  color: var(--jsonforms-shadcn-text);
+}
+
+.jsonforms-shadcn-mixed-tree-panel-trigger svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
 .jsonforms-shadcn-mixed-tree-layout {
-  display: grid;
-  grid-template-columns: 25% 6px minmax(0, 1fr);
+  display: flex;
+  flex-direction: row;
   min-height: 18rem;
   min-width: 0;
 }
@@ -561,9 +1021,8 @@
 .jsonforms-shadcn-mixed-splitter {
   align-self: stretch;
   width: 6px;
-  background:
-    linear-gradient(var(--jsonforms-shadcn-border), var(--jsonforms-shadcn-border)) center / 1px
-    100% no-repeat;
+  background: linear-gradient(var(--jsonforms-shadcn-border), var(--jsonforms-shadcn-border))
+    center / 1px 100% no-repeat;
   cursor: col-resize;
   outline: none;
   touch-action: none;
@@ -582,13 +1041,8 @@
 }
 
 @media (max-width: 720px) {
-  .jsonforms-shadcn-mixed-selector-row-inline,
-  .jsonforms-shadcn-mixed-tree-layout {
+  .jsonforms-shadcn-mixed-selector-row-inline {
     grid-template-columns: 1fr !important;
-  }
-
-  .jsonforms-shadcn-mixed-splitter {
-    display: none;
   }
 }
 
@@ -607,11 +1061,6 @@
 }
 
 .jsonforms-shadcn-array-list-item {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 1px solid var(--jsonforms-shadcn-border);
-  border-radius: 8px;
   background: var(--jsonforms-shadcn-surface);
 }
 
@@ -653,6 +1102,12 @@
 .jsonforms-shadcn-button:focus-visible {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--jsonforms-shadcn-ring) 18%, transparent);
   outline: none;
+}
+
+.jsonforms-shadcn-button-sm {
+  min-height: 2rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8125rem;
 }
 
 .jsonforms-shadcn-button-primary {
@@ -880,6 +1335,7 @@
 }
 
 .jsonforms-shadcn-tab-trigger[data-state='active'],
+.jsonforms-shadcn-step-trigger[data-state='active'],
 .jsonforms-shadcn-step-trigger[aria-current='step'] {
   border-color: var(--jsonforms-shadcn-primary);
   color: var(--jsonforms-shadcn-text);

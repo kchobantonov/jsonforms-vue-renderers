@@ -1,21 +1,23 @@
 <template>
-  <InputNumber
-    :id="inputId(cell)"
-    :disabled="isInputDisabled(cell)"
-    :readonly="cell.readonly"
-    :autofocus="appliedOptions.focus"
-    :placeholder="appliedOptions.placeholder"
-    :model-value="cell.data"
-    :min="cell.schema.minimum"
-    :max="cell.schema.maximum"
-    :step="step"
-    :maxFractionDigits="precision"
-    fluid
-    v-bind="primevueProps('InputNumber')"
-    @update:model-value="onChange"
-    @focus="handleFocus"
-    @blur="handleBlur"
-  />
+  <CellContent :errors="cell.errors">
+    <InputNumber
+      :id="inputId(cell)"
+      :disabled="isInputDisabled(cell)"
+      :readonly="cell.readonly"
+      :autofocus="appliedOptions.focus"
+      :placeholder="appliedOptions.placeholder"
+      :model-value="cell.data"
+      :min="cell.schema.minimum"
+      :max="cell.schema.maximum"
+      :step="step"
+      :maxFractionDigits="precision"
+      fluid
+      v-bind="primevueProps('InputNumber')"
+      @update:model-value="onChange"
+      @focus="handleFocus"
+      @blur="handleBlur"
+    />
+  </CellContent>
 </template>
 
 <script lang="ts">
@@ -27,6 +29,7 @@ import {
 } from '@jsonforms/vue';
 import { defineComponent } from 'vue';
 import InputNumber from 'primevue/inputnumber';
+import CellContent from './CellContent.vue';
 import { determineClearValue } from '../util';
 import {
   inputId,
@@ -37,7 +40,7 @@ import {
 
 export default defineComponent({
   name: 'number-cell-renderer',
-  components: { InputNumber },
+  components: { CellContent, InputNumber },
   props: { ...rendererProps<ControlElement>() },
   setup(props: RendererProps<ControlElement>) {
     const clearValue = determineClearValue(undefined);

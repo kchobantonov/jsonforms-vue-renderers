@@ -1,5 +1,5 @@
 <template>
-  <TabsRoot
+  <Tabs
     v-if="input.control.value.visible"
     class="jsonforms-shadcn-categorization"
     :model-value="active"
@@ -15,11 +15,7 @@
         {{ info.label }}
       </TabsTrigger>
     </TabsList>
-    <TabsContent
-      v-for="(info, index) in infos"
-      :key="'content-' + index"
-      :value="String(index)"
-    >
+    <TabsContent v-for="(info, index) in infos" :key="'content-' + index" :value="String(index)">
       <DispatchRenderer
         v-if="active === String(index)"
         :schema="info.schema"
@@ -31,13 +27,18 @@
         :cells="input.control.value.cells"
       />
     </TabsContent>
-  </TabsRoot>
+  </Tabs>
 </template>
 
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsOneOfControl, type RendererProps } from '@jsonforms/vue';
-import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
+import {
+  DispatchRenderer,
+  rendererProps,
+  useJsonFormsOneOfControl,
+  type RendererProps,
+} from '@jsonforms/vue';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { computed, ref } from 'vue';
 import { renderInfos } from './common';
 

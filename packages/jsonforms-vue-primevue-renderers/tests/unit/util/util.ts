@@ -1,5 +1,6 @@
 import type {
   JsonFormsI18nState,
+  JsonFormsCellRendererRegistryEntry,
   JsonFormsRendererRegistryEntry,
   JsonSchema,
   UISchemaElement,
@@ -16,6 +17,7 @@ export const mountJsonForms = (
   uischema?: UISchemaElement,
   config?: any,
   i18n?: JsonFormsI18nState,
+  cells?: JsonFormsCellRendererRegistryEntry[],
 ) => {
   return mount(TestComponent, {
     global: {
@@ -27,6 +29,7 @@ export const mountJsonForms = (
       uischema,
       config,
       renderers: markRaw(renderers),
+      cells: cells ? markRaw(cells) : undefined,
       i18n,
     },
     attachTo: document.body,

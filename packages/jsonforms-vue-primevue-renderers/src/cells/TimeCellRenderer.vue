@@ -1,27 +1,29 @@
 <template>
-  <DatePicker
-    :id="inputId(cell)"
-    :disabled="isInputDisabled(cell)"
-    :autofocus="appliedOptions.focus"
-    :placeholder="appliedOptions.placeholder ?? timeFormat"
-    :model-value="pickerValue"
-    showIcon
-    fluid
-    :icon="pickerIcon"
-    :timeOnly="true"
-    :stepMinute="1"
-    :stepSecond="useSeconds ? 1 : undefined"
-    :showSeconds="useSeconds"
-    :hourFormat="ampm ? '12' : '24'"
-    :showButtonBar="clearable"
-    :showOnFocus="false"
-    append-to="self"
-    v-bind="primevueProps('DatePicker')"
-    @update:model-value="onPickerChange"
-    @focus="handleFocus"
-    @blur="handleBlur"
-    @clear-click="onClearClick"
-  />
+  <CellContent :errors="cell.errors">
+    <DatePicker
+      :id="inputId(cell)"
+      :disabled="isInputDisabled(cell)"
+      :autofocus="appliedOptions.focus"
+      :placeholder="appliedOptions.placeholder ?? timeFormat"
+      :model-value="pickerValue"
+      showIcon
+      fluid
+      :icon="pickerIcon"
+      :timeOnly="true"
+      :stepMinute="1"
+      :stepSecond="useSeconds ? 1 : undefined"
+      :showSeconds="useSeconds"
+      :hourFormat="ampm ? '12' : '24'"
+      :showButtonBar="clearable"
+      :showOnFocus="false"
+      append-to="self"
+      v-bind="primevueProps('DatePicker')"
+      @update:model-value="onPickerChange"
+      @focus="handleFocus"
+      @blur="handleBlur"
+      @clear-click="onClearClick"
+    />
+  </CellContent>
 </template>
 
 <script lang="ts">
@@ -33,6 +35,7 @@ import {
 } from '@jsonforms/vue';
 import { computed, defineComponent } from 'vue';
 import DatePicker from 'primevue/datepicker';
+import CellContent from './CellContent.vue';
 import { determineClearValue, parseDateTime } from '../util';
 import { inputId, isInputDisabled, usePrimeVueCell } from './common';
 
@@ -45,7 +48,7 @@ const JSON_SCHEMA_TIME_FORMATS = [
 
 export default defineComponent({
   name: 'time-cell-renderer',
-  components: { DatePicker },
+  components: { CellContent, DatePicker },
   props: { ...rendererProps<ControlElement>() },
   setup(props: RendererProps<ControlElement>) {
     const clearValue = determineClearValue('');

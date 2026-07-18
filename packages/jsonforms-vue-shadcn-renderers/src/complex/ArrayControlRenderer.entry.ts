@@ -1,15 +1,26 @@
 import {
   isObjectArrayControl,
   isPrimitiveArrayControl,
+  optionIs,
   or,
   rankWith,
   type JsonFormsRendererRegistryEntry,
 } from '@jsonforms/core';
 import ArrayControlRenderer from './ArrayControlRenderer.vue';
 
+const supportedArray = or(isObjectArrayControl, isPrimitiveArrayControl);
+const defaultTester = rankWith(3, supportedArray);
+const forcedTableTester = rankWith(5, or(optionIs('table', true), optionIs('format', 'table')));
+
 export const arrayControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: ArrayControlRenderer,
-  tester: rankWith(3, or(isObjectArrayControl, isPrimitiveArrayControl)),
+  tester: (uischema, schema, context) =>
+    supportedArray(uischema, schema, context)
+      ? Math.max(
+          defaultTester(uischema, schema, context),
+          forcedTableTester(uischema, schema, context),
+        )
+      : -1,
 };
 
 export { arrayControlRendererEntry as entry };

@@ -1,33 +1,39 @@
 <template>
-  <ConfigProvider :theme="themeConfig" :direction="rtlEnabled ? 'rtl' : 'ltr'">
-    <div
-      ref="root"
-      class="jsonforms-antdv-webcomponent"
-      :class="{ dark: effectiveDark }"
-      :dir="rtlEnabled ? 'rtl' : 'ltr'"
+  <StyleProvider :container="shadowRoot">
+    <ConfigProvider
+      :theme="themeConfig"
+      :direction="rtlEnabled ? 'rtl' : 'ltr'"
+      :get-popup-container="getPopupContainer"
     >
-      <SlotElement name="styles"></SlotElement>
+      <div
+        ref="root"
+        class="jsonforms-antdv-webcomponent"
+        :class="{ dark: effectiveDark }"
+        :dir="rtlEnabled ? 'rtl' : 'ltr'"
+      >
+        <SlotElement name="styles"></SlotElement>
 
-      <DynamicElement tag="style" type="text/css">
-        {{ customStyleToUse }}
-      </DynamicElement>
+        <DynamicElement tag="style" type="text/css">
+          {{ customStyleToUse }}
+        </DynamicElement>
 
-      <SlotElement name="form-header">
-        <!-- Place custom content inside <div slot="form-header"></div> within <jsonforms-vue-antdv> to fill this slot -->
-      </SlotElement>
+        <SlotElement name="form-header">
+          <!-- Place custom content inside <div slot="form-header"></div> within <jsonforms-vue-antdv> to fill this slot -->
+        </SlotElement>
 
-      <ResolvedJsonForms
-        part="json-forms"
-        :state="state"
-        @change="onChange"
-        @handle-action="onHandleAction"
-      />
+        <ResolvedJsonForms
+          part="json-forms"
+          :state="state"
+          @change="onChange"
+          @handle-action="onHandleAction"
+        />
 
-      <SlotElement name="form-footer">
-        <!-- Place custom content inside <div slot="form-footer"></div> within <jsonforms-vue-antdv> to fill this slot -->
-      </SlotElement>
-    </div>
-  </ConfigProvider>
+        <SlotElement name="form-footer">
+          <!-- Place custom content inside <div slot="form-footer"></div> within <jsonforms-vue-antdv> to fill this slot -->
+        </SlotElement>
+      </div>
+    </ConfigProvider>
+  </StyleProvider>
 </template>
 
 <script setup lang="ts">
@@ -44,14 +50,12 @@ import {
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   antdvExtendedRenderers,
+  antdvExtendedCells,
   ResolvedJsonForms,
 } from '@chobantonov/jsonforms-vue-antdv-extended-renderers';
-import {
-  antdvCells,
-  antdvRenderers,
-} from '@chobantonov/jsonforms-vue-antdv-renderers';
+import { antdvCells, antdvRenderers } from '@chobantonov/jsonforms-vue-antdv-renderers';
 import type { ValidationMode } from '@jsonforms/core';
-import { ConfigProvider, theme as antdTheme } from 'ant-design-vue';
+import { ConfigProvider, StyleProvider, theme as antdTheme } from 'ant-design-vue';
 import {
   computed,
   markRaw,
@@ -60,6 +64,7 @@ import {
   provide,
   ref,
   type SetupContext,
+  useShadowRoot,
   watch,
 } from 'vue';
 
@@ -97,11 +102,12 @@ const props = withDefaults(
 const emit = defineEmits(['change', 'handle-action']);
 
 const root = ref<HTMLElement>();
+const shadowRoot = useShadowRoot() ?? undefined;
 const prefersDark = ref(false);
 let mediaQuery: MediaQueryList | undefined;
 
 const renderers = markRaw([...antdvRenderers, ...antdvExtendedRenderers]);
-const cells = markRaw([...antdvCells]);
+const cells = markRaw([...antdvExtendedCells, ...antdvCells]);
 const locale = computed(() => props.locale ?? 'en');
 
 const { state, context } = useWebComponentForm({
@@ -125,6 +131,8 @@ const effectiveDark = computed(() => {
 const themeConfig = computed(() => ({
   algorithm: effectiveDark.value ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
 }));
+const getPopupContainer = (triggerNode?: HTMLElement) =>
+  root.value ?? triggerNode?.parentElement ?? document.body;
 
 useWebComponentChrome({
   customStyle: () => props.customStyle,
@@ -145,9 +153,7 @@ onMounted(() => {
   mediaQuery.addEventListener('change', handleMediaChange);
 });
 
-onBeforeUnmount(() =>
-  mediaQuery?.removeEventListener('change', handleMediaChange),
-);
+onBeforeUnmount(() => mediaQuery?.removeEventListener('change', handleMediaChange));
 
 watch(root, () => {});
 </script>

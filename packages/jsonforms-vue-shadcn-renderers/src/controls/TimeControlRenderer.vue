@@ -1,41 +1,50 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <ClearableField
-      :show="clearable && control.data !== '' && control.data != null"
+    <TemporalPicker
+      mode="time"
+      :model-value="control.data"
+      :schema="control.schema"
+      :id="inputId(control)"
+      :input-class="styles.control.input"
+      :input-props="shadcnProps('Input')"
+      :display-format="displayFormat"
+      :save-format="saveFormat"
+      :formats="timeFormats"
+      :placeholder="appliedOptions.placeholder"
       :disabled="isDisabled(control)"
-      @clear="onChange(clearValue)"
-    >
-      <Input
-        :id="inputId(control)"
-        type="time"
-        :class="styles.control.input"
-        :disabled="isDisabled(control)"
-        :readonly="control.readonly"
-        :autofocus="appliedOptions.focus"
-        :placeholder="appliedOptions.placeholder"
-        :aria-invalid="!!control.errors"
-        :value="dateInputValue(control.data, 'HH:mm:ss', saveFormat, timeFormats)"
-        v-bind="shadcnProps('Input')"
-        @input="onChange(dateOutputValue(($event.target as HTMLInputElement).value, saveFormat))"
-        @focus="handleFocus"
-        @blur="handleBlur"
-      />
-    </ClearableField>
+      :readonly="control.readonly"
+      :clearable="clearable"
+      :invalid="!!control.errors"
+      :autofocus="appliedOptions.focus"
+      :ampm="ampm"
+      :use-seconds="useSeconds"
+      :show-actions="appliedOptions.showActions === true"
+      :cancel-label="cancelLabel"
+      :ok-label="okLabel"
+      @update:model-value="onChange"
+      @focus="handleFocus"
+      @blur="handleBlur"
+    />
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
-import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
+import {
+  rendererProps,
+  useJsonFormsControl,
+  useTranslator,
+  type RendererProps,
+} from '@jsonforms/vue';
 import { computed } from 'vue';
-import { Input } from '../components/ui/input';
-import { determineClearValue, useShadcnControl } from '../util';
+import TemporalPicker from '../components/TemporalPicker.vue';
+import { determineClearValue, expandLocaleFormat, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
-import ClearableField from './ClearableField.vue';
-import { dateInputValue, dateOutputValue, timeFormats, inputId, isDisabled } from './common';
+import { timeFormats, inputId, isDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
+const t = useTranslator();
 const {
   control,
   clearable,
@@ -50,5 +59,18 @@ const {
   useJsonFormsControl(props as RendererProps<ControlElement>),
   (value) => value || clearValue,
 );
-const saveFormat = computed(() => appliedOptions.value.timeSaveFormat ?? 'HH:mm:ss');
+const saveFormat = computed(() => appliedOptions.value.timeSaveFormat ?? 'HH:mm:ssZ');
+const displayFormat = computed(() =>
+  expandLocaleFormat(appliedOptions.value.timeFormat ?? 'LT'),
+);
+const ampm = computed(() => appliedOptions.value.ampm === true);
+const useSeconds = computed(() => displayFormat.value.includes('s'));
+const cancelLabel = computed(() => {
+  const label = appliedOptions.value.cancelLabel ?? 'Cancel';
+  return t.value(label, label);
+});
+const okLabel = computed(() => {
+  const label = appliedOptions.value.okLabel ?? 'OK';
+  return t.value(label, label);
+});
 </script>

@@ -8,7 +8,7 @@
       :disabled="isDisabled(control)"
       @clear="onChange(clearValue)"
     >
-      <SelectRoot
+      <Select
         :model-value="control.data"
         :disabled="isDisabled(control)"
         v-bind="shadcnProps('SelectRoot')"
@@ -22,21 +22,12 @@
         >
           <SelectValue :placeholder="appliedOptions.placeholder ?? 'Select...'" />
         </SelectTrigger>
-        <SelectPortal>
-          <SelectContent class="jsonforms-shadcn-select-content">
-            <SelectViewport>
-              <SelectItem
-                v-for="option in options"
-                :key="String(option.value)"
-                :value="option.value"
-                class="jsonforms-shadcn-select-item"
-              >
-                <SelectItemText>{{ option.label }}</SelectItemText>
-              </SelectItem>
-            </SelectViewport>
-          </SelectContent>
-        </SelectPortal>
-      </SelectRoot>
+        <SelectContent>
+          <SelectItem v-for="option in options" :key="String(option.value)" :value="option.value">
+            {{ option.label }}
+          </SelectItem>
+        </SelectContent>
+      </Select>
     </ClearableField>
   </ControlWrapper>
 </template>
@@ -44,17 +35,14 @@
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsEnumControl, type RendererProps } from '@jsonforms/vue';
+import { computed } from 'vue';
 import {
+  Select,
   SelectContent,
   SelectItem,
-  SelectItemText,
-  SelectPortal,
-  SelectRoot,
   SelectTrigger,
   SelectValue,
-  SelectViewport,
-} from 'reka-ui';
-import { computed } from 'vue';
+} from '../components/ui/select';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import ClearableField from './ClearableField.vue';

@@ -1,4 +1,5 @@
 import { advancedAntdvRenderers } from './renderers';
+import { antdvExtendedCells } from './cells';
 
 /**
  * Optional advanced Ant Design Vue renderers for actions, files, durations,
@@ -7,6 +8,8 @@ import { advancedAntdvRenderers } from './renderers';
 export const antdvExtendedRenderers = [...advancedAntdvRenderers];
 
 export { advancedAntdvRenderers };
+export { antdvExtendedCells };
+export * from './cells';
 export * from './components';
 export * from './renderers';
 export * from './util';

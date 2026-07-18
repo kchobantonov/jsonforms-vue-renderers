@@ -42,9 +42,10 @@ import {
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   ResolvedJsonForms,
+  shadcnExtendedCells,
   shadcnExtendedRenderers,
 } from '@chobantonov/jsonforms-vue-shadcn-extended-renderers';
-import { shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import type { ValidationMode } from '@jsonforms/core';
 import {
   computed,
@@ -95,11 +96,13 @@ const prefersDark = ref(false);
 let mediaQuery: MediaQueryList | undefined;
 
 const renderers = markRaw([...shadcnRenderers, ...shadcnExtendedRenderers]);
+const cells = markRaw([...shadcnExtendedCells, ...shadcnCells]);
 const locale = computed(() => props.locale ?? 'en');
 
 const { state, context } = useWebComponentForm({
   props,
   renderers,
+  cells,
   locale,
 });
 

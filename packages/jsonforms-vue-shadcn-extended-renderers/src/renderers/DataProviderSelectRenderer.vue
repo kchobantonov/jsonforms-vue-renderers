@@ -11,7 +11,7 @@
       :disabled="!control.enabled || control.readonly || dataProvider.loading"
       @clear="onChange(clearValue)"
     >
-      <SelectRoot
+      <Select
         :model-value="control.data"
         :disabled="!control.enabled || control.readonly || dataProvider.loading"
         v-bind="shadcnProps('SelectRoot')"
@@ -27,21 +27,16 @@
         >
           <SelectValue :placeholder="placeholder" />
         </SelectTrigger>
-        <SelectPortal>
-          <SelectContent class="jsonforms-shadcn-select-content">
-            <SelectViewport>
-              <SelectItem
-                v-for="item in items"
-                :key="String(getItemValue(item))"
-                :value="String(getItemValue(item))"
-                class="jsonforms-shadcn-select-item"
-              >
-                <SelectItemText>{{ getItemText(item) }}</SelectItemText>
-              </SelectItem>
-            </SelectViewport>
-          </SelectContent>
-        </SelectPortal>
-      </SelectRoot>
+        <SelectContent>
+          <SelectItem
+            v-for="item in items"
+            :key="String(getItemValue(item))"
+            :value="String(getItemValue(item))"
+          >
+            {{ getItemText(item) }}
+          </SelectItem>
+        </SelectContent>
+      </Select>
     </ClearableField>
   </ControlWrapper>
 </template>
@@ -52,14 +47,11 @@ import { rendererProps, useJsonFormsOneOfEnumControl, type RendererProps } from 
 import {
   ControlWrapper,
   ClearableField,
+  Select,
   SelectContent,
   SelectItem,
-  SelectItemText,
-  SelectPortal,
-  SelectRoot,
   SelectTrigger,
   SelectValue,
-  SelectViewport,
   determineClearValue,
   useShadcnControl,
 } from '@chobantonov/jsonforms-vue-shadcn-renderers';

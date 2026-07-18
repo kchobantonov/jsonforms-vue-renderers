@@ -4,10 +4,12 @@
     :styles="styles"
     :isFocused="isFocused"
     :appliedOptions="appliedOptions"
+    stacked-label
   >
     <Slider
       v-disabled-icon-focus
       :id="control.id + '-input'"
+      :class="styles.control.input"
       :min="control.schema.minimum"
       :max="control.schema.maximum"
       :step="control.schema.multipleOf || 1"

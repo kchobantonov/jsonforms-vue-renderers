@@ -4,6 +4,7 @@
     :styles="styles"
     :isFocused="isFocused"
     :appliedOptions="appliedOptions"
+    inline-label
   >
     <Checkbox
       :id="control.id + '-input'"

@@ -25,7 +25,7 @@ import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { DatePicker } from 'ant-design-vue';
 import { computed } from 'vue';
-import { determineClearValue, useAntdvControl } from '../util';
+import { determineClearValue, expandLocaleFormat, useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import {
   dateTimeFormats,
@@ -51,8 +51,12 @@ const {
   useJsonFormsControl(props as RendererProps<ControlElement>),
   (value) => value || clearValue,
 );
-const format = computed(() => appliedOptions.value.dateTimeFormat ?? 'YYYY-MM-DD HH:mm:ss');
-const saveFormat = computed(() => appliedOptions.value.dateTimeSaveFormat ?? 'YYYY-MM-DDTHH:mm:ss');
+const format = computed(() =>
+  expandLocaleFormat(appliedOptions.value.dateTimeFormat ?? 'L LT'),
+);
+const saveFormat = computed(
+  () => appliedOptions.value.dateTimeSaveFormat ?? 'YYYY-MM-DDTHH:mm:ssZ',
+);
 const value = computed(() =>
   pickerValue(control.value.data, format.value, saveFormat.value, dateTimeFormats),
 );

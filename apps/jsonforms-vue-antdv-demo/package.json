@@ -28,9 +28,11 @@
     "ajv-formats": "^3.0.1",
     "ajv-keywords": "^5.1.0",
     "ant-design-vue": "catalog:",
+    "splitpanes": "^3.2.0",
     "vue": "catalog:"
   },
   "devDependencies": {
+    "@types/splitpanes": "^2.2.6",
     "vite-plugin-node-polyfills": "^0.28.0"
   }
 }

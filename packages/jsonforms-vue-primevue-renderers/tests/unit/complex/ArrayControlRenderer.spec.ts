@@ -3,6 +3,7 @@ import { clearAllIds, type Translator } from '@jsonforms/core';
 import ArrayControlRenderer from '../../../src/complex/ArrayControlRenderer.vue';
 import { entry as arrayControlRendererEntry } from '../../../src/complex/ArrayControlRenderer.entry';
 import { mountJsonForms } from '../util';
+import { primeVueCells } from '../../../src/renderers';
 
 describe('ArrayControlRenderer.vue', () => {
   const renderers = [arrayControlRendererEntry];
@@ -48,6 +49,54 @@ describe('ArrayControlRenderer.vue', () => {
 
   it('respects translations', () => {
     expect(wrapper.find('[aria-label="MyAdd"]').exists()).toBeTruthy();
+  });
+
+  it('can be forced to table rank through UI schema options', () => {
+    const context = { rootSchema: schema, config: {} };
+    expect(
+      arrayControlRendererEntry.tester(
+        { ...uischema, options: { table: true } },
+        schema,
+        context,
+      ),
+    ).toBe(5);
+    expect(
+      arrayControlRendererEntry.tester(
+        { ...uischema, options: { format: 'table' } },
+        schema,
+        context,
+      ),
+    ).toBe(5);
+  });
+
+  it('uses compact cells and exposes validation through an icon', async () => {
+    wrapper.unmount();
+    wrapper = mountJsonForms(
+      [{ name: '', done: true }],
+      {
+        ...schema,
+        items: {
+          ...schema.items,
+          properties: {
+            ...schema.items.properties,
+            name: { type: 'string', minLength: 2 },
+          },
+        },
+      },
+      renderers,
+      uischema,
+      undefined,
+      undefined,
+      primeVueCells,
+    );
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.findAll('.jsonforms-primevue-cell')).toHaveLength(2);
+    expect(wrapper.find('tbody label').exists()).toBe(false);
+    expect(wrapper.find('tbody small[role="alert"]').exists()).toBe(false);
+    expect(
+      wrapper.find('button[aria-label^="Validation error:"]').exists(),
+    ).toBe(true);
   });
 
   it('should render component and match snapshot', () => {

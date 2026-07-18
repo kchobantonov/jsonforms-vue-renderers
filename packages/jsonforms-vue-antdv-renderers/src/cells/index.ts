@@ -1,6 +1,9 @@
 export { default as BooleanCellRenderer } from './BooleanCellRenderer.vue';
 export { default as BooleanToggleCellRenderer } from './BooleanToggleCellRenderer.vue';
+export { default as AntdvCellContent } from './CellContent.vue';
 export { default as DateCellRenderer } from './DateCellRenderer.vue';
+export { default as DateTimeCellRenderer } from './DateTimeCellRenderer.vue';
+export { default as CompositeCellRenderer } from './CompositeCellRenderer.vue';
 export { default as EnumCellRenderer } from './EnumCellRenderer.vue';
 export { default as IntegerCellRenderer } from './IntegerCellRenderer.vue';
 export { default as NumberCellRenderer } from './NumberCellRenderer.vue';
@@ -12,6 +15,8 @@ export { default as TimeCellRenderer } from './TimeCellRenderer.vue';
 import { booleanCellRendererEntry } from './BooleanCellRenderer.entry';
 import { booleanToggleCellRendererEntry } from './BooleanToggleCellRenderer.entry';
 import { dateCellRendererEntry } from './DateCellRenderer.entry';
+import { dateTimeCellRendererEntry } from './DateTimeCellRenderer.entry';
+import { compositeCellRendererEntry } from './CompositeCellRenderer.entry';
 import { enumCellRendererEntry } from './EnumCellRenderer.entry';
 import { integerCellRendererEntry } from './IntegerCellRenderer.entry';
 import { numberCellRendererEntry } from './NumberCellRenderer.entry';
@@ -26,17 +31,21 @@ export const cellRenderers = [
   oneOfEnumCellRendererEntry,
   booleanCellRendererEntry,
   dateCellRendererEntry,
+  dateTimeCellRendererEntry,
   enumCellRendererEntry,
   integerCellRendererEntry,
   numberCellRendererEntry,
   timeCellRendererEntry,
   textCellRendererEntry,
+  compositeCellRendererEntry,
 ];
 
 export {
   booleanCellRendererEntry,
   booleanToggleCellRendererEntry,
   dateCellRendererEntry,
+  dateTimeCellRendererEntry,
+  compositeCellRendererEntry,
   enumCellRendererEntry,
   integerCellRendererEntry,
   numberCellRendererEntry,
@@ -45,3 +54,8 @@ export {
   textCellRendererEntry,
   timeCellRendererEntry,
 };
+export {
+  inputId as antdvCellInputId,
+  isInputDisabled as isAntdvCellInputDisabled,
+  useAntdvCell,
+} from './common';

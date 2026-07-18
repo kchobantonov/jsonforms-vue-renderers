@@ -1,24 +1,32 @@
 <template>
-  <div v-if="visible !== false" :class="styles?.control.root">
-    <Label
+  <Field
+    v-if="visible !== false"
+    :id="id"
+    :class="styles?.control.root"
+    :data-invalid="hasErrors || undefined"
+  >
+    <FieldLabel
       v-if="!appliedOptions?.hideLabel"
       :class="styles?.control.label"
       :for="id ? id + '-input' : undefined"
       :data-required="showRequiredMarker ? 'true' : undefined"
     >
       {{ displayLabel }}
-    </Label>
+    </FieldLabel>
     <slot />
-    <div v-if="errors" :class="styles?.control.error">{{ errors }}</div>
-    <div v-else-if="persistentHint && description" :class="styles?.control.description">
+    <FieldError v-if="hasErrors" :class="styles?.control.error">{{ errors }}</FieldError>
+    <FieldDescription
+      v-else-if="persistentHint && description"
+      :class="styles?.control.description"
+    >
       {{ description }}
-    </div>
-  </div>
+    </FieldDescription>
+  </Field>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Label } from '../components/ui/label';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../components/ui/field';
 import type { Styles } from '../styles';
 
 const props = defineProps<{
@@ -35,6 +43,7 @@ const props = defineProps<{
 }>();
 
 const displayLabel = computed(() => props.label ?? props.computedLabel?.replace(/ \*$/, '') ?? '');
+const hasErrors = computed(() => !!props.errors?.trim());
 const showRequiredMarker = computed(
   () => !!props.required && !props.appliedOptions?.hideRequiredAsterisk,
 );

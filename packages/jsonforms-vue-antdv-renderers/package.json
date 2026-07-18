@@ -52,6 +52,7 @@
     "clean": "rimraf lib",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",
+    "test": "vitest run",
     "doc": "typedoc --name 'JSON Forms Vue Ant Design Vue Renderers' --out docs --entryPoints 'src/**/*.ts'",
     "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
     "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build --watch",

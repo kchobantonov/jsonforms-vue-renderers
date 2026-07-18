@@ -43,6 +43,7 @@ import {
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   primeVueExtendedRenderers,
+  primeVueExtendedCells,
   ResolvedJsonForms,
 } from '@chobantonov/jsonforms-vue-primevue-extended-renderers';
 import {
@@ -89,6 +90,7 @@ const props = withDefaults(
   {
     validationMode: 'ValidateAndShow',
     locale: 'en',
+    dark: undefined,
     mode: 'system',
     rtl: 'false',
     readonly: false,
@@ -106,7 +108,7 @@ const renderers = markRaw([
   ...extendedPrimeVueRenderers,
   ...primeVueExtendedRenderers,
 ]);
-const cells = markRaw([...primeVueCells]);
+const cells = markRaw([...primeVueExtendedCells, ...primeVueCells]);
 
 const locale = computed(() => props.locale ?? 'en');
 const primevueOptions = computed<Record<string, any>>(

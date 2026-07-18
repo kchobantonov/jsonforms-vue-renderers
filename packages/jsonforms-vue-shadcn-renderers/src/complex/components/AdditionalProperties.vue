@@ -4,13 +4,16 @@
       <div v-if="additionalPropertiesTitle" class="jsonforms-shadcn-additional-properties-title">
         {{ additionalPropertiesTitle }}
       </div>
-      <div class="jsonforms-shadcn-additional-properties-input">
-        <Label
+      <Field
+        class="jsonforms-shadcn-additional-properties-input"
+        :data-invalid="!!newPropertyError || undefined"
+      >
+        <FieldLabel
           class="jsonforms-shadcn-control-label"
           :for="`${control.id}-additional-property-name`"
         >
           Property name
-        </Label>
+        </FieldLabel>
         <Input
           :id="`${control.id}-additional-property-name`"
           v-model="newPropertyName"
@@ -19,10 +22,10 @@
           :aria-invalid="newPropertyError ? 'true' : undefined"
           @keydown.enter.prevent="addProperty"
         />
-        <div v-if="newPropertyError" class="jsonforms-shadcn-control-error">
+        <FieldError v-if="newPropertyError" class="jsonforms-shadcn-control-error">
           {{ newPropertyError }}
-        </div>
-      </div>
+        </FieldError>
+      </Field>
       <Button
         type="button"
         class="jsonforms-shadcn-button jsonforms-shadcn-button-primary jsonforms-shadcn-additional-properties-add"
@@ -77,45 +80,30 @@
       </div>
     </div>
 
-    <dialog
-      v-if="renamingPropertyName"
-      open
-      class="jsonforms-shadcn-rename-dialog"
-      @click.self="closeRenameDialog"
-    >
-      <form class="jsonforms-shadcn-rename-dialog-card" @submit.prevent="commitRename">
-        <h3>Rename property</h3>
-        <Label class="jsonforms-shadcn-control-label" for="jsonforms-shadcn-rename-property">
-          Property name
-        </Label>
-        <Input
-          id="jsonforms-shadcn-rename-property"
-          v-model="renameValue"
-          class="jsonforms-shadcn-input"
-          autofocus
-          :aria-invalid="renameError ? 'true' : undefined"
-        />
-        <div v-if="renameError" class="jsonforms-shadcn-control-error" role="alert">
-          {{ renameError }}
-        </div>
-        <div class="jsonforms-shadcn-rename-dialog-actions">
-          <Button
-            type="button"
-            class="jsonforms-shadcn-button jsonforms-shadcn-button-outline"
-            @click="closeRenameDialog"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            class="jsonforms-shadcn-button jsonforms-shadcn-button-primary"
-            :disabled="!!renameError || !renameValue"
-          >
-            Rename
-          </Button>
-        </div>
-      </form>
-    </dialog>
+    <Dialog :open="!!renamingPropertyName" @update:open="!$event && closeRenameDialog()">
+      <DialogContent class="jsonforms-shadcn-rename-dialog-content">
+        <form class="jsonforms-shadcn-rename-dialog-form" @submit.prevent="commitRename">
+          <DialogHeader><DialogTitle>Rename property</DialogTitle></DialogHeader>
+          <Field :data-invalid="!!renameError || undefined">
+            <FieldLabel for="jsonforms-shadcn-rename-property">Property name</FieldLabel>
+            <Input
+              id="jsonforms-shadcn-rename-property"
+              v-model="renameValue"
+              class="jsonforms-shadcn-input"
+              autofocus
+              :aria-invalid="renameError ? 'true' : undefined"
+            />
+            <FieldError v-if="renameError" class="jsonforms-shadcn-control-error">
+              {{ renameError }}
+            </FieldError>
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" @click="closeRenameDialog"> Cancel </Button>
+            <Button type="submit" :disabled="!!renameError || !renameValue"> Rename </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   </section>
 </template>
 
@@ -136,8 +124,15 @@ import omit from 'lodash/omit';
 import startCase from 'lodash/startCase';
 import { computed, defineComponent, h, provide, ref, watch } from 'vue';
 import { Button } from '../../components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog';
+import { Field, FieldError, FieldLabel } from '../../components/ui/field';
 import { Input } from '../../components/ui/input';
-import { Label } from '../../components/ui/label';
 import { IsDynamicPropertyContext, isControlEditable, useControlAppliedOptions } from '../../util';
 
 interface AdditionalProperty {

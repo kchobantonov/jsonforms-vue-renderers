@@ -50,7 +50,7 @@ import {
 import type { MonacoApi } from '../core/monaco';
 import { useAppStore } from '../store';
 
-import { extraVuetifyRenderers } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
+import { extraVuetifyRenderers, vuetifyExtendedCells } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
 import WebComponentLogo from '@/assets/WebComponentLogo.vue';
 
 import { themes } from '@/plugins/themes';
@@ -107,7 +107,7 @@ const initialState = (exampleProp: ExampleDescription): JsonFormsProps => {
     schema: example.input.schema,
     uischema: example.input.uischema,
     renderers: markRaw(vuetifyRenderers),
-    cells: undefined, // not defined
+    cells: markRaw([...vuetifyExtendedCells]),
     config: { ...appStore.jsonforms.config, ...(example.input.config ?? {}) },
     readonly: appStore.jsonforms.readonly,
     uischemas: example.input.uischemas,

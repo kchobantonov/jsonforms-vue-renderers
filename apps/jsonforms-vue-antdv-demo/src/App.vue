@@ -130,13 +130,40 @@
           <Tabs v-else v-model:active-key="activeTab" class="demo-tabs">
             <TabPane
               key="demo"
-              :tab="errors.length ? `${layout === 'demo-and-data' ? 'Demo and Data' : 'Demo'} (${errors.length})` : layout === 'demo-and-data' ? 'Demo and Data' : 'Demo'"
             >
-              <div v-if="layout === 'demo-and-data'" class="demo-splitter">
-                <div class="demo-splitter-main">
+              <template #tab>
+                <span class="demo-tab-label">
+                  {{ layout === 'demo-and-data' ? 'Demo and Data' : 'Demo' }}
+                  <Tooltip v-if="errors.length" placement="bottom">
+                    <template #title>
+                      <div class="demo-validation-tooltip">
+                        <strong>Validation Errors</strong>
+                        <span
+                          v-for="(message, index) in validationMessages"
+                          :key="`${message}-${index}`"
+                        >
+                          {{ message }}
+                        </span>
+                      </div>
+                    </template>
+                    <span
+                      class="demo-tab-validation"
+                      tabindex="0"
+                      :aria-label="`${errors.length} validation errors`"
+                    >
+                      <ExclamationCircleOutlined class="demo-tab-validation-icon" />
+                      <span class="demo-tab-validation-badge" aria-hidden="true">
+                        {{ errors.length }}
+                      </span>
+                    </span>
+                  </Tooltip>
+                </span>
+              </template>
+              <Splitpanes v-if="layout === 'demo-and-data'" class="demo-splitter" :rtl="rtl">
+                <Pane class="demo-splitter-main" :size="72" :min-size="20">
                   <DemoPanel />
-                </div>
-                <div class="demo-splitter-data">
+                </Pane>
+                <Pane class="demo-splitter-data" :size="28" :min-size="20">
                   <EditorPanel
                     v-model="models.data"
                     title="Data"
@@ -144,8 +171,8 @@
                     @reload="reloadModel('data')"
                     @apply="applyModel('data')"
                   />
-                </div>
-              </div>
+                </Pane>
+              </Splitpanes>
               <div v-else class="panel">
                 <DemoPanel />
               </div>
@@ -218,11 +245,16 @@ import {
   MonacoEditor,
   createDemoExamples,
   createTranslator,
+  formatValidationErrors,
   type DemoExample,
 } from '@chobantonov/jsonforms-vue-demo-common';
-import { antdvRenderers } from '@chobantonov/jsonforms-vue-antdv-renderers';
+import {
+  antdvCells,
+  antdvRenderers,
+} from '@chobantonov/jsonforms-vue-antdv-renderers';
 import {
   FormContextKey,
+  antdvExtendedCells,
   antdvExtendedRenderers,
   type ActionEvent,
   type FormContext,
@@ -235,6 +267,7 @@ import { NOT_APPLICABLE } from '@jsonforms/core';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
 import {
   BgColorsOutlined,
+  ExclamationCircleOutlined,
   FullscreenExitOutlined,
   FullscreenOutlined,
   GithubOutlined,
@@ -272,6 +305,8 @@ import {
   shallowReactive,
   watch,
 } from 'vue';
+import { Pane, Splitpanes } from 'splitpanes';
+import 'splitpanes/dist/splitpanes.css';
 import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import {
@@ -323,9 +358,9 @@ const activeTab = useHistoryHashQuery<string>('active-tab', 'demo');
 const settingsOpen = ref(false);
 const search = ref('');
 const exampleName = useHistoryHash('');
-const hideRequiredAsterisk = ref(false);
+const hideRequiredAsterisk = ref(true);
 const showUnfocusedDescription = ref(false);
-const restrict = ref(false);
+const restrict = ref(true);
 const trim = ref(false);
 const breakHorizontal = ref(false);
 const enableFilterErrorsBeforeTouch = ref(false);
@@ -334,6 +369,7 @@ const allowAdditionalPropertiesIfMissing = ref(false);
 const hideCheckboxLabel = ref(false);
 const state = shallowReactive<Record<string, any>>({});
 const errors = ref<any[]>([]);
+const validationMessages = computed(() => formatValidationErrors(errors.value));
 let mediaQuery: MediaQueryList | undefined;
 
 const examples = computed(() => createDemoExamples('antdv', () => locale.value));
@@ -399,6 +435,7 @@ const translations = computed(
   () => (state.i18n?.translations ?? {}) as Record<string, unknown>,
 );
 const renderers = markRaw([...antdvRenderers, ...antdvExtendedRenderers]);
+const cells = markRaw([...antdvExtendedCells, ...antdvCells]);
 const webComponentCustomStyle = `
   .jsonforms-antdv-webcomponent {
     background: var(--surface-card);
@@ -425,6 +462,7 @@ const jsonFormsProps = computed(() => ({
   readonly: readonly.value,
   validationMode: validationMode.value,
   renderers,
+  cells,
   i18n: {
     locale: locale.value,
     translate: createTranslator(locale.value, translations.value),
@@ -527,7 +565,7 @@ const DemoPanel = defineComponent({
                     key: action.label,
                     onClick: () => applyExampleAction(action),
                   },
-                  action.label,
+                  () => action.label,
                 ),
               ),
           ),

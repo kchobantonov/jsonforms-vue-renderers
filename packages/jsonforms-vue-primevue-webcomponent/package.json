@@ -35,7 +35,7 @@
     "@chobantonov/jsonforms-vue-primevue-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
-    "@primeuix/themes": "^1.2.3",
+    "@primeuix/themes": "1.1.2",
     "ajv": "^8.6.1",
     "lodash": "^4.17.21",
     "primeflex": "catalog:",

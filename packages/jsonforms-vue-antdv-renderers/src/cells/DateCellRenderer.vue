@@ -1,4 +1,5 @@
 <template>
+  <CellContent :errors="cell.errors">
   <DatePicker
     :id="inputId(cell)"
     :disabled="isInputDisabled(cell)"
@@ -13,6 +14,7 @@
     @focus="handleFocus"
     @blur="handleBlur"
   />
+  </CellContent>
 </template>
 
 <script setup lang="ts">
@@ -24,7 +26,8 @@ import {
 } from '@jsonforms/vue';
 import { DatePicker } from 'ant-design-vue';
 import { computed } from 'vue';
-import { determineClearValue } from '../util';
+import { determineClearValue, expandLocaleFormat } from '../util';
+import CellContent from './CellContent.vue';
 import {
   dateFormats,
   pickerOutput,
@@ -46,7 +49,9 @@ const {
   useJsonFormsCell(props as RendererProps<ControlElement>),
   (value) => value || clearValue,
 );
-const format = computed(() => appliedOptions.value.dateFormat ?? 'YYYY-MM-DD');
+const format = computed(() =>
+  expandLocaleFormat(appliedOptions.value.dateFormat ?? 'L'),
+);
 const saveFormat = computed(
   () => appliedOptions.value.dateSaveFormat ?? 'YYYY-MM-DD',
 );

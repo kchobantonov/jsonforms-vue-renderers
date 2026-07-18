@@ -9,7 +9,7 @@ import RadioGroupControlRenderer from './RadioGroupControlRenderer.vue';
 
 export const radioGroupControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: RadioGroupControlRenderer,
-  tester: rankWith(4, and(isEnumControl, optionIs('format', 'radio'))),
+  tester: rankWith(20, and(isEnumControl, optionIs('format', 'radio'))),
 };
 
 export { radioGroupControlRendererEntry as entry };

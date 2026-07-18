@@ -27,6 +27,8 @@ export default defineComponent({
     required: { type: Boolean },
     persistentHint: { type: Boolean },
     isFocused: { type: Boolean },
+    inlineLabel: { type: Boolean },
+    stackedLabel: { type: Boolean },
     styles: { type: Object as PropType<Styles> },
     appliedOptions: {
       type: Object as PropType<AppliedOptions>,

@@ -1,31 +1,55 @@
 <template>
   <Tabs
     v-if="input.layout.value.visible"
+    v-model:active-key="activeKey"
     :class="input.styles.categorization.root"
-    :active-key="activeKey"
-    :items="items"
     v-bind="input.antdvProps('Tabs')"
-    @update:active-key="activeKey = String($event)"
-  />
+  >
+    <TabPane
+      v-for="entry in visibleCategoriesWithIndex"
+      :key="String(entry.originalIndex)"
+      :tab="entry.category.value.label"
+      v-bind="input.antdvProps('TabPane[' + entry.originalIndex + ']')"
+    >
+      <DispatchRenderer
+        v-bind="dispatchProps(input.layout, entry.category.value.uischema, entry.originalIndex)"
+      />
+    </TabPane>
+  </Tabs>
 </template>
 
 <script setup lang="ts">
 import { type Categorization } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
-import { Tabs } from 'ant-design-vue';
-import { computed, h, ref } from 'vue';
+import {
+  DispatchRenderer,
+  rendererProps,
+  useJsonFormsCategorization,
+  type RendererProps,
+} from '@jsonforms/vue';
+import { TabPane, Tabs } from 'ant-design-vue';
+import { computed, ref, watch } from 'vue';
 import { useAntdvLayout } from '../util';
 import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Categorization>());
-const input = useAntdvLayout(useJsonFormsLayout(props as RendererProps<Categorization>));
+const input = useAntdvLayout(useJsonFormsCategorization(props as RendererProps<Categorization>));
 const activeKey = ref('0');
-const categories = computed(() => (input.layout.value.uischema as Categorization).elements ?? []);
-const items = computed(() =>
-  categories.value.map((element, index) => ({
-    key: String(index),
-    label: element.label,
-    children: h(DispatchRenderer, dispatchProps(input.layout, element, index)),
-  })),
+const visibleCategoriesWithIndex = computed(() =>
+  input.categories
+    .map((category, originalIndex) => ({ category, originalIndex }))
+    .filter((entry) => entry.category.value.visible),
+);
+
+watch(
+  visibleCategoriesWithIndex,
+  (visibleCategories) => {
+    if (
+      visibleCategories.length > 0 &&
+      !visibleCategories.some((entry) => String(entry.originalIndex) === activeKey.value)
+    ) {
+      activeKey.value = String(visibleCategories[0].originalIndex);
+    }
+  },
+  { immediate: true },
 );
 </script>

@@ -1,5 +1,5 @@
 <template>
-  <fieldset
+  <FieldSet
     v-if="input.layout.value.visible"
     :class="[
       input.styles.group.root,
@@ -8,9 +8,9 @@
     ]"
     v-bind="input.shadcnProps('Group')"
   >
-    <legend v-if="input.layout.value.label" :class="input.styles.group.label">
+    <FieldLegend v-if="input.layout.value.label" :class="input.styles.group.label">
       {{ input.layout.value.label }}
-    </legend>
+    </FieldLegend>
     <div
       v-for="(element, index) in elements"
       :key="input.layout.value.path + '-' + index"
@@ -18,13 +18,19 @@
     >
       <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
     </div>
-  </fieldset>
+  </FieldSet>
 </template>
 
 <script setup lang="ts">
 import { type Layout } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
+import {
+  DispatchRenderer,
+  rendererProps,
+  useJsonFormsLayout,
+  type RendererProps,
+} from '@jsonforms/vue';
 import { computed } from 'vue';
+import { FieldLegend, FieldSet } from '../components/ui/field';
 import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';
 

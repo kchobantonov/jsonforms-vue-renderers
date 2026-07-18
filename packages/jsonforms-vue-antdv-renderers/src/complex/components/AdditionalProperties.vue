@@ -4,38 +4,39 @@
       <div
         v-if="additionalPropertiesTitle"
         class="jsonforms-antdv-additional-properties-title"
+        :style="{ color: token.colorText }"
       >
         {{ additionalPropertiesTitle }}
       </div>
-      <div class="jsonforms-antdv-additional-properties-input">
-        <label
-          class="jsonforms-antdv-control-label"
-          :for="`${control.id}-additional-property-name`"
-        >
-          Property name
-        </label>
-        <input
+      <FormItem
+        class="jsonforms-antdv-additional-properties-input"
+        label="Property name"
+        :colon="false"
+        :html-for="`${control.id}-additional-property-name`"
+        :validate-status="newPropertyError ? 'error' : undefined"
+        :help="newPropertyError || undefined"
+      >
+        <Input
           :id="`${control.id}-additional-property-name`"
-          v-model="newPropertyName"
-          class="jsonforms-antdv-input"
+          v-model:value="newPropertyName"
           :disabled="!isControlEditable(control)"
+          :status="newPropertyError ? 'error' : undefined"
           :aria-invalid="newPropertyError ? 'true' : undefined"
-          @keydown.enter.prevent="addProperty"
+          @press-enter="addProperty"
         />
-        <div v-if="newPropertyError" class="jsonforms-antdv-control-error">
-          {{ newPropertyError }}
-        </div>
-      </div>
-      <button
-        type="button"
-        class="jsonforms-antdv-button jsonforms-antdv-button-primary jsonforms-antdv-additional-properties-add"
+      </FormItem>
+      <Button
+        html-type="button"
+        type="primary"
+        shape="circle"
+        class="jsonforms-antdv-additional-properties-add"
         :disabled="addPropertyDisabled"
         aria-label="Add property"
         title="Add property"
         @click="addProperty"
       >
-        +
-      </button>
+        <PlusOutlined />
+      </Button>
     </div>
 
     <div class="jsonforms-antdv-additional-properties-items">
@@ -56,17 +57,19 @@
             :cells="control.cells"
           />
         </div>
-        <button
+        <Button
           v-if="control.enabled"
-          type="button"
-          class="jsonforms-antdv-button jsonforms-antdv-button-danger jsonforms-antdv-additional-properties-remove"
+          danger
+          html-type="button"
+          shape="circle"
+          class="jsonforms-antdv-additional-properties-remove"
           :disabled="removePropertyDisabled"
           aria-label="Remove property"
           title="Remove property"
           @click="removeProperty(element.propertyName)"
         >
-          -
-        </button>
+          <DeleteOutlined />
+        </Button>
       </div>
     </div>
   </section>
@@ -85,14 +88,12 @@ import {
   type UISchemaElement,
 } from '@jsonforms/core';
 import { DispatchRenderer, useAjv } from '@jsonforms/vue';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
+import { Button, Form, Input, theme } from 'ant-design-vue';
 import omit from 'lodash/omit';
 import startCase from 'lodash/startCase';
 import { computed, provide, ref, watch } from 'vue';
-import {
-  IsDynamicPropertyContext,
-  isControlEditable,
-  useControlAppliedOptions,
-} from '../../util';
+import { IsDynamicPropertyContext, isControlEditable, useControlAppliedOptions } from '../../util';
 
 interface AdditionalProperty {
   propertyName: string;
@@ -105,20 +106,19 @@ const props = defineProps<{
   input: any;
 }>();
 
+const FormItem = Form.Item;
+const { token } = theme.useToken();
+
 provide(IsDynamicPropertyContext, true);
 
 const control = computed(() => props.input.control.value);
 const appliedOptions = useControlAppliedOptions(props.input);
 const ajv = useAjv(true);
 
-const reservedPropertyNames = computed(() =>
-  Object.keys(control.value.schema.properties || {}),
-);
+const reservedPropertyNames = computed(() => Object.keys(control.value.schema.properties || {}));
 
 const additionalKeys = computed(() =>
-  Object.keys(control.value.data || {}).filter(
-    (key) => !reservedPropertyNames.value.includes(key),
-  ),
+  Object.keys(control.value.data || {}).filter((key) => !reservedPropertyNames.value.includes(key)),
 );
 
 const additionalPropertiesTitle = computed(() => {
@@ -135,8 +135,8 @@ const toAdditionalProperty = (
   let propertyUiSchema: UISchemaElement | undefined;
 
   if (parentSchema.patternProperties) {
-    const matchedPattern = Object.keys(parentSchema.patternProperties).find(
-      (pattern) => new RegExp(pattern).test(propertyName),
+    const matchedPattern = Object.keys(parentSchema.patternProperties).find((pattern) =>
+      new RegExp(pattern).test(propertyName),
     );
     if (matchedPattern) {
       propertySchema = parentSchema.patternProperties[matchedPattern];
@@ -171,14 +171,8 @@ const toAdditionalProperty = (
   }
 
   if (propertySchema.type === 'array') {
-    propertyUiSchema = Generate.uiSchema(
-      propertySchema,
-      'Group',
-      undefined,
-      rootSchema,
-    );
-    (propertyUiSchema as GroupLayout).label =
-      propertySchema.title ?? startCase(propertyName);
+    propertyUiSchema = Generate.uiSchema(propertySchema, 'Group', undefined, rootSchema);
+    (propertyUiSchema as GroupLayout).label = propertySchema.title ?? startCase(propertyName);
   } else {
     propertyUiSchema = createControlElement('#');
   }
@@ -207,11 +201,7 @@ const toAdditionalProperty = (
 
 const additionalPropertyItems = ref<AdditionalProperty[]>(
   additionalKeys.value.map((propertyName) =>
-    toAdditionalProperty(
-      propertyName,
-      control.value.schema,
-      control.value.rootSchema,
-    ),
+    toAdditionalProperty(propertyName, control.value.schema, control.value.rootSchema),
   ),
 );
 
@@ -287,11 +277,7 @@ const newPropertyError = computed(() => {
     return `Property "${propertyName}" is already defined`;
   }
 
-  if (
-    propertyName.includes('[') ||
-    propertyName.includes(']') ||
-    propertyName.includes('.')
-  ) {
+  if (propertyName.includes('[') || propertyName.includes(']') || propertyName.includes('.')) {
     return 'Property names cannot contain ".", "[" or "]"';
   }
 
@@ -345,16 +331,11 @@ const addProperty = () => {
     control.value.rootSchema,
   );
 
-  additionalPropertyItems.value = [
-    ...additionalPropertyItems.value,
-    additionalProperty,
-  ];
+  additionalPropertyItems.value = [...additionalPropertyItems.value, additionalProperty];
 
   if (additionalProperty.schema) {
     const currentData =
-      typeof control.value.data === 'object' && control.value.data
-        ? control.value.data
-        : {};
+      typeof control.value.data === 'object' && control.value.data ? control.value.data : {};
 
     props.input.handleChange(control.value.path, {
       ...currentData,
@@ -374,9 +355,7 @@ const removeProperty = (propertyName: string) => {
   );
 
   const currentData =
-    typeof control.value.data === 'object' && control.value.data
-      ? control.value.data
-      : {};
+    typeof control.value.data === 'object' && control.value.data ? control.value.data : {};
   const updatedData = { ...currentData };
   delete updatedData[propertyName];
   props.input.handleChange(control.value.path, updatedData);
@@ -388,16 +367,9 @@ watch(
     const withoutReservedNewData = omit(newData, reservedPropertyNames.value);
     const withoutReservedOldData = omit(oldData, reservedPropertyNames.value);
 
-    if (
-      JSON.stringify(withoutReservedNewData) !==
-      JSON.stringify(withoutReservedOldData)
-    ) {
+    if (JSON.stringify(withoutReservedNewData) !== JSON.stringify(withoutReservedOldData)) {
       additionalPropertyItems.value = additionalKeys.value.map((propertyName) =>
-        toAdditionalProperty(
-          propertyName,
-          control.value.schema,
-          control.value.rootSchema,
-        ),
+        toAdditionalProperty(propertyName, control.value.schema, control.value.rootSchema),
       );
     }
   },
@@ -416,23 +388,49 @@ watch(
 .jsonforms-antdv-additional-properties-new-row,
 .jsonforms-antdv-additional-properties-item-row {
   display: flex;
-  align-items: flex-start;
   gap: 0.5rem;
   min-width: 0;
 }
 
+.jsonforms-antdv-additional-properties-new-row {
+  align-items: flex-end;
+}
+
+.jsonforms-antdv-additional-properties-item-row {
+  align-items: flex-start;
+}
+
 .jsonforms-antdv-additional-properties-title {
-  align-self: center;
-  color: rgb(17 24 39);
+  padding-block-end: 0.35rem;
   font-size: 0.875rem;
   font-weight: 650;
   min-width: 0;
 }
 
-.jsonforms-antdv-additional-properties-input,
 .jsonforms-antdv-additional-properties-item-content {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.jsonforms-antdv-additional-properties-input {
+  min-width: 0;
+  flex: 1 1 auto;
+  margin-block-end: 0;
+}
+
+.jsonforms-antdv-additional-properties-input :deep(.ant-form-item-row) {
+  display: block;
+}
+
+.jsonforms-antdv-additional-properties-input :deep(.ant-form-item-label) {
+  overflow: visible;
+  padding: 0 0 0.25rem;
+  text-align: start;
+  white-space: normal;
+}
+
+.jsonforms-antdv-additional-properties-input :deep(.ant-form-item-label > label) {
+  height: auto;
 }
 
 .jsonforms-antdv-additional-properties-items {
@@ -443,61 +441,5 @@ watch(
 .jsonforms-antdv-additional-properties-add,
 .jsonforms-antdv-additional-properties-remove {
   flex: 0 0 auto;
-  min-width: 2.5rem;
-  padding-inline: 0.65rem;
-}
-
-.jsonforms-antdv-control-label {
-  color: rgb(31 41 55);
-  font-size: 0.92rem;
-  font-weight: 650;
-}
-
-.jsonforms-antdv-input {
-  width: 100%;
-  min-height: 2.35rem;
-  border: 1px solid #d9d9d9;
-  border-radius: 6px;
-  background: #ffffff;
-  color: rgb(17 24 39);
-  font: inherit;
-  padding: 0.45rem 0.65rem;
-}
-
-.jsonforms-antdv-input[aria-invalid="true"] {
-  border-color: #dc2626;
-}
-
-.jsonforms-antdv-control-error {
-  color: #dc2626;
-  font-size: 0.82rem;
-}
-
-.jsonforms-antdv-button {
-  min-height: 2.25rem;
-  border: 1px solid #d9d9d9;
-  border-radius: 6px;
-  background: #ffffff;
-  color: rgb(17 24 39);
-  cursor: pointer;
-  font: inherit;
-  padding: 0.4rem 0.75rem;
-}
-
-.jsonforms-antdv-button-primary {
-  border-color: #1677ff;
-  background: #1677ff;
-  color: #ffffff;
-}
-
-.jsonforms-antdv-button-danger {
-  border-color: #dc2626;
-  color: #dc2626;
-}
-
-.jsonforms-antdv-button:disabled,
-.jsonforms-antdv-input:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }
 </style>

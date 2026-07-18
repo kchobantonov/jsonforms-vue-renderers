@@ -1,0 +1,130 @@
+<template>
+  <CellContent :errors="cell.errors">
+    <Button
+      type="button"
+      variant="ghost"
+      class="jsonforms-shadcn-composite-cell"
+      :disabled="!cell.enabled"
+      @click="dialogOpen = true"
+    >
+      <span aria-hidden="true">{{ Array.isArray(cell.data) ? '[]' : '{}' }}</span>
+      <span class="jsonforms-shadcn-composite-summary">{{ summary }}</span>
+      <span class="jsonforms-shadcn-composite-edit" aria-hidden="true">✎</span>
+    </Button>
+    <Dialog v-model:open="dialogOpen">
+      <DialogContent class="jsonforms-shadcn-cell-dialog">
+        <DialogHeader>
+          <DialogTitle>{{ cell.schema.title ?? 'Edit details' }}</DialogTitle>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-xs"
+            aria-label="Close"
+            @click="dialogOpen = false"
+          >
+            ×
+          </Button>
+        </DialogHeader>
+        <DispatchRenderer
+          :schema="cell.schema"
+          :uischema="detail"
+          :path="cell.path"
+          :enabled="cell.enabled"
+          :readonly="cell.readonly"
+          :renderers="cell.renderers"
+          :cells="cell.cells"
+        />
+        <DialogFooter>
+          <Button type="button" variant="outline" @click="dialogOpen = false">Done</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </CellContent>
+</template>
+<script setup lang="ts">
+import { Paths, Resolve, type ControlElement } from '@jsonforms/core';
+import {
+  DispatchRenderer,
+  rendererProps,
+  useJsonFormsCell,
+  type RendererProps,
+} from '@jsonforms/vue';
+import { computed, ref } from 'vue';
+import { Button } from '../components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import CellContent from './CellContent.vue';
+const props = defineProps(rendererProps<ControlElement>());
+const { cell } = useJsonFormsCell(props as RendererProps<ControlElement>);
+const dialogOpen = ref(false);
+const options = computed(
+  () =>
+    cell.value.uischema.options as
+      | { display?: ControlElement; detail?: ControlElement }
+      | undefined,
+);
+const displayValue = computed(() =>
+  options.value?.display?.scope
+    ? Resolve.data(cell.value.data, Paths.fromScoped(options.value.display))
+    : undefined,
+);
+const summary = computed(() => {
+  if (displayValue.value !== undefined && displayValue.value !== null)
+    return String(displayValue.value);
+  if (Array.isArray(cell.value.data))
+    return `${cell.value.data.length} ${cell.value.data.length === 1 ? 'item' : 'items'}`;
+  if (cell.value.data && typeof cell.value.data === 'object')
+    return cell.value.schema.title ?? 'View details';
+  return 'Not set';
+});
+const detail = computed(
+  () => options.value?.detail ?? { type: 'Control', scope: '#', label: false },
+);
+</script>
+<style scoped>
+.jsonforms-shadcn-composite-cell {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
+.jsonforms-shadcn-composite-cell:hover {
+  background: var(--jsonforms-shadcn-muted-background);
+}
+.jsonforms-shadcn-composite-summary {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jsonforms-shadcn-composite-edit {
+  opacity: 0;
+}
+.jsonforms-shadcn-composite-cell:hover .jsonforms-shadcn-composite-edit,
+.jsonforms-shadcn-composite-cell:focus-visible .jsonforms-shadcn-composite-edit {
+  opacity: 1;
+}
+.jsonforms-shadcn-cell-dialog {
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: 85vh;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--jsonforms-shadcn-border);
+  border-radius: 0.5rem;
+  background: var(--jsonforms-shadcn-surface);
+  color: var(--jsonforms-shadcn-text);
+}
+</style>

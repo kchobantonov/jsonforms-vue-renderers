@@ -51,6 +51,7 @@
     "build": "pnpm type-check && pnpm build-only",
     "clean": "rimraf lib",
     "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
+    "test": "vitest run",
     "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build --watch",
     "type-check": "vue-tsc --noEmit -p tsconfig.check.json"
   },
@@ -64,7 +65,8 @@
     "vue": "^3.5.0"
   },
   "dependencies": {
-    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*"
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
+    "@internationalized/date": "^3.12.2"
   },
   "devDependencies": {
     "@jsonforms/core": "catalog:",

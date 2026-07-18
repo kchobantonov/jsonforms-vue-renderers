@@ -45,10 +45,15 @@
         :header="title(propName)"
       >
         <template #body="slotProps">
-          <dispatch-renderer
-            :schema="control.schema"
+          <dispatch-cell
+            :schema="resolveCellSchema(propName)"
             :uischema="resolveUiSchema(propName)"
-            :path="composePaths(control.path, `${slotProps.index}`)"
+            :path="
+              composePaths(
+                composePaths(control.path, `${slotProps.index}`),
+                propName,
+              )
+            "
             :enabled="control.enabled"
             :readonly="control.readonly"
             :renderers="control.renderers"
@@ -124,10 +129,12 @@
 import {
   composePaths,
   createDefaultValue,
+  Resolve,
+  type JsonSchema,
   type ControlElement,
 } from '@jsonforms/core';
 import {
-  DispatchRenderer,
+  DispatchCell,
   rendererProps,
   useJsonFormsArrayControl,
   type RendererProps,
@@ -145,7 +152,7 @@ import { isControlEditable, usePrimeVueArrayControl } from '../util';
 const controlRenderer = defineComponent({
   name: 'array-control-renderer',
   components: {
-    DispatchRenderer,
+    DispatchCell,
     Toolbar,
     Button,
     DataTable,
@@ -184,9 +191,7 @@ const controlRenderer = defineComponent({
         this.control.schema.type === 'object' &&
         typeof this.control.schema.properties === 'object'
       ) {
-        return Object.keys(this.control.schema.properties).filter(
-          (prop) => this.control.schema.properties![prop].type !== 'array',
-        );
+        return Object.keys(this.control.schema.properties);
       }
       return [''];
     },
@@ -215,9 +220,26 @@ const controlRenderer = defineComponent({
       return this.control.schema.properties?.[prop]?.title ?? startCase(prop);
     },
     resolveUiSchema(propName: string) {
-      return this.control.schema.properties && propName
-        ? this.controlWithoutLabel(`#/properties/${propName}`)
-        : this.controlWithoutLabel('#');
+      const scope =
+        this.control.schema.properties && propName
+          ? `#/properties/${propName}`
+          : '#';
+      return {
+        ...this.controlWithoutLabel(scope),
+        options: this.control.uischema.options?.cells?.[propName],
+      };
+    },
+    resolveCellSchema(propName: string): JsonSchema {
+      if (!propName) return this.control.schema;
+      return (
+        Resolve.schema(
+          this.control.schema,
+          `#/properties/${propName}`,
+          this.control.rootSchema,
+        ) ??
+        this.control.schema.properties?.[propName] ??
+        this.control.schema
+      );
     },
     controlWithoutLabel(scope: string): ControlElement {
       return { type: 'Control', scope, label: false };

@@ -14,6 +14,7 @@ import { createNullControlExample } from './null-control/index.js';
 import { createSplitLayoutExample } from './split-layout/index.js';
 import { createTemplateLayoutExample } from './template-layout/index.js';
 import { createTemplateSlotExample } from './template-slot/index.js';
+import { createTableCellsExample } from './table-cells/index.js';
 
 export type { DemoExample, DemoExamplesVariant } from './definitions.js';
 
@@ -31,6 +32,7 @@ export const createDemoExamples = (
     createSplitLayoutExample(),
     createTemplateLayoutExample(getLocale),
     createTemplateSlotExample(),
+    createTableCellsExample(),
     createFileExample(getLocale),
     createJobExample(getLocale),
     createMainExample(getLocale),

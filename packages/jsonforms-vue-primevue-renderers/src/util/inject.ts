@@ -17,11 +17,18 @@ export interface ControlWrapperProps {
   required?: boolean;
   persistentHint?: boolean;
   isFocused?: boolean;
+  inlineLabel?: boolean;
+  stackedLabel?: boolean;
   styles?: Styles;
   appliedOptions?: AppliedOptions;
 }
 
-export type ControlWrapperType = DefineComponent<ControlWrapperProps, any, any, any>;
+export type ControlWrapperType = DefineComponent<
+  ControlWrapperProps,
+  any,
+  any,
+  any
+>;
 
 export const ControlWrapperSymbol: InjectionKey<ControlWrapperType> =
   Symbol.for('jsonforms-vue-primevue:ControlWrapper');

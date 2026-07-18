@@ -358,6 +358,52 @@ main.no-sidebar {
   color: var(--text);
 }
 
+.tabs-list button:has(.demo-tab-validation) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.demo-tab-validation {
+  position: relative;
+  display: inline-flex;
+  color: var(--jsonforms-shadcn-danger);
+}
+
+.demo-tab-validation > svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.demo-tab-validation-badge {
+  position: absolute;
+  inset-block-start: -0.6rem;
+  inset-inline-end: -0.7rem;
+  display: grid;
+  place-items: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding-inline: 0.2rem;
+  border: 2px solid var(--surface-card);
+  border-radius: 999px;
+  background: var(--jsonforms-shadcn-danger);
+  color: #ffffff;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.demo-validation-tooltip {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 20rem;
+  text-align: start;
+}
+
+.demo-validation-tooltip strong {
+  font-size: 0.8125rem;
+}
+
 .jsonform-toolbar {
   display: flex;
   align-items: center;
@@ -390,22 +436,43 @@ main.no-sidebar {
 }
 
 .demo-splitter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 28%);
-  gap: 1rem;
+  height: auto;
   min-height: calc(100vh - 15rem);
 }
 
-.demo-splitter-main,
-.demo-splitter-data {
+.demo-splitter > .splitpanes__pane {
+  height: auto;
   min-width: 0;
+  overflow: visible;
 }
 
-.demo-splitter-data {
-  resize: horizontal;
-  overflow: auto;
-  min-width: 18rem;
-  max-width: 48rem;
+.demo-splitter > .splitpanes__splitter {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 1px;
+  background: transparent;
+}
+
+.demo-splitter > .splitpanes__splitter::before {
+  position: absolute;
+  inset: 0 -0.25rem;
+  content: '';
+}
+
+.demo-splitter > .splitpanes__splitter::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: var(--border);
+  transition:
+    inset 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.demo-splitter > .splitpanes__splitter:hover::after,
+.demo-splitter.splitpanes--dragging > .splitpanes__splitter::after {
+  inset-inline: -0.1rem;
+  background: var(--brand);
 }
 
 .webcomponent-form-header {
@@ -576,11 +643,14 @@ main.no-sidebar {
   }
 
   .demo-splitter {
-    grid-template-columns: 1fr;
+    flex-direction: column;
   }
 
-  .demo-splitter-data {
-    resize: none;
-    max-width: none;
+  .demo-splitter > .splitpanes__pane {
+    width: 100% !important;
+  }
+
+  .demo-splitter > .splitpanes__splitter {
+    display: none;
   }
 }

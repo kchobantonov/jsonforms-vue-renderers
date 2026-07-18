@@ -1,6 +1,7 @@
 import {
   composePaths,
   createCombinatorRenderInfos,
+  Resolve,
   type CombinatorSubSchemaRenderInfo,
   type ControlElement,
   type UISchemaElement,
@@ -26,25 +27,27 @@ export const dispatchProps = (
 
 export const arrayItemUiSchema = (schema: any, propName?: string): ControlElement => ({
   type: 'Control',
-  scope:
-    schema.type === 'object' && propName
-      ? '#/properties/' + propName
-      : '#',
+  scope: schema.type === 'object' && propName ? '#/properties/' + propName : '#',
   label: false,
 });
 
-export const arrayDispatchProps = (
-  control: ComputedRef<any>,
-  propName: string,
-  index: number,
-) =>
+export const arrayDispatchProps = (control: ComputedRef<any>, propName: string, index: number) =>
   dispatchProps(
     control,
-    control.value.schema,
-    arrayItemUiSchema(control.value.schema, propName),
-    composePaths(control.value.path, String(index)),
+    propName
+      ? (Resolve.schema(
+          control.value.schema,
+          `#/properties/${propName}`,
+          control.value.rootSchema,
+        ) ?? control.value.schema.properties?.[propName])
+      : control.value.schema,
+    {
+      ...arrayItemUiSchema(control.value.schema, propName),
+      options: control.value.uischema.options?.cells?.[propName],
+    } as ControlElement,
+    composePaths(composePaths(control.value.path, String(index)), propName),
     control.value.path + '-' + index + '-' + propName + '-dispatch',
-  );
+  ) as ReturnType<typeof dispatchProps> & { uischema: ControlElement };
 
 export const renderInfos = (
   control: ComputedRef<any>,

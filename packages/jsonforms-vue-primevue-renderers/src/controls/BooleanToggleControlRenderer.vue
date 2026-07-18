@@ -4,6 +4,7 @@
     :styles="styles"
     :isFocused="isFocused"
     :appliedOptions="appliedOptions"
+    inline-label
   >
     <ToggleSwitch
       :id="control.id + '-input'"

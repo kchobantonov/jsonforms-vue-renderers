@@ -1,6 +1,6 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <PopoverRoot v-model:open="open">
+    <Popover v-model:open="open">
       <div class="jsonforms-duration-input-wrap">
         <ClearableField
           :show="clearable && !!control.data"
@@ -34,29 +34,29 @@
           </Button>
         </PopoverTrigger>
       </div>
-      <PopoverPortal>
-        <PopoverContent class="jsonforms-duration-popover" align="start" :side-offset="4">
-          <div class="jsonforms-duration-grid">
-            <Label v-for="field in fields" :key="field.key" class="jsonforms-duration-field">
-              <span>{{ field.label }}</span>
-              <Input
-                type="number"
-                min="0"
-                :max="field.max"
-                :model-value="draft[field.key]"
-                :disabled="isFieldDisabled(field.key)"
-                @keydown="preventInvalidNumberInput"
-                @update:model-value="updateField(field.key, $event)"
-              />
-            </Label>
-          </div>
-          <div v-if="showActions" class="jsonforms-duration-actions">
-            <Button type="button" variant="outline" @click="cancel">{{ cancelLabel }}</Button>
-            <Button type="button" @click="confirm">{{ okLabel }}</Button>
-          </div>
-        </PopoverContent>
-      </PopoverPortal>
-    </PopoverRoot>
+      <PopoverContent class="jsonforms-duration-popover" align="start" :side-offset="4">
+        <div class="jsonforms-duration-grid">
+          <Field v-for="field in fields" :key="field.key" class="jsonforms-duration-field">
+            <FieldLabel>
+              {{ field.label }}
+            </FieldLabel>
+            <Input
+              type="number"
+              min="0"
+              :max="field.max"
+              :model-value="draft[field.key]"
+              :disabled="isFieldDisabled(field.key)"
+              @keydown="preventInvalidNumberInput"
+              @update:model-value="updateField(field.key, $event)"
+            />
+          </Field>
+        </div>
+        <div v-if="showActions" class="jsonforms-duration-actions">
+          <Button type="button" variant="outline" @click="cancel">{{ cancelLabel }}</Button>
+          <Button type="button" @click="confirm">{{ okLabel }}</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   </ControlWrapper>
 </template>
 
@@ -72,11 +72,11 @@ import {
   Button,
   ClearableField,
   ControlWrapper,
+  Field,
+  FieldLabel,
   Input,
-  Label,
+  Popover,
   PopoverContent,
-  PopoverPortal,
-  PopoverRoot,
   PopoverTrigger,
   determineClearValue,
   useShadcnControl,

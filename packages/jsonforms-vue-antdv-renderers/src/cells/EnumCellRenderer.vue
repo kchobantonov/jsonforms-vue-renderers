@@ -1,4 +1,5 @@
 <template>
+  <CellContent :errors="cell.errors">
   <Select
     :id="inputId(cell)"
     :disabled="isInputDisabled(cell)"
@@ -13,6 +14,7 @@
     @focus="handleFocus"
     @blur="handleBlur"
   />
+  </CellContent>
 </template>
 
 <script setup lang="ts">
@@ -24,6 +26,7 @@ import {
 } from '@jsonforms/vue';
 import { Select } from 'ant-design-vue';
 import { determineClearValue } from '../util';
+import CellContent from './CellContent.vue';
 import {
   inputId,
   isInputDisabled,

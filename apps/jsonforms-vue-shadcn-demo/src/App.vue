@@ -127,23 +127,53 @@
 
         <div v-else class="demo-tabs">
           <div class="tabs-list">
-            <button
+            <template
               v-for="tab in allTabs"
               :key="tab.key"
-              type="button"
-              :class="{ active: activeTab === tab.key }"
-              @click="activeTab = tab.key"
             >
-              {{ tab.key === 'demo' && errors.length ? `Demo (${errors.length})` : tab.label }}
-            </button>
+              <Tooltip v-if="tab.key === 'demo' && errors.length">
+                <TooltipTrigger>
+                  <button
+                    type="button"
+                    :class="{ active: activeTab === tab.key }"
+                    @click="activeTab = tab.key"
+                  >
+                    <span>{{ layout === 'demo-and-data' ? 'Demo and Data' : tab.label }}</span>
+                    <span class="demo-tab-validation" :aria-label="`${errors.length} errors`">
+                      <IconAlertCircle />
+                      <span class="demo-tab-validation-badge">{{ errors.length }}</span>
+                    </span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <div class="demo-validation-tooltip">
+                    <strong>Validation Errors</strong>
+                    <span
+                      v-for="(message, index) in validationMessages"
+                      :key="`${message}-${index}`"
+                    >
+                      {{ message }}
+                    </span>
+                  </div>
+                </TooltipContent>
+              </Tooltip>
+              <button
+                v-else
+                type="button"
+                :class="{ active: activeTab === tab.key }"
+                @click="activeTab = tab.key"
+              >
+                {{ tab.key === 'demo' && layout === 'demo-and-data' ? 'Demo and Data' : tab.label }}
+              </button>
+            </template>
           </div>
 
           <template v-if="activeTab === 'demo'">
-            <div v-if="layout === 'demo-and-data'" class="demo-splitter">
-              <div class="demo-splitter-main">
+            <Splitpanes v-if="layout === 'demo-and-data'" class="demo-splitter" :rtl="rtl">
+              <Pane class="demo-splitter-main" :size="72" :min-size="20">
                 <DemoPanel />
-              </div>
-              <div class="demo-splitter-data">
+              </Pane>
+              <Pane class="demo-splitter-data" :size="28" :min-size="20">
                 <EditorPanel
                   v-model="models.data"
                   title="Data"
@@ -151,8 +181,8 @@
                   @reload="reloadModel('data')"
                   @apply="applyModel('data')"
                 />
-              </div>
-            </div>
+              </Pane>
+            </Splitpanes>
             <div v-else class="panel demo-panel">
               <DemoPanel />
             </div>
@@ -272,15 +302,23 @@ import {
   MonacoEditor,
   createDemoExamples,
   createTranslator,
+  formatValidationErrors,
   type DemoExample,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import {
   FormContextKey,
+  shadcnExtendedCells,
   shadcnExtendedRenderers,
   type ActionEvent,
   type FormContext,
 } from '@chobantonov/jsonforms-vue-shadcn-extended-renderers';
-import { shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  shadcnCells,
+  shadcnRenderers,
+} from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import type { JsonFormsUISchemaRegistryEntry, ValidationMode } from '@jsonforms/core';
 import { NOT_APPLICABLE } from '@jsonforms/core';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
@@ -297,6 +335,8 @@ import {
   shallowReactive,
   watch,
 } from 'vue';
+import { Pane, Splitpanes } from 'splitpanes';
+import 'splitpanes/dist/splitpanes.css';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import ShadcnVueLogo from './assets/ShadcnVueLogo.vue';
 import { useHistoryHash, useHistoryHashQuery, useLocalStorage } from './store/urlState';
@@ -360,6 +400,11 @@ const createIcon = (name: string, paths: string[]) =>
   });
 
 const IconMenu = createIcon('IconMenu', ['M4 6h16', 'M4 12h16', 'M4 18h16']);
+const IconAlertCircle = createIcon('IconAlertCircle', [
+  'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  'M12 8v4',
+  'M12 16h.01',
+]);
 const IconPanels = createIcon('IconPanels', ['M3 3h18v18H3z', 'M9 3v18', 'M9 9h12']);
 const IconGithub = createIcon('IconGithub', [
   'M9 19c-5 1.5-5-2.5-7-3',
@@ -391,9 +436,9 @@ const settingsOpen = ref(false);
 const themeOpen = ref(false);
 const search = ref('');
 const exampleName = useHistoryHash('');
-const hideRequiredAsterisk = ref(false);
+const hideRequiredAsterisk = ref(true);
 const showUnfocusedDescription = ref(false);
-const restrict = ref(false);
+const restrict = ref(true);
 const trim = ref(false);
 const breakHorizontal = ref(false);
 const enableFilterErrorsBeforeTouch = ref(false);
@@ -402,6 +447,7 @@ const allowAdditionalPropertiesIfMissing = ref(false);
 const hideCheckboxLabel = ref(false);
 const state = shallowReactive<Record<string, any>>({});
 const errors = ref<any[]>([]);
+const validationMessages = computed(() => formatValidationErrors(errors.value));
 let mediaQuery: MediaQueryList | undefined;
 
 const examples = computed(() => createDemoExamples('shadcn', () => locale.value));
@@ -461,6 +507,7 @@ const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
 };
 const translations = computed(() => (state.i18n?.translations ?? {}) as Record<string, unknown>);
 const renderers = markRaw([...shadcnRenderers, ...shadcnExtendedRenderers]);
+const cells = markRaw([...shadcnExtendedCells, ...shadcnCells]);
 const webComponentCustomStyle = `
   .jsonforms-shadcn-webcomponent {
     --jsonforms-shadcn-wc-background: var(--surface);
@@ -497,6 +544,7 @@ const jsonFormsProps = computed(() => ({
   readonly: readonly.value,
   validationMode: validationMode.value,
   renderers,
+  cells,
   i18n: {
     locale: locale.value,
     translate: createTranslator(locale.value, translations.value),

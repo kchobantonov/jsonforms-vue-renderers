@@ -1,4 +1,5 @@
 <template>
+  <CellContent :errors="cell.errors">
   <Switch
     :id="inputId(cell)"
     :checked="!!cell.data"
@@ -8,6 +9,7 @@
     @focus="handleFocus"
     @blur="handleBlur"
   />
+  </CellContent>
 </template>
 
 <script setup lang="ts">
@@ -18,6 +20,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { Switch } from 'ant-design-vue';
+import CellContent from './CellContent.vue';
 import { inputId, isInputDisabled, useAntdvCell } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());

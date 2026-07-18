@@ -1,7 +1,7 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="wrapperAppliedOptions">
     <span class="jsonforms-shadcn-checkbox-row">
-      <CheckboxRoot
+      <Checkbox
         :id="inputId(control)"
         class="jsonforms-shadcn-checkbox"
         :model-value="!!control.data"
@@ -10,9 +10,7 @@
         @update:model-value="onChange"
         @focus="handleFocus"
         @blur="handleBlur"
-      >
-        <CheckboxIndicator>✓</CheckboxIndicator>
-      </CheckboxRoot>
+      />
       <span v-if="!appliedOptions.hideCheckboxLabel">{{ computedLabel }}</span>
     </span>
   </ControlWrapper>
@@ -21,8 +19,8 @@
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { CheckboxIndicator, CheckboxRoot } from 'reka-ui';
 import { computed } from 'vue';
+import { Checkbox } from '../components/ui/checkbox';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isDisabled } from './common';

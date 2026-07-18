@@ -1,6 +1,37 @@
 <template>
   <div v-if="visible" class="jsonforms-primevue-control-wrapper">
+    <div
+      v-if="inlineLabel"
+      :id="id"
+      :class="styles?.control.root"
+      class="jsonforms-primevue-inline-label"
+    >
+      <slot></slot>
+      <label
+        v-if="!normalizedAppliedOptions?.hideLabel"
+        :for="id + '-input'"
+        class="jsonforms-primevue-control-label"
+        :data-required="showRequiredMarker ? 'true' : undefined"
+        >{{ displayLabel }}</label
+      >
+    </div>
+    <div
+      v-else-if="stackedLabel"
+      :id="id"
+      :class="styles?.control.root"
+      class="jsonforms-primevue-stacked-label"
+    >
+      <label
+        v-if="!normalizedAppliedOptions?.hideLabel"
+        :for="id + '-input'"
+        class="jsonforms-primevue-control-label"
+        :data-required="showRequiredMarker ? 'true' : undefined"
+        >{{ displayLabel }}</label
+      >
+      <slot></slot>
+    </div>
     <FloatLabel
+      v-else
       variant="on"
       :class="styles?.control.root"
       :id="id"
@@ -50,6 +81,8 @@ export default defineComponent({
     required: { type: Boolean },
     persistentHint: { type: Boolean },
     isFocused: { type: Boolean },
+    inlineLabel: { type: Boolean },
+    stackedLabel: { type: Boolean },
     styles: { type: Object as PropType<Styles> },
     appliedOptions: { type: Object as PropType<AppliedOptions> },
   },
@@ -77,8 +110,7 @@ export default defineComponent({
     },
     showRequiredMarker(): boolean {
       return (
-        !!this.required &&
-        !this.normalizedAppliedOptions?.hideRequiredAsterisk
+        !!this.required && !this.normalizedAppliedOptions?.hideRequiredAsterisk
       );
     },
   },
@@ -99,6 +131,26 @@ export default defineComponent({
   width: 100%;
 }
 
+.jsonforms-primevue-inline-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.jsonforms-primevue-inline-label .jsonforms-primevue-control-label {
+  cursor: pointer;
+}
+
+.jsonforms-primevue-stacked-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  width: 100%;
+}
+
 .jsonforms-primevue-control-label {
   display: block;
   max-width: 100%;
@@ -107,8 +159,8 @@ export default defineComponent({
   white-space: nowrap;
 }
 
-.jsonforms-primevue-control-label[data-required="true"]::after {
-  content: " *";
+.jsonforms-primevue-control-label[data-required='true']::after {
+  content: ' *';
   color: #dc2626;
 }
 

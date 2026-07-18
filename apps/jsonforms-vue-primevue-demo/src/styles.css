@@ -90,6 +90,50 @@ main.form-only, main.no-sidebar { padding-inline: 1.5rem; }
 .workspace-title { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
 .workspace-title h1 { margin: 0; font-size: 2rem; }
 .demo-tabs, .form-card, .panel { min-width: 0; }
+.demo-tabs > .p-tablist .p-tablist-content,
+.demo-tabs > .p-tablist .p-tablist-tab-list {
+  width: 100%;
+}
+.demo-tabs > .p-tablist .demo-tabs-editor-start {
+  margin-inline-start: auto;
+}
+
+.demo-tab-validation {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--p-red-500, #ef4444);
+}
+
+.demo-tab-validation-icon {
+  font-size: 1rem;
+}
+
+.demo-tab-validation-badge {
+  position: absolute;
+  inset-block-start: -0.65rem;
+  inset-inline-end: -0.75rem;
+  display: grid;
+  place-items: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding-inline: 0.2rem;
+  border: 2px solid var(--p-tabs-tablist-background, var(--p-content-background));
+  border-radius: 999px;
+  background: var(--p-red-500, #ef4444);
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.p-tooltip .p-tooltip-text {
+  max-width: min(22rem, calc(100vw - 2rem));
+  white-space: pre-line;
+}
 .jsonform-toolbar {
   display: flex;
   align-items: center;

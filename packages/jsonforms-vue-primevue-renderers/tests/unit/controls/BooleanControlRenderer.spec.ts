@@ -39,6 +39,12 @@ describe('BooleanControlRenderer.vue', () => {
     expect(wrapper.find('label').text()).toEqual('My Boolean');
   });
 
+  it('renders the checkbox and label in one inline row', () => {
+    const row = wrapper.get('.jsonforms-primevue-inline-label');
+    expect(row.find('input[type="checkbox"]').exists()).toBe(true);
+    expect(row.find('label').text()).toBe('My Boolean');
+  });
+
   it('emits a data change', async () => {
     const input = wrapper.find('input[type="checkbox"]');
     await input.trigger('click');

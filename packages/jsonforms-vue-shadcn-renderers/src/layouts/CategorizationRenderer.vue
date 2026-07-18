@@ -1,5 +1,5 @@
 <template>
-  <TabsRoot
+  <Tabs
     v-if="input.layout.value.visible"
     :model-value="active"
     :class="input.styles.categorization.root"
@@ -8,36 +8,60 @@
   >
     <TabsList class="jsonforms-shadcn-tabs-list" v-bind="input.shadcnProps('TabsList')">
       <TabsTrigger
-        v-for="(element, index) in categories"
-        :key="'tab-' + index"
-        :value="String(index)"
+        v-for="entry in visibleCategoriesWithIndex"
+        :key="'tab-' + entry.originalIndex"
+        :value="String(entry.originalIndex)"
         class="jsonforms-shadcn-tab-trigger"
-        v-bind="input.shadcnProps('TabsTrigger[' + index + ']')"
+        v-bind="input.shadcnProps('TabsTrigger[' + entry.originalIndex + ']')"
       >
-        {{ element.label }}
+        {{ entry.category.value.label }}
       </TabsTrigger>
     </TabsList>
     <TabsContent
-      v-for="(element, index) in categories"
-      :key="'content-' + index"
-      :value="String(index)"
-      v-bind="input.shadcnProps('TabsContent[' + index + ']')"
+      v-for="entry in visibleCategoriesWithIndex"
+      :key="'content-' + entry.originalIndex"
+      :value="String(entry.originalIndex)"
+      v-bind="input.shadcnProps('TabsContent[' + entry.originalIndex + ']')"
     >
-      <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
+      <DispatchRenderer
+        v-bind="dispatchProps(input.layout, entry.category.value.uischema, entry.originalIndex)"
+      />
     </TabsContent>
-  </TabsRoot>
+  </Tabs>
 </template>
 
 <script setup lang="ts">
 import { type Categorization } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
-import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
-import { computed, ref } from 'vue';
+import {
+  DispatchRenderer,
+  rendererProps,
+  useJsonFormsCategorization,
+  type RendererProps,
+} from '@jsonforms/vue';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { computed, ref, watch } from 'vue';
 import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Categorization>());
-const input = useShadcnLayout(useJsonFormsLayout(props as RendererProps<Categorization>));
-const categories = computed(() => (input.layout.value.uischema as Categorization).elements ?? []);
+const input = useShadcnLayout(useJsonFormsCategorization(props as RendererProps<Categorization>));
+const visibleCategoriesWithIndex = computed(() =>
+  input.categories
+    .map((category, originalIndex) => ({ category, originalIndex }))
+    .filter((entry) => entry.category.value.visible),
+);
 const active = ref('0');
+
+watch(
+  visibleCategoriesWithIndex,
+  (visibleCategories) => {
+    if (
+      visibleCategories.length > 0 &&
+      !visibleCategories.some((entry) => String(entry.originalIndex) === active.value)
+    ) {
+      active.value = String(visibleCategories[0].originalIndex);
+    }
+  },
+  { immediate: true },
+);
 </script>

@@ -13,6 +13,7 @@ import {
   isInherentlyEnabled,
   isVisible,
   optionIs,
+  rankWith,
   type BaseUISchemaElement,
   type JsonFormsCellRendererRegistryEntry,
   type JsonFormsI18nState,
@@ -325,6 +326,7 @@ export const isBase64FileControl = and(
 );
 
 export const isDurationControl = and(isStringControl, formatIs('duration'));
+export const durationCellTester = rankWith(4, isDurationControl);
 
 export const isNullControl = and(uiTypeIs('Control'), schemaTypeIs('null'));
 

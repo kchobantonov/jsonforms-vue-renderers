@@ -1,23 +1,25 @@
 <template>
-  <DatePicker
-    :id="inputId(cell)"
-    :disabled="isInputDisabled(cell)"
-    :autofocus="appliedOptions.focus"
-    :placeholder="appliedOptions.placeholder ?? primeDateFormat"
-    :model-value="pickerValue"
-    showIcon
-    fluid
-    :icon="pickerIcon"
-    :dateFormat="primeDateFormat"
-    :showButtonBar="clearable"
-    :showOnFocus="false"
-    append-to="self"
-    v-bind="primevueProps('DatePicker')"
-    @update:model-value="onPickerChange"
-    @focus="handleFocus"
-    @blur="handleBlur"
-    @clear-click="onClearClick"
-  />
+  <CellContent :errors="cell.errors">
+    <DatePicker
+      :id="inputId(cell)"
+      :disabled="isInputDisabled(cell)"
+      :autofocus="appliedOptions.focus"
+      :placeholder="appliedOptions.placeholder ?? primeDateFormat"
+      :model-value="pickerValue"
+      showIcon
+      fluid
+      :icon="pickerIcon"
+      :dateFormat="primeDateFormat"
+      :showButtonBar="clearable"
+      :showOnFocus="false"
+      append-to="self"
+      v-bind="primevueProps('DatePicker')"
+      @update:model-value="onPickerChange"
+      @focus="handleFocus"
+      @blur="handleBlur"
+      @clear-click="onClearClick"
+    />
+  </CellContent>
 </template>
 
 <script lang="ts">
@@ -29,6 +31,7 @@ import {
 } from '@jsonforms/vue';
 import { computed, defineComponent } from 'vue';
 import DatePicker from 'primevue/datepicker';
+import CellContent from './CellContent.vue';
 import {
   convertDayjsToPrimeDateFormat,
   determineClearValue,
@@ -41,7 +44,7 @@ const JSON_SCHEMA_DATE_FORMATS = ['YYYY-MM-DD'];
 
 export default defineComponent({
   name: 'date-cell-renderer',
-  components: { DatePicker },
+  components: { CellContent, DatePicker },
   props: { ...rendererProps<ControlElement>() },
   setup(props: RendererProps<ControlElement>) {
     const clearValue = determineClearValue('');

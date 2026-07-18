@@ -1,6 +1,6 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <RadioGroupRoot
+    <RadioGroup
       class="jsonforms-shadcn-radio-group"
       :model-value="control.data"
       :disabled="isDisabled(control)"
@@ -16,20 +16,18 @@
           :value="option.value"
           class="jsonforms-shadcn-radio"
           :disabled="isDisabled(control)"
-        >
-          <RadioGroupIndicator>•</RadioGroupIndicator>
-        </RadioGroupItem>
+        />
         {{ option.label }}
       </label>
-    </RadioGroupRoot>
+    </RadioGroup>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsOneOfEnumControl, type RendererProps } from '@jsonforms/vue';
-import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from 'reka-ui';
 import { computed } from 'vue';
+import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { enumOptions, isDisabled } from './common';

@@ -31,7 +31,11 @@ export const JsonFormsPrimeVueElement = defineCustomElement(component, {
       theme: {
         preset: Aura,
         options: {
-          darkModeSelector: '.dark',
+          // PrimeVue's theme service is shared across every PrimeVue app in
+          // the same JavaScript realm. Use the same selector as the demos so
+          // mounting this custom element cannot switch the host app's global
+          // semantic variables back to their light values.
+          darkModeSelector: '.app-dark',
         },
       },
       ripple: true,
