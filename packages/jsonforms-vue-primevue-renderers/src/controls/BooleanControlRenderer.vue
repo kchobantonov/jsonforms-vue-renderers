@@ -26,37 +26,41 @@
 </template>
 
 <script lang="ts">
-import { type ControlElement } from '@jsonforms/core'
-import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue'
-import { computed, defineComponent } from 'vue'
-import Checkbox from 'primevue/checkbox'
-import { usePrimeVueControl } from '../util'
-import { default as ControlWrapper } from './ControlWrapper.vue'
+import { type ControlElement } from '@jsonforms/core';
+import {
+  rendererProps,
+  useJsonFormsControl,
+  type RendererProps,
+} from '@jsonforms/vue';
+import { computed, defineComponent } from 'vue';
+import Checkbox from 'primevue/checkbox';
+import { usePrimeVueControl } from '../util';
+import { default as ControlWrapper } from './ControlWrapper.vue';
 
 const controlRenderer = defineComponent({
   name: 'boolean-control-renderer',
   components: {
     Checkbox,
-    ControlWrapper
+    ControlWrapper,
   },
   props: {
-    ...rendererProps<ControlElement>()
+    ...rendererProps<ControlElement>(),
   },
   setup(props: RendererProps<ControlElement>) {
-    const input = usePrimeVueControl(useJsonFormsControl(props))
-    const booleanAppliedOptions = computed(() => ({
+    const input = usePrimeVueControl(useJsonFormsControl(props));
+    const booleanAppliedOptions = computed<Record<string, any>>(() => ({
       ...input.appliedOptions.value,
       hideLabel:
         input.appliedOptions.value.hideCheckboxLabel ||
         input.appliedOptions.value.hideLabel,
-    }))
+    }));
 
     return {
       ...input,
       appliedOptions: booleanAppliedOptions,
-    }
-  }
-})
+    };
+  },
+});
 
-export default controlRenderer
+export default controlRenderer;
 </script>

@@ -60,6 +60,10 @@
     "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build --watch",
     "type-check": "vue-tsc --noEmit -p tsconfig.check.json"
   },
+  "dependencies": {
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
+    "primeflex": "^4.0.0"
+  },
   "peerDependencies": {
     "@jsonforms/core": "^3.8.0",
     "@jsonforms/vue": "^3.8.0",

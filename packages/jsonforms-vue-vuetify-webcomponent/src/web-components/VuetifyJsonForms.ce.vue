@@ -1,12 +1,7 @@
 <template>
   <Suspense>
     <div>
-      <dynamic-element
-        tag="style"
-        type="text/css"
-        :id="stylesheetId"
-        :nonce="stylesheetNonce"
-      >
+      <dynamic-element tag="style" type="text/css" :id="stylesheetId" :nonce="stylesheetNonce">
         {{ vuetifyThemeCss }}
       </dynamic-element>
 
@@ -69,6 +64,7 @@ import {
   type JsonFormsProps,
   ResolvedJsonForms,
   vuetifyExtendedRenderers,
+  vuetifyExtendedCells,
   type VuetifyConfig,
 } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
 import { type ValidationMode } from '@jsonforms/core';
@@ -84,12 +80,7 @@ import {
   watch,
 } from 'vue';
 import { useTheme } from 'vuetify';
-import {
-  VDefaultsProvider,
-  VLocaleProvider,
-  VSheet,
-  VThemeProvider,
-} from 'vuetify/components';
+import { VDefaultsProvider, VLocaleProvider, VSheet, VThemeProvider } from 'vuetify/components';
 import { createTheme } from 'vuetify/lib/composables/theme.mjs';
 
 export default defineComponent({
@@ -140,9 +131,7 @@ export default defineComponent({
       type: String as PropType<ValidationMode>,
       default: 'ValidateAndShow',
       validator: (v: string) =>
-        v === 'ValidateAndShow' ||
-        v === 'ValidateAndHide' ||
-        v === 'NoValidation',
+        v === 'ValidateAndShow' || v === 'ValidateAndHide' || v === 'NoValidation',
     },
     locale: { type: String, default: 'en' },
     // `dark` is kept as a deprecated alias for the shared `mode` contract.
@@ -197,16 +186,15 @@ export default defineComponent({
     appStore.rtl = toBoolean(props.rtl) ?? false;
     appStore.locale = props.locale ?? vuetifyOptions?.locale?.locale ?? 'en';
 
-    const renderers = markRaw([
-      ...extendedVuetifyRenderers,
-      ...vuetifyExtendedRenderers,
-    ]);
+    const renderers = markRaw([...extendedVuetifyRenderers, ...vuetifyExtendedRenderers]);
+    const cells = markRaw([...vuetifyExtendedCells]);
 
     // The shared composable owns the JsonForms state, context (uidata) and i18n.
     const localeRef = computed(() => appStore.locale);
     const { state, context } = useWebComponentForm({
       props,
       renderers,
+      cells,
       locale: localeRef,
     });
 
@@ -235,16 +223,14 @@ export default defineComponent({
       if (defaultTheme === 'system') {
         defaultTheme = isPreferredDark.value ? 'dark' : 'light';
       }
-      const exists = (themeName: string) =>
-        themeName in themeInstance.themes.value;
+      const exists = (themeName: string) => themeName in themeInstance.themes.value;
 
       return getLightDarkTheme(dark, defaultTheme, exists);
     });
 
     const stylesheetId = computed(() =>
       typeof appStore.vuetifyOptions.theme === 'object'
-        ? (appStore.vuetifyOptions.theme.stylesheetId ??
-          'vuetify-theme-stylesheet')
+        ? (appStore.vuetifyOptions.theme.stylesheetId ?? 'vuetify-theme-stylesheet')
         : 'vuetify-theme-stylesheet',
     );
 
@@ -257,8 +243,7 @@ export default defineComponent({
     const customStyleToUse = computed(() => props.customStyle);
     const vuetifyThemeCss = computed(() => {
       let css = themeInstance?.styles.value ?? '';
-      if (css.startsWith(':root {'))
-        css = ':host {' + css.slice(':root {'.length);
+      if (css.startsWith(':root {')) css = ':host {' + css.slice(':root {'.length);
       return css;
     });
 
@@ -293,10 +278,7 @@ export default defineComponent({
       },
     );
 
-    const applyModeOrDark = (
-      darkAttr: string | undefined,
-      modeAttr: string | undefined,
-    ) => {
+    const applyModeOrDark = (darkAttr: string | undefined, modeAttr: string | undefined) => {
       appStore.dark = resolveDark(darkAttr, modeAttr);
     };
 
@@ -321,15 +303,13 @@ export default defineComponent({
       () => props.vuetifyOptions,
       (vuetifyOptions, oldVuetifyOptions) => {
         if (vuetifyOptions?.locale !== oldVuetifyOptions?.locale) {
-          appStore.locale =
-            props.locale ?? vuetifyOptions?.locale?.locale ?? 'en';
+          appStore.locale = props.locale ?? vuetifyOptions?.locale?.locale ?? 'en';
         }
 
         if (
           toBoolean(props.dark) === undefined &&
           props.mode === undefined &&
-          vuetifyOptions?.['color-schema'] !==
-            oldVuetifyOptions?.['color-schema']
+          vuetifyOptions?.['color-schema'] !== oldVuetifyOptions?.['color-schema']
         ) {
           const colorSchema = vuetifyOptions?.['color-schema'];
 

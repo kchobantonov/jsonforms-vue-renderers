@@ -1,4 +1,5 @@
 export * from './components';
+export * from './cells';
 export * from './core';
 export * from './i18n';
 export * from './renderers';

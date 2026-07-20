@@ -1,12 +1,63 @@
-import {
-  computeLabel,
-  type UISchemaElement,
-} from '@jsonforms/core';
+import { computeLabel, type UISchemaElement } from '@jsonforms/core';
 import cloneDeep from 'lodash/cloneDeep';
 import get from 'lodash/get';
 import isPlainObject from 'lodash/isPlainObject';
 import merge from 'lodash/merge';
 import { computed, type ComputedRef } from 'vue';
+
+/**
+ * Renderer-agnostic defaults shared by every renderer set.
+ *
+ * These match the defaults used by the Vuetify demo and web component so a
+ * form behaves consistently when it moves between renderer families.
+ */
+export const defaultJsonFormsOptions = {
+  restrict: true,
+  trim: false,
+  showUnfocusedDescription: false,
+  hideRequiredAsterisk: true,
+  collapseNewItems: false,
+  breakHorizontal: false,
+  initCollapsed: false,
+  hideAvatar: false,
+  hideArraySummaryValidation: false,
+  enableFilterErrorsBeforeTouch: false,
+  filterErrorKeywordsBeforeTouch: ['required'],
+  allowAdditionalPropertiesIfMissing: false,
+  hideCheckboxLabel: false,
+} as const;
+
+export const mergeAppliedOptions = (
+  config?: Record<string, any> | null,
+  uiSchemaOptions?: Record<string, any> | null,
+): Record<string, any> =>
+  merge({}, cloneDeep(defaultJsonFormsOptions), cloneDeep(config), cloneDeep(uiSchemaOptions));
+
+/**
+ * Applies options which affect the stored value, not only the rendered input.
+ *
+ * Native maxlength attributes remain useful for keyboard input, while this
+ * guard also covers paste, component events, and programmatic updates.
+ */
+export const applyControlValueOptions = (
+  value: unknown,
+  schema: { maxLength?: number } | undefined,
+  appliedOptions: Record<string, any> | undefined,
+) => {
+  if (typeof value !== 'string') {
+    return value;
+  }
+
+  let nextValue = appliedOptions?.trim ? value.trim() : value;
+  if (
+    appliedOptions?.restrict &&
+    Number.isInteger(schema?.maxLength) &&
+    (schema?.maxLength ?? -1) >= 0
+  ) {
+    nextValue = nextValue.slice(0, schema!.maxLength);
+  }
+  return nextValue;
+};
 
 export const useControlAppliedOptions = <
   T extends { config: any; uischema: UISchemaElement },
@@ -15,11 +66,7 @@ export const useControlAppliedOptions = <
   input: I,
 ) =>
   computed(() =>
-    merge(
-      {},
-      cloneDeep(input.control.value.config),
-      cloneDeep(input.control.value.uischema.options),
-    ),
+    mergeAppliedOptions(input.control.value.config, input.control.value.uischema.options),
   );
 
 export const useLayoutAppliedOptions = <
@@ -29,11 +76,7 @@ export const useLayoutAppliedOptions = <
   input: I,
 ) =>
   computed(() =>
-    merge(
-      {},
-      cloneDeep(input.layout.value.config),
-      cloneDeep(input.layout.value.uischema.options),
-    ),
+    mergeAppliedOptions(input.layout.value.config, input.layout.value.uischema.options),
   );
 
 export const useLabelAppliedOptions = <
@@ -42,23 +85,13 @@ export const useLabelAppliedOptions = <
 >(
   input: I,
 ) =>
-  computed(() =>
-    merge(
-      {},
-      cloneDeep(input.label.value.config),
-      cloneDeep(input.label.value.uischema.options),
-    ),
-  );
+  computed(() => mergeAppliedOptions(input.label.value.config, input.label.value.uischema.options));
 
-export const isControlEditable = (control: {
-  enabled: boolean;
-  readonly: boolean;
-}) => control.enabled && !control.readonly;
+export const isControlEditable = (control: { enabled: boolean; readonly: boolean }) =>
+  control.enabled && !control.readonly;
 
-export const determineClearValue = (
-  useDefaultValue: boolean,
-  defaultValue: any,
-) => (useDefaultValue ? defaultValue : undefined);
+export const determineClearValue = (useDefaultValue: boolean, defaultValue: any) =>
+  useDefaultValue ? defaultValue : undefined;
 
 export const useComputedLabel = <
   T extends { label: string; required: boolean },
@@ -75,10 +108,7 @@ export const useComputedLabel = <
     ),
   );
 
-export const useFrameworkProps = (
-  appliedOptions: ComputedRef<any>,
-  optionKeys: string[],
-) => {
+export const useFrameworkProps = (appliedOptions: ComputedRef<any>, optionKeys: string[]) => {
   return (path: string) => {
     for (const optionKey of optionKeys) {
       const props = get(appliedOptions.value?.[optionKey], path);

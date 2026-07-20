@@ -1,15 +1,17 @@
 import type { ControlElement, DispatchPropsOfControl } from '@jsonforms/core';
 import debounce from 'lodash/debounce';
 import { computed, ref, type ComputedRef } from 'vue';
-import { isControlEditable, useAntdvProps, useControlAppliedOptions } from '../util';
+import {
+  applyControlValueOptions,
+  isControlEditable,
+  useAntdvProps,
+  useControlAppliedOptions,
+} from '../util';
 
-export const inputId = (cell: { id?: string }) =>
-  cell.id ? `${cell.id}-input` : undefined;
+export const inputId = (cell: { id?: string }) => (cell.id ? `${cell.id}-input` : undefined);
 
-export const isInputDisabled = (cell: {
-  enabled: boolean;
-  readonly: boolean;
-}) => !isControlEditable(cell);
+export const isInputDisabled = (cell: { enabled: boolean; readonly: boolean }) =>
+  !isControlEditable(cell);
 
 export const numberValue = (value: any, clearValue: any) =>
   value === null || value === '' || value === undefined ? clearValue : value;
@@ -21,6 +23,7 @@ export const useAntdvCell = <
     uischema: ControlElement;
     path: string;
     config: any;
+    schema: { maxLength?: number };
     enabled: boolean;
     readonly: boolean;
   },
@@ -42,7 +45,12 @@ export const useAntdvCell = <
 
   const onChange = (value: any) => {
     if (changeEmitter) {
-      changeEmitter(input.cell.value.path, adaptValue(value));
+      const nextValue = applyControlValueOptions(
+        value,
+        input.cell.value.schema,
+        appliedOptions.value,
+      );
+      changeEmitter(input.cell.value.path, adaptValue(nextValue));
     }
   };
 

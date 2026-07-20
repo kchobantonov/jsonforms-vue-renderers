@@ -79,12 +79,12 @@ describe('ArrayControlRenderer.vue', () => {
           ...schema.items,
           properties: {
             ...schema.items.properties,
-            name: { type: 'string', minLength: 2 },
+            name: { type: 'string', minLength: 2, maxLength: 5 },
           },
         },
       },
       renderers,
-      uischema,
+      { ...uischema, options: { restrict: true } },
       undefined,
       undefined,
       primeVueCells,
@@ -92,6 +92,7 @@ describe('ArrayControlRenderer.vue', () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.findAll('.jsonforms-primevue-cell')).toHaveLength(2);
+    expect(wrapper.find('tbody input').attributes('maxlength')).toBe('5');
     expect(wrapper.find('tbody label').exists()).toBe(false);
     expect(wrapper.find('tbody small[role="alert"]').exists()).toBe(false);
     expect(

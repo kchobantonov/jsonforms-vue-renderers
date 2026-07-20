@@ -224,9 +224,13 @@ const controlRenderer = defineComponent({
         this.control.schema.properties && propName
           ? `#/properties/${propName}`
           : '#';
+      const { cells, ...arrayOptions } = this.control.uischema.options ?? {};
       return {
         ...this.controlWithoutLabel(scope),
-        options: this.control.uischema.options?.cells?.[propName],
+        options: {
+          ...arrayOptions,
+          ...(cells?.[propName] ?? {}),
+        },
       };
     },
     resolveCellSchema(propName: string): JsonSchema {

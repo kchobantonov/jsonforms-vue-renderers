@@ -6,7 +6,8 @@ export const IsDynamicPropertyContext: InjectionKey<boolean> = Symbol.for(
   'jsonforms-vue-primevue:IsDynamicPropertyContext',
 );
 
-export type AppliedOptions = ReturnType<typeof useControlAppliedOptions>;
+export type AppliedOptions =
+  ReturnType<typeof useControlAppliedOptions>['value'];
 export interface ControlWrapperProps {
   id?: string;
   description?: string;

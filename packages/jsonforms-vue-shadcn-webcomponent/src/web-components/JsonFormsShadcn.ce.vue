@@ -234,11 +234,4 @@ watch(root, () => {});
   padding: 1rem;
   color: var(--jsonforms-shadcn-muted);
 }
-
-.jsonforms-resolve-error {
-  padding: 1rem;
-  border-radius: 6px;
-  color: inherit;
-  background: var(--jsonforms-shadcn-danger-background);
-}
 </style>

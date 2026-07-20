@@ -104,11 +104,13 @@ import { useIcons } from '../icons';
 import {
   composePaths,
   createDefaultValue,
-  mapStateToArrayControlProps,
+  Resolve,
   type ControlElement,
+  type JsonSchema,
+  type mapStateToArrayControlProps,
 } from '@jsonforms/core';
 import {
-  DispatchRenderer,
+  DispatchCell,
   rendererProps,
   useJsonFormsArrayControl,
   type RendererProps,
@@ -166,9 +168,9 @@ function ensureRowId(row: object) {
 }
 
 const components = {
-  DispatchRendererCell: defineComponent({
-    name: 'DispatchRendererCell',
-    components: { DispatchRenderer },
+  DispatchCellRenderer: defineComponent({
+    name: 'DispatchCellRenderer',
+    components: { DispatchCell },
     props: {
       params: {
         type: Object as PropType<
@@ -188,16 +190,42 @@ const components = {
         };
 
         function resolveUiSchema(propName: string) {
-          return control.schema.properties && propName
-            ? controlWithoutLabel(`#/properties/${propName}`)
-            : controlWithoutLabel('#');
+          const scope =
+            control.schema.properties && propName
+              ? `#/properties/${propName}`
+              : '#';
+          const { cells, ...arrayOptions } = control.uischema.options ?? {};
+          return {
+            ...controlWithoutLabel(scope),
+            options: {
+              ...arrayOptions,
+              ...(cells?.[propName] ?? {}),
+            },
+          };
         }
 
-        return h(DispatchRenderer, {
-          schema: control.schema,
+        function resolveCellSchema(propName: string): JsonSchema {
+          if (!propName) return control.schema;
+          return (
+            Resolve.schema(
+              control.schema,
+              `#/properties/${propName}`,
+              control.rootSchema,
+            ) ??
+            control.schema.properties?.[propName] ??
+            control.schema
+          );
+        }
+
+        return h(DispatchCell, {
+          schema: resolveCellSchema(propertyName),
           uischema: resolveUiSchema(propertyName),
-          path: composePaths(control.path, `${node.sourceRowIndex}`),
+          path: composePaths(
+            composePaths(control.path, `${node.sourceRowIndex}`),
+            propertyName,
+          ),
           enabled: control.enabled,
+          readonly: control.readonly,
           renderers: control.renderers,
           cells: control.cells,
         });
@@ -303,7 +331,7 @@ const AgGridArrayControlRenderer = defineComponent({
                 return params.node.group
                   ? undefined
                   : {
-                      component: 'DispatchRendererCell',
+                      component: 'DispatchCellRenderer',
                       params: {
                         propertyName,
                         control: input.control.value,

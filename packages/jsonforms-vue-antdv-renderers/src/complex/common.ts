@@ -31,8 +31,9 @@ export const arrayItemUiSchema = (schema: any, propName?: string): ControlElemen
   label: false,
 });
 
-export const arrayDispatchProps = (control: ComputedRef<any>, propName: string, index: number) =>
-  dispatchProps(
+export const arrayDispatchProps = (control: ComputedRef<any>, propName: string, index: number) => {
+  const { cells, ...arrayOptions } = control.value.uischema.options ?? {};
+  return dispatchProps(
     control,
     propName
       ? (Resolve.schema(
@@ -43,11 +44,15 @@ export const arrayDispatchProps = (control: ComputedRef<any>, propName: string, 
       : control.value.schema,
     {
       ...arrayItemUiSchema(control.value.schema, propName),
-      options: control.value.uischema.options?.cells?.[propName],
+      options: {
+        ...arrayOptions,
+        ...(cells?.[propName] ?? {}),
+      },
     } as ControlElement,
     composePaths(composePaths(control.value.path, String(index)), propName),
     control.value.path + '-' + index + '-' + propName + '-dispatch',
   ) as ReturnType<typeof dispatchProps> & { uischema: ControlElement };
+};
 
 export const renderInfos = (
   control: ComputedRef<any>,

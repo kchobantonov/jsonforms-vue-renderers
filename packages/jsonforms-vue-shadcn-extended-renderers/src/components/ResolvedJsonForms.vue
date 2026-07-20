@@ -6,6 +6,7 @@ import {
   type JsonFormsProps,
   useResolvedJsonForms,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { Alert, AlertDescription, AlertTitle } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 
 const props = defineProps<{
   state: JsonFormsProps;
@@ -13,17 +14,12 @@ const props = defineProps<{
 
 const emits = defineEmits(['change', 'handle-action']);
 
-const {
-  properties,
-  resolvedSchema,
-  resolvingSchemaMessage,
-  errorTitle,
-  onChange,
-} = useResolvedJsonForms<FormContext>({
-  state: () => props.state,
-  emit: (event, payload) => emits(event as 'change' | 'handle-action', payload),
-  createAjv: (i18n) => createAjv(i18n),
-});
+const { properties, resolvedSchema, resolvingSchemaMessage, errorTitle, onChange } =
+  useResolvedJsonForms<FormContext>({
+    state: () => props.state,
+    emit: (event, payload) => emits(event as 'change' | 'handle-action', payload),
+    createAjv: (i18n) => createAjv(i18n),
+  });
 </script>
 
 <template>
@@ -35,12 +31,12 @@ const {
   <div v-else-if="!resolvedSchema.resolved" class="jsonforms-resolving-schema">
     {{ resolvingSchemaMessage }}
   </div>
-  <div
+  <Alert
     v-else-if="resolvedSchema.error !== undefined"
     class="jsonforms-resolve-error"
-    role="alert"
+    variant="destructive"
   >
-    <strong>{{ errorTitle }}</strong>
-    <div>{{ resolvedSchema.error }}</div>
-  </div>
+    <AlertTitle>{{ errorTitle }}</AlertTitle>
+    <AlertDescription>{{ resolvedSchema.error }}</AlertDescription>
+  </Alert>
 </template>

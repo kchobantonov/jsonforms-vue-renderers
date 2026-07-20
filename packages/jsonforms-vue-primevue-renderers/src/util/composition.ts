@@ -3,7 +3,6 @@ import {
   arrayDefaultTranslations,
   combinatorDefaultTranslations,
   composePaths,
-  computeLabel,
   defaultJsonFormsI18nState,
   getArrayTranslations,
   getCombinatorTranslations,
@@ -18,11 +17,16 @@ import {
 } from '@jsonforms/core';
 import type Ajv from 'ajv';
 import type { ErrorObject } from 'ajv';
-import cloneDeep from 'lodash/cloneDeep';
 import debounce from 'lodash/debounce';
 import get from 'lodash/get';
 import isPlainObject from 'lodash/isPlainObject';
-import merge from 'lodash/merge';
+import {
+  applyControlValueOptions,
+  useComputedLabel,
+  useControlAppliedOptions,
+  useLabelAppliedOptions,
+  useLayoutAppliedOptions,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   computed,
   inject,
@@ -34,54 +38,11 @@ import {
 import { useStyles } from '../styles';
 import { IsDynamicPropertyContext } from './inject';
 
-export const useControlAppliedOptions = <
-  T extends { config: any; uischema: UISchemaElement },
-  I extends {
-    control: ComputedRef<T>;
-  },
->(
-  input: I,
-) => {
-  return computed(() =>
-    merge(
-      {},
-      cloneDeep(input.control.value.config),
-      cloneDeep(input.control.value.uischema.options),
-    ),
-  );
-};
-
-export const useLayoutAppliedOptions = <
-  T extends { config: any; uischema: UISchemaElement },
-  I extends {
-    layout: ComputedRef<T>;
-  },
->(
-  input: I,
-) => {
-  return computed(() =>
-    merge(
-      {},
-      cloneDeep(input.layout.value.config),
-      cloneDeep(input.layout.value.uischema.options),
-    ),
-  );
-};
-
-export const useComputedLabel = <
-  T extends { label: string; required: boolean },
-  I extends { control: ComputedRef<T> },
->(
-  input: I,
-  appliedOptions: ReturnType<typeof useControlAppliedOptions>,
-) => {
-  return computed((): string => {
-    return computeLabel(
-      input.control.value.label,
-      input.control.value.required,
-      !!appliedOptions.value?.hideRequiredAsterisk,
-    );
-  });
+export {
+  applyControlValueOptions,
+  useComputedLabel,
+  useControlAppliedOptions,
+  useLayoutAppliedOptions,
 };
 
 export const isControlEditable = (control: {
@@ -104,13 +65,7 @@ export const usePrimeVueLabel = <
   input: I,
 ) => {
   const styles = useStyles(input.label.value.uischema);
-  const appliedOptions = computed(() =>
-    merge(
-      {},
-      cloneDeep(input.label.value.config),
-      cloneDeep(input.label.value.uischema.options),
-    ),
-  );
+  const appliedOptions = useLabelAppliedOptions(input);
   const primevueProps = (path: string) => {
     const props = get(appliedOptions.value?.primevue, path);
 
@@ -160,10 +115,11 @@ export const usePrimeVueControl = <
 
   const onChange = (value: any) => {
     if (changeEmitter) {
-      const nextValue =
-        appliedOptions.value.trim && typeof value === 'string'
-          ? value.trim()
-          : value;
+      const nextValue = applyControlValueOptions(
+        value,
+        input.control.value.schema,
+        appliedOptions.value,
+      );
       changeEmitter(input.control.value.path, adaptValue(nextValue));
     }
   };

@@ -7,6 +7,7 @@ import {
 } from '@jsonforms/core';
 import debounce from 'lodash/debounce';
 import {
+  applyControlValueOptions,
   determineClearValue as resolveClearValue,
   isControlEditable,
   useComputedLabel,
@@ -20,6 +21,7 @@ import { useStyles } from '../styles';
 import { IsDynamicPropertyContext } from './inject';
 
 export {
+  applyControlValueOptions,
   isControlEditable,
   useControlAppliedOptions,
   useLayoutAppliedOptions,
@@ -66,17 +68,17 @@ export const useShadcnControl = <
   const shadcnProps = useShadcnProps(appliedOptions);
 
   const changeEmitter =
-    typeof debounceWait === 'number' &&
-    (input as DispatchPropsOfControl).handleChange
+    typeof debounceWait === 'number' && (input as DispatchPropsOfControl).handleChange
       ? debounce((input as DispatchPropsOfControl).handleChange, debounceWait)
       : (input as DispatchPropsOfControl).handleChange;
 
   const onChange = (value: any) => {
     if (changeEmitter) {
-      const nextValue =
-        appliedOptions.value.trim && typeof value === 'string'
-          ? value.trim()
-          : value;
+      const nextValue = applyControlValueOptions(
+        value,
+        input.control.value.schema,
+        appliedOptions.value,
+      );
       changeEmitter(input.control.value.path, adaptValue(nextValue));
     }
   };
@@ -119,25 +121,23 @@ export const useShadcnControl = <
       .split('\n')
       .filter((message) => {
         const normalizedMessage = message.toLowerCase();
-        return !normalizedKeywords.some((keyword) =>
-          normalizedMessage.includes(keyword),
-        );
+        return !normalizedKeywords.some((keyword) => normalizedMessage.includes(keyword));
       })
       .join('\n');
   });
 
-  const persistentHint = computed(() =>
-    !isDescriptionHidden(
-      input.control.value.visible,
-      input.control.value.description,
-      isFocused.value,
-      !!appliedOptions.value?.showUnfocusedDescription,
-    ),
+  const persistentHint = computed(
+    () =>
+      !isDescriptionHidden(
+        input.control.value.visible,
+        input.control.value.description,
+        isFocused.value,
+        !!appliedOptions.value?.showUnfocusedDescription,
+      ),
   );
 
   const controlWrapper = computed(() => {
-    const { id, description, errors, label, visible, required } =
-      input.control.value;
+    const { id, description, errors, label, visible, required } = input.control.value;
     return {
       id,
       description,

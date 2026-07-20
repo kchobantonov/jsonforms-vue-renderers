@@ -12,10 +12,15 @@
         :disabled="isInputDisabled(cell)"
         :aria-invalid="!!cell.errors"
         :value="serializedValue"
+        v-bind="shadcnProps('NativeSelect')"
         @change="change"
       >
         <option value="">{{ appliedOptions.placeholder ?? 'Select...' }}</option>
-        <option v-for="(option, index) in options" :key="String(option.value)" :value="String(index)">
+        <option
+          v-for="(option, index) in options"
+          :key="String(option.value)"
+          :value="String(index)"
+        >
           {{ option.label }}
         </option>
       </NativeSelect>
@@ -37,7 +42,7 @@ const binding = useShadcnCell(
   useJsonFormsOneOfEnumCell(props as RendererProps<ControlElement>),
   (value) => value,
 );
-const { cell, appliedOptions, clearable, options, onChange } = binding;
+const { cell, appliedOptions, clearable, options, onChange, shadcnProps } = binding;
 const serializedValue = computed(() => {
   const index = options.value.findIndex((option: any) => Object.is(option.value, cell.value.data));
   return index < 0 ? '' : String(index);

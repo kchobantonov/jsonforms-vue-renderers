@@ -1,6 +1,6 @@
 import { JsonForms } from '@jsonforms/vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { markRaw, nextTick } from 'vue';
 import { shadcnCells, shadcnRenderers } from '../../src/renderers';
 import '../../src/styles/shadcn.css';
@@ -9,11 +9,14 @@ describe('ArrayControlRenderer', () => {
   let wrapper: VueWrapper | undefined;
 
   afterEach(() => {
+    vi.useRealTimers();
     wrapper?.unmount();
     wrapper = undefined;
   });
 
   it('renders object array items as semantic table rows', async () => {
+    vi.useFakeTimers();
+    const changes: any[] = [];
     wrapper = mount(JsonForms, {
       props: {
         data: [
@@ -62,11 +65,14 @@ describe('ArrayControlRenderer', () => {
           scope: '#',
           options: {
             table: true,
-            restrict: true,
           },
+        },
+        config: {
+          restrict: true,
         },
         renderers: markRaw(shadcnRenderers),
         cells: markRaw(shadcnCells),
+        onChange: (event) => changes.push(event),
       },
       attachTo: document.body,
     });
@@ -78,13 +84,21 @@ describe('ArrayControlRenderer', () => {
 
     for (const row of rows) {
       expect(row.element.children).toHaveLength(9);
-      expect(
-        Array.from(row.element.children).every((cell) => cell.tagName === 'TD'),
-      ).toBe(true);
+      expect(Array.from(row.element.children).every((cell) => cell.tagName === 'TD')).toBe(true);
       expect(window.getComputedStyle(row.element).display).toBe('table-row');
       expect(row.findAll('button[aria-label="Clear value"]')).toHaveLength(8);
       expect(row.findAll('td')[3].find('input').attributes('maxlength')).toBe('5');
     }
+
+    expect(wrapper.find('tbody label').exists()).toBe(false);
+    expect(wrapper.find('tbody [data-slot="field-description"]').exists()).toBe(false);
+    expect(wrapper.find('tbody [data-slot="field-error"]').exists()).toBe(false);
+    expect(wrapper.find('button[aria-label^="Validation error:"]').exists()).toBe(true);
+
+    await rows[0].findAll('td')[3].find('input').setValue('abcdef');
+    await vi.advanceTimersByTimeAsync(300);
+    await nextTick();
+    expect(changes.at(-1)?.data[0].message).toBe('abcde');
 
     expect(rows[0].findAll('input[type="date"]')).toHaveLength(0);
     expect(rows[0].findAll('input[type="time"]')).toHaveLength(0);

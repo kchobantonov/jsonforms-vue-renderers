@@ -1,7 +1,12 @@
 import type { ControlElement, DispatchPropsOfControl } from '@jsonforms/core';
 import debounce from 'lodash/debounce';
 import { computed, ref, type ComputedRef } from 'vue';
-import { isControlEditable, useControlAppliedOptions } from '../util';
+import {
+  applyControlValueOptions,
+  isControlEditable,
+  useControlAppliedOptions,
+  useShadcnProps,
+} from '../util';
 
 export const inputId = (cell: { id?: string }) => (cell.id ? `${cell.id}-input` : undefined);
 
@@ -16,6 +21,7 @@ export const useShadcnCell = <
     uischema: ControlElement;
     path: string;
     config: unknown;
+    schema: { maxLength?: number };
     enabled: boolean;
     readonly: boolean;
   },
@@ -26,6 +32,7 @@ export const useShadcnCell = <
   debounceWait?: number,
 ) => {
   const appliedOptions = useControlAppliedOptions({ control: input.cell });
+  const shadcnProps = useShadcnProps(appliedOptions);
   const clearable = computed(() =>
     appliedOptions.value.clearable !== undefined
       ? appliedOptions.value.clearable && isControlEditable(input.cell.value)
@@ -37,7 +44,14 @@ export const useShadcnCell = <
       ? debounce(input.handleChange, debounceWait)
       : input.handleChange;
 
-  const onChange = (value: unknown) => changeEmitter?.(input.cell.value.path, adaptValue(value));
+  const onChange = (value: unknown) => {
+    const nextValue = applyControlValueOptions(
+      value,
+      input.cell.value.schema,
+      appliedOptions.value,
+    );
+    changeEmitter?.(input.cell.value.path, adaptValue(nextValue));
+  };
   const handleFocus = () => {
     isFocused.value = true;
   };
@@ -55,5 +69,6 @@ export const useShadcnCell = <
     isFocused,
     onChange,
     options: computed(() => (input.cell.value as any).options ?? []),
+    shadcnProps,
   };
 };

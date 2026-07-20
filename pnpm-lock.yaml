@@ -570,6 +570,9 @@ importers:
 
   packages/jsonforms-vue-primevue-renderers:
     dependencies:
+      '@chobantonov/jsonforms-vue-extended-renderers':
+        specifier: workspace:*
+        version: link:../jsonforms-vue-extended-renderers
       primeflex:
         specifier: ^4.0.0
         version: 4.0.0

@@ -4,6 +4,7 @@ import get from 'lodash/get';
 import isPlainObject from 'lodash/isPlainObject';
 import { computed, ref, type ComputedRef } from 'vue';
 import {
+  applyControlValueOptions,
   isControlEditable,
   useControlAppliedOptions,
 } from '../util';
@@ -24,6 +25,7 @@ export const usePrimeVueCell = <
     uischema: ControlElement;
     path: string;
     config: any;
+    schema: { maxLength?: number };
     enabled: boolean;
     readonly: boolean;
   },
@@ -44,7 +46,12 @@ export const usePrimeVueCell = <
 
   const onChange = (value: any) => {
     if (changeEmitter) {
-      changeEmitter(input.cell.value.path, adaptValue(value));
+      const nextValue = applyControlValueOptions(
+        value,
+        input.cell.value.schema,
+        appliedOptions.value,
+      );
+      changeEmitter(input.cell.value.path, adaptValue(nextValue));
     }
   };
 

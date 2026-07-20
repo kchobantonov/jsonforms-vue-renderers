@@ -23,6 +23,7 @@ import {
 import { computed, reactive, ref, type Ref, watch } from 'vue';
 import { type FormContext, type JsonFormsProps } from '../core';
 import { createTranslator } from '../i18n';
+import { mergeAppliedOptions } from '../renderers/composition';
 import { parseAndTransformUISchemaRegistryEntries } from '../util';
 import { normalizeJson, parseBoolean } from './parse';
 
@@ -79,10 +80,10 @@ export const useWebComponentForm = (
     return s;
   });
   const uiSchemaNormalized = computed(() => normalizeJson(props.uischema));
-  const configNormalized = computed(() => normalizeJson(props.config));
-  const translationsNormalized = computed(() =>
-    normalizeJson(props.translations),
+  const configNormalized = computed(() =>
+    mergeAppliedOptions(normalizeJson(props.config) as Record<string, any> | undefined),
   );
+  const translationsNormalized = computed(() => normalizeJson(props.translations));
   const additionalErrorsNormalized = computed(
     () => (normalizeJson(props.additionalErrors) as any[]) || [],
   );
@@ -91,8 +92,7 @@ export const useWebComponentForm = (
   );
   const uischemasNormalized = computed<JsonFormsUISchemaRegistryEntry[]>(() =>
     parseAndTransformUISchemaRegistryEntries(
-      (normalizeJson(props.uischemas) as JsonFormsUISchemaRegistryEntry[]) ||
-        [],
+      (normalizeJson(props.uischemas) as JsonFormsUISchemaRegistryEntry[]) || [],
     ),
   );
 
