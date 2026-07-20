@@ -70,19 +70,19 @@ dependencies declared in its `package.json`. Install the corresponding
 advanced package only when those renderers are needed.
 
 The renderer and cell registries can then be combined and passed to JSON
-Forms. PrimeVue, for example, is configured as follows:
+Forms. shadcn-vue, for example, is configured as follows:
 
 ```vue
 <script setup lang="ts">
 import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
-import { primeVueCells, primeVueRenderers } from '@chobantonov/jsonforms-vue-primevue-renderers';
+import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import {
-  primeVueExtendedCells,
-  primeVueExtendedRenderers,
-} from '@chobantonov/jsonforms-vue-primevue-extended-renderers';
-import '@chobantonov/jsonforms-vue-primevue-renderers/lib/jsonforms-vue-primevue.css';
-import '@chobantonov/jsonforms-vue-primevue-extended-renderers/lib/jsonforms-vue-primevue-extended-renderers.css';
+  shadcnExtendedCells,
+  shadcnExtendedRenderers,
+} from '@chobantonov/jsonforms-vue-shadcn-extended-renderers';
+import '@chobantonov/jsonforms-vue-shadcn-renderers/lib/jsonforms-vue-shadcn.css';
+import '@chobantonov/jsonforms-vue-shadcn-extended-renderers/lib/jsonforms-vue-shadcn-extended-renderers.css';
 import { markRaw, ref } from 'vue';
 
 const data = ref({ name: '' });
@@ -96,8 +96,8 @@ const uischema: UISchemaElement = {
   type: 'Control',
   scope: '#/properties/name',
 };
-const renderers = markRaw([...primeVueRenderers, ...primeVueExtendedRenderers]);
-const cells = markRaw([...primeVueExtendedCells, ...primeVueCells]);
+const renderers = markRaw([...shadcnRenderers, ...shadcnExtendedRenderers]);
+const cells = markRaw([...shadcnExtendedCells, ...shadcnCells]);
 const handleChange = (event: JsonFormsChangeEvent) => {
   data.value = event.data;
 };
