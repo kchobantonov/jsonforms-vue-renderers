@@ -23,11 +23,15 @@
           <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-xs"
+            class="jsonforms-duration-cell-trigger"
             :disabled="disabled"
             aria-label="Choose duration"
           >
-            <span aria-hidden="true">◷</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
           </Button>
         </PopoverTrigger>
       </div>
@@ -47,8 +51,10 @@
           </Field>
         </div>
         <div v-if="showActions" class="jsonforms-duration-cell-actions">
-          <Button type="button" variant="outline" @click="cancel">{{ cancelLabel }}</Button>
-          <Button type="button" @click="confirm">{{ okLabel }}</Button>
+          <Button type="button" variant="outline" size="sm" @click="cancel">
+            {{ cancelLabel }}
+          </Button>
+          <Button type="button" size="sm" @click="confirm">{{ okLabel }}</Button>
         </div>
       </PopoverContent>
     </Popover>
@@ -149,17 +155,34 @@ const confirm = () => {
 
 <style scoped>
 .jsonforms-duration-cell-input-wrap {
+  width: 100%;
+  min-width: 0;
   position: relative;
 }
 
-.jsonforms-duration-cell-input-wrap > :last-child {
+.jsonforms-duration-cell-input-wrap :deep(.jsonforms-shadcn-input) {
+  padding-inline-start: 2.5rem;
+}
+
+.jsonforms-duration-cell-trigger {
   position: absolute;
+  z-index: 3;
   inset-block: 0;
   inset-inline-start: 0.25rem;
   margin-block: auto;
 }
 
-.jsonforms-duration-cell-popover {
+.jsonforms-duration-cell-trigger svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:global(.jsonforms-duration-cell-popover) {
   z-index: 50;
   width: min(22rem, calc(100vw - 2rem));
   padding: 1rem;
@@ -190,5 +213,7 @@ const confirm = () => {
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--jsonforms-shadcn-border);
 }
 </style>

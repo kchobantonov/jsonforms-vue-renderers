@@ -5,7 +5,14 @@
     :model-value="modelValue"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <CheckboxIndicator data-slot="checkbox-indicator">✓</CheckboxIndicator>
+    <CheckboxIndicator
+      data-slot="checkbox-indicator"
+      class="jsonforms-shadcn-checkbox-indicator"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 6 9 17l-5-5" />
+      </svg>
+    </CheckboxIndicator>
   </CheckboxRoot>
 </template>
 

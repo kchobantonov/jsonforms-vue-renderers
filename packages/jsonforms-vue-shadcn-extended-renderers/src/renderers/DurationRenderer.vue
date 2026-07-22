@@ -52,8 +52,10 @@
           </Field>
         </div>
         <div v-if="showActions" class="jsonforms-duration-actions">
-          <Button type="button" variant="outline" @click="cancel">{{ cancelLabel }}</Button>
-          <Button type="button" @click="confirm">{{ okLabel }}</Button>
+          <Button type="button" variant="outline" size="sm" @click="cancel">
+            {{ cancelLabel }}
+          </Button>
+          <Button type="button" size="sm" @click="confirm">{{ okLabel }}</Button>
         </div>
       </PopoverContent>
     </Popover>
@@ -163,7 +165,7 @@ const confirm = () => {
   inset-inline-start: 0.25rem;
   margin-block: auto;
 }
-.jsonforms-duration-popover {
+:global(.jsonforms-duration-popover) {
   z-index: 50;
   width: min(22rem, calc(100vw - 2rem));
   padding: 1rem;
@@ -190,5 +192,7 @@ const confirm = () => {
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--jsonforms-shadcn-border);
 }
 </style>
