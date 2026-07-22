@@ -18,6 +18,7 @@ export default defineConfig({
     rollupOptions: {
       external: [
         ...Object.keys(packageJson.peerDependencies),
+        ...Object.keys(packageJson.dependencies ?? {}),
         /^@chobantonov\/jsonforms-vue-shadcn-renderers/,
         /^@jsonforms\//,
         /^reka-ui/,

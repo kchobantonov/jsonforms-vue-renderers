@@ -18,6 +18,9 @@ catalogs:
     '@jsonforms/vue-vuetify':
       specifier: ^3.8.0
       version: 3.8.0
+    '@lucide/vue':
+      specifier: ^1.25.0
+      version: 1.25.0
     ant-design-vue:
       specifier: ^4.2.6
       version: 4.2.6
@@ -670,6 +673,10 @@ importers:
         version: 3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0)
 
   packages/jsonforms-vue-shadcn-extended-renderers:
+    dependencies:
+      '@lucide/vue':
+        specifier: 'catalog:'
+        version: 1.25.0(vue@3.5.38(typescript@5.9.3))
     devDependencies:
       '@chobantonov/jsonforms-vue-extended-renderers':
         specifier: workspace:*
@@ -704,6 +711,9 @@ importers:
       '@internationalized/date':
         specifier: ^3.12.2
         version: 3.12.2
+      '@lucide/vue':
+        specifier: 'catalog:'
+        version: 1.25.0(vue@3.5.38(typescript@5.9.3))
     devDependencies:
       '@jsonforms/core':
         specifier: 'catalog:'
@@ -1533,6 +1543,11 @@ packages:
     peerDependencies:
       '@jsonforms/core': 3.8.0
       vue: ^3.5.0
+
+  '@lucide/vue@1.25.0':
+    resolution: {integrity: sha512-hkEetV+v48ScIn3uwqwWQ66sI8foeP2q6OMI09GzLFH4SfvBlfe3JHYlMBdBCqFC7WRlhFsndyDn/awRKRc2OQ==}
+    peerDependencies:
+      vue: '>=3.0.1'
 
   '@manypkg/find-root@1.1.0':
     resolution: {integrity: sha512-mki5uBvhHzO8kYYix/WRy2WX8S3B5wdVSc9D6KcU5lQNglP2yt58/VfLuAK49glRXChosY8ap2oJ1qgma3GUVA==}
@@ -5119,6 +5134,10 @@ snapshots:
     dependencies:
       '@jsonforms/core': 3.8.0
       lodash: 4.18.1
+      vue: 3.5.38(typescript@5.9.3)
+
+  '@lucide/vue@1.25.0(vue@3.5.38(typescript@5.9.3))':
+    dependencies:
       vue: 3.5.38(typescript@5.9.3)
 
   '@manypkg/find-root@1.1.0':

@@ -7,9 +7,14 @@
       :disabled="!cell.enabled"
       @click="dialogOpen = true"
     >
-      <span aria-hidden="true">{{ Array.isArray(cell.data) ? '[]' : '{}' }}</span>
+      <ListIcon
+        v-if="Array.isArray(cell.data)"
+        class="jsonforms-shadcn-composite-type-icon"
+        aria-hidden="true"
+      />
+      <BracesIcon v-else class="jsonforms-shadcn-composite-type-icon" aria-hidden="true" />
       <span class="jsonforms-shadcn-composite-summary">{{ summary }}</span>
-      <span class="jsonforms-shadcn-composite-edit" aria-hidden="true">✎</span>
+      <PencilIcon class="jsonforms-shadcn-composite-edit" aria-hidden="true" />
     </Button>
     <Dialog v-model:open="dialogOpen">
       <DialogContent class="jsonforms-shadcn-cell-dialog">
@@ -22,7 +27,7 @@
             aria-label="Close"
             @click="dialogOpen = false"
           >
-            ×
+            <XIcon aria-hidden="true" />
           </Button>
         </DialogHeader>
         <DispatchRenderer
@@ -49,6 +54,7 @@ import {
   useJsonFormsCell,
   type RendererProps,
 } from '@jsonforms/vue';
+import { BracesIcon, ListIcon, PencilIcon, XIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { Button } from '../components/ui/button';
 import {
@@ -104,6 +110,17 @@ const detail = computed(
 .jsonforms-shadcn-composite-cell:hover {
   background: var(--jsonforms-shadcn-muted-background);
 }
+.jsonforms-shadcn-composite-type-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--jsonforms-shadcn-muted);
+}
 .jsonforms-shadcn-composite-summary {
   overflow: hidden;
   flex: 1;
@@ -111,6 +128,10 @@ const detail = computed(
   white-space: nowrap;
 }
 .jsonforms-shadcn-composite-edit {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: 0 0 0.875rem;
+  color: var(--jsonforms-shadcn-muted);
   opacity: 0;
 }
 .jsonforms-shadcn-composite-cell:hover .jsonforms-shadcn-composite-edit,

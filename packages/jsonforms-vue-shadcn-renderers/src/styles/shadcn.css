@@ -780,6 +780,11 @@
   padding: 0;
 }
 
+.jsonforms-shadcn-additional-properties-add svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 .jsonforms-shadcn-array-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--jsonforms-shadcn-border);

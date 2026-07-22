@@ -34,7 +34,7 @@
         title="Add property"
         @click="addProperty"
       >
-        +
+        <PlusIcon aria-hidden="true" />
       </Button>
     </div>
 
@@ -64,7 +64,7 @@
             title="Rename property"
             @click="openRenameDialog(element.propertyName)"
           >
-            <PenIcon />
+            <PencilIcon aria-hidden="true" />
           </Button>
           <Button
             type="button"
@@ -74,7 +74,7 @@
             title="Remove property"
             @click="removeProperty(element.propertyName)"
           >
-            <TrashIcon />
+            <Trash2Icon aria-hidden="true" />
           </Button>
         </div>
       </div>
@@ -120,9 +120,10 @@ import {
   type UISchemaElement,
 } from '@jsonforms/core';
 import { DispatchRenderer, useAjv } from '@jsonforms/vue';
+import { PencilIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
 import omit from 'lodash/omit';
 import startCase from 'lodash/startCase';
-import { computed, defineComponent, h, provide, ref, watch } from 'vue';
+import { computed, provide, ref, watch } from 'vue';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -141,33 +142,6 @@ interface AdditionalProperty {
   schema: JsonSchema | undefined;
   uischema: UISchemaElement | undefined;
 }
-
-const createIcon = (name: string, paths: string[]) =>
-  defineComponent({
-    name,
-    setup: () => () =>
-      h(
-        'svg',
-        {
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          'stroke-width': 2,
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          'aria-hidden': 'true',
-        },
-        paths.map((d) => h('path', { d })),
-      ),
-  });
-const PenIcon = createIcon('PenIcon', ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z']);
-const TrashIcon = createIcon('TrashIcon', [
-  'M3 6h18',
-  'M8 6V4h8v2',
-  'M19 6l-1 14H6L5 6',
-  'M10 11v6',
-  'M14 11v6',
-]);
 
 const props = defineProps<{
   input: any;

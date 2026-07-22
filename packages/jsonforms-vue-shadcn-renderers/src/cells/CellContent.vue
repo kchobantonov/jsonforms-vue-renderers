@@ -10,10 +10,7 @@
           :aria-label="`Validation error: ${errors}`"
           class="jsonforms-shadcn-cell-error-button"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 8v5M12 16h.01" />
-          </svg>
+          <CircleAlertIcon aria-hidden="true" />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{{ errors }}</TooltipContent>
@@ -22,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import { CircleAlertIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { Button } from '../components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';

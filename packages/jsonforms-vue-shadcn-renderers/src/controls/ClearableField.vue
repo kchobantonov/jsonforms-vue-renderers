@@ -15,14 +15,13 @@
       @mousedown.prevent
       @click="$emit('clear')"
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-        <path d="M18 6 6 18M6 6l12 12" />
-      </svg>
+      <XIcon aria-hidden="true" />
     </Button>
   </div>
 </template>
 
 <script setup lang="ts">
+import { XIcon } from '@lucide/vue';
 import { Button } from '../components/ui/button';
 
 defineProps<{ show: boolean; disabled?: boolean; select?: boolean }>();

@@ -9,14 +9,13 @@
       data-slot="checkbox-indicator"
       class="jsonforms-shadcn-checkbox-indicator"
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M20 6 9 17l-5-5" />
-      </svg>
+      <CheckIcon aria-hidden="true" />
     </CheckboxIndicator>
   </CheckboxRoot>
 </template>
 
 <script setup lang="ts">
+import { CheckIcon } from '@lucide/vue';
 import { CheckboxIndicator, CheckboxRoot, type AcceptableValue } from 'reka-ui';
 
 defineProps<{ modelValue?: AcceptableValue | boolean }>();

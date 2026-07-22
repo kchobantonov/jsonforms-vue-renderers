@@ -30,7 +30,7 @@
             :disabled="disabled"
             aria-label="Choose duration"
           >
-            <span aria-hidden="true">◷</span>
+            <Clock3Icon aria-hidden="true" />
           </Button>
         </PopoverTrigger>
       </div>
@@ -83,6 +83,7 @@ import {
   determineClearValue,
   useShadcnControl,
 } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Clock3Icon } from '@lucide/vue';
 import { computed, reactive, watch } from 'vue';
 import {
   EMPTY_DURATION_PARTS,

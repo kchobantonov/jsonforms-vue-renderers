@@ -20,9 +20,7 @@
         class="jsonforms-shadcn-calendar-nav-button"
         aria-label="Previous month"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m15 18-6-6 6-6" />
-        </svg>
+        <ChevronLeftIcon aria-hidden="true" />
       </CalendarPrev>
 
       <div class="jsonforms-shadcn-calendar-caption">
@@ -54,9 +52,7 @@
         class="jsonforms-shadcn-calendar-nav-button"
         aria-label="Next month"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m9 18 6-6-6-6" />
-        </svg>
+        <ChevronRightIcon aria-hidden="true" />
       </CalendarNext>
     </CalendarHeader>
 
@@ -105,6 +101,7 @@
 
 <script setup lang="ts">
 import { CalendarDate, getLocalTimeZone, today, type DateValue } from '@internationalized/date';
+import { ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue';
 import {
   CalendarCell,
   CalendarCellTrigger,

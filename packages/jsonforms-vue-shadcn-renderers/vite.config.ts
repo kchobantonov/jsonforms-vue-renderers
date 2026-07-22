@@ -19,7 +19,9 @@ export default defineConfig({
     rollupOptions: {
       external: [
         ...Object.keys(packageJson.peerDependencies),
-        ...Object.keys(packageJson.dependencies ?? {}),
+        ...Object.keys(packageJson.dependencies ?? {}).filter(
+          (dependency) => dependency !== '@lucide/vue',
+        ),
         'vue',
         /^reka-ui\/.*/,
         /^lodash\/.*/,

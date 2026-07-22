@@ -13,9 +13,7 @@
         :aria-label="`Increase ${part.label.toLowerCase()}`"
         @click="adjust(part.key, 1)"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m6 15 6-6 6 6" />
-        </svg>
+        <ChevronUpIcon aria-hidden="true" />
       </Button>
       <Input
         type="number"
@@ -35,9 +33,7 @@
         :aria-label="`Decrease ${part.label.toLowerCase()}`"
         @click="adjust(part.key, -1)"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <ChevronDownIcon aria-hidden="true" />
       </Button>
       <span>{{ part.label }}</span>
     </div>
@@ -66,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import { ChevronDownIcon, ChevronUpIcon } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { Button } from './ui/button';
 import { Input } from './ui/input';

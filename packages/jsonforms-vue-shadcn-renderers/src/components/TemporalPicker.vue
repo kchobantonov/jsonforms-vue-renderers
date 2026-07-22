@@ -29,17 +29,9 @@
           :disabled="disabled || readonly"
           :aria-label="triggerLabel"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <template v-if="mode === 'time'">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </template>
-            <template v-else>
-              <rect x="3" y="5" width="18" height="16" rx="2" />
-              <path d="M16 3v4M8 3v4M3 10h18" />
-              <path v-if="mode === 'date-time'" d="M12 14v3l2 1" />
-            </template>
-          </svg>
+          <Clock3Icon v-if="mode === 'time'" aria-hidden="true" />
+          <CalendarIcon v-else-if="mode === 'date'" aria-hidden="true" />
+          <CalendarClockIcon v-else aria-hidden="true" />
         </Button>
       </PopoverTrigger>
 
@@ -54,9 +46,7 @@
         @mousedown.prevent
         @click="clear"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
+        <XIcon aria-hidden="true" />
       </Button>
     </div>
 
@@ -109,6 +99,7 @@ import {
   type DateValue,
 } from '@internationalized/date';
 import type { Dayjs } from 'dayjs';
+import { CalendarClockIcon, CalendarIcon, Clock3Icon, XIcon } from '@lucide/vue';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { parseDateTime } from '../util';
 import TimePicker from './TimePicker.vue';

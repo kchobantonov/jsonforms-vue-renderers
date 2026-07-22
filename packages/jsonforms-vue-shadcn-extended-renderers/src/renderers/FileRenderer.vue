@@ -37,8 +37,9 @@
         size="icon-xs"
         aria-label="Cancel file upload"
         @click="abort"
-        >×</Button
       >
+        <XIcon aria-hidden="true" />
+      </Button>
     </div>
   </ControlWrapper>
 </template>
@@ -53,6 +54,7 @@ import {
   determineClearValue,
   useShadcnControl,
 } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { XIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
 
 const props = defineProps(rendererProps<ControlElement>());

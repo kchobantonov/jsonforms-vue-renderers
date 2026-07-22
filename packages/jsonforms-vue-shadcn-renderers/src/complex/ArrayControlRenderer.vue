@@ -11,7 +11,7 @@
         v-bind="shadcnProps('AddButton')"
         @click="add"
       >
-        <PlusIcon />
+        <PlusIcon aria-hidden="true" />
       </Button>
     </div>
     <div class="jsonforms-shadcn-array-table-wrap">
@@ -49,7 +49,7 @@
                   title="Move up"
                   @click="moveUp(index)"
                 >
-                  <ChevronUpIcon />
+                  <ChevronUpIcon aria-hidden="true" />
                 </Button>
                 <Button
                   v-if="appliedOptions.showSortButtons"
@@ -61,7 +61,7 @@
                   title="Move down"
                   @click="moveDown(index)"
                 >
-                  <ChevronDownIcon />
+                  <ChevronDownIcon aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -73,7 +73,7 @@
                   v-bind="shadcnProps('RemoveButton')"
                   @click="remove(index)"
                 >
-                  <TrashIcon />
+                  <Trash2Icon aria-hidden="true" />
                 </Button>
               </div>
             </TableCell>
@@ -100,8 +100,9 @@ import {
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
+import { ChevronDownIcon, ChevronUpIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
 import startCase from 'lodash/startCase';
-import { computed, defineComponent, h } from 'vue';
+import { computed } from 'vue';
 import { Button } from '../components/ui/button';
 import {
   Table,
@@ -114,39 +115,6 @@ import {
 import { isControlEditable, useShadcnProps, useControlAppliedOptions } from '../util';
 import { useStyles } from '../styles';
 import { arrayDispatchProps } from './common';
-
-const createIcon = (name: string, paths: string[]) =>
-  defineComponent({
-    name,
-    setup() {
-      return () =>
-        h(
-          'svg',
-          {
-            viewBox: '0 0 24 24',
-            fill: 'none',
-            stroke: 'currentColor',
-            'stroke-width': 2,
-            'stroke-linecap': 'round',
-            'stroke-linejoin': 'round',
-            focusable: 'false',
-            'aria-hidden': 'true',
-          },
-          paths.map((d) => h('path', { d })),
-        );
-    },
-  });
-
-const PlusIcon = createIcon('PlusIcon', ['M12 5v14', 'M5 12h14']);
-const ChevronUpIcon = createIcon('ChevronUpIcon', ['m18 15-6-6-6 6']);
-const ChevronDownIcon = createIcon('ChevronDownIcon', ['m6 9 6 6 6-6']);
-const TrashIcon = createIcon('TrashIcon', [
-  'M3 6h18',
-  'M8 6V4h8v2',
-  'M19 6l-1 14H6L5 6',
-  'M10 11v6',
-  'M14 11v6',
-]);
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);
