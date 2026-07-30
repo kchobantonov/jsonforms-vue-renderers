@@ -5,6 +5,7 @@ import type {
   JsonSchema,
   UISchemaElement,
 } from '@jsonforms/core';
+import type Ajv from 'ajv';
 import { mount } from '@vue/test-utils';
 import TestComponent from './TestComponent.vue';
 import PrimeVue from 'primevue/config';
@@ -18,6 +19,7 @@ export const mountJsonForms = (
   config?: any,
   i18n?: JsonFormsI18nState,
   cells?: JsonFormsCellRendererRegistryEntry[],
+  ajv?: Ajv,
 ) => {
   return mount(TestComponent, {
     global: {
@@ -31,6 +33,7 @@ export const mountJsonForms = (
       renderers: markRaw(renderers),
       cells: cells ? markRaw(cells) : undefined,
       i18n,
+      ajv,
     },
     attachTo: document.body,
   });

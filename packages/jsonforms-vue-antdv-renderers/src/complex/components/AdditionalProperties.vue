@@ -213,8 +213,14 @@ const propertyNameSchema = computed<JsonSchema7>(() => {
   };
 
   if (typeof (control.value.schema as any).propertyNames === 'object') {
+    let propertyNames = (control.value.schema as any).propertyNames;
+    if (typeof propertyNames.$ref === 'string') {
+      propertyNames =
+        Resolve.schema(control.value.rootSchema, propertyNames.$ref, control.value.rootSchema) ??
+        propertyNames;
+    }
     schema = {
-      ...(control.value.schema as any).propertyNames,
+      ...propertyNames,
       ...schema,
     };
   } else if (
