@@ -19,6 +19,7 @@
   },
   "scripts": {
     "build": "pnpm type-check && vite build",
+    "test": "vitest run",
     "type-check": "vue-tsc --noEmit -p tsconfig.json",
     "watch": "vite build --watch",
     "clean": "rimraf dist"

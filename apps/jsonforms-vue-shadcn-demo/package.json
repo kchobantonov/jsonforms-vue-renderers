@@ -23,6 +23,8 @@
     "@chobantonov/jsonforms-vue-shadcn-webcomponent": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
+    "@internationalized/date": "^3.12.2",
+    "@lucide/vue": "catalog:",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "ajv-keywords": "^5.1.0",

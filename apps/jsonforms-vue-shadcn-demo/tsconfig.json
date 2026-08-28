@@ -4,6 +4,9 @@
   "compilerOptions": {
     "composite": true,
     "baseUrl": ".",
+    "paths": {
+      "@jsonforms-vue-shadcn-ui/*": ["./src/components/ui/*"]
+    },
     "types": ["vite/client"]
   }
 }

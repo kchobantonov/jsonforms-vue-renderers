@@ -33,7 +33,7 @@ import every from 'lodash/every';
 import isArray from 'lodash/isArray';
 import isString from 'lodash/isString';
 import { computed } from 'vue';
-import { Input } from '../components/ui/input';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import ClearableField from '../controls/ClearableField.vue';
 import { determineClearValue } from '../util';
 import CellContent from './CellContent.vue';

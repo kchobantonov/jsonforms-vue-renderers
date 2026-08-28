@@ -35,6 +35,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      '@jsonforms-vue-shadcn-ui': resolve(__dirname, 'src/components/ui'),
       'vite-plugin-node-polyfills/shims/buffer': resolve(
         __dirname,
         'node_modules/vite-plugin-node-polyfills/shims/buffer/dist/index.js',

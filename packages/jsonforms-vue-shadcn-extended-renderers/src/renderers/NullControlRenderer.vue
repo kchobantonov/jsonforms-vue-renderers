@@ -19,11 +19,8 @@
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import {
-  Checkbox,
-  ControlWrapper,
-  useShadcnControl,
-} from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { ControlWrapper, useShadcnControl } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Checkbox } from '@jsonforms-vue-shadcn-ui/checkbox';
 
 const props = defineProps(rendererProps<ControlElement>());
 const {

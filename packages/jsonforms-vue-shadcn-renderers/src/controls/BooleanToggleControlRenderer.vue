@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { Switch } from '../components/ui/switch';
+import { Switch } from '@jsonforms-vue-shadcn-ui/switch';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isDisabled } from './common';

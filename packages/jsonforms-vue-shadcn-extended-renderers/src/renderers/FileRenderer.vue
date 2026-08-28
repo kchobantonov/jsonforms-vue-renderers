@@ -48,12 +48,12 @@
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import {
-  Button,
   ControlWrapper,
-  Input,
   determineClearValue,
   useShadcnControl,
 } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { XIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
 

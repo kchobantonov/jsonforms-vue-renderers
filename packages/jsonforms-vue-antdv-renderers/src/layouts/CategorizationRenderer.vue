@@ -1,21 +1,25 @@
 <template>
-  <Tabs
-    v-if="input.layout.value.visible"
-    v-model:active-key="activeKey"
-    :class="input.styles.categorization.root"
-    v-bind="input.antdvProps('Tabs')"
-  >
-    <TabPane
-      v-for="entry in visibleCategoriesWithIndex"
-      :key="String(entry.originalIndex)"
-      :tab="entry.category.value.label"
-      v-bind="input.antdvProps('TabPane[' + entry.originalIndex + ']')"
-    >
-      <DispatchRenderer
-        v-bind="dispatchProps(input.layout, entry.category.value.uischema, entry.originalIndex)"
+  <div v-if="input.layout.value.visible" :class="input.styles.categorization.root">
+    <Tabs v-model:active-key="activeKey" v-bind="input.antdvProps('Tabs')">
+      <TabPane
+        v-for="entry in visibleCategoriesWithIndex"
+        :key="String(entry.originalIndex)"
+        :tab="entry.category.value.label"
+        v-bind="input.antdvProps('TabPane[' + entry.originalIndex + ']')"
       />
-    </TabPane>
-  </Tabs>
+    </Tabs>
+    <!-- Keep potentially large renderer trees outside AntDV's measured tab navigation. -->
+    <DispatchRenderer
+      v-if="activeCategory"
+      v-bind="
+        dispatchProps(
+          input.layout,
+          activeCategory.category.value.uischema,
+          activeCategory.originalIndex,
+        )
+      "
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -38,6 +42,9 @@ const visibleCategoriesWithIndex = computed(() =>
   input.categories
     .map((category, originalIndex) => ({ category, originalIndex }))
     .filter((entry) => entry.category.value.visible),
+);
+const activeCategory = computed(() =>
+  visibleCategoriesWithIndex.value.find((entry) => String(entry.originalIndex) === activeKey.value),
 );
 
 watch(

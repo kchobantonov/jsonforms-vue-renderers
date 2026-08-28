@@ -24,8 +24,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@jsonforms-vue-shadcn-ui': fileURLToPath(new URL('./src/components/ui', import.meta.url)),
       'vite-plugin-node-polyfills/shims/process': fileURLToPath(
-        new URL('./node_modules/vite-plugin-node-polyfills/shims/process/dist/index.js', import.meta.url),
+        new URL(
+          './node_modules/vite-plugin-node-polyfills/shims/process/dist/index.js',
+          import.meta.url,
+        ),
       ),
     },
   },

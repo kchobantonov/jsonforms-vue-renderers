@@ -11,9 +11,8 @@ export default defineConfig({
     lib: {
       entry: resolve(__dirname, 'src/index.ts'),
       name: packageJson.name,
-      formats: ['es', 'cjs', 'umd'],
-      fileName: (format: string) =>
-        `jsonforms-vue-shadcn.${format === 'es' ? 'esm' : format}.js`,
+      formats: ['es', 'cjs'],
+      fileName: (format: string) => `jsonforms-vue-shadcn.${format === 'es' ? 'esm' : format}.js`,
       cssFileName: 'jsonforms-vue-shadcn',
     },
     rollupOptions: {
@@ -23,6 +22,7 @@ export default defineConfig({
           (dependency) => dependency !== '@lucide/vue',
         ),
         'vue',
+        /^@jsonforms-vue-shadcn-ui\//,
         /^reka-ui\/.*/,
         /^lodash\/.*/,
       ],
@@ -35,9 +35,7 @@ export default defineConfig({
           if (name === 'reka-ui' || name.startsWith('reka-ui')) return 'ShadcnUI';
           if (name === 'lodash') return '_';
           if (name.startsWith('lodash/')) {
-            return name.replace(/lodash\/(.*)/, (_, p1) =>
-              `_.${p1.replace(/\//g, '.')}`,
-            );
+            return name.replace(/lodash\/(.*)/, (_, p1) => `_.${p1.replace(/\//g, '.')}`);
           }
           return name;
         },
@@ -49,6 +47,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@jsonforms-vue-shadcn-ui': resolve(
+        __dirname,
+        '../../apps/jsonforms-vue-shadcn-demo/src/components/ui',
+      ),
     },
   },
 });

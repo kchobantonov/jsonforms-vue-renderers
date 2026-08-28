@@ -20,7 +20,7 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
-import { Checkbox } from '../components/ui/checkbox';
+import { Checkbox } from '@jsonforms-vue-shadcn-ui/checkbox';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isDisabled } from './common';

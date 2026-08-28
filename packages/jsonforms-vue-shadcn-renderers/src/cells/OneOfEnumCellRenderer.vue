@@ -31,7 +31,7 @@
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsOneOfEnumCell, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
-import { NativeSelect } from '../components/ui/native-select';
+import { NativeSelect } from '@jsonforms-vue-shadcn-ui/native-select';
 import ClearableField from '../controls/ClearableField.vue';
 import { determineClearValue } from '../util';
 import CellContent from './CellContent.vue';

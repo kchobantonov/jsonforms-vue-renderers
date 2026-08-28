@@ -124,16 +124,16 @@ import { PencilIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
 import omit from 'lodash/omit';
 import startCase from 'lodash/startCase';
 import { computed, provide, ref, watch } from 'vue';
-import { Button } from '../../components/ui/button';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../components/ui/dialog';
-import { Field, FieldError, FieldLabel } from '../../components/ui/field';
-import { Input } from '../../components/ui/input';
+} from '@jsonforms-vue-shadcn-ui/dialog';
+import { Field, FieldError, FieldLabel } from '@jsonforms-vue-shadcn-ui/field';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { IsDynamicPropertyContext, isControlEditable, useControlAppliedOptions } from '../../util';
 
 interface AdditionalProperty {

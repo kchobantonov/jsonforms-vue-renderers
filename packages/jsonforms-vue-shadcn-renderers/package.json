@@ -26,8 +26,6 @@
   ],
   "main": "lib/jsonforms-vue-shadcn.cjs.js",
   "module": "lib/jsonforms-vue-shadcn.esm.js",
-  "jsdelivr": "lib/jsonforms-vue-shadcn.umd.js",
-  "unpkg": "lib/jsonforms-vue-shadcn.umd.js",
   "typings": "src/index.ts",
   "type": "module",
   "files": [

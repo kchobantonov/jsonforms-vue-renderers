@@ -28,7 +28,7 @@
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
-import { Input } from '../components/ui/input';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import ClearableField from '../controls/ClearableField.vue';
 import { determineClearValue } from '../util';
 import CellContent from './CellContent.vue';

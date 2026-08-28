@@ -49,8 +49,13 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { computed, ref, watch } from 'vue';
-import { Button } from '../components/ui/button';
-import { Stepper, StepperItem, StepperTitle, StepperTrigger } from '../components/ui/stepper';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import {
+  Stepper,
+  StepperItem,
+  StepperTitle,
+  StepperTrigger,
+} from '@jsonforms-vue-shadcn-ui/stepper';
 import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';
 

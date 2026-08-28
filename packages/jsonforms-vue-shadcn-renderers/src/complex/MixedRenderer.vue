@@ -275,10 +275,14 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from '../components/ui/accordion';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '../components/ui/resizable';
+} from '@jsonforms-vue-shadcn-ui/accordion';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from '@jsonforms-vue-shadcn-ui/resizable';
 import { IsDynamicPropertyContext, useShadcnControl } from '../util';
 
 const props = defineProps(rendererProps<ControlElement>());
@@ -395,6 +399,8 @@ watch(
 
 const handleSelectChange = (value: string) => {
   const nextIndex = value === '' ? undefined : Number(value);
+  const nextType =
+    nextIndex === undefined ? undefined : mixedRenderInfos.value[nextIndex]?.resolvedSchema.type;
   const nextData =
     nextIndex !== undefined
       ? createDefaultValue(
@@ -407,5 +413,9 @@ const handleSelectChange = (value: string) => {
   selectedIndex.value = nextIndex;
   valueType.value = getJsonDataType(nextData);
   activeNodeId.value = `$path:${control.value.path}`;
+  if (nextType === 'object' || nextType === 'array') {
+    treePanelOpen.value = true;
+    complexPanelOpen.value = true;
+  }
 };
 </script>

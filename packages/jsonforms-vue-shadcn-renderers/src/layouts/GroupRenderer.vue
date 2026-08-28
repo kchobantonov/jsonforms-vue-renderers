@@ -30,7 +30,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { computed } from 'vue';
-import { FieldLegend, FieldSet } from '../components/ui/field';
+import { FieldLegend, FieldSet } from '@jsonforms-vue-shadcn-ui/field';
 import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';
 

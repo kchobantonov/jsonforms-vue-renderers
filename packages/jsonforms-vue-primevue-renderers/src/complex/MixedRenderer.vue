@@ -39,7 +39,12 @@
       {{ control.errors }}
     </div>
 
-    <details v-if="showTreeView" class="jsonforms-primevue-mixed-panel jsonforms-primevue-mixed-tree-panel">
+    <details
+      v-if="showTreeView"
+      class="jsonforms-primevue-mixed-panel jsonforms-primevue-mixed-tree-panel"
+      :open="treePanelOpen"
+      @toggle="handleTreePanelToggle"
+    >
       <summary class="jsonforms-primevue-mixed-summary jsonforms-primevue-mixed-tree-summary">
         <MixedTypeSelector
           :id="`${control.id}-tree-input-selector`"
@@ -195,7 +200,8 @@
     <details
       v-else-if="isComplexSelected && schema && uischema && !hideDispatch"
       class="jsonforms-primevue-mixed-panel"
-      open
+      :open="complexPanelOpen"
+      @toggle="handleComplexPanelToggle"
     >
       <summary class="jsonforms-primevue-mixed-summary">{{ computedLabel }}</summary>
       <DispatchRenderer
@@ -270,6 +276,8 @@ const {
   handleChange,
 } = input;
 const valueType = ref<JsonDataType | null>(getJsonDataType(control.value.data));
+const treePanelOpen = ref(true);
+const complexPanelOpen = ref(true);
 
 const mixedRenderInfos = computed(() =>
   createMixedRenderInfos(
@@ -374,6 +382,8 @@ watch(
 
 const handleSelectChange = (value: string) => {
   const nextIndex = value === '' ? undefined : Number(value);
+  const nextType =
+    nextIndex === undefined ? undefined : mixedRenderInfos.value[nextIndex]?.resolvedSchema.type;
   const nextData =
     nextIndex !== undefined
       ? createDefaultValue(
@@ -386,6 +396,18 @@ const handleSelectChange = (value: string) => {
   selectedIndex.value = nextIndex;
   valueType.value = getJsonDataType(nextData);
   activeNodeId.value = `$path:${control.value.path}`;
+  if (nextType === 'object' || nextType === 'array') {
+    treePanelOpen.value = true;
+    complexPanelOpen.value = true;
+  }
+};
+
+const handleTreePanelToggle = (event: Event) => {
+  treePanelOpen.value = (event.currentTarget as HTMLDetailsElement).open;
+};
+
+const handleComplexPanelToggle = (event: Event) => {
+  complexPanelOpen.value = (event.currentTarget as HTMLDetailsElement).open;
 };
 
 const splitterRoot = ref<HTMLElement | null>(null);

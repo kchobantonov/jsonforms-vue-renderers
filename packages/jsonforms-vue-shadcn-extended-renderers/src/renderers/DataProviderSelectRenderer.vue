@@ -47,14 +47,16 @@ import { rendererProps, useJsonFormsOneOfEnumControl, type RendererProps } from 
 import {
   ControlWrapper,
   ClearableField,
+  determineClearValue,
+  useShadcnControl,
+} from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  determineClearValue,
-  useShadcnControl,
-} from '@chobantonov/jsonforms-vue-shadcn-renderers';
+} from '@jsonforms-vue-shadcn-ui/select';
 import {
   DataProviderKey,
   template as templateFn,

@@ -1,10 +1,6 @@
 <template>
   <div class="jsonforms-shadcn-time-picker" :class="$attrs.class">
-    <div
-      v-for="part in visibleParts"
-      :key="part.key"
-      class="jsonforms-shadcn-time-picker-part"
-    >
+    <div v-for="part in visibleParts" :key="part.key" class="jsonforms-shadcn-time-picker-part">
       <Button
         type="button"
         variant="ghost"
@@ -64,8 +60,8 @@
 <script setup lang="ts">
 import { ChevronDownIcon, ChevronUpIcon } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
 
 defineOptions({ inheritAttrs: false });
 
@@ -98,20 +94,18 @@ const values = reactive<Record<TimePart, number | undefined>>({
 });
 const period = ref<'AM' | 'PM'>('AM');
 
-const visibleParts = computed<
-  Array<{ key: TimePart; label: string; min: number; max: number }>
->(() => [
-  {
-    key: 'hours',
-    label: 'Hours',
-    min: props.ampm ? 1 : 0,
-    max: props.ampm ? 12 : 23,
-  },
-  { key: 'minutes', label: 'Minutes', min: 0, max: 59 },
-  ...(props.useSeconds
-    ? [{ key: 'seconds' as const, label: 'Seconds', min: 0, max: 59 }]
-    : []),
-]);
+const visibleParts = computed<Array<{ key: TimePart; label: string; min: number; max: number }>>(
+  () => [
+    {
+      key: 'hours',
+      label: 'Hours',
+      min: props.ampm ? 1 : 0,
+      max: props.ampm ? 12 : 23,
+    },
+    { key: 'minutes', label: 'Minutes', min: 0, max: 59 },
+    ...(props.useSeconds ? [{ key: 'seconds' as const, label: 'Seconds', min: 0, max: 59 }] : []),
+  ],
+);
 
 watch(
   () => [props.modelValue, props.ampm, props.useSeconds] as const,
@@ -153,22 +147,14 @@ const formatted = () => {
   const hours = to24Hour();
   if (hours === undefined || values.minutes === undefined) return undefined;
   const result = `${String(hours).padStart(2, '0')}:${String(values.minutes).padStart(2, '0')}`;
-  return props.useSeconds
-    ? `${result}:${String(values.seconds ?? 0).padStart(2, '0')}`
-    : result;
+  return props.useSeconds ? `${result}:${String(values.seconds ?? 0).padStart(2, '0')}` : result;
 };
 
 const isValid = (value: string) => {
   const comparable = props.useSeconds ? value : value.slice(0, 5);
-  if (
-    props.min &&
-    comparable < (props.useSeconds ? props.min : props.min.slice(0, 5))
-  )
+  if (props.min && comparable < (props.useSeconds ? props.min : props.min.slice(0, 5)))
     return false;
-  if (
-    props.max &&
-    comparable > (props.useSeconds ? props.max : props.max.slice(0, 5))
-  )
+  if (props.max && comparable > (props.useSeconds ? props.max : props.max.slice(0, 5)))
     return false;
   return true;
 };

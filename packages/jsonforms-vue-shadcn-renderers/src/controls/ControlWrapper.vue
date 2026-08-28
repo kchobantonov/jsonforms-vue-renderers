@@ -26,7 +26,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../components/ui/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@jsonforms-vue-shadcn-ui/field';
 import type { Styles } from '../styles';
 
 const props = defineProps<{

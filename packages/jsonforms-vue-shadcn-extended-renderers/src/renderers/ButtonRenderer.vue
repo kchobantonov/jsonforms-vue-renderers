@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { computed, ref } from 'vue';
-import { Button } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { useFormContext, useJsonFormsButton } from '../util';
 import { AsyncFunction, type ActionEvent, type ButtonElement } from './types';
 import { mapButtonColorToShadcnClass } from './buttonColors';

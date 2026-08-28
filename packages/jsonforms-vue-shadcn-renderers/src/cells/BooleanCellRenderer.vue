@@ -13,7 +13,7 @@
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
-import { Checkbox } from '../components/ui/checkbox';
+import { Checkbox } from '@jsonforms-vue-shadcn-ui/checkbox';
 import CellContent from './CellContent.vue';
 import { inputId, isInputDisabled, useShadcnCell } from './common';
 const props = defineProps(rendererProps<ControlElement>());

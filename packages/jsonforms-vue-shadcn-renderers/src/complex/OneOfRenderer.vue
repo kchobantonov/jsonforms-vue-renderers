@@ -38,7 +38,7 @@ import {
   useJsonFormsOneOfControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@jsonforms-vue-shadcn-ui/tabs';
 import { computed, ref } from 'vue';
 import { renderInfos } from './common';
 

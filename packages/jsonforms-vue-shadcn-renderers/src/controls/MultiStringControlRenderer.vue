@@ -28,7 +28,7 @@
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { Textarea } from '../components/ui/textarea';
+import { Textarea } from '@jsonforms-vue-shadcn-ui/textarea';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import ClearableField from './ClearableField.vue';

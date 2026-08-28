@@ -22,7 +22,7 @@
 
 <script setup lang="ts">
 import { XIcon } from '@lucide/vue';
-import { Button } from '../components/ui/button';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
 
 defineProps<{ show: boolean; disabled?: boolean; select?: boolean }>();
 defineEmits<{ clear: [] }>();

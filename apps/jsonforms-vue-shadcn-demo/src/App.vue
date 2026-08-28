@@ -127,10 +127,7 @@
 
         <div v-else class="demo-tabs">
           <div class="tabs-list">
-            <template
-              v-for="tab in allTabs"
-              :key="tab.key"
-            >
+            <template v-for="tab in allTabs" :key="tab.key">
               <Tooltip v-if="tab.key === 'demo' && errors.length">
                 <TooltipTrigger>
                   <button
@@ -300,6 +297,7 @@
 <script setup lang="ts">
 import {
   MonacoEditor,
+  cloneDemoValue,
   createDemoExamples,
   createTranslator,
   formatValidationErrors,
@@ -312,13 +310,8 @@ import {
   type ActionEvent,
   type FormContext,
 } from '@chobantonov/jsonforms-vue-shadcn-extended-renderers';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  shadcnCells,
-  shadcnRenderers,
-} from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 import type { JsonFormsUISchemaRegistryEntry, ValidationMode } from '@jsonforms/core';
 import { NOT_APPLICABLE } from '@jsonforms/core';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
@@ -660,12 +653,12 @@ const DemoPanel = defineComponent({
 
 const stringify = (value: unknown) => (value === undefined ? '' : JSON.stringify(value, null, 2));
 const loadExample = (example: DemoExample) => {
-  state.schema = structuredClone(example.schema);
-  state.uischema = structuredClone(example.uischema);
-  state.uischemas = parseRegistry(structuredClone(example.uischemas ?? []));
-  state.config = structuredClone(example.config ?? {});
-  state.additionalErrors = structuredClone((example as any).additionalErrors ?? []);
-  state.data = structuredClone(example.data);
+  state.schema = cloneDemoValue(example.schema);
+  state.uischema = cloneDemoValue(example.uischema);
+  state.uischemas = parseRegistry(cloneDemoValue(example.uischemas ?? []));
+  state.config = cloneDemoValue(example.config ?? {});
+  state.additionalErrors = cloneDemoValue((example as any).additionalErrors ?? []);
+  state.data = cloneDemoValue(example.data);
   state.i18n = example.i18n;
   const source = {
     schema: example.schema,

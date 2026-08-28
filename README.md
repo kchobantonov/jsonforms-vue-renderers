@@ -116,7 +116,9 @@ const handleChange = (event: JsonFormsChangeEvent) => {
 ```
 
 See the individual package READMEs for UI-library setup and package-specific
-options.
+options. The shadcn-vue renderer package intentionally does not bundle generated
+Shadcn components; its README lists the minimum client-owned component set and
+the required `@jsonforms-vue-shadcn-ui/*` alias.
 
 ## Development
 

@@ -9,7 +9,8 @@
     "emitDeclarationOnly": false,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@jsonforms-vue-shadcn-ui/*": ["../../apps/jsonforms-vue-shadcn-demo/src/components/ui/*"]
     },
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,

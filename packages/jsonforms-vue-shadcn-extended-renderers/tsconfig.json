@@ -5,6 +5,9 @@
     "composite": false,
     "noEmit": true,
     "baseUrl": ".",
+    "paths": {
+      "@jsonforms-vue-shadcn-ui/*": ["../../apps/jsonforms-vue-shadcn-demo/src/components/ui/*"]
+    },
     "types": ["vite/client"]
   }
 }

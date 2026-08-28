@@ -1,10 +1,19 @@
 import {
+  Resolve,
+  arrayDefaultTranslations,
+  composePaths,
+  defaultJsonFormsI18nState,
+  getArrayTranslations,
+  getFirstPrimitiveProp,
   isDescriptionHidden,
   type ControlElement,
   type DispatchPropsOfControl,
   type DispatchPropsOfMultiEnumControl,
+  type JsonFormsSubStates,
+  type JsonSchema,
   type UISchemaElement,
 } from '@jsonforms/core';
+import type { ErrorObject } from 'ajv';
 import debounce from 'lodash/debounce';
 import {
   applyControlValueOptions,
@@ -34,6 +43,70 @@ export const determineClearValue = (defaultValue: any) => {
 
 export const useShadcnProps = (appliedOptions: ComputedRef<any>) =>
   useFrameworkProps(appliedOptions, ['shadcn', 'shadcnVue']);
+
+export const useShadcnArrayControl = <
+  T extends {
+    label: string;
+    required: boolean;
+    config: any;
+    uischema: UISchemaElement;
+    schema: JsonSchema;
+    data: any;
+    childErrors: ErrorObject[];
+    i18nKeyPrefix: string;
+  },
+  I extends { control: ComputedRef<T> },
+>(
+  input: I,
+) => {
+  const appliedOptions = useControlAppliedOptions(input);
+  const computedLabel = useComputedLabel(input, appliedOptions);
+  const shadcnProps = useShadcnProps(appliedOptions);
+
+  const childLabelForIndex = (index: number | null) => {
+    if (index === null) return '';
+
+    const childLabelProp =
+      input.control.value.uischema.options?.elementLabelProp ??
+      input.control.value.uischema.options?.childLabelProp ??
+      getFirstPrimitiveProp(input.control.value.schema);
+    if (!childLabelProp) return `${index}`;
+
+    const labelValue = Resolve.data(
+      input.control.value.data,
+      composePaths(`${index}`, childLabelProp),
+    );
+    if (labelValue === undefined || labelValue === null || Number.isNaN(labelValue)) return '';
+    return `${labelValue}`;
+  };
+
+  const filteredChildErrors = computed<ErrorObject[]>(() =>
+    appliedOptions.value?.enableFilterErrorsBeforeTouch ? [] : input.control.value.childErrors,
+  );
+  const jsonforms = inject<JsonFormsSubStates>('jsonforms');
+  const translations = getArrayTranslations(
+    jsonforms?.i18n?.translate ?? defaultJsonFormsI18nState.translate,
+    arrayDefaultTranslations,
+    input.control.value.i18nKeyPrefix,
+    input.control.value.label,
+  );
+  const overwrittenControl = computed(() => ({
+    ...input.control.value,
+    childErrors: filteredChildErrors.value,
+    translations,
+  }));
+
+  return {
+    ...input,
+    control: overwrittenControl,
+    appliedOptions,
+    childLabelForIndex,
+    computedLabel,
+    rawChildErrors: input.control.value.childErrors,
+    shadcnProps,
+    styles: useStyles(input.control.value.uischema),
+  };
+};
 
 export const useShadcnControl = <
   T extends {

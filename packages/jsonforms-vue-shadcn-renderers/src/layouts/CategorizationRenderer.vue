@@ -38,7 +38,7 @@ import {
   useJsonFormsCategorization,
   type RendererProps,
 } from '@jsonforms/vue';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@jsonforms-vue-shadcn-ui/tabs';
 import { computed, ref, watch } from 'vue';
 import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';

@@ -56,14 +56,14 @@ import {
 } from '@jsonforms/vue';
 import { BracesIcon, ListIcon, PencilIcon, XIcon } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import { Button } from '../components/ui/button';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../components/ui/dialog';
+} from '@jsonforms-vue-shadcn-ui/dialog';
 import CellContent from './CellContent.vue';
 const props = defineProps(rendererProps<ControlElement>());
 const { cell } = useJsonFormsCell(props as RendererProps<ControlElement>);

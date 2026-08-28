@@ -71,18 +71,15 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import {
-  Button,
   ClearableField,
   ControlWrapper,
-  Field,
-  FieldLabel,
-  Input,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   determineClearValue,
   useShadcnControl,
 } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Field, FieldLabel } from '@jsonforms-vue-shadcn-ui/field';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@jsonforms-vue-shadcn-ui/popover';
 import { Clock3Icon } from '@lucide/vue';
 import { computed, reactive, watch } from 'vue';
 import {

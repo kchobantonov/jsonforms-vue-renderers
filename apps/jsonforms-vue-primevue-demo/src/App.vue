@@ -71,14 +71,32 @@
           rounded
           @click="toggleThemePopover"
         />
-        <Button icon="pi pi-cog" aria-label="Settings" title="Settings" rounded @click="settingsOpen = true" />
+        <Button
+          icon="pi pi-cog"
+          aria-label="Settings"
+          title="Settings"
+          rounded
+          @click="settingsOpen = true"
+        />
       </div>
       <Popover ref="themePopover" class="theme-popover">
         <div class="theme-popover-content">
           <label>Mode</label>
-          <SelectButton v-model="mode" :options="modeOptions" option-label="label" option-value="value" />
+          <SelectButton
+            v-model="mode"
+            :options="modeOptions"
+            option-label="label"
+            option-value="value"
+          />
           <label for="topbar-theme">Theme</label>
-          <Select id="topbar-theme" v-model="themeName" :options="themeOptions" option-label="label" option-value="value" fluid />
+          <Select
+            id="topbar-theme"
+            v-model="themeName"
+            :options="themeOptions"
+            option-label="label"
+            option-value="value"
+            fluid
+          />
         </div>
       </Popover>
     </header>
@@ -108,10 +126,15 @@
         <div>
           <h1>More Forms. Less Code.</h1>
           <p>
-            A PrimeVue 4 renderer suite for JSON Forms 3.8 with live schemas,
-            validation, localization, templates, actions, and advanced controls.
+            A PrimeVue 4 renderer suite for JSON Forms 3.8 with live schemas, validation,
+            localization, templates, actions, and advanced controls.
           </p>
-          <Button label="Open Demo" icon="pi pi-arrow-right" icon-pos="right" @click="openExample('main')" />
+          <Button
+            label="Open Demo"
+            icon="pi pi-arrow-right"
+            icon-pos="right"
+            @click="openExample('main')"
+          />
         </div>
       </section>
 
@@ -122,11 +145,7 @@
           </div>
         </div>
 
-        <div
-          v-if="formOnly"
-          class="form-card standalone"
-          :key="currentExample?.name"
-        >
+        <div v-if="formOnly" class="form-card standalone" :key="currentExample?.name">
           <jsonforms-vue-primevue
             v-if="useWebComponent"
             :data.prop="jsonFormsProps.data"
@@ -158,11 +177,7 @@
               </span>
             </div>
           </jsonforms-vue-primevue>
-          <JsonForms
-            v-else
-            v-bind="jsonFormsProps"
-            @change="handleChange"
-          />
+          <JsonForms v-else v-bind="jsonFormsProps" @change="handleChange" />
         </div>
 
         <Tabs v-else v-model:value="activeTab" class="demo-tabs">
@@ -305,11 +320,7 @@
               </div>
             </TabPanel>
 
-            <TabPanel
-              v-for="tab in editorTabs"
-              :key="tab.key"
-              :value="tab.key"
-            >
+            <TabPanel v-for="tab in editorTabs" :key="tab.key" :value="tab.key">
               <EditorPanel
                 :title="tab.label"
                 v-model="models[tab.key]"
@@ -326,32 +337,73 @@
     <Drawer v-model:visible="settingsOpen" header="Settings" position="right" class="settings">
       <div class="settings-section">
         <label>Mode</label>
-        <SelectButton v-model="mode" :options="modeOptions" option-label="label" option-value="value" />
+        <SelectButton
+          v-model="mode"
+          :options="modeOptions"
+          option-label="label"
+          option-value="value"
+        />
       </div>
       <div class="settings-section">
         <label for="theme">Theme</label>
-        <Select id="theme" v-model="themeName" :options="themeOptions" option-label="label" option-value="value" fluid />
+        <Select
+          id="theme"
+          v-model="themeName"
+          :options="themeOptions"
+          option-label="label"
+          option-value="value"
+          fluid
+        />
       </div>
       <div class="settings-section">
         <label>Direction</label>
-        <SelectButton v-model="rtl" :options="directionOptions" option-label="label" option-value="value" />
+        <SelectButton
+          v-model="rtl"
+          :options="directionOptions"
+          option-label="label"
+          option-value="value"
+        />
       </div>
       <div class="settings-section">
         <label for="validation">Validation</label>
-        <Select id="validation" v-model="validationMode" :options="validationOptions" option-label="label" option-value="value" fluid />
+        <Select
+          id="validation"
+          v-model="validationMode"
+          :options="validationOptions"
+          option-label="label"
+          option-value="value"
+          fluid
+        />
       </div>
       <div class="settings-section">
         <label for="locale">Locale</label>
-        <Select id="locale" v-model="locale" :options="localeOptions" option-label="label" option-value="value" fluid />
+        <Select
+          id="locale"
+          v-model="locale"
+          :options="localeOptions"
+          option-label="label"
+          option-value="value"
+          fluid
+        />
       </div>
       <div class="settings-section">
         <label for="layout">Demo layout</label>
-        <Select id="layout" v-model="layout" :options="layoutOptions" option-label="label" option-value="value" fluid />
+        <Select
+          id="layout"
+          v-model="layout"
+          :options="layoutOptions"
+          option-label="label"
+          option-value="value"
+          fluid
+        />
       </div>
       <div class="settings-section toggles">
         <label v-for="option in toggleOptions" :key="option.key">
           <ToggleSwitch v-model="option.model.value" />
-          <span><strong>{{ option.label }}</strong><small>{{ option.description }}</small></span>
+          <span
+            ><strong>{{ option.label }}</strong
+            ><small>{{ option.description }}</small></span
+          >
         </label>
       </div>
       <div class="settings-section">
@@ -371,6 +423,7 @@
 <script setup lang="ts">
 import {
   MonacoEditor,
+  cloneDemoValue,
   createDemoExamples,
   createTranslator,
   formatValidationErrors,
@@ -392,10 +445,7 @@ import {
   type ActionEvent,
   type FormContext,
 } from '@chobantonov/jsonforms-vue-primevue-extended-renderers';
-import type {
-  JsonFormsUISchemaRegistryEntry,
-  ValidationMode,
-} from '@jsonforms/core';
+import type { JsonFormsUISchemaRegistryEntry, ValidationMode } from '@jsonforms/core';
 import { NOT_APPLICABLE } from '@jsonforms/core';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
 import Button from 'primevue/button';
@@ -431,11 +481,7 @@ import {
   watch,
 } from 'vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
-import {
-  useHistoryHash,
-  useHistoryHashQuery,
-  useLocalStorage,
-} from './store/urlState';
+import { useHistoryHash, useHistoryHashQuery, useLocalStorage } from './store/urlState';
 
 type EditorKey = 'schema' | 'uischema' | 'uischemas' | 'i18n' | 'config' | 'data';
 type PrimeVueLogoPath = {
@@ -445,14 +491,30 @@ type PrimeVueLogoPath = {
 };
 
 const primeVueLogoPaths: PrimeVueLogoPath[] = [
-  { d: 'M14.65 11.0645L13.1283 10.7253L14.3119 12.4216V17.6803L18.3698 14.2876V8.52002L16.5099 9.19856L14.65 11.0645Z' },
-  { d: 'M5.18078 11.0645L6.70251 10.7253L5.51894 12.4216V17.6803L1.46098 14.2876V8.52002L3.32088 9.19856L5.18078 11.0645Z' },
-  { d: 'M6.02649 12.7634L7.37914 10.7278L8.22455 11.2367H11.6062L12.4516 10.7278L13.8042 12.7634V20.397L12.7898 21.9237L11.6062 23.1111H8.22455L7.04098 21.9237L6.02649 20.397V12.7634Z', fillRule: 'evenodd', clipRule: 'evenodd' },
+  {
+    d: 'M14.65 11.0645L13.1283 10.7253L14.3119 12.4216V17.6803L18.3698 14.2876V8.52002L16.5099 9.19856L14.65 11.0645Z',
+  },
+  {
+    d: 'M5.18078 11.0645L6.70251 10.7253L5.51894 12.4216V17.6803L1.46098 14.2876V8.52002L3.32088 9.19856L5.18078 11.0645Z',
+  },
+  {
+    d: 'M6.02649 12.7634L7.37914 10.7278L8.22455 11.2367H11.6062L12.4516 10.7278L13.8042 12.7634V20.397L12.7898 21.9237L11.6062 23.1111H8.22455L7.04098 21.9237L6.02649 20.397V12.7634Z',
+    fillRule: 'evenodd',
+    clipRule: 'evenodd',
+  },
   { d: 'M14.311 20.9058L16.5091 18.7005V16.4952L14.311 18.3612V20.9058Z' },
   { d: 'M5.51868 20.9058L3.32062 18.7005V16.4952L5.51868 18.3612V20.9058Z' },
-  { d: 'M9.578 0.888672H7.7177L6.36505 4.11174L8.56311 10.5579H11.4375L13.4665 4.11174L12.1138 0.888672H10.2543V10.5578H9.578V0.888672Z', fillRule: 'evenodd', clipRule: 'evenodd' },
-  { d: 'M8.56283 10.5575L1.29232 7.84329L0.277832 3.60242L6.53385 4.11132L8.73191 10.5575H8.56283Z' },
-  { d: 'M11.4372 10.5575L18.7077 7.84329L19.7222 3.60242L13.2971 4.11132L11.2681 10.5575H11.4372Z' },
+  {
+    d: 'M9.578 0.888672H7.7177L6.36505 4.11174L8.56311 10.5579H11.4375L13.4665 4.11174L12.1138 0.888672H10.2543V10.5578H9.578V0.888672Z',
+    fillRule: 'evenodd',
+    clipRule: 'evenodd',
+  },
+  {
+    d: 'M8.56283 10.5575L1.29232 7.84329L0.277832 3.60242L6.53385 4.11132L8.73191 10.5575H8.56283Z',
+  },
+  {
+    d: 'M11.4372 10.5575L18.7077 7.84329L19.7222 3.60242L13.2971 4.11132L11.2681 10.5575H11.4372Z',
+  },
   { d: 'M13.8041 3.60283L17.3548 3.26356L14.9876 0.888672H12.6205L13.8041 3.60283Z' },
   { d: 'M6.02676 3.60283L2.47604 3.26356L4.84318 0.888672H7.21033L6.02676 3.60283Z' },
 ];
@@ -528,10 +590,7 @@ const webComponentCustomStyle = `
   }
 `;
 const locale = useLocalStorage<string>('primevue-example-locale', 'en');
-const mode = useLocalStorage<'system' | 'light' | 'dark'>(
-  'primevue-example-mode',
-  'system',
-);
+const mode = useLocalStorage<'system' | 'light' | 'dark'>('primevue-example-mode', 'system');
 const systemDark = ref(false);
 const themeName = useLocalStorage<'aura' | 'lara' | 'material' | 'nora'>(
   'primevue-example-theme',
@@ -557,10 +616,7 @@ const filterErrorKeywordsBeforeTouch = ref('required');
 const allowAdditionalPropertiesIfMissing = ref(false);
 const hideCheckboxLabel = ref(false);
 const validationMode = ref<ValidationMode>('ValidateAndShow');
-const layout = useLocalStorage<'' | 'demo-and-data'>(
-  'primevue-example-layout',
-  '',
-);
+const layout = useLocalStorage<'' | 'demo-and-data'>('primevue-example-layout', '');
 const activeTab = useHistoryHashQuery<string>('active-tab', 'demo');
 const settingsOpen = ref(false);
 const search = ref('');
@@ -576,9 +632,7 @@ const validationMessages = computed(() => formatValidationErrors(errors.value));
 const validationTooltipText = computed(() =>
   ['Validation Errors', ...validationMessages.value].join('\n'),
 );
-const examples = computed(() =>
-  createDemoExamples('primevue', () => locale.value),
-);
+const examples = computed(() => createDemoExamples('primevue', () => locale.value));
 const currentExample = computed(() =>
   examples.value.find((item) => item.name === exampleName.value),
 );
@@ -645,16 +699,11 @@ const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
         : entry.tester,
   }));
 };
-const translations = computed(
-  () => (state.i18n?.translations ?? {}) as Record<string, unknown>,
-);
+const translations = computed(() => (state.i18n?.translations ?? {}) as Record<string, unknown>);
 // markRaw so Vue does not wrap the renderer component objects in reactive
 // proxies (avoids "Vue received a Component that was made a reactive object"
 // warnings, matching the vuetify demo).
-const renderers = markRaw([
-  ...extendedPrimeVueRenderers,
-  ...primeVueExtendedRenderers,
-]);
+const renderers = markRaw([...extendedPrimeVueRenderers, ...primeVueExtendedRenderers]);
 const cells = markRaw([...primeVueExtendedCells, ...primeVueCells]);
 const jsonFormsProps = computed(() => ({
   data: state.data,
@@ -734,15 +783,14 @@ const formContext = ref<FormContext>({
 });
 provide(FormContextKey, formContext);
 
-const stringify = (value: unknown) =>
-  value === undefined ? '' : JSON.stringify(value, null, 2);
+const stringify = (value: unknown) => (value === undefined ? '' : JSON.stringify(value, null, 2));
 const loadExample = (example: DemoExample) => {
-  state.schema = structuredClone(example.schema);
-  state.uischema = structuredClone(example.uischema);
-  state.uischemas = parseRegistry(structuredClone(example.uischemas ?? []));
-  state.config = structuredClone(example.config ?? {});
-  state.additionalErrors = structuredClone((example as any).additionalErrors ?? []);
-  state.data = structuredClone(example.data);
+  state.schema = cloneDemoValue(example.schema);
+  state.uischema = cloneDemoValue(example.uischema);
+  state.uischemas = parseRegistry(cloneDemoValue(example.uischemas ?? []));
+  state.config = cloneDemoValue(example.config ?? {});
+  state.additionalErrors = cloneDemoValue((example as any).additionalErrors ?? []);
+  state.data = cloneDemoValue(example.data);
   state.i18n = example.i18n;
   const source = {
     schema: example.schema,
@@ -771,21 +819,22 @@ const handleChange = (event: JsonFormsChangeEvent) => {
 };
 const unwrapCustomElementDetail = <T,>(detail: T | T[]): T =>
   Array.isArray(detail) ? detail[0] : detail;
-const handleElementChange = (
-  event: CustomEvent<JsonFormsChangeEvent | JsonFormsChangeEvent[]>,
-) => {
+const handleElementChange = (event: CustomEvent<JsonFormsChangeEvent | JsonFormsChangeEvent[]>) => {
   handleChange(unwrapCustomElementDetail(event.detail));
 };
-const handleElementAction = async (
-  event: CustomEvent<ActionEvent | ActionEvent[]>,
-) => {
+const handleElementAction = async (event: CustomEvent<ActionEvent | ActionEvent[]>) => {
   const actionEvent = unwrapCustomElementDetail(event.detail);
   actionEvent.context.appStore = appStore;
   await currentExample.value?.onHandleAction?.(actionEvent as any);
 };
 const reloadModel = (key: EditorKey) => {
   models[key] = originals[key];
-  toast.add({ severity: 'info', summary: 'Reloaded', detail: `Original ${key} loaded`, life: 2200 });
+  toast.add({
+    severity: 'info',
+    summary: 'Reloaded',
+    detail: `Original ${key} loaded`,
+    life: 2200,
+  });
 };
 const applyModel = (key: EditorKey) => {
   try {
@@ -804,8 +853,7 @@ const applyExampleAction = (action: any) => {
   if (next) {
     const normalized = {
       ...next,
-      uischemas:
-        'uischemas' in next ? parseRegistry(next.uischemas ?? []) : state.uischemas,
+      uischemas: 'uischemas' in next ? parseRegistry(next.uischemas ?? []) : state.uischemas,
       additionalErrors:
         'additionalErrors' in next ? [...(next.additionalErrors ?? [])] : state.additionalErrors,
     };
@@ -825,9 +873,13 @@ watch(locale, () => {
   if (currentExample.value) state.i18n = currentExample.value.i18n;
 });
 watch(themeName, (name) => usePreset(themePresets[name]));
-watch(dark, (enabled) => {
-  syncDocumentTheme(enabled);
-}, { immediate: true });
+watch(
+  dark,
+  (enabled) => {
+    syncDocumentTheme(enabled);
+  },
+  { immediate: true },
+);
 
 onMounted(() => {
   // Apply the persisted theme preset on load (themePresets is initialized
@@ -880,20 +932,79 @@ const layoutOptions = [
   { label: 'Demo and data', value: 'demo-and-data' },
 ];
 const toggleOptions = [
-  { key: 'required', label: 'Hide required asterisk', description: 'Hide asterisks in required labels', model: hideRequiredAsterisk },
-  { key: 'description', label: 'Show unfocused description', description: 'Keep descriptions visible', model: showUnfocusedDescription },
-  { key: 'restrict', label: 'Restrict', description: 'Restrict strings to maxLength', model: restrict },
-  { key: 'trim', label: 'Trim text values', description: 'Trim text values before committing changes', model: trim },
-  { key: 'break-horizontal', label: 'Break horizontal layouts', description: 'Stack horizontal layout controls', model: breakHorizontal },
+  {
+    key: 'required',
+    label: 'Hide required asterisk',
+    description: 'Hide asterisks in required labels',
+    model: hideRequiredAsterisk,
+  },
+  {
+    key: 'description',
+    label: 'Show unfocused description',
+    description: 'Keep descriptions visible',
+    model: showUnfocusedDescription,
+  },
+  {
+    key: 'restrict',
+    label: 'Restrict',
+    description: 'Restrict strings to maxLength',
+    model: restrict,
+  },
+  {
+    key: 'trim',
+    label: 'Trim text values',
+    description: 'Trim text values before committing changes',
+    model: trim,
+  },
+  {
+    key: 'break-horizontal',
+    label: 'Break horizontal layouts',
+    description: 'Stack horizontal layout controls',
+    model: breakHorizontal,
+  },
   { key: 'readonly', label: 'Read-only', description: 'Disable all controls', model: readonly },
-  { key: 'collapse-new', label: 'Collapse new array items', description: 'Keep newly added items closed', model: collapseNewItems },
-  { key: 'array-errors', label: 'Hide array summary validation', description: 'Hide array validation summaries', model: hideArraySummaryValidation },
-  { key: 'collapsed', label: 'Collapse arrays initially', description: 'Start arrays collapsed', model: initCollapsed },
-  { key: 'avatar', label: 'Hide array item avatar', description: 'Hide array index avatars', model: hideAvatar },
-  { key: 'touch', label: 'Filter errors before touch', description: 'Delay field errors until interaction', model: enableFilterErrorsBeforeTouch },
-  { key: 'additional-properties', label: 'Allow additional properties by default', description: 'Allow new properties when additionalProperties is omitted', model: allowAdditionalPropertiesIfMissing },
-  { key: 'checkbox-label', label: 'Hide checkbox labels', description: 'Hide labels next to boolean checkboxes', model: hideCheckboxLabel },
+  {
+    key: 'collapse-new',
+    label: 'Collapse new array items',
+    description: 'Keep newly added items closed',
+    model: collapseNewItems,
+  },
+  {
+    key: 'array-errors',
+    label: 'Hide array summary validation',
+    description: 'Hide array validation summaries',
+    model: hideArraySummaryValidation,
+  },
+  {
+    key: 'collapsed',
+    label: 'Collapse arrays initially',
+    description: 'Start arrays collapsed',
+    model: initCollapsed,
+  },
+  {
+    key: 'avatar',
+    label: 'Hide array item avatar',
+    description: 'Hide array index avatars',
+    model: hideAvatar,
+  },
+  {
+    key: 'touch',
+    label: 'Filter errors before touch',
+    description: 'Delay field errors until interaction',
+    model: enableFilterErrorsBeforeTouch,
+  },
+  {
+    key: 'additional-properties',
+    label: 'Allow additional properties by default',
+    description: 'Allow new properties when additionalProperties is omitted',
+    model: allowAdditionalPropertiesIfMissing,
+  },
+  {
+    key: 'checkbox-label',
+    label: 'Hide checkbox labels',
+    description: 'Hide labels next to boolean checkboxes',
+    model: hideCheckboxLabel,
+  },
   { key: 'form-only', label: 'Form only', description: 'Hide the demo chrome', model: formOnly },
 ];
-
 </script>

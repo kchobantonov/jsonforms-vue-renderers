@@ -50,11 +50,7 @@
       </Button>
     </div>
 
-    <PopoverContent
-      align="start"
-      :side-offset="4"
-      class="jsonforms-shadcn-temporal-popover"
-    >
+    <PopoverContent align="start" :side-offset="4" class="jsonforms-shadcn-temporal-popover">
       <Calendar
         v-if="mode !== 'time'"
         :model-value="selectedDate"
@@ -92,21 +88,16 @@
 
 <script setup lang="ts">
 import type { JsonSchema } from '@jsonforms/core';
-import {
-  getLocalTimeZone,
-  parseDate,
-  today,
-  type DateValue,
-} from '@internationalized/date';
+import { getLocalTimeZone, parseDate, today, type DateValue } from '@internationalized/date';
 import type { Dayjs } from 'dayjs';
 import { CalendarClockIcon, CalendarIcon, Clock3Icon, XIcon } from '@lucide/vue';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { parseDateTime } from '../util';
 import TimePicker from './TimePicker.vue';
-import { Button } from './ui/button';
-import { Calendar } from './ui/calendar';
-import { Input } from './ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Calendar } from '@jsonforms-vue-shadcn-ui/calendar';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@jsonforms-vue-shadcn-ui/popover';
 
 type TemporalMode = 'date' | 'time' | 'date-time';
 type FormatSchema = JsonSchema & {
@@ -193,9 +184,7 @@ const toDateValue = (value?: string): DateValue | undefined => {
   }
 };
 
-const pickerDate = computed(() =>
-  toDateValue(parsedValue.value?.format('YYYY-MM-DD')),
-);
+const pickerDate = computed(() => toDateValue(parsedValue.value?.format('YYYY-MM-DD')));
 const pickerTime = computed(() =>
   parsedValue.value?.format(props.useSeconds ? 'HH:mm:ss' : 'HH:mm'),
 );
@@ -208,8 +197,7 @@ const bound = (minimum: boolean): Dayjs | undefined => {
     : schema.value.formatExclusiveMaximum;
   const parsed = parseDateTime(inclusive ?? exclusive, allFormats.value);
   if (!parsed || inclusive) return parsed;
-  const unit =
-    props.mode === 'date' ? 'day' : props.useSeconds ? 'second' : 'minute';
+  const unit = props.mode === 'date' ? 'day' : props.useSeconds ? 'second' : 'minute';
   return minimum ? parsed.add(1, unit) : parsed.subtract(1, unit);
 };
 const minimum = computed(() => bound(true));
@@ -222,14 +210,12 @@ const activeDate = computed(() =>
     : parsedValue.value,
 );
 const timeMin = computed(() =>
-  minimum.value &&
-  (props.mode === 'time' || activeDate.value?.isSame(minimum.value, 'day'))
+  minimum.value && (props.mode === 'time' || activeDate.value?.isSame(minimum.value, 'day'))
     ? minimum.value.format(props.useSeconds ? 'HH:mm:ss' : 'HH:mm')
     : undefined,
 );
 const timeMax = computed(() =>
-  maximum.value &&
-  (props.mode === 'time' || activeDate.value?.isSame(maximum.value, 'day'))
+  maximum.value && (props.mode === 'time' || activeDate.value?.isSame(maximum.value, 'day'))
     ? maximum.value.format(props.useSeconds ? 'HH:mm:ss' : 'HH:mm')
     : undefined,
 );
@@ -252,18 +238,14 @@ const combineSelection = () => {
     return date?.format(props.saveFormat);
   }
   if (props.mode === 'time') {
-    const time = parseDateTime(
-      selectedTime.value,
-      [props.useSeconds ? 'HH:mm:ss' : 'HH:mm'],
-    );
+    const time = parseDateTime(selectedTime.value, [props.useSeconds ? 'HH:mm:ss' : 'HH:mm']);
     return time?.format(props.saveFormat);
   }
 
   const date = parseDateTime(selectedDate.value?.toString(), ['YYYY-MM-DD']);
-  const time = parseDateTime(
-    selectedTime.value ?? (props.useSeconds ? '00:00:00' : '00:00'),
-    [props.useSeconds ? 'HH:mm:ss' : 'HH:mm'],
-  );
+  const time = parseDateTime(selectedTime.value ?? (props.useSeconds ? '00:00:00' : '00:00'), [
+    props.useSeconds ? 'HH:mm:ss' : 'HH:mm',
+  ]);
   if (!date || !time) return undefined;
   return date
     .hour(time.hour())

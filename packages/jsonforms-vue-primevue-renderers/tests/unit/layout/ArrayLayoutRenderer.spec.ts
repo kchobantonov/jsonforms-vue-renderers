@@ -51,6 +51,27 @@ describe('ArrayLayoutRenderer.vue', () => {
     expect(wrapper.find('[aria-label="MyAdd"]').exists()).toBeTruthy();
   });
 
+  it('uses elementLabelProp before the legacy childLabelProp', async () => {
+    wrapper.unmount();
+    wrapper = mountJsonForms(
+      [{ name: 'Name label', done: true }],
+      schema,
+      renderers,
+      {
+        ...uischema,
+        options: {
+          elementLabelProp: 'done',
+          childLabelProp: 'name',
+        },
+      },
+    );
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('.jsonforms-primevue-array-item-label').text()).toBe(
+      'true',
+    );
+  });
+
   it('should render component and match snapshot', () => {
     expect(wrapper.html()).toMatchSnapshot();
   });

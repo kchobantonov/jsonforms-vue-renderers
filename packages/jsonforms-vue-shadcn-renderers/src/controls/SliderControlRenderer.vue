@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { Slider } from '../components/ui/slider';
+import { Slider } from '@jsonforms-vue-shadcn-ui/slider';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { isDisabled, numberValue } from './common';

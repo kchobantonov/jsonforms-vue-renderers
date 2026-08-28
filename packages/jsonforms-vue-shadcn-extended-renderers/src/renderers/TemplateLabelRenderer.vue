@@ -23,7 +23,8 @@ import {
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { computed } from 'vue';
 import { useFormContext } from '../util';
-import { Label, useShadcnLabel } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { useShadcnLabel } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Label } from '@jsonforms-vue-shadcn-ui/label';
 
 const props = defineProps(rendererProps<LabelElement>());
 const input = useShadcnLabel(useJsonFormsLabel(props as RendererProps<LabelElement>));

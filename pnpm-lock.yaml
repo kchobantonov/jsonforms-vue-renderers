@@ -226,12 +226,18 @@ importers:
       '@chobantonov/jsonforms-vue-shadcn-webcomponent':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-shadcn-webcomponent
+      '@internationalized/date':
+        specifier: ^3.12.2
+        version: 3.12.2
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0
       '@jsonforms/vue':
         specifier: 'catalog:'
         version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+      '@lucide/vue':
+        specifier: 'catalog:'
+        version: 1.25.0(vue@3.5.38(typescript@5.9.3))
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
@@ -754,12 +760,18 @@ importers:
       '@chobantonov/jsonforms-vue-shadcn-renderers':
         specifier: workspace:*
         version: link:../jsonforms-vue-shadcn-renderers
+      '@internationalized/date':
+        specifier: ^3.12.2
+        version: 3.12.2
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.8.0
       '@jsonforms/vue':
         specifier: 'catalog:'
         version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+      '@lucide/vue':
+        specifier: 'catalog:'
+        version: 1.25.0(vue@3.5.38(typescript@5.9.3))
       ajv:
         specifier: ^8.6.1
         version: 8.20.0

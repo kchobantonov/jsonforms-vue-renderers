@@ -103,7 +103,7 @@ import {
 import { ChevronDownIcon, ChevronUpIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
 import startCase from 'lodash/startCase';
 import { computed } from 'vue';
-import { Button } from '../components/ui/button';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Table,
   TableBody,
@@ -111,7 +111,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '../components/ui/table';
+} from '@jsonforms-vue-shadcn-ui/table';
 import { isControlEditable, useShadcnProps, useControlAppliedOptions } from '../util';
 import { useStyles } from '../styles';
 import { arrayDispatchProps } from './common';

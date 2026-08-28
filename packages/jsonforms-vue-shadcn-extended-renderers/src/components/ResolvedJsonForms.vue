@@ -6,7 +6,7 @@ import {
   type JsonFormsProps,
   useResolvedJsonForms,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { Alert, AlertDescription, AlertTitle } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Alert, AlertDescription, AlertTitle } from '@jsonforms-vue-shadcn-ui/alert';
 
 const props = defineProps<{
   state: JsonFormsProps;

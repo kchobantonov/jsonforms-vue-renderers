@@ -54,6 +54,7 @@ describe('CategorizationRenderer', () => {
     expect(wrapper.text()).toContain('Normal controls');
     expect(wrapper.find('input[type="text"]').exists()).toBe(true);
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true);
+    expect(wrapper.find('.ant-tabs').find('input').exists()).toBe(false);
   });
 
   it('hides categories whose rules are not fulfilled and selects a visible category', async () => {

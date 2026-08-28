@@ -27,7 +27,7 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsOneOfEnumControl, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
-import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
+import { RadioGroup, RadioGroupItem } from '@jsonforms-vue-shadcn-ui/radio-group';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { enumOptions, isDisabled } from './common';

@@ -76,12 +76,7 @@
             </Button>
           </Popover>
           <Tooltip title="Settings">
-            <Button
-              type="text"
-              shape="circle"
-              aria-label="Settings"
-              @click="settingsOpen = true"
-            >
+            <Button type="text" shape="circle" aria-label="Settings" @click="settingsOpen = true">
               <SettingOutlined />
             </Button>
           </Tooltip>
@@ -109,12 +104,10 @@
           <div>
             <h1>JSON Forms Ant Design Vue</h1>
             <p>
-              Renderer suite for JSON Forms 3.8 with Ant Design Vue controls,
-              advanced layouts, templates, actions, and web component support.
+              Renderer suite for JSON Forms 3.8 with Ant Design Vue controls, advanced layouts,
+              templates, actions, and web component support.
             </p>
-            <Button type="primary" size="large" @click="openExample('main')">
-              Open Demo
-            </Button>
+            <Button type="primary" size="large" @click="openExample('main')"> Open Demo </Button>
           </div>
         </section>
 
@@ -128,9 +121,7 @@
           </div>
 
           <Tabs v-else v-model:active-key="activeTab" class="demo-tabs">
-            <TabPane
-              key="demo"
-            >
+            <TabPane key="demo">
               <template #tab>
                 <span class="demo-tab-label">
                   {{ layout === 'demo-and-data' ? 'Demo and Data' : 'Demo' }}
@@ -190,7 +181,12 @@
         </section>
       </main>
 
-      <Drawer v-model:open="settingsOpen" title="Settings" placement="right" width="min(30rem, 94vw)">
+      <Drawer
+        v-model:open="settingsOpen"
+        title="Settings"
+        placement="right"
+        width="min(30rem, 94vw)"
+      >
         <div class="settings-section">
           <label>Mode</label>
           <Segmented v-model:value="mode" :options="modeOptions" />
@@ -243,15 +239,13 @@
 <script setup lang="ts">
 import {
   MonacoEditor,
+  cloneDemoValue,
   createDemoExamples,
   createTranslator,
   formatValidationErrors,
   type DemoExample,
 } from '@chobantonov/jsonforms-vue-demo-common';
-import {
-  antdvCells,
-  antdvRenderers,
-} from '@chobantonov/jsonforms-vue-antdv-renderers';
+import { antdvCells, antdvRenderers } from '@chobantonov/jsonforms-vue-antdv-renderers';
 import {
   FormContextKey,
   antdvExtendedCells,
@@ -259,10 +253,7 @@ import {
   type ActionEvent,
   type FormContext,
 } from '@chobantonov/jsonforms-vue-antdv-extended-renderers';
-import type {
-  JsonFormsUISchemaRegistryEntry,
-  ValidationMode,
-} from '@jsonforms/core';
+import type { JsonFormsUISchemaRegistryEntry, ValidationMode } from '@jsonforms/core';
 import { NOT_APPLICABLE } from '@jsonforms/core';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
 import {
@@ -309,11 +300,7 @@ import { Pane, Splitpanes } from 'splitpanes';
 import 'splitpanes/dist/splitpanes.css';
 import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
-import {
-  useHistoryHash,
-  useHistoryHashQuery,
-  useLocalStorage,
-} from './store/urlState';
+import { useHistoryHash, useHistoryHashQuery, useLocalStorage } from './store/urlState';
 
 type EditorKey = 'schema' | 'uischema' | 'uischemas' | 'i18n' | 'config' | 'data';
 
@@ -416,9 +403,7 @@ const editorTabs: Array<{ key: EditorKey; label: string }> = [
   { key: 'data', label: 'Data' },
 ];
 const visibleEditorTabs = computed(() =>
-  layout.value === 'demo-and-data'
-    ? editorTabs.filter((tab) => tab.key !== 'data')
-    : editorTabs,
+  layout.value === 'demo-and-data' ? editorTabs.filter((tab) => tab.key !== 'data') : editorTabs,
 );
 
 const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
@@ -431,9 +416,7 @@ const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
         : entry.tester,
   }));
 };
-const translations = computed(
-  () => (state.i18n?.translations ?? {}) as Record<string, unknown>,
-);
+const translations = computed(() => (state.i18n?.translations ?? {}) as Record<string, unknown>);
 const renderers = markRaw([...antdvRenderers, ...antdvExtendedRenderers]);
 const cells = markRaw([...antdvExtendedCells, ...antdvCells]);
 const webComponentCustomStyle = `
@@ -554,20 +537,17 @@ const DemoPanel = defineComponent({
       h('div', [
         h('div', { class: 'jsonform-toolbar' }, [
           h('h2', 'JSON Forms'),
-          h(
-            Space,
-            { wrap: true },
-            () =>
-              (currentExample.value?.actions ?? []).map((action: any) =>
-                h(
-                  Button,
-                  {
-                    key: action.label,
-                    onClick: () => applyExampleAction(action),
-                  },
-                  () => action.label,
-                ),
+          h(Space, { wrap: true }, () =>
+            (currentExample.value?.actions ?? []).map((action: any) =>
+              h(
+                Button,
+                {
+                  key: action.label,
+                  onClick: () => applyExampleAction(action),
+                },
+                () => action.label,
               ),
+            ),
           ),
         ]),
         h('div', { class: 'form-card', key: currentExample.value?.name }, [h(JsonFormsHost)]),
@@ -575,15 +555,14 @@ const DemoPanel = defineComponent({
   },
 });
 
-const stringify = (value: unknown) =>
-  value === undefined ? '' : JSON.stringify(value, null, 2);
+const stringify = (value: unknown) => (value === undefined ? '' : JSON.stringify(value, null, 2));
 const loadExample = (example: DemoExample) => {
-  state.schema = structuredClone(example.schema);
-  state.uischema = structuredClone(example.uischema);
-  state.uischemas = parseRegistry(structuredClone(example.uischemas ?? []));
-  state.config = structuredClone(example.config ?? {});
-  state.additionalErrors = structuredClone((example as any).additionalErrors ?? []);
-  state.data = structuredClone(example.data);
+  state.schema = cloneDemoValue(example.schema);
+  state.uischema = cloneDemoValue(example.uischema);
+  state.uischemas = parseRegistry(cloneDemoValue(example.uischemas ?? []));
+  state.config = cloneDemoValue(example.config ?? {});
+  state.additionalErrors = cloneDemoValue((example as any).additionalErrors ?? []);
+  state.data = cloneDemoValue(example.data);
   state.i18n = example.i18n;
   const source = {
     schema: example.schema,
@@ -610,14 +589,10 @@ const handleChange = (event: JsonFormsChangeEvent) => {
 };
 const unwrapCustomElementDetail = <T,>(detail: T | T[]): T =>
   Array.isArray(detail) ? detail[0] : detail;
-const handleElementChange = (
-  event: CustomEvent<JsonFormsChangeEvent | JsonFormsChangeEvent[]>,
-) => {
+const handleElementChange = (event: CustomEvent<JsonFormsChangeEvent | JsonFormsChangeEvent[]>) => {
   handleChange(unwrapCustomElementDetail(event.detail));
 };
-const handleElementAction = async (
-  event: CustomEvent<ActionEvent | ActionEvent[]>,
-) => {
+const handleElementAction = async (event: CustomEvent<ActionEvent | ActionEvent[]>) => {
   const actionEvent = unwrapCustomElementDetail(event.detail);
   actionEvent.context.appStore = appStore;
   await currentExample.value?.onHandleAction?.(actionEvent as any);
@@ -642,8 +617,7 @@ const applyExampleAction = (action: any) => {
   if (next) {
     Object.assign(state, {
       ...next,
-      uischemas:
-        'uischemas' in next ? parseRegistry(next.uischemas ?? []) : state.uischemas,
+      uischemas: 'uischemas' in next ? parseRegistry(next.uischemas ?? []) : state.uischemas,
       additionalErrors:
         'additionalErrors' in next ? [...(next.additionalErrors ?? [])] : state.additionalErrors,
     });

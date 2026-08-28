@@ -21,8 +21,8 @@
 <script setup lang="ts">
 import { CircleAlertIcon } from '@lucide/vue';
 import { computed } from 'vue';
-import { Button } from '../components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 const props = defineProps<{ errors?: string }>();
 const hasErrors = computed(() => !!props.errors?.trim());
 </script>
