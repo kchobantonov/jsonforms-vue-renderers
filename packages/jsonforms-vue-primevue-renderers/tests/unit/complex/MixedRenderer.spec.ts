@@ -1,8 +1,7 @@
-import { JsonForms } from '@jsonforms/vue';
-import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import { markRaw, nextTick } from 'vue';
+import { nextTick } from 'vue';
 import { primeVueCells, primeVueRenderers } from '../../../src/renderers';
+import { mountJsonForms } from '../util';
 
 const schema = {
   type: ['string', 'object', 'array'],
@@ -12,16 +11,15 @@ const schema = {
 
 describe('MixedRenderer', () => {
   it('opens the complex panel whenever an object or array is selected', async () => {
-    const wrapper = mount(JsonForms, {
-      props: {
-        data: 'primitive',
-        schema,
-        uischema: { type: 'Control', scope: '#' },
-        renderers: markRaw(primeVueRenderers),
-        cells: markRaw(primeVueCells),
-      },
-      attachTo: document.body,
-    });
+    const wrapper = mountJsonForms(
+      'primitive',
+      schema,
+      primeVueRenderers,
+      { type: 'Control', scope: '#' },
+      undefined,
+      undefined,
+      primeVueCells,
+    );
 
     const selectType = async (type: 'object' | 'array') => {
       const select = wrapper.get('select');

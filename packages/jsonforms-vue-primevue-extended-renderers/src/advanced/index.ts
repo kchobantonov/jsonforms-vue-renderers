@@ -10,6 +10,7 @@ import {
   isDataProviderSelectControl,
   isBase64FileControl,
   isDurationControl,
+  colorControlTester,
   isNullControl,
   langIs,
   monacoControlTester,
@@ -19,6 +20,7 @@ import ButtonRenderer from './ButtonRenderer.vue';
 import DataProviderRenderer from './DataProviderRenderer.vue';
 import DataProviderSelectRenderer from './DataProviderSelectRenderer.vue';
 import DurationControlRenderer from './DurationControlRenderer.vue';
+import ColorControlRenderer from './ColorControlRenderer.vue';
 import FileControlRenderer from './FileControlRenderer.vue';
 import NullControlRenderer from './NullControlRenderer.vue';
 import MonacoRenderer from './MonacoRenderer.vue';
@@ -35,6 +37,7 @@ export {
   DataProviderRenderer,
   DataProviderSelectRenderer,
   DurationControlRenderer,
+  ColorControlRenderer,
   FileControlRenderer,
   NullControlRenderer,
   MonacoRenderer,
@@ -48,6 +51,7 @@ export {
 };
 
 export const advancedPrimeVueRenderers: JsonFormsRendererRegistryEntry[] = [
+  { renderer: ColorControlRenderer, tester: colorControlTester },
   { renderer: ButtonRenderer, tester: rankWith(2, uiTypeIs('Button')) },
   {
     renderer: DataProviderRenderer,

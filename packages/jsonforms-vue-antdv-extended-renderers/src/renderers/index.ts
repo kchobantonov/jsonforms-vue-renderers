@@ -1,6 +1,8 @@
 import type { JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import { entry as buttonRendererEntry } from './ButtonRenderer.entry';
 import ButtonRenderer from './ButtonRenderer.vue';
+import { entry as colorRendererEntry } from './ColorRenderer.entry';
+import ColorRenderer from './ColorRenderer.vue';
 import { entry as dataProviderRendererEntry } from './DataProviderRenderer.entry';
 import DataProviderRenderer from './DataProviderRenderer.vue';
 import { entry as dataProviderSelectRendererEntry } from './DataProviderSelectRenderer.entry';
@@ -28,6 +30,7 @@ import VueTemplateLayoutRenderer from './VueTemplateLayoutRenderer.vue';
 
 export {
   ButtonRenderer,
+  ColorRenderer,
   DataProviderRenderer,
   DataProviderSelectRenderer,
   DurationRenderer,
@@ -44,6 +47,7 @@ export {
 
 export const advancedAntdvRenderers: JsonFormsRendererRegistryEntry[] = [
   buttonRendererEntry,
+  colorRendererEntry,
   dataProviderRendererEntry,
   dataProviderSelectRendererEntry,
   durationRendererEntry,

@@ -1,6 +1,7 @@
 import { default as ButtonRenderer } from './ButtonRenderer.vue';
 import { default as DataProviderRenderer } from './DataProviderRenderer.vue';
 import { default as DataProviderSelectRenderer } from './DataProviderSelectRenderer.vue';
+import { default as ColorRenderer } from './ColorRenderer.vue';
 import { default as DurationRenderer } from './DurationRenderer.vue';
 import { default as FileRenderer } from './FileRenderer.vue';
 import { default as MonacoRenderer } from './MonacoRenderer.vue';
@@ -16,6 +17,7 @@ import { default as AgGridArrayControlRenderer } from './AgGridArrayControlRende
 import { entry as buttonRendererEntry } from './ButtonRenderer.entry';
 import { entry as dataProviderRendererEntry } from './DataProviderRenderer.entry';
 import { entry as dataProviderSelectRendererEntry } from './DataProviderSelectRenderer.entry';
+import { entry as colorRendererEntry } from './ColorRenderer.entry';
 import { entry as durationRendererEntry } from './DurationRenderer.entry';
 import { entry as fileRendererEntry } from './FileRenderer.entry';
 import { entry as monacoRendererEntry } from './MonacoRenderer.entry';
@@ -32,6 +34,7 @@ export const extraVuetifyRenderers = [
   buttonRendererEntry,
   dataProviderRendererEntry,
   dataProviderSelectRendererEntry,
+  colorRendererEntry,
   durationRendererEntry,
   fileRendererEntry,
   monacoRendererEntry,
@@ -51,6 +54,7 @@ export {
   ButtonRenderer,
   DataProviderRenderer,
   DataProviderSelectRenderer,
+  ColorRenderer,
   DurationRenderer,
   FileRenderer,
   MonacoRenderer,

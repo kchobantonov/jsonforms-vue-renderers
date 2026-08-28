@@ -1,6 +1,7 @@
 import { getExamples } from '@jsonforms/examples';
 import { createButtonExample } from './button/index.js';
 import { createCombinatorPropertiesExample } from './combinator-properties/index.js';
+import { createColorExample } from './color/index.js';
 import { createDurationExample } from './duration/index.js';
 import { createErrorMessageExample } from './error-message/index.js';
 import { createExtendedControlOptionsExample } from './extended-control-options/index.js';
@@ -25,6 +26,7 @@ export const createDemoExamples = (
   const customExamples: DemoExample[] = [
     createButtonExample(getLocale),
     createCombinatorPropertiesExample(),
+    createColorExample(),
     createDurationExample(),
     createErrorMessageExample(getLocale),
     createExtendedControlOptionsExample(),

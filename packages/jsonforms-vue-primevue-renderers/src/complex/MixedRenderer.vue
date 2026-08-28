@@ -3,7 +3,9 @@
     <div
       v-if="!showTreeView"
       class="jsonforms-primevue-mixed-selector-row"
-      :class="{ 'jsonforms-primevue-mixed-selector-row-inline': showPrimitiveInline }"
+      :class="{
+        'jsonforms-primevue-mixed-selector-row-inline': showPrimitiveInline,
+      }"
     >
       <MixedTypeSelector
         :id="`${control.id}-input-selector`"
@@ -45,7 +47,9 @@
       :open="treePanelOpen"
       @toggle="handleTreePanelToggle"
     >
-      <summary class="jsonforms-primevue-mixed-summary jsonforms-primevue-mixed-tree-summary">
+      <summary
+        class="jsonforms-primevue-mixed-summary jsonforms-primevue-mixed-tree-summary"
+      >
         <MixedTypeSelector
           :id="`${control.id}-tree-input-selector`"
           field-class="jsonforms-primevue-mixed-selector-field"
@@ -87,16 +91,15 @@
             <button
               type="button"
               class="jsonforms-primevue-mixed-tree-expander"
-              :disabled="!(row.node.children?.length)"
+              :disabled="!row.node.children?.length"
               @click="toggleNodeOpen(row.node)"
             >
               <i
                 v-if="row.node.children?.length"
                 class="pi pi-chevron-right"
                 :class="{
-                  'jsonforms-primevue-mixed-tree-expander-open': openedNodeIds.includes(
-                    row.node.nodeId,
-                  ),
+                  'jsonforms-primevue-mixed-tree-expander-open':
+                    openedNodeIds.includes(row.node.nodeId),
                 }"
               />
             </button>
@@ -126,12 +129,20 @@
                 v-if="row.node.control.path === control.path"
                 type="button"
                 class="jsonforms-primevue-button jsonforms-primevue-mixed-tree-action"
-                :aria-label="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
+                :aria-label="
+                  showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'
+                "
                 :aria-pressed="showPrimitivesInTree"
-                :title="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
+                :title="
+                  showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'
+                "
                 @click.stop="toggleShowPrimitives"
               >
-                <i :class="showPrimitivesInTree ? 'pi pi-eye' : 'pi pi-eye-slash'" />
+                <i
+                  :class="
+                    showPrimitivesInTree ? 'pi pi-eye' : 'pi pi-eye-slash'
+                  "
+                />
               </button>
               <button
                 v-if="row.node.canRename"
@@ -203,7 +214,9 @@
       :open="complexPanelOpen"
       @toggle="handleComplexPanelToggle"
     >
-      <summary class="jsonforms-primevue-mixed-summary">{{ computedLabel }}</summary>
+      <summary class="jsonforms-primevue-mixed-summary">
+        {{ computedLabel }}
+      </summary>
       <DispatchRenderer
         class="jsonforms-primevue-mixed-content"
         :schema="schema"
@@ -231,10 +244,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  createDefaultValue,
-  type ControlElement,
-} from '@jsonforms/core';
+import { createDefaultValue, type ControlElement } from '@jsonforms/core';
 import JsonTypeIcon from './JsonTypeIcon.vue';
 import MixedTypeSelector from './MixedTypeSelector.vue';
 import {
@@ -383,7 +393,9 @@ watch(
 const handleSelectChange = (value: string) => {
   const nextIndex = value === '' ? undefined : Number(value);
   const nextType =
-    nextIndex === undefined ? undefined : mixedRenderInfos.value[nextIndex]?.resolvedSchema.type;
+    nextIndex === undefined
+      ? undefined
+      : mixedRenderInfos.value[nextIndex]?.resolvedSchema.type;
   const nextData =
     nextIndex !== undefined
       ? createDefaultValue(
@@ -447,7 +459,10 @@ const startSplitterDrag = (event: PointerEvent) => {
 };
 
 const nudgeSplitter = (amount: number) => {
-  treePanePercent.value = Math.min(70, Math.max(15, treePanePercent.value + amount));
+  treePanePercent.value = Math.min(
+    70,
+    Math.max(15, treePanePercent.value + amount),
+  );
 };
 
 onBeforeUnmount(stopSplitterDrag);
@@ -485,8 +500,8 @@ onBeforeUnmount(stopSplitterDrag);
   font-weight: 650;
 }
 
-.jsonforms-primevue-control-label[data-required="true"]::after {
-  content: " *";
+.jsonforms-primevue-control-label[data-required='true']::after {
+  content: ' *';
   color: #dc2626;
 }
 
@@ -563,7 +578,8 @@ onBeforeUnmount(stopSplitterDrag);
   padding: 0.75rem;
 }
 
-.jsonforms-primevue-mixed-tree-panel[open] > .jsonforms-primevue-mixed-tree-summary {
+.jsonforms-primevue-mixed-tree-panel[open]
+  > .jsonforms-primevue-mixed-tree-summary {
   border-block-end: 1px solid #cbd5e1;
 }
 
@@ -692,7 +708,8 @@ onBeforeUnmount(stopSplitterDrag);
     visibility 120ms ease;
 }
 
-.jsonforms-primevue-mixed-tree-row:hover .jsonforms-primevue-mixed-tree-secondary-action {
+.jsonforms-primevue-mixed-tree-row:hover
+  .jsonforms-primevue-mixed-tree-secondary-action {
   opacity: 1;
   visibility: visible;
 }

@@ -1,5 +1,6 @@
 export { default as BooleanCellRenderer } from './BooleanCellRenderer.vue';
 export { default as CompositeCellRenderer } from './CompositeCellRenderer.vue';
+export { default as ColorCellRenderer } from './ColorCellRenderer.vue';
 export { default as DateCellRenderer } from './DateCellRenderer.vue';
 export { default as DateTimeCellRenderer } from './DateTimeCellRenderer.vue';
 export { default as DurationCellRenderer } from './DurationCellRenderer.vue';
@@ -11,6 +12,7 @@ export { default as TextCellRenderer } from './TextCellRenderer.vue';
 export { default as TimeCellRenderer } from './TimeCellRenderer.vue';
 export { booleanCellRendererEntry } from './BooleanCellRenderer.entry';
 export { compositeCellRendererEntry } from './CompositeCellRenderer.entry';
+export { colorCellRendererEntry } from './ColorCellRenderer.entry';
 export { dateCellRendererEntry } from './DateCellRenderer.entry';
 export { dateTimeCellRendererEntry } from './DateTimeCellRenderer.entry';
 export { durationCellRendererEntry } from './DurationCellRenderer.entry';
@@ -22,6 +24,7 @@ export { textCellRendererEntry } from './TextCellRenderer.entry';
 export { timeCellRendererEntry } from './TimeCellRenderer.entry';
 import { booleanCellRendererEntry } from './BooleanCellRenderer.entry';
 import { compositeCellRendererEntry } from './CompositeCellRenderer.entry';
+import { colorCellRendererEntry } from './ColorCellRenderer.entry';
 import { dateCellRendererEntry } from './DateCellRenderer.entry';
 import { dateTimeCellRendererEntry } from './DateTimeCellRenderer.entry';
 import { durationCellRendererEntry } from './DurationCellRenderer.entry';
@@ -32,6 +35,7 @@ import { oneOfEnumCellRendererEntry } from './OneOfEnumCellRenderer.entry';
 import { textCellRendererEntry } from './TextCellRenderer.entry';
 import { timeCellRendererEntry } from './TimeCellRenderer.entry';
 export const vuetifyExtendedCells = [
+  colorCellRendererEntry,
   durationCellRendererEntry,
   oneOfEnumCellRendererEntry,
   enumCellRendererEntry,

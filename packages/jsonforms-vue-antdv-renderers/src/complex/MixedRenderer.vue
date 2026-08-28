@@ -64,11 +64,7 @@
           @blur="handleBlur"
         />
       </summary>
-      <div
-        ref="splitterRoot"
-        class="jsonforms-antdv-mixed-tree-layout"
-        :style="splitterStyle"
-      >
+      <div ref="splitterRoot" class="jsonforms-antdv-mixed-tree-layout" :style="splitterStyle">
         <div class="jsonforms-antdv-mixed-tree-pane">
           <div class="jsonforms-antdv-mixed-tree-toolbar">
             <Input
@@ -234,10 +230,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  createDefaultValue,
-  type ControlElement,
-} from '@jsonforms/core';
+import { createDefaultValue, type ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
@@ -272,23 +265,14 @@ interface AntdvTreeNode {
 const props = defineProps(rendererProps<ControlElement>());
 const path = props.path;
 const parentSchema = props.schema;
-const input = useAntdvControl(
-  useJsonFormsControl(props as RendererProps<ControlElement>),
-);
+const input = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 const jsonforms = useJsonForms();
 const t = useTranslator();
 
 provide(IsDynamicPropertyContext, true);
 
-const {
-  control,
-  appliedOptions,
-  clearable,
-  computedLabel,
-  handleBlur,
-  handleFocus,
-  handleChange,
-} = input;
+const { control, appliedOptions, clearable, computedLabel, handleBlur, handleFocus, handleChange } =
+  input;
 const valueType = ref<JsonDataType | null>(getJsonDataType(control.value.data));
 const treePanelOpen = ref(true);
 const complexPanelOpen = ref(true);
@@ -337,9 +321,7 @@ const uischema = computed(() =>
     : mixedRenderInfos.value[selectedIndex.value]?.uischema,
 );
 const isComplexSelected = computed(
-  () =>
-    resolvedSchema.value?.type === 'array' ||
-    resolvedSchema.value?.type === 'object',
+  () => resolvedSchema.value?.type === 'array' || resolvedSchema.value?.type === 'object',
 );
 const hideDispatch = computed(
   () => resolvedSchema.value?.type === 'null' && control.value.data === null,
@@ -379,26 +361,19 @@ const showPrimitiveInline = computed(
     !isNestedComplexType.value &&
     !isComplexSelected.value,
 );
-const displayLabel = computed(
-  () => control.value.label ?? computedLabel.value.replace(/ \*$/, ''),
-);
+const displayLabel = computed(() => control.value.label ?? computedLabel.value.replace(/ \*$/, ''));
 
 const toAntdvTreeData = (nodes: MixedTreeNode[]): AntdvTreeNode[] =>
   nodes.map((node) => ({
     key: node.nodeId,
     title: node.title,
     node,
-    children: node.children?.length
-      ? toAntdvTreeData(node.children)
-      : undefined,
+    children: node.children?.length ? toAntdvTreeData(node.children) : undefined,
   }));
 
 const antdvTreeData = computed(() => toAntdvTreeData(treeNodes.value));
 const treeNodeById = computed(
-  () =>
-    new Map(
-      flattenMixedTree(treeNodes.value).map((node) => [node.nodeId, node]),
-    ),
+  () => new Map(flattenMixedTree(treeNodes.value).map((node) => [node.nodeId, node])),
 );
 const effectiveExpandedKeys = computed(() => {
   if (treeSearch.value.trim()) {
@@ -578,8 +553,8 @@ const handleComplexPanelToggle = (event: Event) => {
   font-weight: 650;
 }
 
-.jsonforms-antdv-control-label[data-required="true"]::after {
-  content: " *";
+.jsonforms-antdv-control-label[data-required='true']::after {
+  content: ' *';
   color: #dc2626;
 }
 
@@ -764,8 +739,7 @@ const handleComplexPanelToggle = (event: Event) => {
 .jsonforms-antdv-mixed-splitter {
   align-self: stretch;
   width: 6px;
-  background:
-    linear-gradient(#d9d9d9, #d9d9d9) center / 1px 100% no-repeat;
+  background: linear-gradient(#d9d9d9, #d9d9d9) center / 1px 100% no-repeat;
   cursor: col-resize;
   outline: none;
   touch-action: none;

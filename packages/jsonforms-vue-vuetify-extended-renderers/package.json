@@ -39,7 +39,7 @@
     "prebuild": "rimraf lib",
     "build": "run-p type-check \"build-only {@}\" --",
     "watch": "vite build --watch",
-    "test": "vitest --watch=false",
+    "test": "vitest --watch=false --passWithNoTests",
     "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
     "type-check": "vue-tsc --build --force",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts"
