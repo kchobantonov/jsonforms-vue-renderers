@@ -77,12 +77,13 @@ const context = ref<FormContext>({
   get translate() {
     return i18n.value.translate;
   },
-  async fireActionEvent(action, params, element) {
+  async fireActionEvent(action, params, el, element) {
     const event: ActionEvent = {
       action,
       context: context.value,
       params: params ? { ...params } : {},
-      $el: element,
+      $el: el,
+      element,
     };
     await props.onHandleAction?.(event);
     await event.callback?.(event);

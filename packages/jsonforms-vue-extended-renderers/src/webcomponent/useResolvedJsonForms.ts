@@ -397,6 +397,7 @@ export const useResolvedJsonForms = <TContext = any>(
       action: string,
       params: any,
       el: TypeEl,
+      element?: UISchemaElement,
     ) => {
       const source: ActionEvent = {
         action: action,
@@ -404,6 +405,7 @@ export const useResolvedJsonForms = <TContext = any>(
         // the action parameters passed from the UI schema
         params: params ? { ...params } : {},
         $el: el ?? (currentInstance?.proxy?.$el as any),
+        element,
       };
 
       // fire event

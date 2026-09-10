@@ -114,7 +114,8 @@ export interface FormContext {
   fireActionEvent?: (
     action: string,
     params: Record<string, unknown> | undefined,
-    element: Element,
+    el: Element,
+    element?: UISchemaElement,
   ) => Promise<void>;
 }
 
@@ -124,6 +125,8 @@ export interface ActionEvent {
   context: FormContext;
   params: Record<string, unknown>;
   $el: Element;
+  /** The UI schema element that triggered the action or script. */
+  element?: UISchemaElement;
 }
 
 export interface JsonFormsProps {

@@ -42,6 +42,7 @@ const click = async (event: MouseEvent) => {
         button.value.action,
         button.value.params,
         element,
+        button.value.uischema,
       );
     } else if (button.value.script) {
       const actionEvent: ActionEvent = {
@@ -49,6 +50,7 @@ const click = async (event: MouseEvent) => {
         context: context.value,
         params: button.value.params ? { ...button.value.params } : {},
         $el: element,
+        element: button.value.uischema,
       };
       await new AsyncFunction(button.value.script).call(actionEvent);
     }

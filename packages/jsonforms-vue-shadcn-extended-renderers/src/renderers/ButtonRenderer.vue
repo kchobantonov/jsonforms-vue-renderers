@@ -41,13 +41,19 @@ const click = async (event: MouseEvent) => {
   try {
     const element = event.currentTarget as Element;
     if (button.value.action) {
-      await context.value.fireActionEvent?.(button.value.action, button.value.params, element);
+      await context.value.fireActionEvent?.(
+        button.value.action,
+        button.value.params,
+        element,
+        button.value.uischema,
+      );
     } else if (button.value.script) {
       const actionEvent: ActionEvent = {
         action: '',
         context: context.value,
         params: button.value.params ? { ...button.value.params } : {},
         $el: element,
+        element: button.value.uischema,
       };
       await new AsyncFunction(button.value.script).call(actionEvent);
     }

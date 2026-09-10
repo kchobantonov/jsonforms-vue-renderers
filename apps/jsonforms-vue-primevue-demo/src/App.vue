@@ -770,12 +770,13 @@ const formContext = ref<FormContext>({
   setFormModeOverride: (value: 'light' | 'dark') => {
     mode.value = value;
   },
-  async fireActionEvent(action, params, element) {
+  async fireActionEvent(action, params, el, element) {
     const event: ActionEvent = {
       action,
       context: formContext.value,
       params: params ? { ...params } : {},
-      $el: element,
+      $el: el,
+      element,
     };
     await currentExample.value?.onHandleAction?.(event as any);
     await event.callback?.(event);

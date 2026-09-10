@@ -46,6 +46,7 @@ export interface FormContext extends VueExtendedFormContext {
     action: string,
     params: any,
     el: TypeEl,
+    element?: UISchemaElement,
   ) => Promise<void>;
 }
 
