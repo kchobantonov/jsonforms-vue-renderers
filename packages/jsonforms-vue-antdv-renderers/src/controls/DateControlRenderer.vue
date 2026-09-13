@@ -9,7 +9,7 @@
       :status="control.errors ? 'error' : undefined"
       :value="value"
       :format="format"
-      
+      :picker="picker"
       :allow-clear="clearable"
       style="width: 100%"
       v-bind="antdvProps('DatePicker')"
@@ -27,13 +27,7 @@ import { DatePicker } from 'ant-design-vue';
 import { computed } from 'vue';
 import { determineClearValue, expandLocaleFormat, useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
-import {
-  dateFormats,
-  inputId,
-  isReadonlyDisabled,
-  pickerOutput,
-  pickerValue,
-} from './common';
+import { dateFormats, inputId, isReadonlyDisabled, pickerOutput, pickerValue } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
@@ -51,10 +45,11 @@ const {
   useJsonFormsControl(props as RendererProps<ControlElement>),
   (value) => value || clearValue,
 );
-const format = computed(() =>
-  expandLocaleFormat(appliedOptions.value.dateFormat ?? 'L'),
-);
+const format = computed(() => expandLocaleFormat(appliedOptions.value.dateFormat ?? 'L'));
 const saveFormat = computed(() => appliedOptions.value.dateSaveFormat ?? 'YYYY-MM-DD');
+const picker = computed(() =>
+  !saveFormat.value.includes('M') ? 'year' : !saveFormat.value.includes('D') ? 'month' : 'date',
+);
 const value = computed(() =>
   pickerValue(control.value.data, format.value, saveFormat.value, dateFormats),
 );

@@ -1,3 +1,13 @@
+import { rankWith, uiTypeIs } from '@jsonforms/core';
+import GroupRenderer from './GroupRenderer.vue';
+import VuetifyHorizontalColumnsRenderer from './HorizontalColumnsRenderer.vue';
+export { GroupRenderer, VuetifyHorizontalColumnsRenderer };
+import { presentationRenderers } from '@chobantonov/jsonforms-vue-extended-renderers';
+export {
+  SpacerRenderer,
+  ImageViewRenderer,
+  SeparatorRenderer,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { default as ButtonRenderer } from './ButtonRenderer.vue';
 import { default as DataProviderRenderer } from './DataProviderRenderer.vue';
 import { default as DataProviderSelectRenderer } from './DataProviderSelectRenderer.vue';
@@ -31,6 +41,9 @@ import { entry as splitLayoutRendererEntry } from './SplitLayoutRenderer.entry';
 import { entry as agGridArrayControlRendererEntry } from './AgGridArrayControlRenderer.entry';
 
 export const extraVuetifyRenderers = [
+  { tester: rankWith(3, uiTypeIs('Group')), renderer: GroupRenderer },
+  { tester: rankWith(3, uiTypeIs('HorizontalLayout')), renderer: VuetifyHorizontalColumnsRenderer },
+  ...presentationRenderers,
   buttonRendererEntry,
   dataProviderRendererEntry,
   dataProviderSelectRendererEntry,

@@ -15,7 +15,7 @@ export default mergeConfig(
       },
       server: {
         deps: {
-          inline: ['vuetify'],
+          inline: ['vuetify', '@jsonforms/vue-vuetify'],
         },
       },
     },

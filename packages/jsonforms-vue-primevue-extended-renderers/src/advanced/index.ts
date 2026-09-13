@@ -1,3 +1,9 @@
+import { presentationRenderers } from '@chobantonov/jsonforms-vue-extended-renderers';
+export {
+  SpacerRenderer,
+  ImageViewRenderer,
+  SeparatorRenderer,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   and,
   or,
@@ -51,6 +57,7 @@ export {
 };
 
 export const advancedPrimeVueRenderers: JsonFormsRendererRegistryEntry[] = [
+  ...presentationRenderers,
   { renderer: ColorControlRenderer, tester: colorControlTester },
   { renderer: ButtonRenderer, tester: rankWith(2, uiTypeIs('Button')) },
   {

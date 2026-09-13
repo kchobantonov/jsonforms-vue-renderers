@@ -1,3 +1,9 @@
+import { presentationRenderers } from '@chobantonov/jsonforms-vue-extended-renderers';
+export {
+  SpacerRenderer,
+  ImageViewRenderer,
+  SeparatorRenderer,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import { entry as buttonRendererEntry } from './ButtonRenderer.entry';
 import ButtonRenderer from './ButtonRenderer.vue';
@@ -46,6 +52,7 @@ export {
 };
 
 export const advancedAntdvRenderers: JsonFormsRendererRegistryEntry[] = [
+  ...presentationRenderers,
   buttonRendererEntry,
   colorRendererEntry,
   dataProviderRendererEntry,

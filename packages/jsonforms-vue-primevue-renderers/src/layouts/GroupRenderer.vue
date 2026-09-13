@@ -1,10 +1,50 @@
 <template>
+  <Panel
+    v-if="layout.visible && group.collapsible.value"
+    :header="layout.label || 'Group'"
+    toggleable
+    :collapsed="group.collapsed.value"
+    @update:collapsed="group.toggle()"
+    :class="classes"
+    v-bind="primevueProps('Panel')"
+  >
+    <template #icons
+      ><span
+        v-if="group.hasData.value"
+        role="img"
+        aria-label="Contains data"
+        data-group-indicator
+        >●</span
+      ></template
+    >
+    <div
+      v-for="(element, index) in (layout.uischema as Layout).elements"
+      :key="layout.path + '-' + index"
+      :class="styles.group.item"
+    >
+      <DispatchRenderer
+        :schema="layout.schema"
+        :uischema="element"
+        :path="layout.path"
+        :enabled="layout.enabled"
+        :renderers="layout.renderers"
+        :cells="layout.cells"
+      />
+    </div>
+  </Panel>
   <Card
-    v-if="layout.visible"
+    v-else-if="layout.visible"
     :class="classes"
     v-bind="primevueProps('Card')"
   >
-    <template #title v-if="layout.label">
+    <template #title v-if="layout.label || group.hasData.value"
+      ><span
+        v-if="group.hasData.value"
+        role="img"
+        aria-label="Contains data"
+        data-group-indicator
+        >●</span
+      >
       <span :class="[styles.group.label, 'jsonforms-primevue-group-label']">{{
         layout.label
       }}</span>
@@ -44,6 +84,8 @@ import {
 } from '@jsonforms/vue';
 import { defineComponent } from 'vue';
 import Card from 'primevue/card';
+import Panel from 'primevue/panel';
+import { useGroupState } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { usePrimeVueLayout } from '../util';
 
 const layoutRenderer = defineComponent({
@@ -51,12 +93,17 @@ const layoutRenderer = defineComponent({
   components: {
     DispatchRenderer,
     Card,
+    Panel,
   },
   props: {
     ...rendererProps<Layout>(),
   },
   setup(props: RendererProps<Layout>) {
-    return usePrimeVueLayout(useJsonFormsLayout(props));
+    const input = usePrimeVueLayout(useJsonFormsLayout(props));
+    return {
+      ...input,
+      group: useGroupState(input.layout, input.appliedOptions),
+    };
   },
   computed: {
     bare(): boolean {
@@ -68,7 +115,10 @@ const layoutRenderer = defineComponent({
     classes(): string {
       const classes = [`${this.styles.group.root}`, 'jsonforms-primevue-group'];
       if (this.bare) {
-        classes.push(`${this.styles.group.bare}`, 'jsonforms-primevue-group-bare');
+        classes.push(
+          `${this.styles.group.bare}`,
+          'jsonforms-primevue-group-bare',
+        );
       }
       if (this.alignLeft) {
         classes.push(

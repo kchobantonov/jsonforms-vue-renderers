@@ -1,3 +1,6 @@
+import { createCollapsibleGroupsExample } from './collapsible-groups/index.js';
+import { createHorizontalSizingExample } from './horizontal-sizing/index.js';
+import { createPresentationRenderersExample } from './presentation-renderers/index.js';
 import { getExamples } from '@jsonforms/examples';
 import { createButtonExample } from './button/index.js';
 import { createCombinatorPropertiesExample } from './combinator-properties/index.js';
@@ -24,6 +27,9 @@ export const createDemoExamples = (
   getLocale: () => string,
 ): DemoExample[] => {
   const customExamples: DemoExample[] = [
+    createCollapsibleGroupsExample(),
+    createHorizontalSizingExample(),
+    createPresentationRenderersExample(),
     createButtonExample(getLocale),
     createCombinatorPropertiesExample(),
     createColorExample(),

@@ -1,6 +1,14 @@
 <template>
   <v-splitpanes
-    :horizontal="!appliedOptions.horizontal"
+    :horizontal="
+      layout.uischema.type === 'SplitLayout'
+        ? !appliedOptions.horizontal
+        : layout.uischema.type === 'VerticalLayout'
+    "
+    :style="{
+      height: splitCssSize(appliedOptions.height),
+      minHeight: splitCssSize(appliedOptions.minHeight),
+    }"
     v-if="layout.visible && (layout.uischema as Layout).elements.length > 0"
     v-bind="vuetifyProps('v-splitpanes')"
   >
@@ -33,6 +41,7 @@ import {
 } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
 import { defineComponent } from 'vue';
+import { splitCssSize } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { VSheet } from 'vuetify/components';
 import VPane from '../components/VPane.vue';
 import VSplitpanes from '../components/VSplitpanes.vue';
@@ -50,6 +59,7 @@ const splitLayoutRenderer = defineComponent({
   },
   setup(props: RendererProps<Layout>) {
     return {
+      splitCssSize,
       ...useVuetifyLayout(useJsonFormsLayout(props)),
     };
   },

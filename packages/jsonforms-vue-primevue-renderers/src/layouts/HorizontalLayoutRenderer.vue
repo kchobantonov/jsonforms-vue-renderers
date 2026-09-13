@@ -1,6 +1,7 @@
 <template>
+  <HorizontalColumnsRenderer v-if="useColumns" v-bind="$props" />
   <div
-    v-if="layout.visible && elements.length > 0"
+    v-else-if="layout.visible && elements.length > 0"
     :class="[styles.horizontalLayout.root, 'grid']"
   >
     <div
@@ -22,6 +23,7 @@
 </template>
 
 <script lang="ts">
+import { HorizontalColumnsRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { type Layout, type UISchemaElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
@@ -49,6 +51,7 @@ const layoutRenderer = defineComponent({
   name: 'horizontal-layout-renderer',
   components: {
     DispatchRenderer,
+    HorizontalColumnsRenderer,
   },
   props: {
     ...rendererProps<Layout>(),
@@ -59,6 +62,16 @@ const layoutRenderer = defineComponent({
     return usePrimeVueLayout(useJsonFormsLayout(props));
   },
   computed: {
+    useColumns(): boolean {
+      return (
+        this.elements.some(
+          (element) => element.options?.columns !== undefined,
+        ) ||
+        (!this.appliedOptions.breakHorizontal &&
+          !this.appliedOptions.cols &&
+          !this.appliedOptions.primevue)
+      );
+    },
     elements(): UISchemaElement[] {
       return (this.layout.uischema as Layout).elements;
     },

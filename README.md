@@ -176,3 +176,33 @@ Each demo also has `example:<library>:build` and
 ## License
 
 [MIT](LICENSE)
+
+## Presentation and layout extensions
+
+All four Vue demos include **Presentation Renderers**, **Horizontal Layout Sizing**,
+**Collapsible Groups**, and **Split Layout**, matching the Svelte/React examples.
+The shared extended renderer package exports `SpacerRenderer`, `ImageViewRenderer`,
+and `SeparatorRenderer`; every themed extended registry includes them.
+
+- `Spacer`: `options.height` is a finite number of pixels (default 32, negatives become zero).
+- `ImageView`: `options.src` and `options.alt`; responsive image sizing, no image for a missing source.
+- `Separator`: a horizontal rule. All presentation elements honor visibility rules.
+- `Group`: opt in with `options.collapsible: true`; `collapsed: true` sets initial state,
+  and `showDataIndicator: true` marks meaningful bound descendant data. False and zero
+  count, blank strings and empty containers do not. Collapsing preserves mounted controls.
+  Ant Design Vue uses Collapse, PrimeVue uses Panel, and Vuetify uses expansion panels.
+- `HorizontalLayout`: direct children accept `options.columns` as integers 2–16 or
+  `"auto"`/null/omitted. Fixed allocations reserve part of a 16-column row; Auto children
+  share the remainder. Hidden children release their space. Invalid options use Auto and
+  expose `data-columns-diagnostic`. Mixed rows wrap in document order; all-Auto rows keep
+  equal fractional widths. Legacy `cols`/responsive/library overrides remain available when
+  direct-child columns are not supplied. Vuetify requires its extended registry.
+- Split panes: `options.variant: "splitter"` on horizontal/vertical layouts; vertical
+  panes accept CSS lengths or numeric pixels in `height` and `minHeight`. Split drags
+  change local pane sizes, not form data or column options. Ant Design Vue 4 has no native
+  Splitter, so it and Shadcn use the shared pointer/keyboard splitter. PrimeVue and
+  Vuetify retain their native/existing splitter components, including legacy SplitLayout.
+
+UI-schema options override form configuration defaults. The Ant Design Vue month/year
+picker also selects the appropriate picker mode from `dateSaveFormat`, so a selection
+commits without requiring a day selection.

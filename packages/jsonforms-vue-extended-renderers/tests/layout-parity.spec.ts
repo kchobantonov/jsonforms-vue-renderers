@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { describe, it, expect } from 'vitest';
+import { mount, flushPromises } from '@vue/test-utils';
+import { JsonForms } from '@jsonforms/vue';
+import { markRaw } from 'vue';
+import { RuleEffect, rankWith, uiTypeIs } from '@jsonforms/core';
+import { horizontalLayoutWidths, groupHasData, hasGroupValue } from '../src/util/layoutState';
+import { presentationRenderers } from '../src/renderers/presentation';
+import Horizontal from '../src/renderers/HorizontalColumnsRenderer.vue';
+import Split from '../src/renderers/SharedSplitLayoutRenderer.vue';
+const renderers = markRaw([
+  ...presentationRenderers,
+  { tester: rankWith(2, uiTypeIs('HorizontalLayout')), renderer: Horizontal },
+]);
+const render = (uischema: any, data = {}, config = {}) =>
+  mount(JsonForms, { props: { schema: {}, data, config, uischema, renderers } });
+describe('Svelte layout parity', () => {
+  it.each([
+    [[4], [4], [0]],
+    [
+      [4, 'auto'],
+      [4, 12],
+      [0, 0],
+    ],
+    [
+      [4, null, undefined],
+      [4, 6, 6],
+      [0, 0, 0],
+    ],
+    [
+      [4, 4],
+      [4, 4],
+      [0, 0],
+    ],
+    [
+      [12, 8, 'auto'],
+      [12, 8, 8],
+      [0, 1, 1],
+    ],
+    [Array(10).fill(null), Array(10).fill(1.6), Array(10).fill(0)],
+  ])('allocates %j', (values, columns, rows) => {
+    const result = horizontalLayoutWidths(values);
+    expect(result.map((item) => item.columns)).toEqual(columns);
+    expect(result.map((item) => item.row)).toEqual(rows);
+  });
+  it.each([1, 17, 2.5, '4', false, {}, NaN, Infinity])(
+    'diagnoses %s without changing it',
+    (value) => {
+      const values = Object.freeze([4, value]);
+      expect(horizontalLayoutWidths(values)[1]).toMatchObject({
+        columns: 12,
+        diagnostic: 'Columns must be Auto or an integer from 2 through 16.',
+      });
+      expect(values[1]).toBe(value);
+    },
+  );
+  it('counts only meaningful bound data at nested escaped paths', () => {
+    for (const value of [false, 0, 'text', [false], { count: 0 }])
+      expect(hasGroupValue(value)).toBe(true);
+    for (const value of [undefined, null, '', '  ', [], {}, { empty: [] }])
+      expect(hasGroupValue(value)).toBe(false);
+    const group: any = {
+      type: 'Group',
+      elements: [{ type: 'Control', scope: '#/properties/a~1b' }],
+    };
+    expect(groupHasData(group, { unrelated: 'yes' })).toBe(false);
+    expect(groupHasData(group, { rows: [{ 'a/b': false }] }, 'rows.0')).toBe(true);
+  });
+  it.each([
+    [undefined, '32px'],
+    [64, '64px'],
+    [-2, '0px'],
+    ['64', '32px'],
+    [Infinity, '32px'],
+  ])('renders spacer height %s', (height, expected) => {
+    const view = render({ type: 'Spacer', options: { height } });
+    expect((view.get('[aria-hidden=true]').element as HTMLElement).style.height).toBe(expected);
+    view.unmount();
+  });
+  it('inherits image defaults, overrides alt, and omits missing sources', () => {
+    const view = render(
+      { type: 'ImageView', options: { alt: 'Override' } },
+      {},
+      { src: '/image.png', alt: 'Default' },
+    );
+    expect(view.get('img').attributes()).toMatchObject({ src: '/image.png', alt: 'Override' });
+    view.unmount();
+    const empty = render({ type: 'ImageView', options: { src: 4 } });
+    expect(empty.find('img').exists()).toBe(false);
+    empty.unmount();
+  });
+  it('reallocates hidden children before forming rows', async () => {
+    const view = render(
+      {
+        type: 'HorizontalLayout',
+        elements: [
+          {
+            type: 'Spacer',
+            options: { columns: 12 },
+            rule: {
+              effect: RuleEffect.SHOW,
+              condition: { scope: '#/properties/show', schema: { const: true } },
+            },
+          },
+          { type: 'Separator', options: { columns: 8 } },
+          { type: 'Spacer' },
+        ],
+      },
+      { show: true },
+    );
+    expect(view.findAll('[data-columns-row]')).toHaveLength(2);
+    await view.setProps({ data: { show: false } });
+    await flushPromises();
+    expect(view.findAll('[data-columns]').map((el) => el.attributes('data-columns'))).toEqual([
+      '8',
+      '8',
+    ]);
+    view.unmount();
+  });
+  it.each(['HorizontalLayout', 'VerticalLayout'])(
+    'resizes %s by keyboard with fixed total allocation',
+    async (type) => {
+      const ui = {
+        type,
+        options: { height: '26rem' },
+        elements: [{ type: 'Spacer' }, { type: 'Spacer' }],
+      };
+      const original = JSON.stringify(ui);
+      const view = mount(JsonForms, {
+        props: {
+          schema: {},
+          data: {},
+          uischema: ui,
+          renderers: markRaw([
+            ...presentationRenderers,
+            { tester: rankWith(10, uiTypeIs(type)), renderer: Split },
+          ]),
+        },
+      });
+      const handle = view.get('[role=separator]');
+      await handle.trigger('keydown', {
+        key: type === 'HorizontalLayout' ? 'ArrowRight' : 'ArrowDown',
+      });
+      expect(handle.attributes('aria-valuenow')).toBe('52');
+      expect(JSON.stringify(ui)).toBe(original);
+      if (type === 'VerticalLayout')
+        expect((view.element as HTMLElement).style.height).toBe('26rem');
+      view.unmount();
+    },
+  );
+});

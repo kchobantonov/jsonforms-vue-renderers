@@ -37,28 +37,27 @@ import { usePrimeVueLayout } from '@chobantonov/jsonforms-vue-primevue-renderers
 import Splitter from 'primevue/splitter';
 import SplitterPanel from 'primevue/splitterpanel';
 import { computed } from 'vue';
+import { splitCssSize } from '@chobantonov/jsonforms-vue-extended-renderers';
 
 const props = defineProps(rendererProps<Layout>());
 const { layout, appliedOptions, styles } = usePrimeVueLayout(
   useJsonFormsLayout(props as RendererProps<Layout>),
 );
 const horizontal = computed(() => layout.value.direction === 'row');
-const panelClass = computed(() =>
-  [
-    horizontal.value ? styles.horizontalLayout.item : styles.verticalLayout.item,
-    'jsonforms-primevue-split-panel',
-  ],
-);
-const splitterClass = computed(() =>
-  [
-    horizontal.value ? styles.horizontalLayout.root : styles.verticalLayout.root,
-    'jsonforms-primevue-splitter',
-  ],
-);
+const panelClass = computed(() => [
+  horizontal.value ? styles.horizontalLayout.item : styles.verticalLayout.item,
+  'jsonforms-primevue-split-panel',
+]);
+const splitterClass = computed(() => [
+  horizontal.value ? styles.horizontalLayout.root : styles.verticalLayout.root,
+  'jsonforms-primevue-splitter',
+]);
 const splitterStyle = computed(() => {
   if (horizontal.value) return undefined;
-  const height = appliedOptions.value.height ?? appliedOptions.value.minHeight;
-  return height ? { minHeight: typeof height === 'number' ? `${height}px` : height } : undefined;
+  return {
+    height: splitCssSize(appliedOptions.value.height) ?? '20rem',
+    minHeight: splitCssSize(appliedOptions.value.minHeight),
+  };
 });
 </script>
 
