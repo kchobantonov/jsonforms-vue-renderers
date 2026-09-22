@@ -47,17 +47,17 @@ const open = ref(false);
 const options = computed(
   () =>
     cell.value.uischema.options as
-      | { display?: ControlElement; detail?: ControlElement }
+      | { summary?: ControlElement; detail?: ControlElement }
       | undefined,
 );
-const displayValue = computed(() =>
-  options.value?.display?.scope
-    ? Resolve.data(cell.value.data, Paths.fromScoped(options.value.display))
+const summaryValue = computed(() =>
+  !Array.isArray(cell.value.data) && options.value?.summary?.scope
+    ? Resolve.data(cell.value.data, Paths.fromScoped(options.value.summary))
     : undefined,
 );
 const summary = computed(() =>
-  displayValue.value != null
-    ? String(displayValue.value)
+  summaryValue.value != null
+    ? String(summaryValue.value)
     : Array.isArray(cell.value.data)
       ? `${cell.value.data.length} ${cell.value.data.length === 1 ? 'item' : 'items'}`
       : cell.value.data && typeof cell.value.data === 'object'

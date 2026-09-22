@@ -71,17 +71,17 @@ const dialogOpen = ref(false);
 const options = computed(
   () =>
     cell.value.uischema.options as
-      | { display?: ControlElement; detail?: ControlElement }
+      | { summary?: ControlElement; detail?: ControlElement }
       | undefined,
 );
-const displayValue = computed(() =>
-  options.value?.display?.scope
-    ? Resolve.data(cell.value.data, Paths.fromScoped(options.value.display))
+const summaryValue = computed(() =>
+  !Array.isArray(cell.value.data) && options.value?.summary?.scope
+    ? Resolve.data(cell.value.data, Paths.fromScoped(options.value.summary))
     : undefined,
 );
 const summary = computed(() => {
-  if (displayValue.value !== undefined && displayValue.value !== null)
-    return String(displayValue.value);
+  if (summaryValue.value !== undefined && summaryValue.value !== null)
+    return String(summaryValue.value);
   if (Array.isArray(cell.value.data))
     return `${cell.value.data.length} ${cell.value.data.length === 1 ? 'item' : 'items'}`;
   if (cell.value.data && typeof cell.value.data === 'object')
