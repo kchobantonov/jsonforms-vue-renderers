@@ -103,7 +103,6 @@
 import * as monaco from 'monaco-editor';
 import {
   computed,
-  getCurrentInstance,
   nextTick,
   onActivated,
   onBeforeUnmount,
@@ -303,35 +302,19 @@ function calculateInputHeight(force = false) {
 
 const vuetifyTheme = useTheme();
 
-// selected theme based on the props.theme won't be able to change the mode (dark/light) dynamically
-// but it will allow selecting a specific theme from Vuetify themes
-// if props.theme is not set it will use the current theme from Vuetify
 const selectedTheme = computed(() => {
-  const themeName = props.theme;
-  let theme = vuetifyTheme.current.value;
-
-  if (themeName && vuetifyTheme.themes.value[themeName]) {
-    const computedTheme = getLightDarkTheme(
-      vuetifyTheme.current.value.dark,
-      themeName,
-      (themeName: string) => vuetifyTheme.themes.value[themeName] !== undefined,
+  const themes = vuetifyTheme.computedThemes.value;
+  const activeTheme = vuetifyTheme.current.value;
+  if (props.theme && themes[props.theme]) {
+    const name = getLightDarkTheme(
+      activeTheme.dark,
+      props.theme,
+      (name: string) => themes[name] !== undefined,
     );
-    theme = vuetifyTheme.themes.value[computedTheme];
-    return { name: computedTheme, ...theme };
-  } else {
-    // Try to find a matching theme by reference
-    const matchingEntry = Object.entries(vuetifyTheme.themes.value).find(
-      ([, t]) => t === theme,
-    );
-    if (matchingEntry) {
-      const [name] = matchingEntry;
-      return { name, ...theme };
-    }
+    return { name, dark: themes[name].dark };
   }
 
-  // Fallback name
-  const fallbackName = theme.dark ? 'dark' : 'light';
-  return { name: fallbackName, ...theme };
+  return { name: vuetifyTheme.name.value, dark: activeTheme.dark };
 });
 
 const getParentStyle = () =>
@@ -384,6 +367,8 @@ onBeforeUnmount(() => {
 // Monaco setup
 onMounted(() => {
   if (!containerRef.value) return;
+
+  setupVuetifyMonacoThemes(containerRef.value.getRootNode());
 
   if (props.autofocus) {
     nextTick(() => onFocus());
@@ -473,16 +458,13 @@ onMounted(() => {
       }
     });
   }
-
-  const vm = getCurrentInstance();
-  setupVuetifyMonacoThemes(vm?.proxy?.$el.getRootNode());
 });
 
 onActivated(() => {
   calculateInputHeight(true);
 });
 
-function setupVuetifyMonacoThemes(rootNode?: Element) {
+function setupVuetifyMonacoThemes(rootNode: Node) {
   const createStyleElement = () => {
     const shadowRoot = rootNode instanceof ShadowRoot ? rootNode : null;
     const styleId = 'v-monaco-editor-colors';
@@ -513,7 +495,7 @@ function setupVuetifyMonacoThemes(rootNode?: Element) {
   const defineAllThemes = () => {
     const themes: Record<string, monaco.editor.IStandaloneThemeData> = {};
 
-    Object.entries(vuetifyTheme.themes.value).forEach(
+    Object.entries(vuetifyTheme.computedThemes.value).forEach(
       ([themeName, themeObj]) => {
         const monacoTheme = createMonacoThemeFromVuetify(
           themeObj.colors,
@@ -556,25 +538,8 @@ function setupVuetifyMonacoThemes(rootNode?: Element) {
     }
   };
 
-  // Initial theme setup
-  if (props.useGlobalTheme || !props.options?.useShadowDOM) {
-    defineAllThemes();
-  } else {
-    nextTick(() => setTimeout(defineAllThemes, 100));
-  }
-
-  // Watch for changes in Vuetify themes
-  watch(
-    () => vuetifyTheme.themes.value,
-    () => {
-      if (props.useGlobalTheme || !props.options?.useShadowDOM) {
-        defineAllThemes();
-      } else {
-        setTimeout(defineAllThemes, 50);
-      }
-    },
-    { deep: true },
-  );
+  defineAllThemes();
+  watch(vuetifyTheme.computedThemes, defineAllThemes);
 }
 
 /**
