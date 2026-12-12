@@ -1,8 +1,7 @@
 /**
  * Framework-agnostic core of a "resolved" JsonForms host.
  *
- * This composable owns everything that is identical across renderer sets
- * (Vuetify, PrimeVue, future Ant Design Vue, ...):
+ * This composable owns the logic shared across renderer sets:
  *  - JSON schema `$ref` resolution (via json-refs) and `schemaUrl` handling
  *  - generating a schema from data and a uischema from the schema
  *  - Ajv lifecycle and registering the "current" schema under `$id: '/'`

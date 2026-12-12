@@ -88,12 +88,7 @@
       "options": {
         "placeholder": "(###)-###-####",
         "mask": "(###)-###-####",
-        "returnMaskedValue": true,
-        "primevue": {
-          "InputText": {
-            "class": "primevue-success-input"
-          }
-        }
+        "returnMaskedValue": true
       }
     }
   ]

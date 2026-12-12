@@ -48,7 +48,7 @@ const resolveLabel = (error: DemoValidationError) => {
 /**
  * Formats the JSON Forms validation errors for compact demo-shell tooltips.
  * Errors produced by the same schema rule are grouped, matching the renderer
- * validation badges used by the Vuetify and PrimeVue demos.
+ * validation badges used by the Vuetify demo.
  */
 export const formatValidationErrors = (
   errors: readonly DemoValidationError[],

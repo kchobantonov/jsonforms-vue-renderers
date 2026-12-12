@@ -4,9 +4,7 @@
  * receive attributes as strings, while framework bindings may pass real
  * objects, so every input has to be tolerant of both shapes.
  *
- * These helpers are shared by every renderer-set web component (Vuetify,
- * PrimeVue, and any future set such as Ant Design Vue) so the parsing contract
- * stays identical across them.
+ * Every renderer-set web component uses these helpers for consistent parsing.
  */
 
 export type JsonInput = unknown;

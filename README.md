@@ -3,14 +3,13 @@
 A Vue 3 monorepo providing renderer sets, advanced renderers, web components,
 and demo applications for [JSON Forms](https://jsonforms.io/).
 
-The project supports JSON Forms `^3.8.0` and four Vue UI libraries:
+The project supports JSON Forms `^3.8.0` and three Vue UI libraries:
 
 - [Ant Design Vue](https://antdv.com/) 4
-- [PrimeVue](https://primevue.org/) 4
 - [shadcn-vue](https://www.shadcn-vue.com/)
 - [Vuetify](https://vuetifyjs.com/) 3
 
-Ant Design Vue, PrimeVue, and shadcn-vue have complete renderer sets in this
+Ant Design Vue and shadcn-vue have complete renderer sets in this
 repository. The Vuetify packages build on the official
 [`@jsonforms/vue-vuetify`](https://www.npmjs.com/package/@jsonforms/vue-vuetify)
 renderer set.
@@ -22,7 +21,6 @@ renderer set.
 | UI library     | Standard renderers                                                                           | Advanced renderers                                                                                             |
 | -------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Ant Design Vue | [`@chobantonov/jsonforms-vue-antdv-renderers`](packages/jsonforms-vue-antdv-renderers)       | [`@chobantonov/jsonforms-vue-antdv-extended-renderers`](packages/jsonforms-vue-antdv-extended-renderers)       |
-| PrimeVue       | [`@chobantonov/jsonforms-vue-primevue-renderers`](packages/jsonforms-vue-primevue-renderers) | [`@chobantonov/jsonforms-vue-primevue-extended-renderers`](packages/jsonforms-vue-primevue-extended-renderers) |
 | shadcn-vue     | [`@chobantonov/jsonforms-vue-shadcn-renderers`](packages/jsonforms-vue-shadcn-renderers)     | [`@chobantonov/jsonforms-vue-shadcn-extended-renderers`](packages/jsonforms-vue-shadcn-extended-renderers)     |
 | Vuetify        | [`@jsonforms/vue-vuetify`](https://www.npmjs.com/package/@jsonforms/vue-vuetify)             | [`@chobantonov/jsonforms-vue-vuetify-extended-renderers`](packages/jsonforms-vue-vuetify-extended-renderers)   |
 
@@ -42,7 +40,6 @@ advanced renderers into a custom element.
 | Package                                                                                            | Custom element             |
 | -------------------------------------------------------------------------------------------------- | -------------------------- |
 | [`@chobantonov/jsonforms-vue-antdv-webcomponent`](packages/jsonforms-vue-antdv-webcomponent)       | `<jsonforms-vue-antdv>`    |
-| [`@chobantonov/jsonforms-vue-primevue-webcomponent`](packages/jsonforms-vue-primevue-webcomponent) | `<jsonforms-vue-primevue>` |
 | [`@chobantonov/jsonforms-vue-shadcn-webcomponent`](packages/jsonforms-vue-shadcn-webcomponent)     | `<jsonforms-vue-shadcn>`   |
 | [`@chobantonov/jsonforms-vue-vuetify-webcomponent`](packages/jsonforms-vue-vuetify-webcomponent)   | `<vuetify-json-forms>`     |
 
@@ -56,7 +53,6 @@ advanced renderers, and web components against the same collection of schemas
 and UI schemas:
 
 - [`jsonforms-vue-antdv-demo`](apps/jsonforms-vue-antdv-demo)
-- [`jsonforms-vue-primevue-demo`](apps/jsonforms-vue-primevue-demo)
 - [`jsonforms-vue-shadcn-demo`](apps/jsonforms-vue-shadcn-demo)
 - [`jsonforms-vue-vuetify-demo`](apps/jsonforms-vue-vuetify-demo)
 
@@ -133,7 +129,6 @@ Run a demo with:
 
 ```sh
 pnpm example:antdv:dev
-pnpm example:primevue:dev
 pnpm example:shadcn:dev
 pnpm example:vuetify:dev
 ```
@@ -142,18 +137,16 @@ To rebuild one renderer family while developing, run its library watcher in
 one terminal and its demo in another:
 
 ```sh
-pnpm watch:primevue:libs
-pnpm example:primevue:dev
+pnpm watch:antdv:libs
+pnpm example:antdv:dev
 ```
 
-Replace `primevue` with `antdv`, `shadcn`, or `vuetify` for the other
-families.
+Use `shadcn` or `vuetify` in place of `antdv` to run the corresponding watcher and demo.
 
 Web-component development servers use the `wc:<library>:dev` scripts:
 
 ```sh
 pnpm wc:antdv:dev
-pnpm wc:primevue:dev
 pnpm wc:shadcn:dev
 pnpm wc:vuetify:dev
 ```
@@ -179,7 +172,7 @@ Each demo also has `example:<library>:build` and
 
 ## Presentation and layout extensions
 
-All four Vue demos include **Presentation Renderers**, **Horizontal Layout Sizing**,
+All Vue demos include **Presentation Renderers**, **Horizontal Layout Sizing**,
 **Collapsible Groups**, and **Split Layout**, matching the Svelte/React examples.
 The shared extended renderer package exports `SpacerRenderer`, `ImageViewRenderer`,
 and `SeparatorRenderer`; every themed extended registry includes them.
@@ -190,7 +183,7 @@ and `SeparatorRenderer`; every themed extended registry includes them.
 - `Group`: opt in with `options.collapsible: true`; `collapsed: true` sets initial state,
   and `showDataIndicator: true` marks meaningful bound descendant data. False and zero
   count, blank strings and empty containers do not. Collapsing preserves mounted controls.
-  Ant Design Vue uses Collapse, PrimeVue uses Panel, and Vuetify uses expansion panels.
+  Ant Design Vue uses Collapse, and Vuetify uses expansion panels.
 - `HorizontalLayout`: direct children accept `options.columns` as integers 2–16 or
   `"auto"`/null/omitted. Fixed allocations reserve part of a 16-column row; Auto children
   share the remainder. Hidden children release their space. Invalid options use Auto and
@@ -200,8 +193,8 @@ and `SeparatorRenderer`; every themed extended registry includes them.
 - Split panes: `options.variant: "splitter"` on horizontal/vertical layouts; vertical
   panes accept CSS lengths or numeric pixels in `height` and `minHeight`. Split drags
   change local pane sizes, not form data or column options. Ant Design Vue 4 has no native
-  Splitter, so it and Shadcn use the shared pointer/keyboard splitter. PrimeVue and
-  Vuetify retain their native/existing splitter components, including legacy SplitLayout.
+  Splitter, so it and Shadcn use the shared pointer/keyboard splitter. Vuetify
+  retains its existing splitter components, including legacy SplitLayout.
 
 UI-schema options override form configuration defaults. The Ant Design Vue month/year
 picker also selects the appropriate picker mode from `dateSaveFormat`, so a selection

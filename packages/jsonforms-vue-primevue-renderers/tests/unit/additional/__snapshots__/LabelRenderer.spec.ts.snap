@@ -1,3 +1,0 @@
-// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
-
-exports[`LabelRenderer.vue > should render component and match snapshot 1`] = `"<label class="label-element">My Label</label>"`;

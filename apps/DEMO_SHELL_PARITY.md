@@ -40,6 +40,3 @@ application behavior while using their own UI library components.
 - Shadcn: common settings and top-level actions aligned; renderer-specific
   options remain out of scope. Array add/remove controls are icon buttons with
   accessible labels.
-- PrimeVue: common settings and top-level actions aligned; PrimeVue theme and
-  array options remain PrimeVue-specific. The shared `hideCheckboxLabel` option
-  is supported by the boolean checkbox renderer.

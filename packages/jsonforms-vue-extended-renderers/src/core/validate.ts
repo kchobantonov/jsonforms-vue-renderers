@@ -23,7 +23,7 @@ export const enhanceAjv = (
 
 /**
  * Framework-agnostic default Ajv factory shared by renderer sets that do not
- * provide their own (e.g. PrimeVue). Vuetify keeps its own factory based on
+ * provide their own. Vuetify keeps its own factory based on
  * `@jsonforms/vue-vuetify`'s Ajv so it picks up Vuetify-specific formats.
  */
 export const createAjv = (

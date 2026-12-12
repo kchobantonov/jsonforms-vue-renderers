@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoExamples } from '../src/examples';
 describe('layout examples', () => {
-  it.each(['antdv', 'primevue', 'shadcn', 'vuetify'])(
+  it.each(['antdv', 'shadcn', 'vuetify'])(
     'exposes Svelte-compatible examples for %s',
     (variant) => {
       const examples = createDemoExamples(variant, () => 'en');
