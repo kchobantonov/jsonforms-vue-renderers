@@ -42,12 +42,17 @@ const vuetifyResetStyles = `
   height: 100%;
 }
 
+@layer vuetify-core {
+  :host {
+    --v-theme-background: 255,255,255;
+    --v-theme-on-background: 0,0,0;
+    --v-theme-surface: 255,255,255;
+    --v-theme-on-surface: 0,0,0;
+    --v-theme-overlay-multiplier: 1;
+  }
+}
+
 :host {
-  --v-theme-background: #fff;
-  --v-theme-on-background: #000;
-  --v-theme-surface: #fff;
-  --v-theme-on-surface: #000;
-  --v-theme-overlay-multiplier: 1;
   --v-scrollbar-offset: 0px;
 
   font-family: var(--v-body-font-family, 'Roboto', sans-serif);

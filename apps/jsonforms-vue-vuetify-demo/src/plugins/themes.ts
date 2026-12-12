@@ -1,3 +1,7 @@
+import { parseColor, RGBtoHex, type Color } from 'vuetify/lib/util/colorUtils.mjs';
+
+export const themeColorToHex = (color: Color) => RGBtoHex(parseColor(color));
+
 export const themes = {
   basil: {
     dark: false,

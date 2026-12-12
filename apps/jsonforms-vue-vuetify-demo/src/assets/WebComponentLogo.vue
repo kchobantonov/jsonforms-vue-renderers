@@ -34,6 +34,7 @@
 </template>
 
 <script lang="ts" setup>
+import { themeColorToHex } from '@/plugins/themes';
 import { computed, ref, watch } from 'vue';
 import { useTheme } from 'vuetify';
 
@@ -84,7 +85,7 @@ function lighten(color: string, percent: number): string {
 }
 
 function darken(color: string, percent: number): string {
-  const num = parseInt(color.replace('#', ''), 16);
+  const num = parseInt(color.slice(1, 7), 16);
   const amt = Math.round(2.55 * percent);
   const R = (num >> 16) - amt;
   const G = ((num >> 8) & 0x00ff) - amt;
@@ -103,13 +104,13 @@ function darken(color: string, percent: number): string {
   );
 }
 
-const primaryColor = computed(() => theme.current.value.colors.primary);
+const primaryColor = computed(() => themeColorToHex(theme.current.value.colors.primary));
 const primaryDarkerColor = computed(() => darken(primaryColor.value, 40));
 const secondaryColor = computed(
-  () => theme.current.value.colors.secondary || '#b4d44e',
+  () => themeColorToHex(theme.current.value.colors.secondary ?? '#b4d44e'),
 );
 const onSurfaceColor = computed(
-  () => theme.current.value.colors['on-surface'] || '#000000',
+  () => themeColorToHex(theme.current.value.colors['on-surface'] ?? '#000000'),
 );
 
 const play = ref(props.animate);

@@ -7,17 +7,17 @@ settings:
 catalogs:
   default:
     '@jsonforms/core':
-      specifier: ^3.8.0
-      version: 3.8.0
+      specifier: 3.9.0
+      version: 3.9.0
     '@jsonforms/examples':
-      specifier: ^3.8.0
-      version: 3.8.0
+      specifier: 3.9.0
+      version: 3.9.0
     '@jsonforms/vue':
-      specifier: ^3.8.0
-      version: 3.8.0
+      specifier: 3.9.0
+      version: 3.9.0
     '@jsonforms/vue-vuetify':
-      specifier: ^3.8.0
-      version: 3.8.0
+      specifier: 3.9.0
+      version: 3.9.0
     '@lucide/vue':
       specifier: ^1.25.0
       version: 1.25.0
@@ -31,8 +31,8 @@ catalogs:
       specifier: ^3.5.17
       version: 3.5.38
     vuetify:
-      specifier: ^3.11.0
-      version: 3.12.8
+      specifier: ^4.3.0
+      version: 4.4.0
 
 importers:
 
@@ -118,10 +118,10 @@ importers:
         version: link:../../packages/jsonforms-vue-extended-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
@@ -170,10 +170,10 @@ importers:
         version: 3.12.2
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@lucide/vue':
         specifier: 'catalog:'
         version: 1.25.0(vue@3.5.38(typescript@5.9.3))
@@ -216,16 +216,16 @@ importers:
         version: link:../../packages/jsonforms-vue-vuetify-webcomponent
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/examples':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(ajv@8.20.0)
+        version: 3.9.0(@jsonforms/core@3.9.0)(ajv@8.20.0)
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@jsonforms/vue-vuetify':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(@jsonforms/vue@3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8)
+        version: 3.9.0(@jsonforms/core@3.9.0)(@jsonforms/vue@3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
       '@vue/compiler-dom':
         specifier: ^3.5.0
         version: 3.5.38
@@ -257,8 +257,8 @@ importers:
         specifier: ^4.17.15
         version: 4.18.1
       monaco-editor:
-        specifier: ^0.49.0
-        version: 0.49.0
+        specifier: ^0.52.2
+        version: 0.52.2
       ractive:
         specifier: ^1.4.4
         version: 1.4.4
@@ -270,7 +270,7 @@ importers:
         version: 3.5.38(typescript@5.9.3)
       vuetify:
         specifier: 'catalog:'
-        version: 3.12.8(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
+        version: 4.4.0(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
     devDependencies:
       '@fortawesome/fontawesome-free':
         specifier: ^6.5.2
@@ -304,7 +304,7 @@ importers:
         version: 7.7.9(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
       vite-plugin-vuetify:
         specifier: ^2.1.3
-        version: 2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8)
+        version: 2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
 
   packages/jsonforms-vue-antdv-extended-renderers:
     devDependencies:
@@ -316,10 +316,10 @@ importers:
         version: link:../jsonforms-vue-extended-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       ajv:
         specifier: ^8.6.1
         version: 8.20.0
@@ -344,10 +344,10 @@ importers:
     devDependencies:
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@types/lodash':
         specifier: ^4.14.199
         version: 4.17.24
@@ -386,10 +386,10 @@ importers:
         version: link:../jsonforms-vue-extended-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       ajv:
         specifier: ^8.6.1
         version: 8.20.0
@@ -420,10 +420,10 @@ importers:
     dependencies:
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/examples':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(ajv@8.20.0)
+        version: 3.9.0(@jsonforms/core@3.9.0)(ajv@8.20.0)
       lodash:
         specifier: ^4.17.21
         version: 4.18.1
@@ -442,10 +442,10 @@ importers:
     devDependencies:
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@types/lodash':
         specifier: ^4.17.20
         version: 4.17.24
@@ -503,10 +503,10 @@ importers:
         version: link:../jsonforms-vue-shadcn-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       ajv:
         specifier: ^8.6.1
         version: 8.20.0
@@ -534,10 +534,10 @@ importers:
     devDependencies:
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@types/lodash':
         specifier: ^4.14.199
         version: 4.17.24
@@ -576,10 +576,10 @@ importers:
         version: 3.12.2
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@lucide/vue':
         specifier: 'catalog:'
         version: 1.25.0(vue@3.5.38(typescript@5.9.3))
@@ -620,13 +620,13 @@ importers:
         version: link:../jsonforms-vue-extended-renderers
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@jsonforms/vue-vuetify':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(@jsonforms/vue@3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8)
+        version: 3.9.0(@jsonforms/core@3.9.0)(@jsonforms/vue@3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
       '@mdi/font':
         specifier: ^7.4.47
         version: 7.4.47
@@ -676,8 +676,8 @@ importers:
         specifier: ^2.1.11
         version: 2.1.11
       monaco-editor:
-        specifier: ^0.49.0
-        version: 0.49.0
+        specifier: ^0.52.2
+        version: 0.52.2
       ractive:
         specifier: ^1.4.4
         version: 1.4.4
@@ -691,8 +691,8 @@ importers:
         specifier: ^3.5.0
         version: 3.5.38(typescript@5.9.3)
       vuetify:
-        specifier: ^3.11.0
-        version: 3.12.8(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
+        specifier: 'catalog:'
+        version: 4.4.0(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
 
   packages/jsonforms-vue-vuetify-webcomponent:
     dependencies:
@@ -713,13 +713,13 @@ importers:
         version: 6.7.2
       '@jsonforms/core':
         specifier: 'catalog:'
-        version: 3.8.0
+        version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@jsonforms/vue-vuetify':
         specifier: 'catalog:'
-        version: 3.8.0(@jsonforms/core@3.8.0)(@jsonforms/vue@3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8)
+        version: 3.9.0(@jsonforms/core@3.9.0)(@jsonforms/vue@3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
       '@mdi/font':
         specifier: ^7.4.47
         version: 7.4.47
@@ -751,8 +751,8 @@ importers:
         specifier: ^4.17.15
         version: 4.18.1
       monaco-editor:
-        specifier: ^0.49.0
-        version: 0.49.0
+        specifier: ^0.52.2
+        version: 0.52.2
       ractive:
         specifier: ^1.4.4
         version: 1.4.4
@@ -766,8 +766,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1
       vuetify:
-        specifier: ^3.11.0
-        version: 3.12.8(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
+        specifier: 'catalog:'
+        version: 4.4.0(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
     devDependencies:
       '@types/lodash':
         specifier: ^4.17.20
@@ -792,7 +792,7 @@ importers:
         version: 7.7.9(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
       vite-plugin-vuetify:
         specifier: ^2.1.3
-        version: 2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8)
+        version: 2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
 
 packages:
 
@@ -1341,30 +1341,30 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@jsonforms/core@3.8.0':
-    resolution: {integrity: sha512-XSvaZuQSs/MceG5nDDcrE879onPHkGBy0xEuLeZMUkSM/M8wc1dEUrJtMOZVNSITocm9YXFY1qQ5gnsPP38zAg==}
+  '@jsonforms/core@3.9.0':
+    resolution: {integrity: sha512-zjarLpv85WiBVBowEFcNNxFFMsOGWDbn2d/WIxFGDIhmDCZoizyZqHbNkMrpYv5pQCzCeJd3xgRgWeMw4XMKfQ==}
 
-  '@jsonforms/examples@3.8.0':
-    resolution: {integrity: sha512-D+E53fkpawcrBEIjqWr4j7Zm/bu18ksjhLKkiSa+WfU7TMAXt9zINv7apHq4WyLIAe3o6eXG55YKcz3Yk1OCAQ==}
+  '@jsonforms/examples@3.9.0':
+    resolution: {integrity: sha512-rkg0d2mqf+rEWtTgH6WIIVGEypGuJy6kXedNK4oFRM3NbJVYhXeTy+1eYDkPNzOJg4J36IUrDdtxodaSUnCgsg==}
     peerDependencies:
-      '@jsonforms/core': 3.8.0
+      '@jsonforms/core': 3.9.0
 
-  '@jsonforms/vue-vuetify@3.8.0':
-    resolution: {integrity: sha512-6NwnEETIXyUySm8+Ned4JwNcoNRFYzePA4gjNSGPokGaxlFjkZsA/zWuCZi8ldiJKiSxcspq/9ING3HWtBgSpg==}
+  '@jsonforms/vue-vuetify@3.9.0':
+    resolution: {integrity: sha512-ZadU73/pyXcTjjz/RXoZQjfMJR+pIiIPC7mo9aVywPTlqLJoVf5QRRcrdfSWAWgWJkPMy0dgNJ1Ra3TO72YwMg==}
     peerDependencies:
-      '@jsonforms/core': 3.8.0
-      '@jsonforms/vue': 3.8.0
+      '@jsonforms/core': 3.9.0
+      '@jsonforms/vue': 3.9.0
       ajv: ^8.18.0
       dayjs: ^1.10.6
       lodash: ^4.17.21
       maska: ^2.1.11
       vue: ^3.5.0
-      vuetify: ^3.11.0
+      vuetify: ^4.3.0
 
-  '@jsonforms/vue@3.8.0':
-    resolution: {integrity: sha512-Uy42bMvJVnKtYpfSK890S2tSGG/7GVh5WoENb9YyCL0d4bx+0jePaq2/163at0Ixdhsq+2UiFYbrgBGssZplAA==}
+  '@jsonforms/vue@3.9.0':
+    resolution: {integrity: sha512-HrHRt1YDit0tEmgvilgB2lRRKmTGtX3OdKpFr3XE/yMdc3ZkQb8mu6rR6aOu1R2bQnm9XjWvkBkTzWI2QIYxOA==}
     peerDependencies:
-      '@jsonforms/core': 3.8.0
+      '@jsonforms/core': 3.9.0
       vue: ^3.5.0
 
   '@lucide/vue@1.25.0':
@@ -1956,6 +1956,42 @@ packages:
     peerDependencies:
       vue: ^3.0.0
       vuetify: '>=3'
+
+  '@vuetify/v0@1.4.0':
+    resolution: {integrity: sha512-Kwk1RAYkCY7r+30iFi+UtSRLkI75qF1uhmPPA33fcHHbafkXUWb+FV3RkASSAVb8ZusLkk2vY3ZqWPy0iaYADg==}
+    peerDependencies:
+      '@adobe/leonardo-contrast-colors': '>=1.0.0'
+      '@ant-design/colors': '>=7.0.0'
+      '@flagsmith/flagsmith': '>=11.0.0'
+      '@floating-ui/dom': '>=1.8.0'
+      '@js-temporal/polyfill': '>=0.5.0'
+      '@material/material-color-utilities': '>=0.3.0'
+      '@vue/devtools-api': '>=7.0.0'
+      launchdarkly-js-client-sdk: ^3.0.0
+      posthog-js: ^1.0.0
+      vue: '>=3.5.0 || >=3.6.0-0'
+      vue-i18n: '>=10.0.0'
+    peerDependenciesMeta:
+      '@adobe/leonardo-contrast-colors':
+        optional: true
+      '@ant-design/colors':
+        optional: true
+      '@flagsmith/flagsmith':
+        optional: true
+      '@floating-ui/dom':
+        optional: true
+      '@js-temporal/polyfill':
+        optional: true
+      '@material/material-color-utilities':
+        optional: true
+      '@vue/devtools-api':
+        optional: true
+      launchdarkly-js-client-sdk:
+        optional: true
+      posthog-js:
+        optional: true
+      vue-i18n:
+        optional: true
 
   '@vueuse/core@10.11.1':
     resolution: {integrity: sha512-guoy26JQktXPcz+0n3GukWIy/JDNKti9v6VEMu6kV2sYBsWuGiTU8OWdg+ADfUbHg3/3DlqySDe7JmdHrktiww==}
@@ -3214,9 +3250,6 @@ packages:
   mlly@1.8.2:
     resolution: {integrity: sha512-d+ObxMQFmbt10sretNDytwt85VrbkhhUA/JBGm1MPaWJ65Cl4wOgLaB1NYvJSZ0Ef03MMEU/0xpPMXUIQ29UfA==}
 
-  monaco-editor@0.49.0:
-    resolution: {integrity: sha512-2I8/T3X/hLxB2oPHgqcNYUVdA/ZEFShT7IAujifIPMfKkNbLOqY8XCoyHCXrsdjb36dW9MwoTwBCFpXKMwNwaQ==}
-
   monaco-editor@0.52.2:
     resolution: {integrity: sha512-GEQWEZmfkOGLdd3XK8ryrfWz3AIP8YymVXiPHEdewrUq7mh0qrKrfHLNCXcbB6sTnMLnOZ3ztSiKcciFUkIJwQ==}
 
@@ -4143,12 +4176,12 @@ packages:
       typescript:
         optional: true
 
-  vuetify@3.12.8:
-    resolution: {integrity: sha512-gvmOWeLd6CG7LVh2Qonft5YrIb7MpbKZglRjg0ItEloSbu6hfUII2RZmRSVxGKYdiXTf7J1hI3BRSHr8J9LkxA==}
+  vuetify@4.4.0:
+    resolution: {integrity: sha512-t8xNtOfuvw0qONEiFwSx5PeS1xPkcJNo4DPfu0X7s9DTt/XIkN3Qtd1d1KFHTmziCmgcv2Dih12/guxf3neVzw==}
     peerDependencies:
-      typescript: '>=4.7'
+      typescript: '>=5.4'
       vite-plugin-vuetify: '>=2.1.0'
-      vue: ^3.5.0
+      vue: ^3.5.0 || ^3.6.0-0
       webpack-plugin-vuetify: '>=3.1.0'
     peerDependenciesMeta:
       typescript:
@@ -4876,35 +4909,35 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@jsonforms/core@3.8.0':
+  '@jsonforms/core@3.9.0':
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.20.0
       ajv-formats: 2.1.1(ajv@8.20.0)
       lodash: 4.18.1
 
-  '@jsonforms/examples@3.8.0(@jsonforms/core@3.8.0)(ajv@8.20.0)':
+  '@jsonforms/examples@3.9.0(@jsonforms/core@3.9.0)(ajv@8.20.0)':
     dependencies:
-      '@jsonforms/core': 3.8.0
+      '@jsonforms/core': 3.9.0
       ajv-i18n: 4.2.0(ajv@8.20.0)
       lodash: 4.18.1
     transitivePeerDependencies:
       - ajv
 
-  '@jsonforms/vue-vuetify@3.8.0(@jsonforms/core@3.8.0)(@jsonforms/vue@3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8)':
+  '@jsonforms/vue-vuetify@3.9.0(@jsonforms/core@3.9.0)(@jsonforms/vue@3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)':
     dependencies:
-      '@jsonforms/core': 3.8.0
-      '@jsonforms/vue': 3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))
+      '@jsonforms/core': 3.9.0
+      '@jsonforms/vue': 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       ajv: 8.20.0
       dayjs: 1.11.21
       lodash: 4.18.1
       maska: 2.1.11
       vue: 3.5.38(typescript@5.9.3)
-      vuetify: 3.12.8(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
+      vuetify: 4.4.0(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
 
-  '@jsonforms/vue@3.8.0(@jsonforms/core@3.8.0)(vue@3.5.38(typescript@5.9.3))':
+  '@jsonforms/vue@3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))':
     dependencies:
-      '@jsonforms/core': 3.8.0
+      '@jsonforms/core': 3.9.0
       lodash: 4.18.1
       vue: 3.5.38(typescript@5.9.3)
 
@@ -5550,11 +5583,15 @@ snapshots:
       typescript: 5.8.3
       vue: 3.5.38(typescript@5.8.3)
 
-  '@vuetify/loader-shared@2.1.2(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8)':
+  '@vuetify/loader-shared@2.1.2(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)':
     dependencies:
       upath: 2.0.1
       vue: 3.5.38(typescript@5.9.3)
-      vuetify: 3.12.8(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
+      vuetify: 4.4.0(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
+
+  '@vuetify/v0@1.4.0(vue@3.5.38(typescript@5.9.3))':
+    dependencies:
+      vue: 3.5.38(typescript@5.9.3)
 
   '@vueuse/core@10.11.1(vue@3.5.38(typescript@5.9.3))':
     dependencies:
@@ -6910,8 +6947,6 @@ snapshots:
       pkg-types: 1.3.1
       ufo: 1.6.4
 
-  monaco-editor@0.49.0: {}
-
   monaco-editor@0.52.2: {}
 
   mri@1.2.0: {}
@@ -7783,14 +7818,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  vite-plugin-vuetify@2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8):
+  vite-plugin-vuetify@2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0):
     dependencies:
-      '@vuetify/loader-shared': 2.1.2(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8)
+      '@vuetify/loader-shared': 2.1.2(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
       debug: 4.4.3
       upath: 2.0.1
       vite: 6.4.3(@types/node@22.20.0)(sass@1.101.0)
       vue: 3.5.38(typescript@5.9.3)
-      vuetify: 3.12.8(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
+      vuetify: 4.4.0(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
     transitivePeerDependencies:
       - supports-color
 
@@ -7897,12 +7932,24 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
-  vuetify@3.12.8(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3)):
+  vuetify@4.4.0(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3)):
     dependencies:
+      '@vuetify/v0': 1.4.0(vue@3.5.38(typescript@5.9.3))
       vue: 3.5.38(typescript@5.9.3)
     optionalDependencies:
       typescript: 5.9.3
-      vite-plugin-vuetify: 2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@3.12.8)
+      vite-plugin-vuetify: 2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
+    transitivePeerDependencies:
+      - '@adobe/leonardo-contrast-colors'
+      - '@ant-design/colors'
+      - '@flagsmith/flagsmith'
+      - '@floating-ui/dom'
+      - '@js-temporal/polyfill'
+      - '@material/material-color-utilities'
+      - '@vue/devtools-api'
+      - launchdarkly-js-client-sdk
+      - posthog-js
+      - vue-i18n
 
   w3c-xmlserializer@5.0.0:
     dependencies:

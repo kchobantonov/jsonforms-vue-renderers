@@ -46,9 +46,9 @@
   },
   "peerDependencies": {
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
-    "@jsonforms/core": "^3.8.0",
-    "@jsonforms/vue": "^3.8.0",
-    "@jsonforms/vue-vuetify": "^3.8.0",
+    "@jsonforms/core": "^3.9.0",
+    "@jsonforms/vue": "^3.9.0",
+    "@jsonforms/vue-vuetify": "^3.9.0",
     "@monaco-editor/loader": "^1.4.0",
     "@vue/compiler-dom": "^3.5.0",
     "ag-charts-types": "^12.2.0",
@@ -62,11 +62,11 @@
     "json-refs": "3.0.15",
     "lodash": "^4.17.21",
     "maska": "^2.1.11",
-    "monaco-editor": "^0.49.0",
+    "monaco-editor": "^0.52.2",
     "ractive": "^1.4.4",
     "splitpanes": "^3.2.0",
     "vue": "^3.5.0",
-    "vuetify": "^3.11.0"
+    "vuetify": "^4.3.0"
   },
   "devDependencies": {
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
@@ -89,11 +89,11 @@
     "json-refs": "3.0.15",
     "lodash": "^4.17.21",
     "maska": "^2.1.11",
-    "monaco-editor": "^0.49.0",
+    "monaco-editor": "^0.52.2",
     "ractive": "^1.4.4",
     "resize-observer-polyfill": "^1.5.1",
     "splitpanes": "^3.2.0",
     "vue": "^3.5.0",
-    "vuetify": "^3.11.0"
+    "vuetify": "catalog:"
   }
 }

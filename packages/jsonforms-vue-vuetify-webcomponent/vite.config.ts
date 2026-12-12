@@ -91,6 +91,7 @@ export default defineConfig({
     },
   },
   resolve: {
+    dedupe: ['vue', 'monaco-editor'],
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       'vite-plugin-node-polyfills/shims/buffer': resolve(

@@ -54,8 +54,8 @@
     "type-check": "vue-tsc --noEmit -p tsconfig.check.json"
   },
   "peerDependencies": {
-    "@jsonforms/core": "^3.8.0",
-    "@jsonforms/vue": "^3.8.0",
+    "@jsonforms/core": "^3.9.0",
+    "@jsonforms/vue": "^3.9.0",
     "ajv": "^8.6.1",
     "dayjs": "^1.10.6",
     "lodash": "^4.17.21",

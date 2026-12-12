@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { themeColorToHex } from '@/plugins/themes';
 import { useAppStore } from '@/store';
 import { computed } from 'vue';
 import { useTheme } from 'vuetify';
@@ -26,9 +27,9 @@ const availableThemes = computed<ThemeInfo[]>(() => {
       return {
         name,
         displayName: name.charAt(0).toUpperCase() + name.slice(1),
-        colorPreview: [colors.primary, colors.secondary, colors.accent].filter(
-          Boolean,
-        ),
+        colorPreview: [colors.primary, colors.secondary, colors.accent]
+          .filter((color) => color !== undefined)
+          .map(themeColorToHex),
       };
     });
 });

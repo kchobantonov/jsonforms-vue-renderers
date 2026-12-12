@@ -3,11 +3,11 @@
 A Vue 3 monorepo providing renderer sets, advanced renderers, web components,
 and demo applications for [JSON Forms](https://jsonforms.io/).
 
-The project supports JSON Forms `^3.8.0` and three Vue UI libraries:
+The project supports JSON Forms `^3.9.0` and three Vue UI libraries:
 
 - [Ant Design Vue](https://antdv.com/) 4
 - [shadcn-vue](https://www.shadcn-vue.com/)
-- [Vuetify](https://vuetifyjs.com/) 3
+- [Vuetify](https://vuetifyjs.com/) 4
 
 Ant Design Vue and shadcn-vue have complete renderer sets in this
 repository. The Vuetify packages build on the official

@@ -22,7 +22,6 @@ import {
 import type { ErrorObject } from 'ajv';
 import cloneDeep from 'lodash/cloneDeep';
 import find from 'lodash/find';
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import {
   computed,
   inject,
@@ -47,7 +46,7 @@ import {
   configureUISchemaValidation,
   getMonacoModelForUri,
 } from '../core/jsonSchemaValidation';
-import type { MonacoApi } from '../core/monaco';
+import monaco, { type MonacoApi } from '../core/monaco';
 import { useAppStore } from '../store';
 
 import { extraVuetifyRenderers, vuetifyExtendedCells } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';

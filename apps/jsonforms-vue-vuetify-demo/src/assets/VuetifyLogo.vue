@@ -29,6 +29,7 @@
 </template>
 
 <script lang="ts" setup>
+import { themeColorToHex } from '@/plugins/themes';
 import { computed, ref, watch } from 'vue';
 import { useTheme } from 'vuetify';
 
@@ -41,7 +42,7 @@ const props = defineProps<{
 
 // Custom color manipulation functions
 function lighten(color: string, percent: number): string {
-  const num = parseInt(color.replace('#', ''), 16);
+  const num = parseInt(color.slice(1, 7), 16);
   const amt = Math.round(2.55 * percent);
   const R = (num >> 16) + amt;
   const G = ((num >> 8) & 0x00ff) + amt;
@@ -61,7 +62,7 @@ function lighten(color: string, percent: number): string {
 }
 
 function darken(color: string, percent: number): string {
-  const num = parseInt(color.replace('#', ''), 16);
+  const num = parseInt(color.slice(1, 7), 16);
   const amt = Math.round(2.55 * percent);
   const R = (num >> 16) - amt;
   const G = ((num >> 8) & 0x00ff) - amt;
@@ -80,7 +81,7 @@ function darken(color: string, percent: number): string {
   );
 }
 
-const primaryColor = computed(() => theme.current.value.colors.primary);
+const primaryColor = computed(() => themeColorToHex(theme.current.value.colors.primary));
 const primaryLightColor = computed(() => lighten(primaryColor.value, 20)); // Lighten by 2 steps
 const primaryDarkColor = computed(() => darken(primaryColor.value, 20)); // Darken by 2 steps
 const primaryLighterColor = computed(() => lighten(primaryColor.value, 40)); // Lighten by 4 steps

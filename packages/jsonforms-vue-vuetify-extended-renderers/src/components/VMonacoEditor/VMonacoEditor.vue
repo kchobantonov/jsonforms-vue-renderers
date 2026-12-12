@@ -48,7 +48,7 @@
           <div
             ref="containerRef"
             :class="[fieldClass]"
-            v-intersect="[{ handler: onIntersect }, null, ['once']]"
+            v-intersect.once="onIntersect"
             role="textbox"
             aria-multiline="true"
             :aria-label="props.label || 'Code editor'"
@@ -582,10 +582,14 @@ function setupVuetifyMonacoThemes(rootNode?: Element) {
  * Includes editor, gutter, widgets, scrollbars, minimap, command palette, etc.
  */
 function createMonacoThemeFromVuetify(
-  vuetifyColors: Record<string, string>,
+  themeColors: Colors,
   dark = false,
 ): monaco.editor.IStandaloneThemeData {
   const colors: Record<string, string> = {};
+  const vuetifyColors = Object.fromEntries(
+    Object.entries(themeColors).map(([name, color]) => [name, RGBtoHex(parseColor(color))]),
+  );
+  const primary = vuetifyColors.primary?.slice(0, 7);
 
   const mapping: Record<string, string | undefined> = {
     // Editor text and background
@@ -600,8 +604,8 @@ function createMonacoThemeFromVuetify(
 
     // Cursor & selection
     'editorCursor.foreground': vuetifyColors.primary,
-    'editor.selectionBackground': vuetifyColors.primary + '33',
-    'editor.selectionHighlightBackground': vuetifyColors.primary + '22',
+    'editor.selectionBackground': primary && `${primary}33`,
+    'editor.selectionHighlightBackground': primary && `${primary}22`,
 
     // Editor gutter (breakpoints, modified lines)
     'editorGutter.background': vuetifyColors['surface-light'],
@@ -625,8 +629,8 @@ function createMonacoThemeFromVuetify(
 
     // Minimap
     'minimap.background': vuetifyColors.surface,
-    'minimap.selectionHighlight': vuetifyColors.primary + '33',
-    'minimap.findMatchHighlight': vuetifyColors.primary + '22',
+    'minimap.selectionHighlight': primary && `${primary}33`,
+    'minimap.findMatchHighlight': primary && `${primary}22`,
     'minimapSlider.background': vuetifyColors['surface-light'],
     'minimapSlider.hoverBackground': vuetifyColors['surface-bright'],
     'minimapSlider.activeBackground': vuetifyColors.primary,
@@ -758,6 +762,8 @@ function setupValidationListener(editor: monaco.editor.IStandaloneCodeEditor) {
 import { getLightDarkTheme } from '../../util';
 import { Intersect } from 'vuetify/directives';
 import { useProxiedModel } from 'vuetify/lib/composables/proxiedModel.mjs';
+import type { Colors } from 'vuetify/lib/composables/theme.mjs';
+import { parseColor, RGBtoHex } from 'vuetify/lib/util/colorUtils.mjs';
 import {
   clamp,
   convertToUnit,

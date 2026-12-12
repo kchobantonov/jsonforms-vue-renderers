@@ -241,11 +241,9 @@ export default defineComponent({
     );
 
     const customStyleToUse = computed(() => props.customStyle);
-    const vuetifyThemeCss = computed(() => {
-      let css = themeInstance?.styles.value ?? '';
-      if (css.startsWith(':root {')) css = ':host {' + css.slice(':root {'.length);
-      return css;
-    });
+    const vuetifyThemeCss = computed(() =>
+      (themeInstance.styles.value ?? '').replace(/^([\t ]*):root(?=\s*\{)/gm, '$1:host'),
+    );
 
     const vuetifyConfig = computed<VuetifyConfig>(() => ({
       components: appStore.vuetifyOptions.components ?? {},

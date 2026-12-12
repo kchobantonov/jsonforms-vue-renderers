@@ -32,8 +32,8 @@
     "test": "vitest --run"
   },
   "peerDependencies": {
-    "@jsonforms/core": "^3.8.0",
-    "@jsonforms/vue": "^3.8.0",
+    "@jsonforms/core": "^3.9.0",
+    "@jsonforms/vue": "^3.9.0",
     "ajv": "^8.6.1",
     "ajv-errors": "^3.0.0",
     "ajv-i18n": "^4.2.0",

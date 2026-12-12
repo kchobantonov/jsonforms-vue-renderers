@@ -46,6 +46,7 @@
 </template>
 
 <script lang="ts" setup>
+import { themeColorToHex } from '@/plugins/themes';
 import { computed } from 'vue';
 import { useTheme } from 'vuetify';
 
@@ -55,5 +56,5 @@ defineProps<{
   height: string | number;
 }>();
 
-const primaryColor = computed(() => theme.current.value.colors.primary);
+const primaryColor = computed(() => themeColorToHex(theme.current.value.colors.primary));
 </script>
