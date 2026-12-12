@@ -33,21 +33,21 @@
   "peerDependencies": {
     "@chobantonov/jsonforms-vue-antdv-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
-    "@jsonforms/core": "^3.9.0",
-    "@jsonforms/vue": "^3.9.0",
-    "ajv": "^8.6.1",
-    "ant-design-vue": "^4.2.6",
-    "ractive": "^1.4.4",
-    "vue": "^3.5.0"
+    "@jsonforms/core": "catalog:peers",
+    "@jsonforms/vue": "catalog:peers",
+    "ajv": "catalog:peers",
+    "ant-design-vue": "catalog:",
+    "ractive": "catalog:",
+    "vue": "catalog:peers"
   },
   "devDependencies": {
     "@chobantonov/jsonforms-vue-antdv-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
-    "ajv": "^8.6.1",
+    "ajv": "catalog:",
     "ant-design-vue": "catalog:",
-    "ractive": "^1.4.4",
+    "ractive": "catalog:",
     "vue": "catalog:"
   }
 }

@@ -6,6 +6,15 @@ settings:
 
 catalogs:
   default:
+    '@ant-design/icons-vue':
+      specifier: ^7.0.1
+      version: 7.0.1
+    '@fortawesome/fontawesome-free':
+      specifier: ^6.5.2
+      version: 6.7.2
+    '@internationalized/date':
+      specifier: ^3.12.2
+      version: 3.12.2
     '@jsonforms/core':
       specifier: 3.9.0
       version: 3.9.0
@@ -21,15 +30,156 @@ catalogs:
     '@lucide/vue':
       specifier: ^1.25.0
       version: 1.25.0
+    '@mdi/font':
+      specifier: ^7.4.47
+      version: 7.4.47
+    '@monaco-editor/loader':
+      specifier: ^1.4.0
+      version: 1.7.0
+    '@tsconfig/node22':
+      specifier: ^22.0.2
+      version: 22.0.5
+    '@types/jsdom':
+      specifier: ^21.1.7
+      version: 21.1.7
+    '@types/lodash':
+      specifier: ^4.17.20
+      version: 4.17.24
+    '@types/node':
+      specifier: ^22.15.0
+      version: 22.20.0
+    '@types/splitpanes':
+      specifier: ^2.2.6
+      version: 2.2.6
+    '@vitejs/plugin-vue':
+      specifier: ^5.2.4
+      version: 5.2.4
+    '@vitejs/plugin-vue-jsx':
+      specifier: ^5.1.6
+      version: 5.1.6
+    '@vitest/coverage-v8':
+      specifier: ^3.2.4
+      version: 3.2.6
+    '@vue/compiler-dom':
+      specifier: ^3.5.0
+      version: 3.5.38
+    '@vue/test-utils':
+      specifier: ^2.4.6
+      version: 2.4.11
+    '@vue/tsconfig':
+      specifier: ^0.7.0
+      version: 0.7.0
+    '@vueuse/core':
+      specifier: ^10.11.1
+      version: 10.11.1
+    ag-charts-types:
+      specifier: ^12.2.0
+      version: 12.3.1
+    ag-grid-community:
+      specifier: ^34.2.0
+      version: 34.3.1
+    ag-grid-vue3:
+      specifier: ^34.2.0
+      version: 34.3.1
+    ajv:
+      specifier: ^8.18.0
+      version: 8.20.0
+    ajv-errors:
+      specifier: ^3.0.0
+      version: 3.0.0
+    ajv-formats:
+      specifier: ^3.0.1
+      version: 3.0.1
+    ajv-i18n:
+      specifier: ^4.2.0
+      version: 4.2.0
+    ajv-keywords:
+      specifier: ^5.1.0
+      version: 5.1.0
     ant-design-vue:
       specifier: ^4.2.6
       version: 4.2.6
+    core-js:
+      specifier: ^3.9.1
+      version: 3.49.0
+    cross-env:
+      specifier: ^7.0.3
+      version: 7.0.3
+    dayjs:
+      specifier: ^1.10.6
+      version: 1.11.21
+    eslint:
+      specifier: ^9.28.0
+      version: 9.39.4
+    jsdom:
+      specifier: ^26.1.0
+      version: 26.1.0
+    json-refs:
+      specifier: ^3.0.15
+      version: 3.0.15
+    lodash:
+      specifier: ^4.17.21
+      version: 4.18.1
+    maska:
+      specifier: ^2.1.11
+      version: 2.1.11
+    monaco-editor:
+      specifier: ^0.52.2
+      version: 0.52.2
+    npm-run-all2:
+      specifier: ^8.0.4
+      version: 8.0.4
+    prettier:
+      specifier: ^3.5.3
+      version: 3.8.4
+    ractive:
+      specifier: ^1.4.4
+      version: 1.4.4
     reka-ui:
       specifier: ^2.10.1
       version: 2.10.1
+    rimraf:
+      specifier: ^6.0.1
+      version: 6.1.3
+    sass:
+      specifier: ^1.75.0
+      version: 1.101.0
+    shady-css-parser:
+      specifier: ^0.1.0
+      version: 0.1.0
+    splitpanes:
+      specifier: ^3.2.0
+      version: 3.2.0
+    typescript:
+      specifier: ~5.8.3
+      version: 5.8.3
+    vite:
+      specifier: ^6.3.5
+      version: 6.4.3
+    vite-plugin-dts:
+      specifier: ^4.5.4
+      version: 4.5.4
+    vite-plugin-node-polyfills:
+      specifier: ^0.28.0
+      version: 0.28.0
+    vite-plugin-static-copy:
+      specifier: ^4.1.1
+      version: 4.1.1
+    vite-plugin-vue-devtools:
+      specifier: ^7.0.25
+      version: 7.7.9
+    vite-plugin-vuetify:
+      specifier: ^2.1.3
+      version: 2.1.3
+    vitest:
+      specifier: ^3.2.4
+      version: 3.2.6
     vue:
       specifier: ^3.5.17
       version: 3.5.38
+    vue-tsc:
+      specifier: ^2.2.10
+      version: 2.2.12
     vuetify:
       specifier: ^4.3.0
       version: 4.4.0
@@ -42,64 +192,64 @@ importers:
         specifier: ^2.30.0
         version: 2.31.0(@types/node@22.20.0)
       '@tsconfig/node22':
-        specifier: ^22.0.2
+        specifier: 'catalog:'
         version: 22.0.5
       '@types/jsdom':
-        specifier: ^21.1.7
+        specifier: 'catalog:'
         version: 21.1.7
       '@types/node':
-        specifier: ^22.15.0
+        specifier: 'catalog:'
         version: 22.20.0
       '@vitejs/plugin-vue':
-        specifier: ^5.2.4
+        specifier: 'catalog:'
         version: 5.2.4(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.8.3))
       '@vitest/coverage-v8':
-        specifier: ^3.2.4
+        specifier: 'catalog:'
         version: 3.2.6(vitest@3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0))
       '@vue/test-utils':
-        specifier: ^2.4.6
+        specifier: 'catalog:'
         version: 2.4.11(@vue/compiler-dom@3.5.38)(@vue/server-renderer@3.5.38(vue@3.5.38(typescript@5.8.3)))(vue@3.5.38(typescript@5.8.3))
       '@vue/tsconfig':
-        specifier: ^0.7.0
+        specifier: 'catalog:'
         version: 0.7.0(typescript@5.8.3)(vue@3.5.38(typescript@5.8.3))
       cross-env:
-        specifier: ^7.0.3
+        specifier: 'catalog:'
         version: 7.0.3
       eslint:
-        specifier: ^9.28.0
+        specifier: 'catalog:'
         version: 9.39.4
       jsdom:
-        specifier: ^26.1.0
+        specifier: 'catalog:'
         version: 26.1.0
       npm-run-all2:
-        specifier: ^8.0.4
+        specifier: 'catalog:'
         version: 8.0.4
       prettier:
-        specifier: ^3.5.3
+        specifier: 'catalog:'
         version: 3.8.4
       rimraf:
-        specifier: ^6.0.1
+        specifier: 'catalog:'
         version: 6.1.3
       typescript:
-        specifier: ~5.8.3
+        specifier: 'catalog:'
         version: 5.8.3
       vite:
-        specifier: ^6.3.5
+        specifier: 'catalog:'
         version: 6.4.3(@types/node@22.20.0)(sass@1.101.0)
       vite-plugin-dts:
-        specifier: ^4.5.4
+        specifier: 'catalog:'
         version: 4.5.4(@types/node@22.20.0)(rollup@4.62.2)(typescript@5.8.3)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))
       vitest:
-        specifier: ^3.2.4
+        specifier: 'catalog:'
         version: 3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0)
       vue-tsc:
-        specifier: ^2.2.10
+        specifier: 'catalog:'
         version: 2.2.12(typescript@5.8.3)
 
   apps/jsonforms-vue-antdv-demo:
     dependencies:
       '@ant-design/icons-vue':
-        specifier: ^7.0.1
+        specifier: 'catalog:'
         version: 7.0.1(vue@3.5.38(typescript@5.9.3))
       '@chobantonov/jsonforms-vue-antdv-extended-renderers':
         specifier: workspace:*
@@ -123,29 +273,29 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.17.1
+        specifier: 'catalog:'
         version: 8.20.0
       ajv-formats:
-        specifier: ^3.0.1
+        specifier: 'catalog:'
         version: 3.0.1(ajv@8.20.0)
       ajv-keywords:
-        specifier: ^5.1.0
+        specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
       ant-design-vue:
         specifier: 'catalog:'
         version: 4.2.6(vue@3.5.38(typescript@5.9.3))
       splitpanes:
-        specifier: ^3.2.0
+        specifier: 'catalog:'
         version: 3.2.0(vue@3.5.38(typescript@5.9.3))
       vue:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
     devDependencies:
       '@types/splitpanes':
-        specifier: ^2.2.6
+        specifier: 'catalog:'
         version: 2.2.6
       vite-plugin-node-polyfills:
-        specifier: ^0.28.0
+        specifier: 'catalog:'
         version: 0.28.0(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))
 
   apps/jsonforms-vue-shadcn-demo:
@@ -166,7 +316,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-shadcn-webcomponent
       '@internationalized/date':
-        specifier: ^3.12.2
+        specifier: 'catalog:'
         version: 3.12.2
       '@jsonforms/core':
         specifier: 'catalog:'
@@ -178,29 +328,29 @@ importers:
         specifier: 'catalog:'
         version: 1.25.0(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.17.1
+        specifier: 'catalog:'
         version: 8.20.0
       ajv-formats:
-        specifier: ^3.0.1
+        specifier: 'catalog:'
         version: 3.0.1(ajv@8.20.0)
       ajv-keywords:
-        specifier: ^5.1.0
+        specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
       reka-ui:
         specifier: 'catalog:'
         version: 2.10.1(vue@3.5.38(typescript@5.9.3))
       splitpanes:
-        specifier: ^3.2.0
+        specifier: 'catalog:'
         version: 3.2.0(vue@3.5.38(typescript@5.9.3))
       vue:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
     devDependencies:
       '@types/splitpanes':
-        specifier: ^2.2.6
+        specifier: 'catalog:'
         version: 2.2.6
       vite-plugin-node-polyfills:
-        specifier: ^0.28.0
+        specifier: 'catalog:'
         version: 0.28.0(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))
 
   apps/jsonforms-vue-vuetify-demo:
@@ -227,43 +377,43 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(@jsonforms/vue@3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
       '@vue/compiler-dom':
-        specifier: ^3.5.0
+        specifier: 'catalog:'
         version: 3.5.38
       '@vueuse/core':
-        specifier: ^10.9.0
+        specifier: 'catalog:'
         version: 10.11.1(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       ajv-errors:
-        specifier: ^3.0.0
+        specifier: 'catalog:'
         version: 3.0.0(ajv@8.20.0)
       ajv-i18n:
-        specifier: ^4.2.0
+        specifier: 'catalog:'
         version: 4.2.0(ajv@8.20.0)
       ajv-keywords:
-        specifier: ^5.1.0
+        specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
       core-js:
-        specifier: ^3.9.1
+        specifier: 'catalog:'
         version: 3.49.0
       dayjs:
-        specifier: ^1.10.6
+        specifier: 'catalog:'
         version: 1.11.21
       json-refs:
-        specifier: ^3.0.15
+        specifier: 'catalog:'
         version: 3.0.15
       lodash:
-        specifier: ^4.17.15
+        specifier: 'catalog:'
         version: 4.18.1
       monaco-editor:
-        specifier: ^0.52.2
+        specifier: 'catalog:'
         version: 0.52.2
       ractive:
-        specifier: ^1.4.4
+        specifier: 'catalog:'
         version: 1.4.4
       splitpanes:
-        specifier: ^3.1.5
+        specifier: 'catalog:'
         version: 3.2.0(vue@3.5.38(typescript@5.9.3))
       vue:
         specifier: 'catalog:'
@@ -273,37 +423,37 @@ importers:
         version: 4.4.0(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
     devDependencies:
       '@fortawesome/fontawesome-free':
-        specifier: ^6.5.2
+        specifier: 'catalog:'
         version: 6.7.2
       '@mdi/font':
-        specifier: ^7.4.47
+        specifier: 'catalog:'
         version: 7.4.47
       '@types/lodash':
-        specifier: ^4.14.172
+        specifier: 'catalog:'
         version: 4.17.24
       '@types/splitpanes':
-        specifier: ^2.2.6
+        specifier: 'catalog:'
         version: 2.2.6
       '@vitejs/plugin-vue':
-        specifier: ^5.2.4
+        specifier: 'catalog:'
         version: 5.2.4(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
       '@vitejs/plugin-vue-jsx':
-        specifier: ^5.1.6
+        specifier: 'catalog:'
         version: 5.1.6(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
       sass:
-        specifier: ^1.75.0
+        specifier: 'catalog:'
         version: 1.101.0
       vite-plugin-node-polyfills:
-        specifier: ^0.28.0
+        specifier: 'catalog:'
         version: 0.28.0(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))
       vite-plugin-static-copy:
-        specifier: ^4.1.1
+        specifier: 'catalog:'
         version: 4.1.1(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))
       vite-plugin-vue-devtools:
-        specifier: ^7.0.25
+        specifier: 'catalog:'
         version: 7.7.9(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
       vite-plugin-vuetify:
-        specifier: ^2.1.3
+        specifier: 'catalog:'
         version: 2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
 
   packages/jsonforms-vue-antdv-extended-renderers:
@@ -321,13 +471,13 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       ant-design-vue:
         specifier: 'catalog:'
         version: 4.2.6(vue@3.5.38(typescript@5.9.3))
       ractive:
-        specifier: ^1.4.4
+        specifier: 'catalog:'
         version: 1.4.4
       vue:
         specifier: 'catalog:'
@@ -336,7 +486,7 @@ importers:
   packages/jsonforms-vue-antdv-renderers:
     dependencies:
       '@ant-design/icons-vue':
-        specifier: ^7.0.1
+        specifier: 'catalog:'
         version: 7.0.1(vue@3.5.38(typescript@5.9.3))
       '@chobantonov/jsonforms-vue-extended-renderers':
         specifier: workspace:*
@@ -349,28 +499,28 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@types/lodash':
-        specifier: ^4.14.199
+        specifier: 'catalog:'
         version: 4.17.24
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       ant-design-vue:
         specifier: 'catalog:'
         version: 4.2.6(vue@3.5.38(typescript@5.9.3))
       dayjs:
-        specifier: ^1.10.6
+        specifier: 'catalog:'
         version: 1.11.21
       lodash:
-        specifier: ^4.17.21
+        specifier: 'catalog:'
         version: 4.18.1
       sass:
-        specifier: ^1.68.0
+        specifier: 'catalog:'
         version: 1.101.0
       vitest:
-        specifier: ^3.2.4
+        specifier: 'catalog:'
         version: 3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0)
       vue:
-        specifier: ^3.5.0
+        specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
 
   packages/jsonforms-vue-antdv-webcomponent:
@@ -391,29 +541,29 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       ant-design-vue:
         specifier: 'catalog:'
         version: 4.2.6(vue@3.5.38(typescript@5.9.3))
       lodash:
-        specifier: ^4.17.21
+        specifier: 'catalog:'
         version: 4.18.1
       vue:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
     devDependencies:
       '@types/lodash':
-        specifier: ^4.14.199
+        specifier: 'catalog:'
         version: 4.17.24
       jsdom:
-        specifier: ^26.1.0
+        specifier: 'catalog:'
         version: 26.1.0
       vite-plugin-node-polyfills:
-        specifier: ^0.28.0
+        specifier: 'catalog:'
         version: 0.28.0(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))
       vitest:
-        specifier: ^3.2.4
+        specifier: 'catalog:'
         version: 3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0)
 
   packages/jsonforms-vue-demo-common:
@@ -425,17 +575,17 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(ajv@8.20.0)
       lodash:
-        specifier: ^4.17.21
+        specifier: 'catalog:'
         version: 4.18.1
       monaco-editor:
-        specifier: ^0.52.2
+        specifier: 'catalog:'
         version: 0.52.2
       vue:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
     devDependencies:
       '@types/lodash':
-        specifier: ^4.17.20
+        specifier: 'catalog:'
         version: 4.17.24
 
   packages/jsonforms-vue-extended-renderers:
@@ -447,43 +597,43 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@types/lodash':
-        specifier: ^4.17.20
+        specifier: 'catalog:'
         version: 4.17.24
       '@vitejs/plugin-vue':
-        specifier: ^5.2.4
+        specifier: 'catalog:'
         version: 5.2.4(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       ajv-errors:
-        specifier: ^3.0.0
+        specifier: 'catalog:'
         version: 3.0.0(ajv@8.20.0)
       ajv-i18n:
-        specifier: ^4.2.0
+        specifier: 'catalog:'
         version: 4.2.0(ajv@8.20.0)
       ajv-keywords:
-        specifier: ^5.1.0
+        specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
       dayjs:
-        specifier: ^1.10.6
+        specifier: 'catalog:'
         version: 1.11.21
       json-refs:
-        specifier: 3.0.15
+        specifier: 'catalog:'
         version: 3.0.15
       lodash:
-        specifier: ^4.17.21
+        specifier: 'catalog:'
         version: 4.18.1
       monaco-editor:
-        specifier: ^0.52.2
+        specifier: 'catalog:'
         version: 0.52.2
       ractive:
-        specifier: ^1.4.4
+        specifier: 'catalog:'
         version: 1.4.4
       shady-css-parser:
-        specifier: ^0.1.0
+        specifier: 'catalog:'
         version: 0.1.0
       vitest:
-        specifier: ^3.2.4
+        specifier: 'catalog:'
         version: 3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0)
       vue:
         specifier: 'catalog:'
@@ -508,10 +658,10 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       ractive:
-        specifier: ^1.4.4
+        specifier: 'catalog:'
         version: 1.4.4
       reka-ui:
         specifier: 'catalog:'
@@ -526,7 +676,7 @@ importers:
         specifier: workspace:*
         version: link:../jsonforms-vue-extended-renderers
       '@internationalized/date':
-        specifier: ^3.12.2
+        specifier: 'catalog:'
         version: 3.12.2
       '@lucide/vue':
         specifier: 'catalog:'
@@ -539,22 +689,22 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       '@types/lodash':
-        specifier: ^4.14.199
+        specifier: 'catalog:'
         version: 4.17.24
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       dayjs:
-        specifier: ^1.10.6
+        specifier: 'catalog:'
         version: 1.11.21
       lodash:
-        specifier: ^4.17.21
+        specifier: 'catalog:'
         version: 4.18.1
       reka-ui:
         specifier: 'catalog:'
         version: 2.10.1(vue@3.5.38(typescript@5.9.3))
       vitest:
-        specifier: ^3.2.4
+        specifier: 'catalog:'
         version: 3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0)
       vue:
         specifier: 'catalog:'
@@ -572,7 +722,7 @@ importers:
         specifier: workspace:*
         version: link:../jsonforms-vue-shadcn-renderers
       '@internationalized/date':
-        specifier: ^3.12.2
+        specifier: 'catalog:'
         version: 3.12.2
       '@jsonforms/core':
         specifier: 'catalog:'
@@ -584,10 +734,10 @@ importers:
         specifier: 'catalog:'
         version: 1.25.0(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       lodash:
-        specifier: ^4.17.21
+        specifier: 'catalog:'
         version: 4.18.1
       reka-ui:
         specifier: 'catalog:'
@@ -597,22 +747,22 @@ importers:
         version: 3.5.38(typescript@5.9.3)
     devDependencies:
       '@types/lodash':
-        specifier: ^4.14.199
+        specifier: 'catalog:'
         version: 4.17.24
       jsdom:
-        specifier: ^26.1.0
+        specifier: 'catalog:'
         version: 26.1.0
       vite-plugin-node-polyfills:
-        specifier: ^0.28.0
+        specifier: 'catalog:'
         version: 0.28.0(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))
       vitest:
-        specifier: ^3.2.4
+        specifier: 'catalog:'
         version: 3.2.6(@types/node@22.20.0)(jsdom@26.1.0)(sass@1.101.0)
 
   packages/jsonforms-vue-vuetify-extended-renderers:
     dependencies:
       '@vue/compiler-dom':
-        specifier: ^3.5.0
+        specifier: 'catalog:'
         version: 3.5.38
     devDependencies:
       '@chobantonov/jsonforms-vue-extended-renderers':
@@ -628,67 +778,67 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(@jsonforms/vue@3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
       '@mdi/font':
-        specifier: ^7.4.47
+        specifier: 'catalog:'
         version: 7.4.47
       '@monaco-editor/loader':
-        specifier: ^1.4.0
+        specifier: 'catalog:'
         version: 1.7.0
       '@types/lodash':
-        specifier: ^4.17.16
+        specifier: 'catalog:'
         version: 4.17.24
       '@types/splitpanes':
-        specifier: ^2.2.6
+        specifier: 'catalog:'
         version: 2.2.6
       ag-charts-types:
-        specifier: ^12.2.0
+        specifier: 'catalog:'
         version: 12.3.1
       ag-grid-community:
-        specifier: ^34.2.0
+        specifier: 'catalog:'
         version: 34.3.1
       ag-grid-vue3:
-        specifier: ^34.2.0
+        specifier: 'catalog:'
         version: 34.3.1(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       ajv-errors:
-        specifier: ^3.0.0
+        specifier: 'catalog:'
         version: 3.0.0(ajv@8.20.0)
       ajv-i18n:
-        specifier: ^4.2.0
+        specifier: 'catalog:'
         version: 4.2.0(ajv@8.20.0)
       ajv-keywords:
-        specifier: ^5.1.0
+        specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
       core-js:
-        specifier: ^3.9.1
+        specifier: 'catalog:'
         version: 3.49.0
       dayjs:
-        specifier: ^1.10.6
+        specifier: 'catalog:'
         version: 1.11.21
       json-refs:
-        specifier: 3.0.15
+        specifier: 'catalog:'
         version: 3.0.15
       lodash:
-        specifier: ^4.17.21
+        specifier: 'catalog:'
         version: 4.18.1
       maska:
-        specifier: ^2.1.11
+        specifier: 'catalog:'
         version: 2.1.11
       monaco-editor:
-        specifier: ^0.52.2
+        specifier: 'catalog:'
         version: 0.52.2
       ractive:
-        specifier: ^1.4.4
+        specifier: 'catalog:'
         version: 1.4.4
       resize-observer-polyfill:
         specifier: ^1.5.1
         version: 1.5.1
       splitpanes:
-        specifier: ^3.2.0
+        specifier: 'catalog:'
         version: 3.2.0(vue@3.5.38(typescript@5.9.3))
       vue:
-        specifier: ^3.5.0
+        specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
       vuetify:
         specifier: 'catalog:'
@@ -709,7 +859,7 @@ importers:
         specifier: ^4.5.8
         version: 4.5.8
       '@fortawesome/fontawesome-free':
-        specifier: ^6.5.2
+        specifier: 'catalog:'
         version: 6.7.2
       '@jsonforms/core':
         specifier: 'catalog:'
@@ -721,46 +871,46 @@ importers:
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(@jsonforms/vue@3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
       '@mdi/font':
-        specifier: ^7.4.47
+        specifier: 'catalog:'
         version: 7.4.47
       '@vueuse/core':
-        specifier: ^10.11.1
+        specifier: 'catalog:'
         version: 10.11.1(vue@3.5.38(typescript@5.9.3))
       ajv:
-        specifier: ^8.6.1
+        specifier: 'catalog:'
         version: 8.20.0
       ajv-errors:
-        specifier: ^3.0.0
+        specifier: 'catalog:'
         version: 3.0.0(ajv@8.20.0)
       ajv-i18n:
-        specifier: ^4.2.0
+        specifier: 'catalog:'
         version: 4.2.0(ajv@8.20.0)
       ajv-keywords:
-        specifier: ^5.1.0
+        specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
       core-js:
-        specifier: ^3.9.1
+        specifier: 'catalog:'
         version: 3.49.0
       dayjs:
-        specifier: ^1.10.6
+        specifier: 'catalog:'
         version: 1.11.21
       json-refs:
-        specifier: ^3.0.15
+        specifier: 'catalog:'
         version: 3.0.15
       lodash:
-        specifier: ^4.17.15
+        specifier: 'catalog:'
         version: 4.18.1
       monaco-editor:
-        specifier: ^0.52.2
+        specifier: 'catalog:'
         version: 0.52.2
       ractive:
-        specifier: ^1.4.4
+        specifier: 'catalog:'
         version: 1.4.4
       shady-css-parser:
-        specifier: ^0.1.0
+        specifier: 'catalog:'
         version: 0.1.0
       vue:
-        specifier: ^3.5.0
+        specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
       vue-plugin-load-script:
         specifier: ^2.1.1
@@ -770,28 +920,28 @@ importers:
         version: 4.4.0(typescript@5.9.3)(vite-plugin-vuetify@2.1.3)(vue@3.5.38(typescript@5.9.3))
     devDependencies:
       '@types/lodash':
-        specifier: ^4.17.20
+        specifier: 'catalog:'
         version: 4.17.24
       '@vitejs/plugin-vue':
-        specifier: ^5.2.4
+        specifier: 'catalog:'
         version: 5.2.4(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
       '@vitejs/plugin-vue-jsx':
-        specifier: ^5.1.6
+        specifier: 'catalog:'
         version: 5.1.6(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
       rollup-plugin-visualizer:
         specifier: ^5.12.0
         version: 5.14.0(rollup@4.62.2)
       sass:
-        specifier: ^1.75.0
+        specifier: 'catalog:'
         version: 1.101.0
       vite-plugin-node-polyfills:
-        specifier: ^0.28.0
+        specifier: 'catalog:'
         version: 0.28.0(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))
       vite-plugin-vue-devtools:
-        specifier: ^7.0.25
+        specifier: 'catalog:'
         version: 7.7.9(rollup@4.62.2)(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))
       vite-plugin-vuetify:
-        specifier: ^2.1.3
+        specifier: 'catalog:'
         version: 2.1.3(vite@6.4.3(@types/node@22.20.0)(sass@1.101.0))(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
 
 packages:

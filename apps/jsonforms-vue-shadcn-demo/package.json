@@ -23,17 +23,17 @@
     "@chobantonov/jsonforms-vue-shadcn-webcomponent": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
-    "@internationalized/date": "^3.12.2",
+    "@internationalized/date": "catalog:",
     "@lucide/vue": "catalog:",
-    "ajv": "^8.17.1",
-    "ajv-formats": "^3.0.1",
-    "ajv-keywords": "^5.1.0",
+    "ajv": "catalog:",
+    "ajv-formats": "catalog:",
+    "ajv-keywords": "catalog:",
     "reka-ui": "catalog:",
-    "splitpanes": "^3.2.0",
+    "splitpanes": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
-    "@types/splitpanes": "^2.2.6",
-    "vite-plugin-node-polyfills": "^0.28.0"
+    "@types/splitpanes": "catalog:",
+    "vite-plugin-node-polyfills": "catalog:"
   }
 }

@@ -16,7 +16,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@ant-design/icons-vue": "^7.0.1",
+    "@ant-design/icons-vue": "catalog:",
     "@chobantonov/jsonforms-vue-antdv-extended-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-antdv-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-antdv-webcomponent": "workspace:*",
@@ -24,15 +24,15 @@
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
-    "ajv": "^8.17.1",
-    "ajv-formats": "^3.0.1",
-    "ajv-keywords": "^5.1.0",
+    "ajv": "catalog:",
+    "ajv-formats": "catalog:",
+    "ajv-keywords": "catalog:",
     "ant-design-vue": "catalog:",
-    "splitpanes": "^3.2.0",
+    "splitpanes": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
-    "@types/splitpanes": "^2.2.6",
-    "vite-plugin-node-polyfills": "^0.28.0"
+    "@types/splitpanes": "catalog:",
+    "vite-plugin-node-polyfills": "catalog:"
   }
 }

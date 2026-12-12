@@ -27,11 +27,11 @@
   "dependencies": {
     "@jsonforms/core": "catalog:",
     "@jsonforms/examples": "catalog:",
-    "lodash": "^4.17.21",
-    "monaco-editor": "^0.52.2",
+    "lodash": "catalog:",
+    "monaco-editor": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
-    "@types/lodash": "^4.17.20"
+    "@types/lodash": "catalog:"
   }
 }

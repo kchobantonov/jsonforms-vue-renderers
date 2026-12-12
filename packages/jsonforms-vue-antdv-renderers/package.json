@@ -59,29 +59,29 @@
     "type-check": "vue-tsc --noEmit -p tsconfig.check.json"
   },
   "peerDependencies": {
-    "@jsonforms/core": "^3.9.0",
-    "@jsonforms/vue": "^3.9.0",
-    "ajv": "^8.6.1",
-    "ant-design-vue": "^4.2.6",
-    "dayjs": "^1.10.6",
-    "lodash": "^4.17.21",
-    "vue": "^3.5.0"
+    "@jsonforms/core": "catalog:peers",
+    "@jsonforms/vue": "catalog:peers",
+    "ajv": "catalog:peers",
+    "ant-design-vue": "catalog:",
+    "dayjs": "catalog:",
+    "lodash": "catalog:",
+    "vue": "catalog:peers"
   },
   "dependencies": {
-    "@ant-design/icons-vue": "^7.0.1",
+    "@ant-design/icons-vue": "catalog:",
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*"
   },
   "devDependencies": {
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
-    "@types/lodash": "^4.14.199",
-    "ajv": "^8.6.1",
+    "@types/lodash": "catalog:",
+    "ajv": "catalog:",
     "ant-design-vue": "catalog:",
-    "dayjs": "^1.10.6",
-    "lodash": "^4.17.21",
-    "sass": "^1.68.0",
-    "vitest": "^3.2.4",
-    "vue": "^3.5.0"
+    "dayjs": "catalog:",
+    "lodash": "catalog:",
+    "sass": "catalog:",
+    "vitest": "catalog:",
+    "vue": "catalog:"
   },
   "bugs": {
     "url": "https://github.com/kchobantonov/jsonforms-vue-renderers/issues"

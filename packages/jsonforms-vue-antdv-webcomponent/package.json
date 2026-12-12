@@ -35,15 +35,15 @@
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
-    "ajv": "^8.6.1",
+    "ajv": "catalog:",
     "ant-design-vue": "catalog:",
-    "lodash": "^4.17.21",
+    "lodash": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
-    "@types/lodash": "^4.14.199",
-    "jsdom": "^26.1.0",
-    "vite-plugin-node-polyfills": "^0.28.0",
-    "vitest": "^3.2.4"
+    "@types/lodash": "catalog:",
+    "jsdom": "catalog:",
+    "vite-plugin-node-polyfills": "catalog:",
+    "vitest": "catalog:"
   }
 }
