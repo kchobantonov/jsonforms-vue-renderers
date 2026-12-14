@@ -82,47 +82,7 @@
           class="jsonforms-antdv-mixed-tree-layout"
           :initial-width="25"
         >
-          <template #tree>
-            <MixedTreeViewport pane="tree" class="jsonforms-antdv-mixed-tree-pane">
-              <div class="jsonforms-antdv-mixed-tree-toolbar">
-                <Input
-                  v-model:value="treeSearch"
-                  allow-clear
-                  class="jsonforms-antdv-mixed-tree-search"
-                  placeholder="Search tree..."
-                />
-              </div>
-              <Tree
-                block-node
-                show-line
-                class="jsonforms-antdv-mixed-tree"
-                :tree-data="antdvTreeData"
-                :expanded-keys="effectiveExpandedKeys"
-                :selected-keys="[activeNodeId]"
-                @expand="handleTreeExpand"
-                @select="handleTreeSelect"
-              >
-                <template #title="slotProps">
-                  <MixedTreeTitle
-                    v-model:rename-value="renameValue"
-                    :node="slotTreeNode(slotProps)"
-                    :title="slotProps.title"
-                    :primitive-toggle-label="primitiveToggleLabel"
-                    :show-primitives="showPrimitivesInTree"
-                    @toggle-primitives="toggleShowPrimitives"
-                    :renaming="renamingNodeId === slotTreeNode(slotProps)?.nodeId"
-                    @start-rename="startSlotRename(slotProps)"
-                    @commit-rename="commitSlotRename(slotProps)"
-                    @cancel-rename="cancelRename"
-                    @delete="deleteSlotNode(slotProps)"
-                  />
-                </template>
-              </Tree>
-              <div v-if="renameError" class="jsonforms-antdv-control-error">
-                {{ renameError }}
-              </div>
-            </MixedTreeViewport>
-          </template>
+          <template #tree><MixedTreeNavigator :mixed="mixed" /></template>
           <template #detail>
             <MixedTreeViewport pane="detail" class="jsonforms-antdv-mixed-detail-pane">
               <MixedTreeBreadcrumbs :items="breadcrumbs" @navigate="selectSegments" />
@@ -190,25 +150,14 @@ import {
   MixedTreeViewport,
   MixedTypeConfirmation,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import {
-  flattenMixedTree,
-  useMixedControl,
-  type MixedTreeNode,
-} from '@chobantonov/jsonforms-vue-renderer-common';
-import { Button, Collapse, CollapsePanel, Input, Modal, Tree, theme } from 'ant-design-vue';
+import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
+import { Button, Collapse, CollapsePanel, Modal, theme } from 'ant-design-vue';
 import { computed, useTemplateRef, provide } from 'vue';
 import MixedTreeBreadcrumbs from './components/MixedTreeBreadcrumbs.vue';
-import MixedTreeTitle from './components/MixedTreeTitle.vue';
+import MixedTreeNavigator from './components/MixedTreeNavigator.vue';
 import { activateCollapseHeader } from '../layouts/common';
 import MixedTypeSelect from './components/MixedTypeSelect.vue';
 import { IsDynamicPropertyContext, useAntdvControl } from '../util';
-
-interface AntdvTreeNode {
-  key: string;
-  title: string;
-  node: MixedTreeNode;
-  children?: AntdvTreeNode[];
-}
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
@@ -219,6 +168,14 @@ const { token } = theme.useToken();
 provide(IsDynamicPropertyContext, true);
 
 const { control, appliedOptions, clearable, handleBlur, handleFocus } = input;
+const mixed = useMixedControl({
+  ...input,
+  mixedRoot,
+  schema: () => props.schema,
+  clearable: () => clearable.value,
+  restrict: () => appliedOptions.value.restrict !== false,
+});
+
 const {
   collapsible,
   expanded,
@@ -233,103 +190,22 @@ const {
   uischema,
   showStandaloneBranch,
   detail,
-  primitiveToggleLabel,
   primitiveBranch,
   showStructuredPanel,
   selectorPresentation,
   handleSelectChange,
-  activeNodeId,
   breadcrumbs,
   cancelDelete,
-  cancelRename,
-  commitRename,
   confirmDelete,
   deleteConfirmationMessage,
-  deleteNode,
   needsDeleteConfirmation,
   isNestedComplexType,
-  openedNodeIds,
-  renameError,
-  renameValue,
-  renamingNodeId,
   selectedNode,
   selectSegments,
   selectCurrentPath,
-  showPrimitivesInTree,
   showTreeView,
-  startRename,
-  toggleShowPrimitives,
-  treeNodes,
-  treeSearch,
   updateIsolatedNode,
-} = useMixedControl({
-  ...input,
-  mixedRoot,
-  schema: () => props.schema,
-  clearable: () => clearable.value,
-  restrict: () => appliedOptions.value.restrict !== false,
-});
-
-const toAntdvTreeData = (nodes: MixedTreeNode[]): AntdvTreeNode[] =>
-  nodes.map((node) => ({
-    key: node.nodeId,
-    title: node.title,
-    node,
-    children: node.children?.length ? toAntdvTreeData(node.children) : undefined,
-  }));
-
-const antdvTreeData = computed(() => toAntdvTreeData(treeNodes.value));
-const treeNodeById = computed(
-  () => new Map(flattenMixedTree(treeNodes.value).map((node) => [node.nodeId, node])),
-);
-const effectiveExpandedKeys = computed(() => {
-  if (treeSearch.value.trim()) {
-    return flattenMixedTree(treeNodes.value).map((node) => node.nodeId);
-  }
-  return openedNodeIds.value;
-});
-
-const slotTreeNode = (slotProps: any): MixedTreeNode | undefined => {
-  const key = slotProps?.key ?? slotProps?.eventKey ?? slotProps?.dataRef?.key;
-  return (
-    slotProps?.dataRef?.node ??
-    slotProps?.node ??
-    (key !== undefined ? treeNodeById.value.get(String(key)) : undefined)
-  );
-};
-
-const handleTreeSelect = (selectedKeys: unknown[]) => {
-  const key = selectedKeys[0];
-  if (key !== undefined) {
-    const node = treeNodeById.value.get(String(key));
-    if (node) selectSegments(node.segments);
-  }
-};
-
-const handleTreeExpand = (expandedKeys: unknown[]) => {
-  if (!treeSearch.value.trim()) openedNodeIds.value = expandedKeys.map((key) => String(key));
-};
-
-const startSlotRename = (slotProps: any) => {
-  const node = slotTreeNode(slotProps);
-  if (node) {
-    startRename(node);
-  }
-};
-
-const commitSlotRename = (slotProps: any) => {
-  const node = slotTreeNode(slotProps);
-  if (node) {
-    commitRename(node);
-  }
-};
-
-const deleteSlotNode = (slotProps: any) => {
-  const node = slotTreeNode(slotProps);
-  if (node) {
-    deleteNode(node);
-  }
-};
+} = mixed;
 </script>
 
 <style scoped>
@@ -344,16 +220,6 @@ const deleteSlotNode = (slotProps: any) => {
   display: grid;
   gap: 0.35rem;
   min-width: 0;
-}
-
-.jsonforms-antdv-mixed-tree-search {
-  width: 100%;
-  max-width: none;
-}
-
-.jsonforms-antdv-control-error {
-  color: v-bind('token.colorError');
-  font-size: v-bind('token.fontSizeSM + "px"');
 }
 
 .jsonforms-antdv-mixed-panel {
@@ -377,10 +243,6 @@ const deleteSlotNode = (slotProps: any) => {
   order: 2;
 }
 
-.jsonforms-antdv-mixed-tree-toolbar {
-  margin-block-end: 0.75rem;
-}
-
 .jsonforms-antdv-mixed-tree-layout {
   min-height: 18rem;
   min-width: 0;
@@ -393,10 +255,6 @@ const deleteSlotNode = (slotProps: any) => {
   border-radius: v-bind('token.borderRadiusLG + "px"');
   background: v-bind('token.colorBgContainer');
   padding: 0.75rem;
-}
-
-.jsonforms-antdv-mixed-tree {
-  min-width: 0;
 }
 
 .jsonforms-antdv-mixed-tree-layout :deep(.mixed-tree-splitter) {

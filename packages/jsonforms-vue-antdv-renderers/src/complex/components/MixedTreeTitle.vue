@@ -1,10 +1,19 @@
 <template>
-  <div class="jsonforms-antdv-mixed-tree-title" :data-mixed-tree-root="root || undefined">
+  <div
+    class="jsonforms-antdv-mixed-tree-title"
+    role="treeitem"
+    :aria-label="node.title || t('mixed.treeLabel', 'Value structure')"
+    :aria-level="node.segments.length + 1"
+    :aria-selected="selected"
+    :aria-expanded="node.children?.length ? expanded : undefined"
+    :data-mixed-tree-root="root || undefined"
+  >
     <Input
       v-if="renaming"
       v-model:value="renameValue"
       class="jsonforms-antdv-mixed-rename-input"
       size="small"
+      :aria-label="t('mixed.rename', 'Rename')"
       autofocus
       @click.stop
       @keydown.stop.enter="emit('commit-rename')"
@@ -13,12 +22,12 @@
     />
     <template v-else>
       <JsonTypeIcon
-        v-if="node?.jsonType"
+        v-if="node.jsonType"
         class="jsonforms-antdv-mixed-tree-type"
         :type="node.jsonType"
       />
       <span class="jsonforms-antdv-mixed-tree-label">
-        {{ node?.title ?? title }}
+        {{ node.title }}
       </span>
     </template>
 
@@ -40,49 +49,58 @@
         </Button>
       </Tooltip>
       <Button
-        v-if="node?.canRename"
+        v-if="node.canRename"
         class="jsonforms-antdv-mixed-tree-action jsonforms-antdv-mixed-tree-secondary-action"
         size="small"
         type="text"
         shape="circle"
-        aria-label="Rename"
-        title="Rename"
+        :aria-label="t('mixed.rename', 'Rename')"
+        :title="t('mixed.rename', 'Rename')"
         @click.stop="emit('start-rename')"
       >
-        <MixedTreeIcon name="pencil" :size="12" />
+        <EditOutlined aria-hidden="true" />
       </Button>
       <Button
-        v-if="node?.canDelete"
+        v-if="node.canDelete"
         class="jsonforms-antdv-mixed-tree-action jsonforms-antdv-mixed-tree-secondary-action"
         danger
         size="small"
         type="text"
         shape="circle"
-        aria-label="Delete"
-        title="Delete"
+        :aria-label="t('mixed.delete', 'Delete')"
+        :title="t('mixed.delete', 'Delete')"
         @click.stop="emit('delete')"
       >
-        <MixedTreeIcon name="trash" :size="12" />
+        <DeleteOutlined aria-hidden="true" />
       </Button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { EyeOutlined, EyeInvisibleOutlined } from '@ant-design/icons-vue';
-import { JsonTypeIcon, MixedTreeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  DeleteOutlined,
+  EditOutlined,
+  EyeOutlined,
+  EyeInvisibleOutlined,
+} from '@ant-design/icons-vue';
+import { JsonTypeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { MixedTreeNode } from '@chobantonov/jsonforms-vue-renderer-common';
-import { Button, Input, Tooltip } from 'ant-design-vue';
+import { Button, Input, Tooltip, theme } from 'ant-design-vue';
 import { computed } from 'vue';
+import { useTranslator } from '@jsonforms/vue';
 
 const props = defineProps<{
-  node?: MixedTreeNode;
-  title: string;
+  node: MixedTreeNode;
+  selected: boolean;
+  expanded: boolean;
   renaming: boolean;
   primitiveToggleLabel: string;
   showPrimitives: boolean;
 }>();
-const root = computed(() => props.node?.segments.length === 0);
+const root = computed(() => props.node.segments.length === 0);
+const t = useTranslator();
+const { token } = theme.useToken();
 const renameValue = defineModel<string>('renameValue', { required: true });
 const emit = defineEmits<{
   'toggle-primitives': [];
@@ -106,7 +124,7 @@ const emit = defineEmits<{
 .jsonforms-antdv-mixed-tree-label {
   flex: 1 1 auto;
   min-width: 0;
-  color: rgb(17 24 39);
+  color: v-bind('token.colorText');
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -114,7 +132,7 @@ const emit = defineEmits<{
 
 .jsonforms-antdv-mixed-tree-type {
   flex: 0 0 auto;
-  color: rgb(100 116 139);
+  color: v-bind('token.colorTextSecondary');
   font-size: 0.75rem;
   font-weight: 650;
 }

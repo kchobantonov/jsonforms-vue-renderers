@@ -21,7 +21,10 @@ function expandMixedTreeRow(tree, page, family, title) {
 }
 
 export async function testMixedTree(page, tag) {
-  if (tag === 'jsonforms-vue-antdv') await testAntdvMixedPanel(page, tag);
+  if (tag === 'jsonforms-vue-antdv') {
+    await testAntdvMixedPanel(page, tag);
+    await testAntdvTreeKeyboard(page, tag);
+  }
   if (tag === 'jsonforms-vue-vuetify') await testVuetifyMixedPanel(page, tag);
   await testFilterRecovery(page, tag);
   await testMixedTreeViewports(page, tag);
@@ -407,6 +410,37 @@ async function testAntdvMixedPanel(page, tag) {
     assert.equal(await header.getAttribute('aria-expanded'), 'true');
     assert.equal(await disclosure.count(), 0);
     assert.ok(await selector.isEnabled());
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testAntdvTreeKeyboard(page, tag) {
+  const form = await mountTree(page, tag);
+  const search = form.getByRole('textbox', { name: 'Search tree...', exact: true });
+  const tree = form.getByRole('tree');
+  const root = tree.locator('[role="treeitem"][data-mixed-tree-root]');
+  const customer = tree.getByRole('treeitem', { name: 'customer', exact: true });
+  const keyboard = tree.getByRole('textbox', { name: 'for screen reader' });
+  try {
+    await customer.waitFor();
+    assert.equal(await root.getAttribute('aria-selected'), 'true');
+    assert.equal(await root.getAttribute('aria-expanded'), 'true');
+
+    await keyboard.press('ArrowLeft');
+    assert.equal(await root.getAttribute('aria-expanded'), 'false');
+    await customer.waitFor({ state: 'hidden' });
+    await keyboard.press('ArrowRight');
+    await customer.waitFor();
+    assert.equal(await root.getAttribute('aria-expanded'), 'true');
+
+    await search.fill('customer');
+    await customer.waitFor();
+    await keyboard.press('ArrowDown');
+    await keyboard.press('Enter');
+    assert.equal(await customer.getAttribute('aria-selected'), 'true');
+    assert.equal(await customer.getAttribute('aria-level'), '2');
+    assert.equal(await root.getAttribute('aria-selected'), 'false');
   } finally {
     await form.evaluate((element) => element.remove());
   }
