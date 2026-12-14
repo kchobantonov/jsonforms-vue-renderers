@@ -4,12 +4,17 @@ import type {
   JsonFormsRendererRegistryEntry,
   ValidationMode,
 } from '@jsonforms/core';
-import { computed, markRaw, reactive, watch, type Component, type Ref } from 'vue';
+import { computed, markRaw, reactive, type Component, type Ref } from 'vue';
 import type { DemoActionEvent } from '../examples/actions';
 import type { DemoExample } from '../examples/definitions';
 import { createTranslator } from '../i18n';
 import { provideDemoFormContext } from './demoFormContext';
 import { createDemoFormHost, type DemoMode } from './demoFormHost';
+import {
+  resolveRendererConfig,
+  type DemoRendererConfig,
+  type DemoRendererToggle,
+} from './rendererConfig';
 import { useDemoEditorModels } from './useDemoEditorModels';
 
 interface DemoWorkspaceOptions {
@@ -33,41 +38,27 @@ interface DemoWorkspaceOptions {
 export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   const { example, locale, mode, readonly, validationMode } = options;
   const { state, errors, setData, onChange, ...editors } = useDemoEditorModels();
-  const settings = reactive({
-    hideRequiredAsterisk: true,
-    showUnfocusedDescription: false,
-    collapseNewItems: undefined as boolean | undefined,
-    hideArraySummaryValidation: undefined as boolean | undefined,
-    initCollapsed: undefined as boolean | undefined,
-    hideAvatar: undefined as boolean | undefined,
-    restrict: true,
-    trim: false,
-    breakHorizontal: false,
-    enableFilterErrorsBeforeTouch: false,
-    filterErrorKeywordsBeforeTouch: 'required',
-    allowAdditionalPropertiesIfMissing: false,
-    hideCheckboxLabel: false,
-  });
+  const overrides = reactive<Partial<DemoRendererConfig>>({});
   const renderers = markRaw(withConditionalFields(options.renderers));
   const cells = markRaw(options.cells);
-  const config = computed(() => ({
-    ...state.config,
-    ...Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined)),
-    filterErrorKeywordsBeforeTouch: settings.filterErrorKeywordsBeforeTouch
-      .split(',')
-      .map((keyword) => keyword.trim())
-      .filter(Boolean),
-  }));
-  const arraySettings = computed(() => {
-    const { collapseNewItems, hideArraySummaryValidation, initCollapsed, hideAvatar } =
-      config.value;
-    return {
-      collapseNewItems: collapseNewItems === true,
-      hideArraySummaryValidation: hideArraySummaryValidation === true,
-      initCollapsed: initCollapsed === true,
-      hideAvatar: hideAvatar === true,
-    };
+  const settings = computed(() => resolveRendererConfig(state.config, overrides));
+  const filterKeywords = computed({
+    get: () => {
+      const keywords = settings.value.filterErrorKeywordsBeforeTouch;
+      return Array.isArray(keywords) ? keywords.join(', ') : '';
+    },
+    set: (value: string) => {
+      overrides.filterErrorKeywordsBeforeTouch = value
+        .split(',')
+        .map((word) => word.trim())
+        .filter(Boolean);
+    },
   });
+
+  function updateSetting(key: DemoRendererToggle, value: boolean) {
+    overrides[key] = value;
+  }
+
   const i18n = computed(() => {
     const translations = state.i18n?.translations ?? {};
     return {
@@ -82,7 +73,7 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
     uischema: state.uischema,
     uischemas: state.uischemas,
     additionalErrors: state.additionalErrors ?? [],
-    config: config.value,
+    config: settings.value,
     readonly: readonly.value,
     validationMode: validationMode.value,
     renderers,
@@ -109,9 +100,5 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
     onChange,
     onElementAction,
   });
-  watch(locale, () => {
-    if (example.value) state.i18n = example.value.i18n;
-  });
-
-  return { ...editors, errors, settings, arraySettings, JsonFormsHost };
+  return { ...editors, errors, settings, filterKeywords, updateSetting, JsonFormsHost };
 }

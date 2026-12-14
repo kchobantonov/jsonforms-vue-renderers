@@ -10,10 +10,10 @@ import {
   useHistoryHash,
   useHistoryHashQuery,
   type DemoExample,
+  type DemoRendererConfig,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import type { ValidationMode } from '@jsonforms/core';
 import { markRaw, reactive } from 'vue';
-import type { RendererConfig } from './rendererConfig';
 
 export const appstoreLayouts = ['', 'demo-and-data'] as const;
 export type AppstoreLayouts = (typeof appstoreLayouts)[number];
@@ -101,7 +101,7 @@ const appstore = reactive({
   jsonforms: {
     readonly: useHistoryHashQuery('read-only', false as boolean),
     validationMode: 'ValidateAndShow' as ValidationMode,
-    configOverrides: {} as Partial<RendererConfig>,
+    configOverrides: {} as Partial<DemoRendererConfig>,
     locale,
   },
 });

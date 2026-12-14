@@ -48,7 +48,7 @@ async function testNavigation(page, origin, webcomponent) {
   await page.setViewportSize(viewport);
 }
 
-export async function testAntdvSettings(page) {
+async function testAntdvSettings(page) {
   await page.getByRole('tab', { name: 'Demo', exact: true }).click();
   const field = page.getByRole('textbox', { name: 'Imported name' });
   const before = await field.inputValue();

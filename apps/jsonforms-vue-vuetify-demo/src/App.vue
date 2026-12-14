@@ -11,8 +11,10 @@ import { getLightDarkTheme } from '@chobantonov/jsonforms-vue-vuetify-extended-r
 import { useMediaQuery } from '@vueuse/core';
 import { useTheme } from 'vuetify';
 import { useAppStore } from './store';
-import { resolveRendererConfig } from './store/rendererConfig';
-import { parseEmbeddedFormDocument } from '@chobantonov/jsonforms-vue-demo-common';
+import {
+  parseEmbeddedFormDocument,
+  resolveRendererConfig,
+} from '@chobantonov/jsonforms-vue-demo-common';
 
 const appStore = useAppStore();
 

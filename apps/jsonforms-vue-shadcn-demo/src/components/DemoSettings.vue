@@ -39,7 +39,7 @@
       />
       <RendererToggles
         v-model:readonly="readonly"
-        :settings="{ ...settings, ...arraySettings }"
+        :settings="settings"
         @change="(key, value) => emit('updateSetting', key, value)"
       />
       <div class="settings-section">
@@ -61,7 +61,8 @@ import {
   demoLayoutOptions,
   demoLocaleOptions,
   demoValidationOptions,
-  type useDemoWorkspaceForm,
+  type DemoRendererConfig,
+  type DemoRendererToggle,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Checkbox } from '@jsonforms-vue-shadcn-ui/checkbox';
@@ -79,11 +80,11 @@ import DemoSettingsSelect from './DemoSettingsSelect.vue';
 import DemoThemeMode from './DemoThemeMode.vue';
 import RendererToggles from './RendererToggles.vue';
 
-type Workspace = ReturnType<typeof useDemoWorkspaceForm>;
-type Settings = Workspace['settings'];
-type ToggleKey = Exclude<keyof Settings, 'filterErrorKeywordsBeforeTouch'>;
-defineProps<{ settings: Readonly<Settings>; arraySettings: Workspace['arraySettings']['value'] }>();
-const emit = defineEmits<{ restoreFocus: []; updateSetting: [key: ToggleKey, value: boolean] }>();
+defineProps<{ settings: Readonly<DemoRendererConfig> }>();
+const emit = defineEmits<{
+  restoreFocus: [];
+  updateSetting: [key: DemoRendererToggle, value: boolean];
+}>();
 const open = defineModel<boolean>('open', { required: true });
 const mode = defineModel<'system' | 'light' | 'dark'>('mode', { required: true });
 const layout = defineModel<'' | 'demo-and-data'>('layout', { required: true });

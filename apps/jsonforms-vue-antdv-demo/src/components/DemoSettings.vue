@@ -45,7 +45,7 @@
       <Checkbox
         v-for="option in rendererToggles"
         :key="option.key"
-        :checked="effectiveSettings[option.key]"
+        :checked="settings[option.key]"
         @update:checked="emit('updateSetting', option.key, $event)"
       >
         {{ option.label }}
@@ -68,37 +68,20 @@ import { Checkbox, Input, Segmented, Select, Switch } from 'ant-design-vue';
 import {
   demoLayoutOptions,
   demoLocaleOptions,
+  demoRendererToggles as rendererToggles,
+  type DemoRendererConfig,
+  type DemoRendererToggle,
   demoModeOptions,
   demoValidationOptions,
-  type useDemoWorkspaceForm,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import type { ValidationMode } from '@jsonforms/core';
-import { computed } from 'vue';
 import DemoDrawer from './DemoDrawer.vue';
 
-const rendererToggles = [
-  { key: 'hideRequiredAsterisk', label: 'Hide required asterisk' },
-  { key: 'showUnfocusedDescription', label: 'Show unfocused description' },
-  { key: 'restrict', label: 'Restrict' },
-  { key: 'collapseNewItems', label: 'Collapse new array items' },
-  { key: 'hideArraySummaryValidation', label: 'Hide array summary validation' },
-  { key: 'initCollapsed', label: 'Collapse arrays initially' },
-  { key: 'hideAvatar', label: 'Hide array item avatar' },
-  { key: 'trim', label: 'Trim text values' },
-  { key: 'breakHorizontal', label: 'Break horizontal layouts' },
-  { key: 'enableFilterErrorsBeforeTouch', label: 'Enable filter errors before touch' },
-  { key: 'allowAdditionalPropertiesIfMissing', label: 'Allow additional properties by default' },
-  { key: 'hideCheckboxLabel', label: 'Hide checkbox labels' },
-] as const;
-
-type Workspace = ReturnType<typeof useDemoWorkspaceForm>;
-type ToggleKey = (typeof rendererToggles)[number]['key'];
-
-const props = defineProps<{
-  settings: Readonly<Workspace['settings']>;
-  arraySettings: Workspace['arraySettings']['value'];
+defineProps<{ settings: Readonly<DemoRendererConfig> }>();
+const emit = defineEmits<{
+  restoreFocus: [];
+  updateSetting: [key: DemoRendererToggle, value: boolean];
 }>();
-const emit = defineEmits<{ restoreFocus: []; updateSetting: [key: ToggleKey, value: boolean] }>();
 const open = defineModel<boolean>('open', { required: true });
 const mode = defineModel<'system' | 'light' | 'dark'>('mode', { required: true });
 const layout = defineModel<'' | 'demo-and-data'>('layout', { required: true });
@@ -108,7 +91,6 @@ const validationMode = defineModel<ValidationMode>('validationMode', { required:
 const readonly = defineModel<boolean>('readonly', { required: true });
 const filterKeywords = defineModel<string>('filterKeywords', { required: true });
 const localeOptions = demoLocaleOptions();
-const effectiveSettings = computed(() => ({ ...props.settings, ...props.arraySettings }));
 </script>
 
 <style scoped>

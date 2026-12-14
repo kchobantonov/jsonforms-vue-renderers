@@ -81,10 +81,9 @@
         v-model:locale="locale"
         v-model:validation-mode="validationMode"
         v-model:readonly="readonly"
-        v-model:filter-keywords="settings.filterErrorKeywordsBeforeTouch"
+        v-model:filter-keywords="filterKeywords"
         :settings="settings"
-        :array-settings="arraySettings"
-        @update-setting="(key, value) => (settings[key] = value)"
+        @update-setting="updateSetting"
         @restore-focus="header?.focusSettings()"
       />
     </div>
@@ -179,7 +178,8 @@ const {
   originals,
   errors,
   settings,
-  arraySettings,
+  filterKeywords,
+  updateSetting,
   loadExample,
   applyModel: applyEditorModel,
   applyExampleAction,

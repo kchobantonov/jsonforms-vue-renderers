@@ -6,6 +6,7 @@ import {
   type DemoEditorKind,
   downloadEmbeddedFormDocument,
   parseDemoEditorValue,
+  resolveRendererConfig,
   useDemoEditorTabs,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import {
@@ -49,7 +50,6 @@ import {
 } from '../core/jsonSchemaValidation';
 import monaco, { type MonacoApi } from '../core/monaco';
 import { useAppStore } from '../store';
-import { resolveRendererConfig } from '../store/rendererConfig';
 
 import {
   vuetifyRenderersWithExtensions,

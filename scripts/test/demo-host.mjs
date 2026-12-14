@@ -4,7 +4,6 @@ import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import groupConfig from '@chobantonov/jsonforms-extended-spec/examples/group-layout/config.json' with { type: 'json' };
 import interpolationData from '@chobantonov/jsonforms-extended-spec/examples/label-interpolation/data.json' with { type: 'json' };
-import { testAntdvSettings } from './antdv-shell.mjs';
 import { branchLengthMessage } from './branch-feedback.mjs';
 import { activateClear } from './clear-button.mjs';
 import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
@@ -12,7 +11,11 @@ import { selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
 import { replaceJson } from './mixed-json.mjs';
 import { mixedTreeRows } from './mixed-tree.mjs';
 import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
-import { testFormDocument } from './form-document.mjs';
+import {
+  testAppliedTranslations,
+  testFormDocument,
+  testImportedConfigSettings,
+} from './form-document.mjs';
 import { testEmbeddedJsonCompletions } from './monaco-diagnostics.mjs';
 import { waitForMonacoSurface } from './monaco-themes.mjs';
 
@@ -872,7 +875,9 @@ async function testDemoSpec13(page, origin, tag, webcomponent) {
 
 async function testWorkspaceFormDocument(page, origin, tag, webcomponent) {
   await testFormDocument(page, origin, webcomponent);
-  if (tag === 'jsonforms-vue-antdv') await testAntdvSettings(page);
+  await page.getByRole('tab', { name: 'Demo', exact: true }).click();
+  await testImportedConfigSettings(page);
+  if (tag !== 'jsonforms-vue-vuetify') await testAppliedTranslations(page, tag);
 }
 
 async function testDemoWorkspace(page, origin, tag, webcomponent) {
@@ -890,6 +895,8 @@ export async function testShadcnWorkspace(page, origin, tag, webcomponent) {
   await testInferenceExample(page, origin, tag, webcomponent);
   await testFormDocument(page, origin, webcomponent);
   await testShadcnSettings(page);
+  await page.reload();
+  await testWorkspaceFormDocument(page, origin, tag, webcomponent);
   await testWorkspacePanels(page, origin, tag, webcomponent);
 }
 

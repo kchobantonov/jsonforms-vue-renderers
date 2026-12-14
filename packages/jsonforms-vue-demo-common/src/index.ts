@@ -26,3 +26,9 @@ export {
 export * from './app/validation';
 export { default as monaco } from './app/monaco';
 export type { MonacoApi } from './app/monaco';
+export {
+  demoRendererToggles,
+  resolveRendererConfig,
+  type DemoRendererConfig,
+  type DemoRendererToggle,
+} from './app/rendererConfig';

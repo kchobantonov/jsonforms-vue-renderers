@@ -2,9 +2,9 @@
 import { computed, useTemplateRef, watch } from 'vue';
 import type { VBtn } from 'vuetify/components';
 import { appstoreLayouts, useAppStore, type AppstoreLayouts } from '../store';
-import type { RendererConfig } from '../store/rendererConfig';
+import type { DemoRendererConfig } from '@chobantonov/jsonforms-vue-demo-common';
 
-defineProps<{ config: RendererConfig }>();
+defineProps<{ config: DemoRendererConfig }>();
 const appStore = useAppStore();
 const overrides = appStore.jsonforms.configOverrides;
 const emit = defineEmits<{ restoreFocus: [] }>();
@@ -66,7 +66,7 @@ const rendererOptions = [
     hint: 'Allow adding properties when the schema omits additionalProperties.',
   },
 ] as const satisfies ReadonlyArray<{
-  key: Exclude<keyof RendererConfig, 'filterErrorKeywordsBeforeTouch'>;
+  key: Exclude<keyof DemoRendererConfig, 'filterErrorKeywordsBeforeTouch'>;
   label: string;
   hint: string;
 }>;

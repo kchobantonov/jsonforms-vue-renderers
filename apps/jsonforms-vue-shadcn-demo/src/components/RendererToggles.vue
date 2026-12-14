@@ -22,24 +22,12 @@
 <script setup lang="ts">
 import { Checkbox } from '@jsonforms-vue-shadcn-ui/checkbox';
 
-const rendererToggles = [
-  { key: 'hideRequiredAsterisk', label: 'Hide required asterisk' },
-  { key: 'showUnfocusedDescription', label: 'Show unfocused description' },
-  { key: 'restrict', label: 'Restrict' },
-  { key: 'collapseNewItems', label: 'Collapse new array items' },
-  { key: 'hideArraySummaryValidation', label: 'Hide array summary validation' },
-  { key: 'initCollapsed', label: 'Collapse arrays initially' },
-  { key: 'hideAvatar', label: 'Hide array item avatar' },
-  { key: 'trim', label: 'Trim text values' },
-  { key: 'breakHorizontal', label: 'Break horizontal layouts' },
-  { key: 'enableFilterErrorsBeforeTouch', label: 'Enable filter errors before touch' },
-  { key: 'allowAdditionalPropertiesIfMissing', label: 'Allow additional properties by default' },
-  { key: 'hideCheckboxLabel', label: 'Hide checkbox labels' },
-] as const;
+import {
+  demoRendererToggles as rendererToggles,
+  type DemoRendererToggle,
+} from '@chobantonov/jsonforms-vue-demo-common';
 
-type ToggleKey = (typeof rendererToggles)[number]['key'];
-
-defineProps<{ settings: Readonly<Record<ToggleKey, boolean>> }>();
+defineProps<{ settings: Readonly<Record<DemoRendererToggle, boolean>> }>();
 const readonly = defineModel<boolean>('readonly', { required: true });
-const emit = defineEmits<{ change: [key: ToggleKey, value: boolean] }>();
+const emit = defineEmits<{ change: [key: DemoRendererToggle, value: boolean] }>();
 </script>

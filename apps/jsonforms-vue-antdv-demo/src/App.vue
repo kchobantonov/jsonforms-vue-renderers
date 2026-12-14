@@ -51,7 +51,6 @@
         v-model:readonly="readonly"
         v-model:filter-keywords="filterKeywords"
         :settings="formSettings"
-        :array-settings="arraySettings"
         @update-setting="updateSetting"
         @restore-focus="header?.focusSettings()"
       />
@@ -127,7 +126,7 @@ import {
 } from '@chobantonov/jsonforms-vue-antdv-extended-renderers';
 import type { ValidationMode } from '@jsonforms/core';
 import { Button, Card, ConfigProvider, Space, message, theme as antdTheme } from 'ant-design-vue';
-import { computed, defineComponent, h, ref, toRef, watch } from 'vue';
+import { computed, defineComponent, h, ref, watch } from 'vue';
 import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import DemoHeader from './components/DemoHeader.vue';
@@ -186,7 +185,8 @@ const {
   originals,
   errors,
   settings: formSettings,
-  arraySettings,
+  filterKeywords,
+  updateSetting,
   loadExample,
   applyModel: applyEditorModel,
   applyExampleAction,
@@ -208,13 +208,6 @@ const {
     customStyle: webComponentCustomStyle,
   },
 });
-const filterKeywords = toRef(formSettings, 'filterErrorKeywordsBeforeTouch');
-function updateSetting(
-  key: Exclude<keyof typeof formSettings, 'filterErrorKeywordsBeforeTouch'>,
-  value: boolean,
-) {
-  formSettings[key] = value;
-}
 const validationMessages = computed(() => formatValidationErrors(errors.value));
 
 const DemoPanel = defineComponent({
