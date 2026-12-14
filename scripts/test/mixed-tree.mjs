@@ -475,12 +475,11 @@ async function testTreeKeyboard(page, tag) {
     await form.getByRole('textbox', { name: 'Search tree...', exact: true }).fill('customer');
     await root.press('ArrowDown');
     await focused.and(customer).waitFor();
+    assert.equal(await customer.getAttribute('aria-expanded'), null);
     await focused.press('Enter');
     await assertSelectedChild(root, customer);
-    if (tag === 'jsonforms-vue-vuetify') {
-      await customer.press('ArrowRight');
-      await focused.and(root).waitFor();
-    }
+    await customer.press('ArrowRight');
+    await focused.and(root).waitFor();
   } finally {
     await form.evaluate((element) => element.remove());
   }

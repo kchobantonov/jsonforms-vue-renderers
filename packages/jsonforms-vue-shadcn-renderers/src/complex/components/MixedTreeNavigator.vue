@@ -89,15 +89,21 @@ const {
 const t = useTranslator();
 const searchLabel = computed(() => t.value('mixed.search', 'Search tree...'));
 const filterActive = computed(() => !!treeSearch.value.trim());
-const expanded = computed(() =>
-  filterActive.value ? flattenMixedTree(treeNodes.value).map(nodeKey) : openedNodeIds.value,
-);
-
 const nodeKey = (node: MixedTreeNode) => node.nodeId;
 const nodeChildren = (node: MixedTreeNode) => (node.children?.length ? node.children : undefined);
+const visibleBranchIds = computed(
+  () => new Set(flattenMixedTree(treeNodes.value).filter(nodeChildren).map(nodeKey)),
+);
+const expanded = computed(() =>
+  filterActive.value
+    ? [...visibleBranchIds.value]
+    : openedNodeIds.value.filter((id) => visibleBranchIds.value.has(id)),
+);
 
 function setExpanded(keys: string[]) {
-  if (!filterActive.value) openedNodeIds.value = keys;
+  if (filterActive.value) return;
+  const hiddenIds = openedNodeIds.value.filter((id) => !visibleBranchIds.value.has(id));
+  openedNodeIds.value = [...hiddenIds, ...keys];
 }
 
 function handleToggle(event: CustomEvent<{ originalEvent: Event }>) {
