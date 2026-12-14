@@ -75,6 +75,40 @@ const alignmentIn =
   (value: unknown): value is string =>
     typeof value === 'string' && choices.includes(value);
 
+function resolveGrid(
+  options: Options | undefined,
+  defaults: Options | undefined,
+  direction: Direction,
+  diagnostics: UIDiagnostic[],
+) {
+  if (direction === 'row') {
+    return resolveOption(options, defaults, 'gridColumns', positiveInteger, diagnostics) ?? 16;
+  }
+  if (options?.gridColumns !== undefined) {
+    diagnose(diagnostics, 'gridColumns has no effect in a vertical layout.');
+  }
+}
+
+function resolveWrap(
+  options: Options | undefined,
+  defaults: Options | undefined,
+  splitter: boolean,
+  diagnostics: UIDiagnostic[],
+) {
+  const wrap = resolveOption(
+    options,
+    defaults,
+    'wrap',
+    (value) => typeof value === 'boolean',
+    diagnostics,
+  );
+  if (!splitter || !wrap) return wrap;
+  diagnostics.push(
+    presentationWarning('splitLayout.wrapUnsupported', 'wrap is unsupported in a splitter.'),
+  );
+  return false;
+}
+
 export function resolveLayoutSizing(
   options: Options | undefined,
   config: unknown,
@@ -84,28 +118,12 @@ export function resolveLayoutSizing(
   const defaults = defaultsOf(config);
   const diagnostics: UIDiagnostic[] = [];
   const gap = resolveOption(options, defaults, 'gap', dimension, diagnostics) ?? 16;
-  const horizontal = direction === 'row';
-  const grid = horizontal
-    ? (resolveOption(options, defaults, 'gridColumns', positiveInteger, diagnostics) ?? 16)
-    : undefined;
-  if (!horizontal && options?.gridColumns !== undefined) {
-    diagnose(diagnostics, 'gridColumns has no effect in a vertical layout.');
-  }
-  const wrap = resolveOption(
-    options,
-    defaults,
-    'wrap',
-    (value) => typeof value === 'boolean',
-    diagnostics,
-  );
-  if (splitter && wrap) {
-    diagnostics.push(
-      presentationWarning('splitLayout.wrapUnsupported', 'wrap is unsupported in a splitter.'),
-    );
-  }
-  const minimum = horizontal
-    ? resolveOption(options, defaults, 'minItemWidth', dimension, diagnostics)
-    : undefined;
+  const grid = resolveGrid(options, defaults, direction, diagnostics);
+  const wrap = resolveWrap(options, defaults, splitter, diagnostics);
+  const minimum =
+    direction === 'row'
+      ? resolveOption(options, defaults, 'minItemWidth', dimension, diagnostics)
+      : undefined;
   const align = resolveOption(options, undefined, 'align', alignmentIn(alignment), diagnostics);
   const justify = resolveOption(
     options,
@@ -121,7 +139,7 @@ export function resolveLayoutSizing(
     padding: 0,
     minWidth: 0,
     gap: css(gap),
-    flexWrap: wrap && !splitter ? 'wrap' : 'nowrap',
+    flexWrap: wrap ? 'wrap' : 'nowrap',
     alignItems: align,
     justifyContent: justify,
   };
@@ -145,10 +163,11 @@ function itemBasis(
   const { fixed, span, weight, spacer } = options;
   const { grid, gap } = layout;
   const horizontal = layout.direction === 'row';
-  const size = fixed ?? (span === undefined && weight === undefined ? spacer : undefined);
-  if (size !== undefined) return `0 ${horizontal ? 1 : 0} ${css(size)}`;
+  const fixedBasis = (size: Dimension) => `0 ${horizontal ? 1 : 0} ${css(size)}`;
+  if (fixed !== undefined) return fixedBasis(fixed);
   if (span !== undefined && grid !== undefined) return `0 1 ${spanBasis(span, grid, gap)}`;
   if (weight !== undefined) return `${weight} 1 ${horizontal ? '0px' : 'auto'}`;
+  if (spacer !== undefined) return fixedBasis(spacer);
   return horizontal ? '1 1 0px' : '0 0 auto';
 }
 
@@ -168,6 +187,38 @@ function resolveSpan(value: unknown, grid: number | undefined, warn: (message: s
   return Math.min(span, grid);
 }
 
+function itemDimensions(
+  options: Options | undefined,
+  layout: ReturnType<typeof resolveLayoutSizing>,
+  warn: (message: string) => void,
+) {
+  const measure = (key: string) =>
+    validated(options?.[key], dimension, () => warn(`${key} must be a non-negative dimension.`));
+  const horizontal = layout.direction === 'row';
+  const fixed = measure(horizontal ? 'width' : 'height');
+  const crossKey = horizontal ? 'height' : 'width';
+  const crossSize = measure(crossKey);
+  return {
+    fixed,
+    crossStyle: { [crossKey]: crossSize === undefined ? undefined : css(crossSize) },
+    measure,
+  };
+}
+
+function itemMode(
+  options: Options | undefined,
+  layout: ReturnType<typeof resolveLayoutSizing>,
+  warn: (message: string) => void,
+) {
+  const hasSplitSpan = layout.splitter && options?.span !== undefined;
+  const span = hasSplitSpan ? undefined : resolveSpan(options?.span, layout.grid, warn);
+  const authoredWeight = validated(options?.weight, positiveNumber, () =>
+    warn('weight must be greater than zero.'),
+  );
+  const weight = hasSplitSpan ? undefined : authoredWeight;
+  return { span, weight, hasSplitSpan };
+}
+
 export function resolveLayoutItem(
   element: UISchemaElement,
   index: number,
@@ -176,23 +227,13 @@ export function resolveLayoutItem(
   const diagnostics: UIDiagnostic[] = [];
   const warn = (message: string) => diagnose(diagnostics, message, index);
   const options = itemOptions(element);
-  const measureDimension = (key: string) =>
-    validated(options?.[key], dimension, () => warn(`${key} must be a non-negative dimension.`));
-  const horizontal = layout.direction === 'row';
-  const fixed = measureDimension(horizontal ? 'width' : 'height');
-  const crossKey = horizontal ? 'height' : 'width';
-  const crossSize = measureDimension(crossKey);
-  const hasSplitSpan = layout.splitter && options?.span !== undefined;
-  const span = hasSplitSpan ? undefined : resolveSpan(options?.span, layout.grid, warn);
-  const authoredWeight = validated(options?.weight, positiveNumber, () =>
-    warn('weight must be greater than zero.'),
-  );
-  const weight = hasSplitSpan ? undefined : authoredWeight;
+  const { fixed, crossStyle, measure } = itemDimensions(options, layout, warn);
+  const { span, weight, hasSplitSpan } = itemMode(options, layout, warn);
   const spacer = element.type === 'Spacer' ? spacerDimension(element) : undefined;
   const style: CSSProperties = {
     minWidth: layout.minimum === undefined ? 0 : css(layout.minimum),
     flex: itemBasis({ fixed, span, weight, spacer }, layout),
-    [crossKey]: crossSize === undefined ? undefined : css(crossSize),
+    ...crossStyle,
   };
 
   if (hasLegacyColumns(element)) warn('options.columns is ignored. Use options.layout.span.');
@@ -205,7 +246,7 @@ export function resolveLayoutItem(
     );
   }
   for (const key of constraints) {
-    const value = measureDimension(key);
+    const value = measure(key);
     if (value !== undefined) style[key] = css(value);
   }
   return { style, diagnostics };

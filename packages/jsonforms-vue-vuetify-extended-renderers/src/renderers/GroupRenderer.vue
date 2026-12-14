@@ -110,7 +110,7 @@ const { layout, appliedOptions, styles, vuetifyProps } = useVuetifyLayout(
 );
 const group = useGroupState(layout, appliedOptions);
 const slots = useLayoutSlots(layout);
-const itemStyle = useGroupItemSizing(layout);
+const itemStyle = useGroupItemSizing(layout, slots);
 const showCollapse = computed(() => layout.value.visible && group.collapsible.value);
 const showCard = computed(() => layout.value.visible);
 const groupLabel = computed(() => layout.value.label || 'Group');

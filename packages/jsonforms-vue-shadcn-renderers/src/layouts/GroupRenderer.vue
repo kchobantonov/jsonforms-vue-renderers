@@ -93,6 +93,6 @@ import { dispatchProps } from './common';
 const props = defineProps(rendererProps<Layout>());
 const input = useShadcnLayout(useJsonFormsLayout(props as RendererProps<Layout>));
 const slots = useLayoutSlots(input.layout);
-const itemStyle = useGroupItemSizing(input.layout);
+const itemStyle = useGroupItemSizing(input.layout, slots);
 const group = useGroupState(input.layout, input.appliedOptions);
 </script>

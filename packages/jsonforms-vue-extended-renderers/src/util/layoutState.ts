@@ -15,6 +15,7 @@ import {
   useCollapsedOption,
   resolveLayoutItem,
   resolveLayoutSizing,
+  watchUIDiagnostics,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
 import { useCurrentConditionalProjection } from './useConditionalFields';
@@ -163,10 +164,27 @@ export const useLayoutSlots = (layout: Ref<{ uischema: Layout; path: string }>) 
       );
   });
 };
-export function useGroupItemSizing(layout: Ref<{ uischema: Layout; config?: unknown }>) {
+export function useGroupItemSizing(
+  layout: Ref<{ uischema: Layout; config?: unknown; visible?: boolean }>,
+  slots?: ReturnType<typeof useLayoutSlots>,
+) {
   const sizing = computed(() =>
     resolveLayoutSizing(layout.value.uischema.options, layout.value.config, 'column'),
   );
+  if (slots) {
+    watchUIDiagnostics(
+      () =>
+        layout.value.visible === false
+          ? []
+          : [
+              ...sizing.value.diagnostics,
+              ...slots.value.flatMap(
+                ({ element, index }) => resolveLayoutItem(element, index, sizing.value).diagnostics,
+              ),
+            ],
+      (diagnostic) => diagnostic.message,
+    );
+  }
   return (element: UISchemaElement, index: number) =>
     resolveLayoutItem(element, index, sizing.value).style;
 }

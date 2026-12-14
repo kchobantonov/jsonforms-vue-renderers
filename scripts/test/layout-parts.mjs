@@ -406,9 +406,42 @@ async function testStaticVerticalSplitter(page, tag) {
   await form.evaluate((el) => el.remove());
 }
 
+async function testGroupSizingDiagnostics(page, tag) {
+  const form = await mount(page, tag, {
+    type: 'Group',
+    label: 'Sizing hints',
+    elements: [
+      { ...label('Visible child', 'visible'), options: { layout: { span: 4 } } },
+      {
+        ...label('Conditional child', 'conditional', hiddenRule),
+        options: { layout: { span: 2 } },
+      },
+    ],
+  });
+  const messages = () => form.evaluate((el) => el.layoutDiagnostics);
+  const first = 'Layout child 1: span has no effect in a vertical layout.';
+  const second = 'Layout child 2: span has no effect in a vertical layout.';
+  try {
+    await form.getByText('Visible child', { exact: true }).waitFor();
+    assert.deepEqual(
+      (await messages()).filter((message) => message.includes('span')),
+      [first],
+    );
+    await form.evaluate((el) => (el.data = { show: true }));
+    await form.getByText('Conditional child', { exact: true }).waitFor();
+    assert.deepEqual(
+      (await messages()).filter((message) => message.includes('span')),
+      [first, second],
+    );
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 export async function testLayoutParts(page, tag) {
   await testNormalization(page, tag);
   await testLayoutVariants(page, tag);
+  await testGroupSizingDiagnostics(page, tag);
   await testPortableRow(page, tag);
   await testPortableWrap(page, tag);
   await testVerticalWeights(page, tag);

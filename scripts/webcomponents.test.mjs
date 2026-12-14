@@ -121,21 +121,22 @@ const sliderOnly = process.argv.includes('--slider-only');
 const tablesOnly = process.argv.includes('--tables-only');
 const tuplesOnly = process.argv.includes('--tuples-only');
 const arrayChoicesOnly = process.argv.includes('--array-choices-only');
+const layoutsOnly = process.argv.includes('--layouts-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
 const vuetifyMixedOnly = process.argv.includes('--vuetify-mixed-only');
-const collectionSuite = arrayChoicesOnly
-  ? testArrayChoices
-  : collectionsOnly
-    ? testCollectionPanels
-    : undefined;
+const focusedRendererSuite = [
+  [arrayChoicesOnly, testArrayChoices],
+  [collectionsOnly, testCollectionPanels],
+  [layoutsOnly, testLayoutParts],
+].find(([enabled]) => enabled)?.[1];
 const focusedSpec =
   sliderOnly ||
   spec13Only ||
   tablesOnly ||
   tuplesOnly ||
-  !!collectionSuite ||
+  !!focusedRendererSuite ||
   antdvMixedOnly ||
   mixedSelectorsOnly ||
   vuetifyMixedOnly;
@@ -666,8 +667,8 @@ async function testFocusedSpec(page, tag) {
     console.log(`Verified ${tag} mixed selection and structured panels`);
     return;
   }
-  if (collectionSuite) {
-    await collectionSuite(page, tag);
+  if (focusedRendererSuite) {
+    await focusedRendererSuite(page, tag);
     return;
   }
   if (tuplesOnly) {
