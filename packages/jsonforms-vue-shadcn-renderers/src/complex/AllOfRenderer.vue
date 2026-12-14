@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import { combinatorRenderInfos } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
@@ -40,10 +41,9 @@ import {
 } from '@jsonforms/vue';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@jsonforms-vue-shadcn-ui/tabs';
 import { computed, ref } from 'vue';
-import { renderInfos } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useJsonFormsAllOfControl(props as RendererProps<ControlElement>);
 const active = ref('0');
-const infos = computed(() => renderInfos(input.control, 'allOf'));
+const infos = computed(() => combinatorRenderInfos(input.control, 'allOf'));
 </script>

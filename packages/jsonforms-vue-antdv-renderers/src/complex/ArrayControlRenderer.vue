@@ -56,7 +56,7 @@
                   :key="control.path + '-' + index + '-' + column.field"
                   :class="{ 'jsonforms-table-fixed-cell': columnWidths.fixed.value }"
                 >
-                  <DispatchCell v-bind="arrayDispatchProps(input.control, column, index)" />
+                  <DispatchCell v-bind="arrayCellDispatchProps(input.control, column, index)" />
                 </td>
                 <td v-if="hasActions" class="jsonforms-antdv-array-actions-column" @click.stop>
                   <Space size="small">
@@ -124,14 +124,10 @@ import {
   RowDetailFrame,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  tableColumns,
-  useArrayPanelState,
-  useRowDetails,
-  useTableColumnWidths,
-  useArrayTablePages,
-  type TableColumn,
+  arrayCellDispatchProps,
+  useArrayTableControl,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { createDefaultValue, type ControlElement } from '@jsonforms/core';
+import type { ControlElement } from '@jsonforms/core';
 import {
   DispatchCell,
   rendererProps,
@@ -140,84 +136,39 @@ import {
 } from '@jsonforms/vue';
 import { Button, Empty, Space } from 'ant-design-vue';
 import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons-vue';
-import startCase from 'lodash/startCase';
-import { computed, ref } from 'vue';
-import { isControlEditable, useAntdvProps, useControlAppliedOptions } from '../util';
+import { useAntdvProps, useControlAppliedOptions } from '../util';
 import { useStyles } from '../styles';
-import { arrayDispatchProps } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);
 const appliedOptions = useControlAppliedOptions(input);
 const styles = useStyles(input.control.value.uischema);
 const antdvProps = useAntdvProps(appliedOptions);
-const control = computed(() => input.control.value);
-const tableRoot = ref<HTMLElement>();
-const panel = useArrayPanelState(control);
-const detail = useRowDetails(control);
-const hasActions = computed(() => control.value.enabled || !!detail.options.value);
-const isCurrentRow = (index: number) =>
-  detail.visible.value && detail.selectedIndex.value === index;
 const {
+  control,
+  tableRoot,
+  panel,
+  detail,
+  hasActions,
+  isCurrentRow,
   visibleRows,
   pagerProps,
   goToPage,
   changePageSize,
   revealIssue,
-  addAndReveal,
   revealFirstError,
-} = useArrayTablePages(
-  control,
-  () => tableRoot.value,
-  (index, trigger) => detail.select(index, true, trigger),
-  panel.expand,
-);
-const items = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
-const dataLength = computed(() => items.value.length);
-const columns = computed(() => tableColumns(control.value.schema, appliedOptions.value.columnDefs));
-const actionWidth = computed(
-  () =>
-    (control.value.enabled ? (appliedOptions.value.showSortButtons ? 144 : 64) : 0) +
-    (detail.options.value ? 130 : 0),
-);
-const columnWidths = useTableColumnWidths(
-  () => columns.value,
-  () => actionWidth.value,
-);
-const canAdd = computed(
-  () =>
-    isControlEditable(control.value) &&
-    (!appliedOptions.value.restrict ||
-      control.value.arraySchema?.maxItems === undefined ||
-      dataLength.value < control.value.arraySchema.maxItems),
-);
-const canRemove = computed(
-  () =>
-    isControlEditable(control.value) &&
-    (!appliedOptions.value.restrict ||
-      control.value.arraySchema?.minItems === undefined ||
-      dataLength.value > control.value.arraySchema.minItems),
-);
-
-const add = () => {
-  if (!canAdd.value) return;
-  void addAndReveal(
-    input.addItem(
-      control.value.path,
-      createDefaultValue(control.value.schema, control.value.rootSchema),
-    ),
-  );
-};
-const remove = (index: number) =>
-  detail.mutate(index, (target) => input.removeItems?.(control.value.path, [target])());
-const moveUp = (index: number) =>
-  detail.mutate(index, (target) => input.moveUp?.(control.value.path, target)());
-const moveDown = (index: number) =>
-  detail.mutate(index, (target) => input.moveDown?.(control.value.path, target)());
-const title = (column: TableColumn) =>
-  column.headerName ??
-  control.value.schema.properties?.[column.field]?.title ??
-  (column.field ? startCase(column.field) : (control.value.schema.title ?? 'Value'));
+  dataLength,
+  columns,
+  actionWidth,
+  columnWidths,
+  canAdd,
+  canRemove,
+  add,
+  remove,
+  moveUp,
+  moveDown,
+  title,
+} = useArrayTableControl(input, appliedOptions);
 </script>
 
 <style scoped>

@@ -9,7 +9,7 @@
       <DispatchRenderer
         v-if="selected === String(index)"
         v-bind="
-          dispatchProps(
+          controlDispatchProps(
             input.control,
             info.schema,
             info.uischema,
@@ -23,6 +23,10 @@
 </template>
 
 <script setup lang="ts">
+import {
+  controlDispatchProps,
+  combinatorRenderInfos,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
@@ -33,10 +37,9 @@ import {
 import { TabPane, Tabs } from 'ant-design-vue';
 import { computed, ref } from 'vue';
 import { useAntdvControl } from '../util';
-import { dispatchProps, renderInfos } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useAntdvControl(useJsonFormsAllOfControl(props as RendererProps<ControlElement>));
 const selected = ref(String(input.control.value.indexOfFittingSchema ?? 0));
-const infos = computed(() => renderInfos(input.control, 'allOf'));
+const infos = computed(() => combinatorRenderInfos(input.control, 'allOf'));
 </script>

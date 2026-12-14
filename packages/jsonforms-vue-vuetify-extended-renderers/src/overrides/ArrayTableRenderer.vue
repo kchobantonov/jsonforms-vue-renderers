@@ -121,18 +121,16 @@ import {
   RowDetailFrame,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  useArrayPanelState,
-  useRowDetails,
   isControlEditable,
   tableColumns,
-  useArrayTablePages,
+  tableColumnTitle,
+  useArrayTableRows,
   useTableColumnWidths,
   type TableColumn,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, createDefaultValue, type ControlElement } from '@jsonforms/core';
 import { DispatchRenderer, rendererProps, useJsonFormsArrayControl } from '@jsonforms/vue';
 import { useIcons, useVuetifyArrayControl } from '@jsonforms/vue-vuetify';
-import startCase from 'lodash/startCase';
 import { computed, ref, type ComponentPublicInstance } from 'vue';
 import {
   VBtn,
@@ -160,12 +158,11 @@ const input = useVuetifyArrayControl(useJsonFormsArrayControl(props));
 const { control, computedLabel, appliedOptions, styles, vuetifyProps } = input;
 const icons = useIcons();
 const tableRoot = ref<ComponentPublicInstance>();
-const panel = useArrayPanelState(control);
-const detail = useRowDetails(control);
 const hasActions = computed(() => editable.value || !!detail.options.value);
-const isCurrentRow = (index: number) =>
-  detail.visible.value && detail.selectedIndex.value === index;
 const {
+  panel,
+  detail,
+  isCurrentRow,
   visibleRows,
   pagerProps,
   goToPage,
@@ -173,12 +170,7 @@ const {
   revealIssue,
   addAndReveal,
   revealFirstError,
-} = useArrayTablePages(
-  control,
-  () => tableRoot.value?.$el,
-  (index, trigger) => detail.select(index, true, trigger),
-  panel.expand,
-);
+} = useArrayTableRows(control, () => tableRoot.value?.$el);
 const dataLength = computed(() => control.value.data?.length ?? 0);
 const editable = computed(() => isControlEditable(control.value));
 const actionsClass = computed(() =>
@@ -211,10 +203,7 @@ const columnWidths = useTableColumnWidths(
   () => actionWidth.value,
 );
 const resolveUiSchema = (field: string) => resolveTableCellUiSchema(control.value, field);
-const title = (column: TableColumn) =>
-  column.headerName ??
-  control.value.schema.properties?.[column.field]?.title ??
-  (column.field ? startCase(column.field) : (control.value.schema.title ?? 'Value'));
+const title = (column: TableColumn) => tableColumnTitle(control.value.schema, column);
 
 function addButtonClick() {
   if (!canAdd.value) return;

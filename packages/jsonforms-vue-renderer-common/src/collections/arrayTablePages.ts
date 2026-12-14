@@ -2,6 +2,8 @@ import type { ControlElement } from '@jsonforms/core';
 import { computed, nextTick, type Ref } from 'vue';
 import { resolveArrayPagination, useCollectionPages } from './collectionPages';
 import { usePendingEdits } from '../interaction/pendingEdits';
+import { useArrayPanelState } from './arrayPanel';
+import { useRowDetails } from './rowDetails';
 
 interface TableControl {
   data?: unknown;
@@ -68,4 +70,21 @@ export function useArrayTablePages(
   }
 
   return { ...pages, visibleRows, pagerProps, addAndReveal, revealFirstError };
+}
+
+export function useArrayTableRows(
+  control: Parameters<typeof useRowDetails>[0],
+  tableRoot: () => HTMLElement | undefined,
+) {
+  const panel = useArrayPanelState(control);
+  const detail = useRowDetails(control);
+  const pages = useArrayTablePages(
+    control,
+    tableRoot,
+    (index, trigger) => detail.select(index, true, trigger),
+    panel.expand,
+  );
+  const isCurrentRow = (index: number) =>
+    detail.visible.value && detail.selectedIndex.value === index;
+  return { ...pages, panel, detail, isCurrentRow };
 }

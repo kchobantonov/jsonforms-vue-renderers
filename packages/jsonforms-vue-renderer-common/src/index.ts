@@ -12,6 +12,7 @@ export {
 } from './validation/uiDiagnostics';
 export * from './collections/arrayChoiceFeedback';
 export * from './collections/arrayTablePages';
+export { useArrayTableControl } from './collections/useArrayTableControl';
 export * from './collections/collectionPages';
 export * from './collections/rowDetails';
 export * from './collections/tableColumnWidths';
@@ -20,12 +21,18 @@ export * from './composition/branchValidation';
 export * from './composition/choiceCards';
 export * from './composition/compositeDialogActions';
 export * from './composition/compositeSummary';
+export {
+  arrayCellDispatchProps,
+  combinatorRenderInfos,
+  controlDispatchProps,
+} from './composition/controlDispatch';
 export * from './composition/oneOfEnclosing';
 export * from './controls/checkboxChoices';
 export * from './controls/choiceOptions';
 export * from './controls/inputAdornments';
 export * from './controls/maskFormat';
 export * from './controls/numericPolicy';
+export { createRendererComposition } from './controls/rendererComposition';
 export { sliderState, sliderTrack } from './controls/slider';
 export { isSliderKey, useSliderControl } from './controls/useSliderControl';
 export * from './controls/password';

@@ -15,6 +15,7 @@ import {
   type UISchemaElement,
 } from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
+import startCase from 'lodash/startCase';
 import { computed, type Ref } from 'vue';
 import { hasExpressions, splitTemplate } from '../label/interpolate';
 import { resolveLabelContent } from '../label/labelContent';
@@ -34,6 +35,14 @@ export interface TableColumn {
   width?: number;
   minWidth?: number;
   maxWidth?: number;
+}
+
+export function tableColumnTitle(schema: JsonSchema, column: TableColumn): string {
+  return (
+    column.headerName ??
+    schema.properties?.[column.field]?.title ??
+    (column.field ? startCase(column.field) : (schema.title ?? 'Value'))
+  );
 }
 
 function positiveWidth(value: unknown): number | undefined {

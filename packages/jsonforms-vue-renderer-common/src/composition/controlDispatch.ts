@@ -1,4 +1,3 @@
-import { tableCellOptions, type TableColumn } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
   composePaths,
   createCombinatorRenderInfos,
@@ -8,8 +7,9 @@ import {
   type UISchemaElement,
 } from '@jsonforms/core';
 import type { ComputedRef } from 'vue';
+import { tableCellOptions, type TableColumn } from '../collections/tableSummaries';
 
-export const dispatchProps = (
+export const controlDispatchProps = (
   control: ComputedRef<any>,
   schema: any,
   uischema: UISchemaElement,
@@ -32,13 +32,13 @@ const arrayItemUiSchema = (schema: any, propName?: string): ControlElement => ({
   label: false,
 });
 
-export const arrayDispatchProps = (
+export const arrayCellDispatchProps = (
   control: ComputedRef<any>,
   column: TableColumn,
   index: number,
 ) => {
   const propName = column.scope === '#' ? '' : column.field;
-  return dispatchProps(
+  return controlDispatchProps(
     control,
     propName
       ? (Resolve.schema(
@@ -53,10 +53,10 @@ export const arrayDispatchProps = (
     } as ControlElement,
     composePaths(composePaths(control.value.path, String(index)), propName),
     control.value.path + '-' + index + '-' + propName + '-dispatch',
-  ) as ReturnType<typeof dispatchProps> & { uischema: ControlElement };
+  ) as ReturnType<typeof controlDispatchProps> & { uischema: ControlElement };
 };
 
-export const renderInfos = (
+export const combinatorRenderInfos = (
   control: ComputedRef<any>,
   keyword: 'allOf' | 'anyOf' | 'oneOf',
 ): CombinatorSubSchemaRenderInfo[] =>

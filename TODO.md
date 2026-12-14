@@ -15,6 +15,7 @@ behavioral contract and keep this file up to date with measured results.
 - [x] Add a side-effect-free `/define` entry beside the default auto-registering bundles. The shared Vue registration helper creates a constructor per tag and snapshots its defaults. The `manual-custom-element-registration` vector verifies pre-upgrade inputs, a second tag, first-registration precedence, explicit false and null overrides, reset on attribute removal and undefined, isolated mutable defaults, preserved callback and service identity, and rendered fields, events, slots, and styles. Downstream tests resolve the manual declarations from all three tarballs.
 - [x] Add one root format and lint policy and a Fallow configuration that recognizes the public packages. Establish lint and Fallow baselines.
 - [x] Resolve the workspace lint warnings and Fallow dead-code findings.
+- [x] Share Ant Design Vue and shadcn-vue control composition and schema dispatch, and share array table pagination, row details, and column titles across all three renderer families. Fallow reported 205 clone groups and 6,442 duplicated lines, down from 213 groups and 7,037 lines.
 - [ ] Resolve the remaining Fallow complexity and duplication findings with focused behavior checks.
 
 ## 2. Establish release and development checks
