@@ -1,6 +1,6 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <PopoverRoot v-model:open="open">
+    <Popover v-model:open="open">
       <PopoverAnchor class="jsonforms-shadcn-multi-select">
         <div v-if="model.selectedItems.value.length" class="jsonforms-shadcn-multi-select-values">
           <span
@@ -9,48 +9,55 @@
             class="jsonforms-shadcn-choice-pill"
           >
             {{ item.label }}
-            <button
+            <Button
               v-if="model.canRemoveItem(item.id)"
               type="button"
+              variant="ghost"
+              size="icon-xs"
               :aria-label="removeLabel(item.label)"
               @click="remove(item.id, $event)"
             >
               <XIcon aria-hidden="true" />
-            </button>
+            </Button>
           </span>
         </div>
-        <PopoverTrigger
-          :id="inputId(control)"
-          ref="trigger"
-          type="button"
-          role="combobox"
-          aria-haspopup="listbox"
-          :aria-controls="open ? listboxId : undefined"
-          :aria-label="control.label"
-          :aria-invalid="invalid"
-          :aria-describedby="describedBy"
-          :disabled="model.disabled.value"
-          :autofocus="appliedOptions.focus"
-          class="jsonforms-shadcn-multi-select-trigger"
-          @focus="handleFocus"
-          @blur="handleBlur"
-          @keydown.down.prevent="open = true"
-        >
-          <span v-if="!model.selectedItems.value.length">
-            {{ appliedOptions.placeholder ?? 'Select choices…' }}
-          </span>
-          <ChevronDownIcon aria-hidden="true" />
+        <PopoverTrigger>
+          <Button
+            :id="inputId(control)"
+            ref="trigger"
+            type="button"
+            variant="ghost"
+            role="combobox"
+            aria-haspopup="listbox"
+            :aria-controls="open ? listboxId : undefined"
+            :aria-label="control.label"
+            :aria-invalid="invalid"
+            :aria-describedby="describedBy"
+            :disabled="model.disabled.value"
+            :autofocus="appliedOptions.focus"
+            class="jsonforms-shadcn-multi-select-trigger"
+            @focus="handleFocus"
+            @blur="handleBlur"
+            @keydown.down.prevent="open = true"
+          >
+            <span v-if="!model.selectedItems.value.length">
+              {{ appliedOptions.placeholder ?? 'Select choices…' }}
+            </span>
+            <ChevronDownIcon aria-hidden="true" />
+          </Button>
         </PopoverTrigger>
-        <button
+        <Button
           v-if="clearable && model.canClear.value"
           type="button"
+          variant="ghost"
+          size="icon-xs"
           class="jsonforms-shadcn-multi-select-clear"
           :aria-label="clearLabel"
           @mousedown.prevent
           @click="clear"
         >
           <XIcon aria-hidden="true" />
-        </button>
+        </Button>
       </PopoverAnchor>
       <PopoverContent
         align="start"
@@ -89,7 +96,7 @@
           </div>
         </ListboxRoot>
       </PopoverContent>
-    </PopoverRoot>
+    </Popover>
     <ArrayChoiceFeedback :id="feedbackId" :entries="entries" />
   </ControlWrapper>
 </template>
@@ -108,6 +115,8 @@ import {
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@jsonforms-vue-shadcn-ui/popover';
 import { CheckIcon, ChevronDownIcon, XIcon } from '@lucide/vue';
 import {
   ListboxContent,
@@ -116,9 +125,6 @@ import {
   ListboxItemIndicator,
   ListboxRoot,
   PopoverAnchor,
-  PopoverContent,
-  PopoverRoot,
-  PopoverTrigger,
 } from 'reka-ui';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useShadcnControl } from '../util';

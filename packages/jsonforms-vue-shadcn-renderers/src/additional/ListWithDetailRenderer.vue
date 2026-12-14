@@ -38,21 +38,23 @@
               },
             ]"
           >
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               class="jsonforms-shadcn-list-with-detail-select"
               :aria-pressed="collection.activeIndex === index"
               :data-array-item="index"
               @click="collection.select(index)"
             >
-              <span class="jsonforms-shadcn-list-with-detail-index">{{ index + 1 }}</span>
+              <CollectionItemAvatar v-if="!input.appliedOptions.value.hideAvatar" :index="index" />
               <span :class="styles.listWithDetail.itemLabel">{{ childLabelForIndex(index) }}</span>
               <ContainerValidationIndicator
                 :element="collection.foundUISchema"
                 :path="composePaths(control.path, String(index))"
                 kind="item"
               />
-            </button>
+            </Button>
             <CollectionItemActions
               :collection="model"
               :index="index"
@@ -87,6 +89,7 @@ import RowDetailSplitter from '../complex/RowDetailSplitter.vue';
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import CollectionItemAvatar from '../components/CollectionItemAvatar.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ListDetailPanes,
@@ -150,25 +153,9 @@ const collection = proxyRefs(model);
   background: var(--jsonforms-shadcn-muted-background);
 }
 .jsonforms-shadcn-list-with-detail-select {
-  display: flex;
   flex: 1;
-  min-width: 0;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.375rem;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  text-align: start;
-}
-.jsonforms-shadcn-list-with-detail-index {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 999px;
-  background: var(--jsonforms-shadcn-muted-background);
+  min-inline-size: 0;
+  justify-content: flex-start;
 }
 .jsonforms-shadcn-list-with-detail-item-label {
   overflow: hidden;

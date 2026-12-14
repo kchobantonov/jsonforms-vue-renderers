@@ -4,6 +4,7 @@
       v-if="!hideAvatar"
       size="40"
       aria-label="Index"
+      data-array-item-avatar
       :color="active ? 'primary' : undefined"
     >
       {{ index + 1 }}

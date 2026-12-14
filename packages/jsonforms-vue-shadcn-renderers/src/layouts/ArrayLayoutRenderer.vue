@@ -33,7 +33,7 @@
         >
           <div :class="styles.arrayList.itemHeader">
             <AccordionTrigger :data-array-item="index">
-              <span class="jsonforms-shadcn-array-index">{{ index + 1 }}</span>
+              <CollectionItemAvatar v-if="!appliedOptions.hideAvatar" :index="index" />
               <span :class="styles.arrayList.itemLabel">{{ childLabelForIndex(index) }}</span>
               <ContainerValidationIndicator
                 :element="collection.foundUISchema"
@@ -73,6 +73,7 @@
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import CollectionItemAvatar from '../components/CollectionItemAvatar.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   useArrayItems,
@@ -143,14 +144,6 @@ const collection = proxyRefs(model);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.jsonforms-shadcn-array-index {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 999px;
-  background: var(--jsonforms-shadcn-muted-background);
 }
 .jsonforms-shadcn-array-item-actions {
   display: flex;

@@ -1512,8 +1512,6 @@
   overflow-wrap: anywhere;
 }
 
-.jsonforms-shadcn-choice-pill button,
-.jsonforms-shadcn-multi-select-clear,
 .jsonforms-shadcn-multi-select-trigger {
   display: inline-flex;
   align-items: center;
@@ -1537,7 +1535,6 @@
 
 .jsonforms-shadcn-multi-select-clear {
   flex: none;
-  padding-inline: 0.5rem;
   opacity: 0;
   pointer-events: none;
 }
@@ -1548,8 +1545,6 @@
   pointer-events: auto;
 }
 
-.jsonforms-shadcn-choice-pill svg,
-.jsonforms-shadcn-multi-select-clear svg,
 .jsonforms-shadcn-multi-select-trigger svg,
 .jsonforms-shadcn-multi-select-content svg {
   width: 1rem;

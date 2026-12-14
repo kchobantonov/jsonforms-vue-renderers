@@ -44,21 +44,29 @@
               },
             ]"
           >
-            <button
-              type="button"
+            <Button
+              type="text"
+              html-type="button"
+              size="small"
               class="jsonforms-antdv-list-with-detail-select"
               :data-array-item="index"
               :aria-pressed="collection.activeIndex === index"
               @click="collection.select(index)"
             >
-              <span class="jsonforms-antdv-list-with-detail-index">{{ index + 1 }}</span>
+              <Avatar
+                v-if="!input.appliedOptions.value.hideAvatar"
+                :size="28"
+                data-array-item-avatar
+              >
+                {{ index + 1 }}
+              </Avatar>
               <span :class="styles.listWithDetail.itemLabel">{{ childLabelForIndex(index) }}</span>
               <ContainerValidationIndicator
                 :element="collection.foundUISchema"
                 :path="composePaths(control.path, String(index))"
                 kind="item"
               />
-            </button>
+            </Button>
             <CollectionItemActions
               :collection="model"
               :index="index"
@@ -103,7 +111,7 @@ import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { PlusOutlined } from '@ant-design/icons-vue';
-import { Button, Card, Empty, Space, theme } from 'ant-design-vue';
+import { Avatar, Button, Card, Empty, Space, theme } from 'ant-design-vue';
 import { computed, proxyRefs, ref, type ComponentPublicInstance } from 'vue';
 import { useAntdvArrayControl } from '../util';
 
@@ -140,23 +148,11 @@ const collection = proxyRefs(model);
 .jsonforms-antdv-list-with-detail-select {
   display: flex;
   flex: 1;
-  min-width: 0;
+  min-inline-size: 0;
   align-items: center;
+  justify-content: flex-start;
   gap: 0.5rem;
-  padding: 0.375rem;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
   text-align: start;
-}
-.jsonforms-antdv-list-with-detail-index {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 999px;
-  background: var(--ant-color-fill-secondary, #f0f0f0);
 }
 .list-with-detail-item-label {
   overflow: hidden;

@@ -52,6 +52,14 @@ async function press(form, expanded) {
   );
 }
 
+async function hideItemAvatars(form) {
+  const marker = form.locator('[data-array-item-avatar]').first();
+  await marker.waitFor();
+  assert.equal((await marker.textContent()).trim(), '1');
+  await form.evaluate((element) => (element.config = { ...element.config, hideAvatar: true }));
+  await marker.waitFor({ state: 'detached' });
+}
+
 async function testTable(page, tag) {
   const sessions = Array.from({ length: 6 }, (_, index) => ({
     ...data.sessions[index % 2],
@@ -123,6 +131,7 @@ async function testExpandable(page, tag) {
   await press(form, true);
   const item = form.locator('[data-array-item="0"]').first();
   await item.waitFor();
+  assert.equal(await item.locator('[data-array-item-avatar]').count(), 0);
   const editor = form.getByRole('textbox', { name: 'Text', exact: true });
   assert.equal(await editor.filter({ visible: true }).count(), 0);
   await item.click();
@@ -161,7 +170,10 @@ async function testExpandable(page, tag) {
 
 async function testList(page, tag) {
   const form = await mount(page, tag, 'sponsors', { options: { showSortButtons: true } });
-  await form.getByText(data.sponsors[1].name, { exact: true }).first().click();
+  await hideItemAvatars(form);
+  const target = form.getByText(data.sponsors[1].name, { exact: true }).first();
+  if (tag.endsWith('-vuetify')) await target.click();
+  else await form.getByRole('button', { name: data.sponsors[1].name, exact: true }).press('Enter');
   const name = form.getByRole('textbox', { name: 'Name', exact: true });
   await name.waitFor();
   assert.equal(await name.inputValue(), data.sponsors[1].name);

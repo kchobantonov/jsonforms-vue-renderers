@@ -38,7 +38,9 @@
         >
           <template #header>
             <div :class="styles.arrayList.itemHeader" :data-array-item="index">
-              <span class="jsonforms-antdv-array-index">{{ index + 1 }}</span>
+              <Avatar v-if="!appliedOptions.hideAvatar" :size="28" data-array-item-avatar>
+                {{ index + 1 }}
+              </Avatar>
               <span :class="styles.arrayList.itemLabel">{{ childLabelForIndex(index) }}</span>
               <ContainerValidationIndicator
                 :element="collection.foundUISchema"
@@ -89,7 +91,7 @@ import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { PlusOutlined } from '@ant-design/icons-vue';
-import { Button, Card, Collapse, CollapsePanel, Empty, Space } from 'ant-design-vue';
+import { Avatar, Button, Card, Collapse, CollapsePanel, Empty, Space } from 'ant-design-vue';
 import { computed, proxyRefs, ref, type ComponentPublicInstance } from 'vue';
 import { useAntdvArrayControl } from '../util';
 
@@ -126,14 +128,6 @@ const collection = proxyRefs(model);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.jsonforms-antdv-array-index {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 999px;
-  background: var(--ant-color-fill-secondary, #f0f0f0);
 }
 .array-list-item-content {
   padding-block: 0.5rem;

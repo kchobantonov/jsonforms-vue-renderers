@@ -40,6 +40,7 @@
                   :label="childLabelForIndex(index)"
                   :label-class="style.itemLabel"
                   :active="selectedIndex === index"
+                  :hide-avatar="appliedOptions.hideAvatar"
                 />
                 <template #append><ArrayTableRowActions :actions="itemActions(index)" /></template>
               </VListItem>
@@ -104,6 +105,7 @@ const collectionRoot = ref<ComponentPublicInstance>();
 const selection = ref<number[]>([]);
 const {
   control,
+  appliedOptions,
   styles,
   items,
   icons,
