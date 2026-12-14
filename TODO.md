@@ -1004,6 +1004,11 @@ items and Draft 2020-12 prefix items keep their position and their own editor
 schema. Only trailing items can be deleted from the tree or the child panel.
 Chromium exercises both dialects with restriction disabled.
 
+Recursive Rename preserves text composition across all three libraries.
+Chromium checks that submission and form actions wait for composition to
+finish, the completed name preserves sibling data, and replacing the node
+discards the old draft. Escape cancels an ordinary rename.
+
 The default Ajv factories support anonymous self-references in Draft 7 and
 Draft 2020-12. A temporary registration handles Ajv’s `addUsedSchema: false`
 compile error. The authored schema retains its identity, the registration is

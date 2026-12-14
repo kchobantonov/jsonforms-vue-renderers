@@ -3,7 +3,10 @@
     ref="renameForm"
     class="jsonforms-recursive-rename"
     :class="{ native: !widgets }"
-    @submit.prevent="emit('submit')"
+    @compositionstart="composing = true"
+    @compositionend="composing = false"
+    @keydown.esc="escape"
+    @submit.prevent="submit"
   >
     <label :for="id">{{ translate('tree.renameNode', 'Rename node') }}</label>
     <input
@@ -22,7 +25,7 @@
       :aria-describedby="error ? id + '-error' : undefined"
     />
     <p v-if="error" :id="id + '-error'" role="alert">{{ error }}</p>
-    <component :is="button" v-bind="submitProps">
+    <component :is="button" v-bind="submitProps" :disabled="composing">
       {{ translate('confirm.accept', 'Confirm') }}
     </component>
     <component :is="button" v-bind="cancelProps" @click="emit('cancel')">
@@ -38,6 +41,7 @@ import { recursiveTreeWidgets } from '../util/recursiveTreeWidgets';
 
 defineProps<{ id: string; error: string }>();
 const name = defineModel<string>({ required: true });
+const composing = defineModel<boolean>('composing', { required: true });
 const emit = defineEmits<{ submit: []; cancel: [] }>();
 const widgets = inject(recursiveTreeWidgets, undefined);
 const button = widgets?.button ?? 'button';
@@ -54,6 +58,17 @@ const renameInputProps = computed(() => {
     [`onUpdate:${model}`]: (value: string) => (name.value = value),
   };
 });
+
+function submit() {
+  if (!composing.value) emit('submit');
+}
+
+function escape(event: KeyboardEvent) {
+  if (event.isComposing || composing.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  emit('cancel');
+}
 
 function select() {
   renameForm.value?.querySelector('input')?.select();

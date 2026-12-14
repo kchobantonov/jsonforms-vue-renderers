@@ -94,6 +94,7 @@ import { testMixedLayout, testMixedTree, testMixedTreePropertyNames } from './te
 import { testMixedTreeRenameComposition } from './test/mixed-tree-rename.mjs';
 import { testTreeContainsRemoval } from './test/tree-contains.mjs';
 import { testRecursiveTuple } from './test/recursive-tuple.mjs';
+import { testRecursiveRenameComposition } from './test/recursive-rename.mjs';
 import { testTemporalClock, testTemporalDateTime } from './test/temporal-clock.mjs';
 import { testPendingAction, testTableTextClear, testTextTable } from './test/text.mjs';
 import { testReadonlyValidity } from './test/readonly-validity.mjs';
@@ -164,7 +165,9 @@ const treeContainsOnly = process.argv.includes('--tree-contains-only');
 const containsOnly = process.argv.includes('--contains-only');
 const compositeEmptyOnly = process.argv.includes('--composite-empty-only');
 const recursiveTupleOnly = process.argv.includes('--recursive-tuple-only');
+const recursiveRenameOnly = process.argv.includes('--recursive-rename-only');
 const focusedRendererSuite = [
+  [recursiveRenameOnly, testRecursiveRenameComposition],
   [recursiveTupleOnly, testRecursiveTuple],
   [compositeEmptyOnly, testCompositeEmptyDialect],
   [treeContainsOnly, testTreeContainsRemoval],

@@ -135,6 +135,26 @@ export function finishComposition(editor, text) {
   }, text);
 }
 
+export async function watchReadAction(form) {
+  const button = form.getByRole('button', { name: 'Read current data', exact: true });
+  await form.evaluate((element) => {
+    element.addEventListener('handle-action', ({ detail }) => {
+      const action = Array.isArray(detail) ? detail[0] : detail;
+      element.dataRead = action.context.data;
+    });
+  });
+  const received = () => form.evaluate((element) => element.dataRead);
+  return {
+    button,
+    received,
+    async expectData(data) {
+      assert.deepEqual(await form.evaluate((element) => element.latestData), data);
+      await button.click();
+      assert.deepEqual(await received(), data);
+    },
+  };
+}
+
 export async function testTextTable(page, tag) {
   await page.evaluate((tag) => {
     const form = document.createElement(tag);

@@ -25,9 +25,10 @@
         :id="nameId"
         ref="renameForm"
         v-model="name"
+        v-model:composing="renameComposing"
         :error="renameError"
         @submit="submitRename"
-        @cancel="rename = undefined"
+        @cancel="cancelRename"
       />
     </nav>
     <div class="jsonforms-recursive-detail">
@@ -60,6 +61,7 @@ import {
   useId,
   useTemplateRef,
   watch,
+  watchEffect,
   type Component,
   type PropType,
 } from 'vue';
@@ -147,6 +149,15 @@ const rename = shallowRef<RecursiveNode>();
 const deletion = shallowRef<RecursiveNode>();
 const name = ref('');
 const renameError = ref('');
+const renameComposing = ref(false);
+const renameTarget = computed(() => {
+  const target = rename.value && current(rename.value);
+  return target && canRename(target) ? target : undefined;
+});
+watchEffect(() => {
+  if (rename.value && !renameTarget.value) cancelRename();
+});
+pending.register({ cancel: cancelRename, isBlocked: () => renameComposing.value });
 const restrict = computed(() => {
   const { config, uischema } = control.value;
   return (uischema.options?.restrict ?? config?.restrict) !== false;
@@ -160,7 +171,7 @@ async function select(path: string) {
   const node = byPath.value.get(path);
   if (node) {
     previous.value = node;
-    rename.value = undefined;
+    cancelRename();
   }
 }
 
@@ -252,13 +263,14 @@ async function beginRename(node: RecursiveNode) {
   renameForm.value?.select();
 }
 
+function cancelRename() {
+  renameComposing.value = false;
+  rename.value = undefined;
+}
+
 function submitRename() {
-  const request = rename.value;
-  const target = request && current(request);
-  if (!target || !canRename(target)) {
-    rename.value = undefined;
-    return;
-  }
+  const target = renameTarget.value;
+  if (!target || renameComposing.value) return;
   if (!name.value.trim() || !validName(target, name.value)) {
     renameError.value = translate.value('tree.invalidName', 'Enter a valid name.');
     return;
@@ -268,7 +280,7 @@ function submitRename() {
     ...(target.data as object),
     [options.value!.labelProperty]: name.value,
   });
-  rename.value = undefined;
+  cancelRename();
 }
 
 function validName(target: RecursiveNode, value: string) {
