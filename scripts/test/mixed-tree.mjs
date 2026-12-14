@@ -77,6 +77,7 @@ export async function testMixedTree(page, tag) {
   const deleteButton = row('client').getByRole('button', { name: 'Delete', exact: true });
   await deleteButton.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Delete value?', exact: true });
+  await dialog.getByText(/This will remove all nested content/).waitFor();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await form.evaluate((element) => element.treeData.payload.client.flag), true);

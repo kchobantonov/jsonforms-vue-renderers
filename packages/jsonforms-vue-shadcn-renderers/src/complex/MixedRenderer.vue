@@ -48,9 +48,7 @@
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{{ t('confirm.delete.title', 'Delete value?') }}</DialogTitle>
-          <DialogDescription>{{
-            t('confirm.delete.message', 'Delete the selected value?')
-          }}</DialogDescription>
+          <DialogDescription>{{ mixed.deleteConfirmationMessage }}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" @click="mixed.cancelDelete">

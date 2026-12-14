@@ -1282,6 +1282,13 @@ checks that focus stays on the toggle, edits the selected literal key while its
 row is hidden, and confirms that clearing a later empty search restores the
 previous expansion without remounting the detail editor.
 
+Mixed-tree delete dialogs warn when a populated object or array's nested
+content will be removed. The warning uses `mixed.deleteNested` and the
+operation still follows the configured confirmation policy. The Chromium
+fixture checks the warning, cancellation, and the confirmed removal in each
+family. The package tests also cover an `always` policy for empty and scalar
+values and a `never` policy for a populated item.
+
 The published Mixed Control demo now checks the Supplier row at 420 pixels in
 both host modes for all three families. The shadcn-vue tree stacks above its
 detail editor on narrow containers so row actions and the selection button

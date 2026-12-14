@@ -22,7 +22,11 @@ import { useTranslator } from '@jsonforms/vue';
 import { computed } from 'vue';
 import { VBtn, VCard, VCardActions, VCardText, VDialog, VSpacer } from 'vuetify/components';
 
-const props = defineProps<{ open: boolean; operation: 'typeChange' | 'delete' }>();
+const props = defineProps<{
+  open: boolean;
+  operation: 'typeChange' | 'delete';
+  message?: string;
+}>();
 const emit = defineEmits<{ cancel: []; confirm: []; 'after-leave': [] }>();
 const t = useTranslator();
 
@@ -39,7 +43,9 @@ const defaults = {
 const title = computed(() =>
   t.value(`confirm.${props.operation}.title`, defaults[props.operation].title),
 );
-const message = computed(() =>
-  t.value(`confirm.${props.operation}.message`, defaults[props.operation].message),
+const message = computed(
+  () =>
+    props.message ??
+    t.value(`confirm.${props.operation}.message`, defaults[props.operation].message),
 );
 </script>

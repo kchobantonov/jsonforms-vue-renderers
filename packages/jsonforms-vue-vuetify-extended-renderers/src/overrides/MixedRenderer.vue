@@ -64,6 +64,7 @@
     <MixedConfirmationDialog
       :open="mixed.needsDeleteConfirmation"
       operation="delete"
+      :message="mixed.deleteConfirmationMessage"
       @confirm="mixed.confirmDelete"
       @cancel="mixed.cancelDelete"
     />

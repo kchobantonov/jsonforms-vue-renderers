@@ -33,7 +33,7 @@ import {
   type InjectionKey,
 } from 'vue';
 
-import { needsDestructiveConfirmation } from '../interaction/confirmation';
+import { hasNestedContent, needsDestructiveConfirmation } from '../interaction/confirmation';
 import {
   additionalPropertyEditorSchema,
   additionalPropertyNameError,
@@ -776,8 +776,21 @@ export const useMixedTree = (input: {
     { immediate: true },
   );
 
-  const pendingDelete = shallowRef<{ nodeId: string; root: unknown; path: string }>();
+  const pendingDelete = shallowRef<{
+    nodeId: string;
+    root: unknown;
+    path: string;
+    hasNestedContent: boolean;
+  }>();
   const needsDeleteConfirmation = computed(() => pendingDelete.value !== undefined);
+  const deleteConfirmationMessage = computed(() => {
+    const translate = input.translate?.();
+    const prompt = 'Delete the selected value?';
+    const message = translate?.('confirm.delete.message', prompt) ?? prompt;
+    if (!pendingDelete.value?.hasNestedContent) return message;
+    const warning = 'This will remove all nested content.';
+    return `${message} ${translate?.('mixed.deleteNested', warning) ?? warning}`;
+  });
   watch([() => input.control.value.data, () => input.control.value.path], () => {
     pendingDelete.value = undefined;
     cancelRename();
@@ -911,16 +924,22 @@ export const useMixedTree = (input: {
       : isDynamicProperty(target.schemas, target.key)
         ? 'additionalProperties'
         : 'mixed';
+    const value = ownKey(target.parent, target.key);
     if (
       needsDestructiveConfirmation(
-        ownKey(target.parent, target.key),
+        value,
         'delete',
         catalog,
         control.uischema.options,
         control.config,
       )
     ) {
-      pendingDelete.value = { nodeId: node.nodeId, root: target.root, path: control.path };
+      pendingDelete.value = {
+        nodeId: node.nodeId,
+        root: target.root,
+        path: control.path,
+        hasNestedContent: hasNestedContent(value),
+      };
       return;
     }
     removeNode(target);
@@ -969,6 +988,7 @@ export const useMixedTree = (input: {
     cancelRename,
     commitRename,
     confirmDelete,
+    deleteConfirmationMessage,
     deleteNode,
     needsDeleteConfirmation,
     isNestedComplexType,

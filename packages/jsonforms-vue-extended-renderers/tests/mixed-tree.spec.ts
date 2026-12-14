@@ -108,6 +108,7 @@ it('rebases a selected descendant after deleting an earlier item and confirms on
     const second = find('1');
     tree.deleteNode(second);
     expect(tree.needsDeleteConfirmation.value).toBe(true);
+    expect(tree.deleteConfirmationMessage.value).toContain('This will remove all nested content.');
     tree.cancelDelete();
     expect(writes).toHaveLength(0);
     tree.deleteNode(second);
@@ -121,8 +122,29 @@ it('rebases a selected descendant after deleting an earlier item and confirms on
 
     options.value = { confirmation: { delete: 'never' } };
     tree.deleteNode(find('9'));
+    expect(tree.needsDeleteConfirmation.value).toBe(false);
     await nextTick();
     expect(tree.activeNodeId.value).toBe(toMixedTreeNodeId('payload'));
+  } finally {
+    close();
+  }
+});
+
+it('shows a plain delete prompt for empty and scalar values under the always policy', () => {
+  const { tree, find, options, writes, close } = setup(
+    { object: {}, array: [], scalar: 'value' },
+    { type: 'object' },
+  );
+  try {
+    tree.toggleShowPrimitives();
+    options.value = { confirmation: { delete: 'always' } };
+    for (const key of ['object', 'array', 'scalar']) {
+      tree.deleteNode(find(key));
+      expect(tree.needsDeleteConfirmation.value).toBe(true);
+      expect(tree.deleteConfirmationMessage.value).toBe('Delete the selected value?');
+      tree.cancelDelete();
+    }
+    expect(writes).toHaveLength(0);
   } finally {
     close();
   }

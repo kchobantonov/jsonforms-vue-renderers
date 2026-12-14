@@ -30,9 +30,11 @@ export function needsDestructiveConfirmation(
   ].find((value) => value === 'always' || value === 'never' || value === 'complex');
   if (policy === 'always' || (policy === undefined && operation === 'branchChange')) return true;
   if (policy === 'never') return false;
-  return Array.isArray(complexData)
-    ? complexData.length > 0
-    : complexData !== null &&
-        typeof complexData === 'object' &&
-        Object.keys(complexData).length > 0;
+  return hasNestedContent(complexData);
+}
+
+export function hasNestedContent(data: unknown): boolean {
+  return Array.isArray(data)
+    ? data.length > 0
+    : data !== null && typeof data === 'object' && Object.keys(data).length > 0;
 }

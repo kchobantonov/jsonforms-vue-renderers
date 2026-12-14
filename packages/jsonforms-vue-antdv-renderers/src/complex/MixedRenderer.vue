@@ -55,7 +55,7 @@
       @ok="confirmDelete"
       @cancel="cancelDelete"
     >
-      {{ t('confirm.delete.message', 'Delete the selected value?') }}
+      {{ deleteConfirmationMessage }}
     </Modal>
 
     <div v-if="standaloneErrors" class="jsonforms-antdv-control-error">
@@ -266,6 +266,7 @@ const {
   cancelRename,
   commitRename,
   confirmDelete,
+  deleteConfirmationMessage,
   deleteNode,
   needsDeleteConfirmation,
   isNestedComplexType,
