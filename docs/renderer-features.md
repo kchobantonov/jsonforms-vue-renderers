@@ -314,6 +314,11 @@ ListWithDetail has a resizable divider. Drag it or use the horizontal arrow
 keys, Home, and End. Narrow containers stack the panes and restore the previous
 split when widened. Read-only forms still allow resizing.
 
+Expandable arrays and ListWithDetail use `options.elementLabelProp` to pick an
+item-relative property such as `contact.department`. Labels use the matching
+enum or oneOf choice title and follow locale changes. Empty labels fall back to a
+one-based name such as “Item 1”.
+
 Composite table cells keep preview text selectable and give Edit its own button.
 The separate Remove button follows `clearable` and the deletion confirmation
 policy. Set `showTypeIndicator` in `cells[field]` or top-level `config` to show

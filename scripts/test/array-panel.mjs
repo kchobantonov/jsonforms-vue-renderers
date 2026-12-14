@@ -16,10 +16,15 @@ async function mount(page, tag, name, inputs = {}) {
   await page.evaluate(
     ({ tag, schema, data, control, options, inputs }) => {
       const element = Object.assign(document.createElement(tag), {
-        schema: { ...schema, properties: { ...schema.properties, ...inputs.properties } },
+        schema: {
+          ...schema,
+          ...inputs.schema,
+          properties: { ...schema.properties, ...inputs.properties },
+        },
         data: { ...data, ...inputs.data },
         uischema: { ...control, options },
         additionalErrors: inputs.errors ?? [],
+        translations: inputs.translations ?? {},
       });
       if (options.variant === 'ag-grid') {
         element.uischema.options.agGridOptions = {
@@ -362,7 +367,7 @@ async function testPaginatedItems(page, tag, list) {
     assert.equal(await editor.inputValue(), 'Entry 5');
 
     await form.getByRole('button', { name: /^Add/ }).click();
-    await item(6).waitFor({ state: 'attached' });
+    await item(6).getByText('Item 7', { exact: true }).waitFor();
     assert.equal(await editor.inputValue(), '');
     assert.equal(
       await form.evaluate(
@@ -376,6 +381,66 @@ async function testPaginatedItems(page, tag, list) {
   }
 }
 
+async function testArrayItemLabels(page, tag) {
+  const tier = {
+    type: 'string',
+    oneOf: [
+      { const: 'eng', title: 'Engineering', i18n: 'tier.eng' },
+      { const: 'fin', title: 'Finance', i18n: 'tier.fin' },
+    ],
+  };
+  const form = await mount(page, tag, 'sponsors', {
+    options: { elementLabelProp: 'tier', hideAvatar: true },
+    schema: { $defs: { tier } },
+    properties: {
+      sponsors: {
+        ...schema.properties.sponsors,
+        items: {
+          type: 'object',
+          properties: { name: { type: 'string' }, tier: { $ref: '#/$defs/tier' } },
+        },
+      },
+    },
+    data: {
+      sponsors: ['eng', 'eng', 0, false, 'legacy', undefined].map((value, index) => ({
+        name: `Record ${index + 1}`,
+        tier: value,
+      })),
+    },
+    translations: {
+      de: {
+        'tier.eng': 'Entwicklung',
+        'tier.fin': 'Finanzen',
+        'sponsors.tier.legacy': 'Translated invalid value',
+        'collection.itemLabel': 'Eintrag {index}',
+      },
+    },
+  });
+  const row = (index) => form.locator(`[data-array-item="${index}"]`);
+  const label = (index, text) => row(index).getByText(text, { exact: true });
+  try {
+    await label(0, 'Engineering').waitFor();
+    await label(1, 'Engineering').click();
+    const editor = form.getByRole('textbox', { name: 'Name', exact: true });
+    await editor.evaluate((input) => (input.dataset.localeProbe = 'retained'));
+    await form.evaluate((element) => (element.locale = 'de'));
+    await label(0, 'Entwicklung').waitFor();
+    await label(1, 'Entwicklung').waitFor();
+    await label(2, '0').waitFor();
+    await label(3, 'false').waitFor();
+    await label(4, 'legacy').waitFor();
+    await label(5, 'Eintrag 6').waitFor();
+    assert.equal(await editor.inputValue(), 'Record 2');
+    assert.equal(await editor.getAttribute('data-locale-probe'), 'retained');
+    await selectOneOf(page, form.getByRole('combobox', { name: 'Tier', exact: true }), 'Finanzen');
+    await label(1, 'Finanzen').waitFor();
+    await label(0, 'Entwicklung').waitFor();
+    assert.equal(await form.evaluate((element) => element.panelData.sponsors[1].tier), 'fin');
+  } finally {
+    await cleanup(form);
+  }
+}
+
 export async function testArrayPanel(page, tag) {
   await testTable(page, tag);
   await testExpandable(page, tag);
@@ -383,5 +448,6 @@ export async function testArrayPanel(page, tag) {
   await testListResize(page, tag);
   await testPaginatedItems(page, tag, false);
   await testPaginatedItems(page, tag, true);
+  await testArrayItemLabels(page, tag);
   if (tag === 'jsonforms-vue-vuetify') await testGrid(page, tag);
 }

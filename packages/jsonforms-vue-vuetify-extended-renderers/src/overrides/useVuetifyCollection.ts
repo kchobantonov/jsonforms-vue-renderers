@@ -1,5 +1,5 @@
 import { useArrayItems } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
+import { useArrayItemLabel, useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { useIcons, useVuetifyArrayControl } from '@jsonforms/vue-vuetify';
@@ -65,6 +65,7 @@ export function useVuetifyCollection(
 
   return {
     ...input,
+    childLabelForIndex: useArrayItemLabel(control),
     ...collection,
     collection,
     panel,

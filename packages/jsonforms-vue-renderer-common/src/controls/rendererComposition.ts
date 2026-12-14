@@ -1,10 +1,7 @@
 import {
-  Resolve,
   arrayDefaultTranslations,
-  composePaths,
   defaultJsonFormsI18nState,
   getArrayTranslations,
-  getFirstPrimitiveProp,
   isDescriptionHidden,
   type ControlElement,
   type DispatchPropsOfControl,
@@ -15,6 +12,7 @@ import {
 } from '@jsonforms/core';
 import type { ErrorObject } from 'ajv';
 import { computed, inject, ref, type ComputedRef } from 'vue';
+import { useArrayItemLabel } from '../collections/arrayItemLabel';
 import { useDeferredChange } from '../interaction/useDeferredChange';
 import {
   applyControlValueOptions,
@@ -49,26 +47,7 @@ export function createRendererComposition<Presentation>(
     const appliedOptions = useControlAppliedOptions(input);
     const computedLabel = useComputedLabel(input, appliedOptions);
 
-    const childLabelPath = computed(() => {
-      const { schema, uischema } = input.control.value;
-      return (
-        uischema.options?.elementLabelProp ??
-        uischema.options?.childLabelProp ??
-        getFirstPrimitiveProp(schema)
-      );
-    });
-    const childLabelForIndex = (index: number | null) => {
-      if (index === null) return '';
-      const childLabelProp = childLabelPath.value;
-      if (!childLabelProp) return `${index}`;
-
-      const labelValue = Resolve.data(
-        input.control.value.data,
-        composePaths(`${index}`, childLabelProp),
-      );
-      if (labelValue === undefined || labelValue === null || Number.isNaN(labelValue)) return '';
-      return `${labelValue}`;
-    };
+    const childLabelForIndex = useArrayItemLabel(input.control);
 
     const filteredChildErrors = computed<ErrorObject[]>(() =>
       appliedOptions.value?.enableFilterErrorsBeforeTouch ? [] : input.control.value.childErrors,

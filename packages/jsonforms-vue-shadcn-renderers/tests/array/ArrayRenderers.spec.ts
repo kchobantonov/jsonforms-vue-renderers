@@ -49,4 +49,15 @@ describe('array item renderers', () => {
     expect(wrapper.find('.jsonforms-shadcn-list-with-detail').exists()).toBe(true);
     expect(wrapper.find('.jsonforms-shadcn-list-with-detail-item-label').text()).toBe('true');
   });
+
+  it('uses the first primitive field and falls back to the one-based item name', async () => {
+    const wrapper = mountForms('ListWithDetail');
+    await wrapper.setProps({ uischema: { type: 'ListWithDetail', scope: '#' } });
+    const label = () => wrapper.get('.jsonforms-shadcn-list-with-detail-item-label').text();
+    expect(label()).toBe('Legacy label');
+
+    await wrapper.setProps({ data: [{ name: ' ', done: true }] });
+    expect(label()).toBe('Item 1');
+    wrapper.unmount();
+  });
 });
