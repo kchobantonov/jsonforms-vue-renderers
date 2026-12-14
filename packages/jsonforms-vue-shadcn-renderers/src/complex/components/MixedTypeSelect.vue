@@ -1,9 +1,9 @@
 <template>
   <div :class="{ 'structured-select': structured }">
     <label
-      v-if="!compact"
+      v-if="showLabel"
       class="jsonforms-shadcn-control-label"
-      :data-required="required"
+      :data-required="required && !hideRequiredAsterisk"
       :for="id"
     >
       {{ label }}
@@ -19,13 +19,14 @@
         <Select
           :model-value="value"
           :disabled="disabled"
+          :required="required"
           @update:model-value="emit('change', String($event))"
         >
           <SelectTrigger
             :id="id"
-            :aria-label="label"
+            :aria-label="accessibleLabel ?? label"
             :aria-invalid="invalid || undefined"
-            :aria-describedby="description || errors ? `${id}-feedback` : undefined"
+            :aria-describedby="feedbackId"
             @focus="emit('focus')"
             @blur="emit('blur')"
           >
@@ -86,7 +87,7 @@ import { EyeIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import ClearableField from '../../controls/ClearableField.vue';
 
-defineProps<
+const props = defineProps<
   MixedTypeSelectProps & {
     structured?: boolean;
     nested?: boolean;
@@ -95,6 +96,11 @@ defineProps<
     description?: string;
   }
 >();
+const showLabel = computed(() => !props.compact && !!props.label);
+const feedbackId = computed(
+  () =>
+    props.describedBy ?? (props.description || props.errors ? `${props.id}-feedback` : undefined),
+);
 const emit = defineEmits<MixedTypeSelectEvents & { navigate: [] }>();
 const t = useTranslator();
 const viewLabel = computed(() => t.value('mixed.viewInTree', 'View in tree'));

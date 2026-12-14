@@ -1,9 +1,9 @@
 <template>
   <div>
     <label
-      v-if="!compact"
+      v-if="!compact && label"
       class="jsonforms-antdv-control-label"
-      :data-required="required"
+      :data-required="required && !hideRequiredAsterisk"
       :for="id"
     >
       {{ label }}
@@ -68,19 +68,21 @@ const props = defineProps<
   }
 >();
 const select = useTemplateRef('select');
+const emit = defineEmits<MixedTypeSelectEvents & { navigate: [] }>();
+const t = useTranslator();
+const viewLabel = computed(() => t.value('mixed.viewInTree', 'View in tree'));
 watchPostEffect(() => {
   // Ant Design Vue forwards ARIA attributes to the Select wrapper.
   const root = select.value?.$el as HTMLElement | undefined;
   const input = root?.querySelector('input[role="combobox"]');
   input?.setAttribute('aria-invalid', String(!!props.invalid));
-  input?.setAttribute('aria-label', props.label);
-  if (props.errors || props.description)
-    input?.setAttribute('aria-describedby', `${props.id}-feedback`);
+  input?.setAttribute('aria-required', String(!!props.required));
+  input?.setAttribute('aria-label', props.accessibleLabel ?? props.label);
+  const describedBy =
+    props.describedBy ?? (props.errors || props.description ? `${props.id}-feedback` : undefined);
+  if (describedBy) input?.setAttribute('aria-describedby', describedBy);
   else input?.removeAttribute('aria-describedby');
 });
-const emit = defineEmits<MixedTypeSelectEvents & { navigate: [] }>();
-const t = useTranslator();
-const viewLabel = computed(() => t.value('mixed.viewInTree', 'View in tree'));
 </script>
 
 <style scoped>

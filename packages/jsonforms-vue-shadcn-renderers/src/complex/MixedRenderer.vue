@@ -4,10 +4,9 @@
       v-if="!mixed.showStructuredPanel"
       :id="`${control.id}-input-selector`"
       class="jsonforms-shadcn-mixed-selector-field"
-      :label="mixed.displayLabel"
+      v-bind="mixed.selectorAccessibility"
       :value="mixed.selectValue"
       :items="mixed.mixedTypeOptions"
-      :required="control.required && !appliedOptions.hideRequiredAsterisk"
       :clearable="mixed.canClear"
       :disabled="!control.enabled || control.readonly"
       :invalid="!!control.errors"
@@ -59,6 +58,7 @@
 
     <div
       v-if="mixed.showStructuredPanel && mixed.standaloneErrors"
+      :id="mixed.structuredFeedbackId"
       class="jsonforms-shadcn-control-error"
     >
       {{ mixed.standaloneErrors }}
@@ -83,12 +83,12 @@
             :id="`${control.id}${mixed.showTreeView ? '-tree' : ''}-input-selector`"
             class="jsonforms-shadcn-mixed-selector-field jsonforms-shadcn-mixed-selector"
             structured
-            :label="mixed.displayLabel"
+            v-bind="mixed.selectorAccessibility"
             :value="mixed.selectValue"
             :items="mixed.mixedTypeOptions"
-            :required="control.required && !appliedOptions.hideRequiredAsterisk"
             :clearable="mixed.canClear"
             :disabled="!control.enabled || control.readonly"
+            :described-by="mixed.structuredFeedbackId"
             :invalid="!!control.errors"
             @click.stop
             @change="mixed.handleSelectChange"
@@ -244,13 +244,10 @@ const t = useTranslator();
 
 provide(IsDynamicPropertyContext, true);
 
-const { control, appliedOptions, clearable, computedLabel, handleBlur, handleFocus, handleChange } =
-  input;
+const { control, appliedOptions, clearable, handleBlur, handleFocus } = input;
 const mixed = reactive(
   useMixedControl({
-    control,
-    computedLabel,
-    handleChange,
+    ...input,
     mixedRoot,
     schema: () => props.schema,
     clearable: () => clearable.value,

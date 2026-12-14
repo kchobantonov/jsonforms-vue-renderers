@@ -1,6 +1,6 @@
 <template>
   <div>
-    <VLabel v-if="!compact" :for="id">{{ label }}</VLabel>
+    <VLabel v-if="!compact && label" :for="id">{{ label }}</VLabel>
     <MixedTypeSelectRow>
       <!-- @vue-generic {string} -->
       <ClearableField

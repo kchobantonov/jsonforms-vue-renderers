@@ -52,7 +52,84 @@ export async function testMixedSelection(page, tag) {
   assert.equal(await readValue(), null);
   await form.evaluate((element) => element.remove());
   await testMixedPrimitivePresentation(page, tag);
+  await testMixedSelectorAccessibility(page, tag);
   await testMixedSelectorClearing(page, tag);
+}
+
+async function testMixedSelectorAccessibility(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      required: ['setting'],
+      properties: {
+        setting: { type: ['boolean', 'object'], title: 'Hidden setting', minProperties: 1 },
+      },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/setting',
+      label: false,
+      options: { hideRequiredAsterisk: true },
+    },
+    translations: { bg: { 'mixed.typeLabel': 'Тип на стойността' } },
+    data: {},
+  });
+
+  const selector = form.getByRole('combobox', { name: 'Value type', exact: true });
+  async function assertInvalidSelector(message) {
+    await selector.waitFor();
+    assert.equal(await selector.getAttribute('aria-required'), 'true');
+    assert.equal(await selector.getAttribute('aria-invalid'), 'true');
+    const description = await selector.evaluate((input) => {
+      const ids = (input.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+      return ids.map((id) => input.getRootNode().getElementById(id)?.textContent).join(' ');
+    });
+    assert.match(description, message);
+    assert.deepEqual(
+      await selector.evaluate((input) =>
+        Array.from(input.labels, (label) => label.textContent.trim()),
+      ),
+      [],
+    );
+  }
+
+  try {
+    await assertInvalidSelector(/required/i);
+
+    await selectOneOf(page, selector, 'object');
+    await form.getByPlaceholder('Search tree...').waitFor();
+    await assertInvalidSelector(/1 propert(?:y|ies)/i);
+
+    await form.evaluate((element) => (element.locale = 'bg'));
+    await form.getByRole('combobox', { name: 'Тип на стойността', exact: true }).waitFor();
+
+    await form.evaluate((element) => {
+      element.uischema = { ...element.uischema, label: 'Named setting' };
+    });
+    const named = form.getByRole('combobox', { name: 'Named setting', exact: true });
+    await named.waitFor();
+    assert.equal(await named.getAttribute('aria-required'), 'true');
+    const labels = await named.evaluate((input) =>
+      Array.from(input.labels, (label) => ({
+        text: label.textContent.trim(),
+        marker: getComputedStyle(label, '::after').content,
+      })),
+    );
+    assert.deepEqual(
+      labels.map(({ text }) => text),
+      ['Named setting'],
+    );
+    assert.ok(labels.every(({ marker }) => !marker.includes('*')));
+
+    await form.evaluate((element) => {
+      element.schema = { type: ['boolean', 'null'] };
+      element.uischema = { type: 'Control', scope: '#' };
+      element.data = false;
+    });
+    await form.getByRole('combobox', { name: 'Тип на стойността', exact: true }).waitFor();
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
 }
 
 async function testMixedPrimitivePresentation(page, tag) {

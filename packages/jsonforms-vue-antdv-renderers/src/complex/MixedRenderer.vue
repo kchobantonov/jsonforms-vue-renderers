@@ -4,10 +4,9 @@
       v-if="!showStructuredPanel"
       :id="`${control.id}-input-selector`"
       class="jsonforms-antdv-mixed-selector-field"
-      :label="displayLabel"
+      v-bind="selectorAccessibility"
       :value="selectValue"
       :items="mixedTypeOptions"
-      :required="control.required && !appliedOptions.hideRequiredAsterisk"
       :clearable="canClear"
       :disabled="!control.enabled || control.readonly"
       :invalid="!!control.errors"
@@ -54,7 +53,11 @@
       {{ deleteConfirmationMessage }}
     </Modal>
 
-    <div v-if="showStructuredPanel && standaloneErrors" class="jsonforms-antdv-control-error">
+    <div
+      v-if="showStructuredPanel && standaloneErrors"
+      :id="structuredFeedbackId"
+      class="jsonforms-antdv-control-error"
+    >
       {{ standaloneErrors }}
     </div>
 
@@ -72,12 +75,12 @@
             <MixedTypeSelect
               :id="`${control.id}${showTreeView ? '-tree' : ''}-input-selector`"
               class="jsonforms-antdv-mixed-selector-field jsonforms-antdv-mixed-structured-selector"
-              :label="displayLabel"
+              v-bind="selectorAccessibility"
               :value="selectValue"
               :items="mixedTypeOptions"
-              :required="control.required && !appliedOptions.hideRequiredAsterisk"
               :clearable="canClear"
               :disabled="!control.enabled || control.readonly"
+              :described-by="structuredFeedbackId"
               :invalid="!!control.errors"
               @change="handleSelectChange"
               @focus="handleFocus"
@@ -234,8 +237,7 @@ const { token } = theme.useToken();
 
 provide(IsDynamicPropertyContext, true);
 
-const { control, appliedOptions, clearable, computedLabel, handleBlur, handleFocus, handleChange } =
-  input;
+const { control, appliedOptions, clearable, handleBlur, handleFocus } = input;
 const {
   collapsible,
   expanded,
@@ -250,11 +252,12 @@ const {
   uischema,
   showStandaloneBranch,
   standaloneErrors,
+  structuredFeedbackId,
   detail,
   primitiveToggleLabel,
   primitiveBranch,
   showStructuredPanel,
-  displayLabel,
+  selectorAccessibility,
   handleSelectChange,
   activeNodeId,
   breadcrumbs,
@@ -281,9 +284,7 @@ const {
   treeSearch,
   updateIsolatedNode,
 } = useMixedControl({
-  control,
-  computedLabel,
-  handleChange,
+  ...input,
   mixedRoot,
   schema: () => props.schema,
   clearable: () => clearable.value,

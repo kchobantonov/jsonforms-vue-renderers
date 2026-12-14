@@ -14,9 +14,12 @@ import { useMixedSelection } from './mixedSelection';
 export interface MixedTypeSelectProps {
   id: string;
   label: string;
+  accessibleLabel?: string;
   value: string;
   items: Array<{ value: string; label: string }>;
   required?: boolean;
+  hideRequiredAsterisk?: boolean;
+  describedBy?: string;
   clearable?: boolean;
   disabled?: boolean;
   invalid?: boolean;
@@ -35,6 +38,7 @@ interface MixedControlOptions extends Pick<MixedControlBinding, 'control' | 'han
   computedLabel: ComputedRef<string>;
   clearable: () => boolean;
   restrict: () => boolean;
+  appliedOptions?: ComputedRef<{ hideRequiredAsterisk?: boolean }>;
   mixedRoot: Readonly<Ref<HTMLElement | null>>;
 }
 
@@ -160,9 +164,18 @@ export function useMixedControl(options: MixedControlOptions) {
       !hideDispatch.value,
   );
   const standaloneErrors = computed(() => (isNestedComplexType.value ? '' : control.value.errors));
-  const displayLabel = computed(
-    () => control.value.label ?? computedLabel.value.replace(/ \*$/, ''),
+  const structuredFeedbackId = computed(() =>
+    standaloneErrors.value ? `${control.value.id}-mixed-feedback` : undefined,
   );
+  const displayLabel = computed(() =>
+    (control.value.label ?? computedLabel.value.replace(/ \*$/, '')).trim(),
+  );
+  const selectorAccessibility = computed(() => ({
+    label: displayLabel.value,
+    accessibleLabel: displayLabel.value || t.value('mixed.typeLabel', 'Value type'),
+    required: control.value.required,
+    hideRequiredAsterisk: !!options.appliedOptions?.value.hideRequiredAsterisk,
+  }));
 
   return {
     ...tree,
@@ -183,8 +196,9 @@ export function useMixedControl(options: MixedControlOptions) {
     showSelectedStructure,
     showStandaloneBranch,
     standaloneErrors,
+    structuredFeedbackId,
     showStructuredPanel,
-    displayLabel,
+    selectorAccessibility,
     handleSelectChange: (value: string | null) => selectType(value || null),
   };
 }

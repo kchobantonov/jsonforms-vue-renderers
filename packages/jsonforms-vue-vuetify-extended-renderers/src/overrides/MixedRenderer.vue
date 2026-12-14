@@ -7,7 +7,7 @@
       :collapsible="mixed.collapsible"
       :control-id="control.id"
       :selector-id="selectorProps.id"
-      :label="computedLabel"
+      :label="fieldLabel"
     >
       <template #selector>
         <!-- @vue-generic {string} -->
@@ -35,7 +35,7 @@
     <MixedTypeSelect
       v-else
       v-bind="selectorProps"
-      :label="computedLabel"
+      :label="fieldLabel"
       :nested="mixed.isNestedComplexType"
       :errors="control.errors"
       :description="control.description"
@@ -109,12 +109,13 @@ const model = useMixedControl({
   restrict: () => appliedOptions.value.restrict !== false,
 });
 const mixed = reactive(model);
+const fieldLabel = computed(() => (mixed.selectorAccessibility.label ? computedLabel.value : ''));
 
 const selectorProps = computed(() => ({
   ...vuetifyProps('v-select'),
   editor: VSelect,
   id: `${control.value.id}-type`,
-  'aria-label': mixed.displayLabel,
+  'aria-label': mixed.selectorAccessibility.accessibleLabel,
   'aria-required': control.value.required || undefined,
   'aria-invalid': !!control.value.errors,
   hint: control.value.description,

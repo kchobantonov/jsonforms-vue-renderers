@@ -8,7 +8,9 @@
     <VExpansionPanel value="mixed">
       <div class="jsonforms-vuetify-mixed-header">
         <slot name="selector" />
-        <VLabel class="jsonforms-vuetify-mixed-label" :for="selectorId">{{ label }}</VLabel>
+        <VLabel v-if="label" class="jsonforms-vuetify-mixed-label" :for="selectorId">{{
+          label
+        }}</VLabel>
         <VExpansionPanelTitle
           v-if="collapsible"
           class="jsonforms-vuetify-mixed-disclosure"
@@ -59,6 +61,7 @@ const collapseLabel = computed(() =>
 }
 
 .jsonforms-vuetify-mixed-disclosure {
+  grid-column: -2;
   min-height: 2.5rem;
   width: auto;
   padding: 0.5rem;

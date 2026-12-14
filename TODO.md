@@ -1261,6 +1261,9 @@ The mixed primitive field uses one labeled row with its description and
 validation below. Chromium starts with an absent required value, checks that
 the selector uses the full width, and verifies native checkbox alignment after
 selection, an invalid edit, and a read-only change.
+It also checks the localized accessible type name when the visible field label
+is hidden, the required state with a hidden asterisk, and the association
+between the selector and validation feedback before and after choosing an object.
 
 The three renderer families use one mixed-tree model for search with
 ancestors, selection independent of filtered rows, and rebasing the selected
