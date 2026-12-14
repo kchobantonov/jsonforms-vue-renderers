@@ -110,7 +110,7 @@ export const getMonacoModelForUri = (
   const value = initialValue ?? '';
   let model = monaco.editor.getModel(modelUri);
   if (model) {
-    model.setValue(value);
+    if (model.getValue() !== value) model.setValue(value);
   } else {
     model = monaco.editor.createModel(value, 'json', modelUri);
   }

@@ -67,6 +67,8 @@ const resizeObserver = new ResizeObserver(() => {
 onMounted(() => {
   props.editorBeforeMount?.(monaco);
   editor = monaco.editor.create(container.value!, {
+    // Monaco's delayed occurrence highlighting can reject when an editor is disposed.
+    occurrencesHighlight: 'off',
     ...props.options,
     value: typeof props.modelValue === 'string' ? props.modelValue : undefined,
     model: typeof props.modelValue !== 'string' ? props.modelValue : undefined,
@@ -107,22 +109,15 @@ onMounted(() => {
     },
   );
 
-  nextTick(() => {
-    editor?.layout();
-    editor?.getAction('editor.action.formatDocument')?.run();
-  });
+  nextTick(() => editor?.layout());
 
   resizeObserver.observe(container.value!);
 });
 
 onBeforeUnmount(() => {
-  if (changeListener) {
-    changeListener.dispose();
-  }
-  if (editor) {
-    editor.getModel()?.dispose();
-    editor.dispose();
-  }
+  changeListener?.dispose();
+  editor?.dispose();
+  editor = null;
   resizeObserver.disconnect();
 });
 </script>

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
+import { replaceJson } from './mixed-json.mjs';
 import { testFormDocument } from './form-document.mjs';
 
 async function testNavigation(page, origin, webcomponent) {
@@ -93,10 +94,23 @@ async function testSettings(page, tag, webcomponent) {
   await page.getByRole('button', { name: 'Show full app' }).click();
   assert.equal(await field.inputValue(), 'Retained after form-only');
   await page.getByRole('tab', { name: 'Data', exact: true }).click();
-  await page
-    .locator('.monaco-editor:visible .view-lines')
-    .getByText(/Retained after form-only/)
+  const editor = page.locator('.monaco-editor:visible');
+  await editor
+    .locator('.view-lines')
+    .getByText(/Retained\s+after\s+form-only/)
     .waitFor();
+
+  await replaceJson(page, editor, '{"name":"Unapplied draft"}');
+  await page.getByRole('button', { name: 'Show form only' }).click();
+  assert.equal(await field.inputValue(), 'Retained after form-only');
+  await page.getByRole('button', { name: 'Show full app' }).click();
+  await editor
+    .locator('.view-lines')
+    .getByText(/Unapplied\s+draft/)
+    .waitFor();
+  await page.getByRole('button', { name: 'Apply Data', exact: true }).click();
+  await page.getByRole('tab', { name: 'Demo', exact: true }).click();
+  assert.equal(await field.inputValue(), 'Unapplied draft');
 }
 
 export async function testVuetifyShell(page, origin, tag, webcomponent) {

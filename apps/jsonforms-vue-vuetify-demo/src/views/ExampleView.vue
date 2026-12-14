@@ -21,11 +21,13 @@ import { defaultStyles, mergeStyles, ValidationIcon } from '@jsonforms/vue-vueti
 import type { ErrorObject } from 'ajv';
 import cloneDeep from 'lodash/cloneDeep';
 import find from 'lodash/find';
+import isEqual from 'lodash/isEqual';
 import {
   computed,
   inject,
   markRaw,
   onMounted,
+  onUnmounted,
   provide,
   ref,
   shallowReactive,
@@ -61,6 +63,8 @@ const props = defineProps<{
 }>();
 
 const appStore = useAppStore();
+// Initialize the custom element with a complete example when the schema and data change together.
+const formHostKey = computed(() => Symbol(props.example.name));
 
 const myStyles = mergeStyles(defaultStyles, {
   control: { root: 'my-control' },
@@ -80,15 +84,31 @@ const dataModel = shallowRef<monaco.editor.ITextModel | undefined>(undefined);
 const i18nModel = shallowRef<monaco.editor.ITextModel | undefined>(undefined);
 const configModel = shallowRef<monaco.editor.ITextModel | undefined>(undefined);
 
+const models = {
+  schema: schemaModel,
+  uischema: uischemaModel,
+  uischemas: uischemasModel,
+  data: dataModel,
+  i18n: i18nModel,
+  config: configModel,
+};
+const modelRefs = Object.values(models);
+
+watch(
+  modelRefs,
+  (current, previous) => {
+    for (const model of previous) {
+      if (model && !current.includes(model)) model.dispose();
+    }
+  },
+  { flush: 'post' },
+);
+
+onUnmounted(() => {
+  for (const model of modelRefs) model.value?.dispose();
+});
+
 const exportForm = () => {
-  const models = {
-    schema: schemaModel,
-    uischema: uischemaModel,
-    uischemas: uischemasModel,
-    data: dataModel,
-    i18n: i18nModel,
-    config: configModel,
-  };
   downloadEmbeddedFormDocument(props.example.name, (part) => models[part].value?.getValue());
 };
 defineExpose({ exportForm });
@@ -129,14 +149,19 @@ const initialState = (exampleProp: ExampleDescription): JsonFormsProps => {
 
 const state = shallowReactive<JsonFormsProps>(initialState(props.example));
 
-const onChange = (event: JsonFormsChangeEvent): void => {
-  if (props.example.name) {
+watch(
+  () => state.data,
+  (data, previous) => {
+    if (isEqual(data, previous)) return;
     dataModel.value = getMonacoModelForUri(
       monaco.Uri.parse(toDataUri(props.example.name)),
-      event.data !== undefined ? JSON.stringify(event.data, null, 2) : '',
+      data !== undefined ? JSON.stringify(data, null, 2) : '',
     );
-    state.data = event.data;
-  }
+  },
+);
+
+const onChange = (event: JsonFormsChangeEvent): void => {
+  state.data = event.data;
   errors.value = event.errors;
 };
 
@@ -544,6 +569,7 @@ const wrapperProps = computed(() => ({
                       <v-divider class="mx-4"></v-divider>
                       <json-forms-vuetify-wrapper
                         v-if="appStore.useWebComponentView"
+                        :key="formHostKey"
                         v-bind="wrapperProps"
                       >
                         <v-row slot="form-header" justify="end" class="pr-4 mt-1">
@@ -618,6 +644,7 @@ const wrapperProps = computed(() => ({
                 <div v-else>
                   <json-forms-vuetify-wrapper
                     v-if="appStore.useWebComponentView"
+                    :key="formHostKey"
                     v-bind="wrapperProps"
                   >
                     <v-row slot="form-header" justify="end" class="pr-4 mt-1">
@@ -877,6 +904,7 @@ const wrapperProps = computed(() => ({
     <div class="json-forms" v-else>
       <json-forms-vuetify-wrapper
         v-if="appStore.useWebComponentView"
+        :key="formHostKey"
         v-bind="wrapperProps"
       ></json-forms-vuetify-wrapper>
 
