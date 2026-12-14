@@ -75,12 +75,12 @@ it('keeps a filtered-out renamed node selected and retains visible search ancest
     tree.commitRename(customer);
     await nextTick();
     expect(tree.treeSearch.value).toBe('customer');
-    expect(allVisible()).toHaveLength(0);
+    expect(allVisible().map(({ label }) => label)).toEqual(['Payload']);
     expect(tree.selectedNode.value?.segments).toEqual(['account', 'client']);
     expect(control.value.data).toMatchObject({ account: { client: { label: 'Keep this' } } });
 
     tree.treeSearch.value = 'label';
-    expect(allVisible()).toHaveLength(0);
+    expect(allVisible().map(({ label }) => label)).toEqual(['Payload']);
     tree.toggleShowPrimitives();
     expect(tree.treeRows.value.map(({ node: { label } }) => label)).toEqual([
       'Payload',

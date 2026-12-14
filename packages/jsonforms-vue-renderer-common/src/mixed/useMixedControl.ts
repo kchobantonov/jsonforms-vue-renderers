@@ -113,14 +113,8 @@ export function useMixedControl(options: MixedControlOptions) {
     validator: () => jsonforms.core?.ajv,
     translate: () => t.value,
   });
-  const { activeNodeId, isNestedComplexType, selectedNode, showPrimitivesInTree, showTreeView } =
-    tree;
+  const { activeNodeId, isNestedComplexType, selectedNode, showTreeView } = tree;
   const detail = computed(() => mixedTreeDetail(selectedNode.value, selected.value));
-  const primitiveToggleLabel = computed(() =>
-    showPrimitivesInTree.value
-      ? t.value('mixed.hidePrimitives', 'Hide primitive values')
-      : t.value('mixed.showPrimitives', 'Show primitive values'),
-  );
   const showStructuredPanel = computed(
     () =>
       showTreeView.value ||
@@ -155,7 +149,6 @@ export function useMixedControl(options: MixedControlOptions) {
     uischema,
     hideDispatch,
     detail,
-    primitiveToggleLabel,
     showPrimitiveInline,
     showStructuredPanel,
     displayLabel,

@@ -1,6 +1,7 @@
 <template>
   <li
     class="jsonforms-vuetify-mixed-tree-row"
+    :data-mixed-tree-root="depth === 0 || undefined"
     :style="{ paddingInlineStart: `${Math.min(depth, 6) * 0.85}rem` }"
   >
     <VBtn
@@ -42,6 +43,19 @@
       <JsonTypeIcon :type="node.jsonType" />
       <span>{{ node.title }}</span>
     </VBtn>
+    <VTooltip v-if="depth === 0" :text="primitiveToggleLabel" location="bottom" open-on-focus>
+      <template #activator="{ props: activator }">
+        <VBtn
+          v-bind="activator"
+          :aria-label="primitiveToggleLabel"
+          :aria-pressed="showPrimitivesInTree"
+          :icon="showPrimitivesInTree ? 'mdi-eye' : 'mdi-eye-off'"
+          variant="text"
+          size="x-small"
+          @click.stop="toggleShowPrimitives"
+        />
+      </template>
+    </VTooltip>
     <VBtn
       v-if="node.canRename"
       class="jsonforms-vuetify-mixed-row-action"
@@ -69,7 +83,7 @@ import { JsonTypeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { type MixedTreeNode, type useMixedTree } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useTranslator } from '@jsonforms/vue';
 import { computed } from 'vue';
-import { VBtn, VTextField } from 'vuetify/components';
+import { VBtn, VTextField, VTooltip } from 'vuetify/components';
 
 const props = defineProps<{
   node: MixedTreeNode;
@@ -90,6 +104,9 @@ const {
   startRename,
   toggleNodeOpen,
   treeSearch,
+  primitiveToggleLabel,
+  showPrimitivesInTree,
+  toggleShowPrimitives,
 } = props.tree;
 const searching = computed(() => Boolean(treeSearch.value.trim()));
 const expanded = computed(() => searching.value || openedNodeIds.value.includes(props.node.nodeId));

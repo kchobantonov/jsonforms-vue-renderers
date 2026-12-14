@@ -1,5 +1,5 @@
 <template>
-  <div class="jsonforms-antdv-mixed-tree-title">
+  <div class="jsonforms-antdv-mixed-tree-title" :data-mixed-tree-root="root || undefined">
     <Input
       v-if="renaming"
       v-model:value="renameValue"
@@ -23,6 +23,22 @@
     </template>
 
     <div class="jsonforms-antdv-mixed-tree-actions">
+      <Tooltip v-if="root" :title="primitiveToggleLabel" :trigger="['hover', 'focus']">
+        <Button
+          type="text"
+          size="small"
+          shape="circle"
+          :aria-label="primitiveToggleLabel"
+          :aria-pressed="showPrimitives"
+          @keydown.stop
+          @click.stop="emit('toggle-primitives')"
+        >
+          <template #icon>
+            <EyeOutlined v-if="showPrimitives" aria-hidden="true" />
+            <EyeInvisibleOutlined v-else aria-hidden="true" />
+          </template>
+        </Button>
+      </Tooltip>
       <Button
         v-if="node?.canRename"
         class="jsonforms-antdv-mixed-tree-action jsonforms-antdv-mixed-tree-secondary-action"
@@ -53,13 +69,23 @@
 </template>
 
 <script setup lang="ts">
+import { EyeOutlined, EyeInvisibleOutlined } from '@ant-design/icons-vue';
 import { JsonTypeIcon, MixedTreeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { MixedTreeNode } from '@chobantonov/jsonforms-vue-renderer-common';
-import { Button, Input } from 'ant-design-vue';
+import { Button, Input, Tooltip } from 'ant-design-vue';
+import { computed } from 'vue';
 
-defineProps<{ node?: MixedTreeNode; title: string; renaming: boolean }>();
+const props = defineProps<{
+  node?: MixedTreeNode;
+  title: string;
+  renaming: boolean;
+  primitiveToggleLabel: string;
+  showPrimitives: boolean;
+}>();
+const root = computed(() => props.node?.segments.length === 0);
 const renameValue = defineModel<string>('renameValue', { required: true });
 const emit = defineEmits<{
+  'toggle-primitives': [];
   'start-rename': [];
   'commit-rename': [];
   'cancel-rename': [];

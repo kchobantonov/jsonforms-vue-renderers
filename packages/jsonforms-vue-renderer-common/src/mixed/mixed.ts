@@ -545,7 +545,7 @@ function filteredMixedTree(
     const matches =
       node.title.toLowerCase().includes(search) ||
       [rootPath, ...node.segments].filter(Boolean).join('.').toLowerCase().includes(search);
-    return matches || children.length ? [{ ...node, children }] : [];
+    return !node.segments.length || matches || children.length ? [{ ...node, children }] : [];
   });
 }
 
@@ -638,6 +638,15 @@ export const useMixedTree = (input: {
   const openedNodeIds = ref<string[]>([]);
   const treeSearch = ref('');
   const showPrimitivesInTree = ref(false);
+  const primitiveToggleLabel = computed(() => {
+    const translate = input.translate?.();
+    if (showPrimitivesInTree.value) {
+      return (
+        translate?.('mixed.hidePrimitives', 'Hide primitive values') ?? 'Hide primitive values'
+      );
+    }
+    return translate?.('mixed.showPrimitives', 'Show primitive values') ?? 'Show primitive values';
+  });
   const renamingNodeId = ref<string | null>(null);
   const renameValue = ref('');
   const renameError = ref<string | null>(null);
@@ -938,6 +947,7 @@ export const useMixedTree = (input: {
     selectSegments,
     selectCurrentPath,
     showPrimitivesInTree,
+    primitiveToggleLabel,
     showTreeView,
     startRename,
     toggleNodeOpen,

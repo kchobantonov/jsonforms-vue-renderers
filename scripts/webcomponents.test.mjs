@@ -917,8 +917,13 @@ const browser = await chromium.launch();
 try {
   if (demoWorkspaceOnly) {
     await testDemoHosts(browser, undefined, testDemoWorkspace, ['antdv', 'shadcn']);
-  } else if (demosOnly && vuetifyMixedOnly) {
-    await testDemoHosts(browser, undefined, testMixedDemo, ['vuetify']);
+  } else if (demosOnly && (vuetifyMixedOnly || mixedSelectorsOnly)) {
+    await testDemoHosts(
+      browser,
+      undefined,
+      testMixedDemo,
+      vuetifyMixedOnly ? ['vuetify'] : undefined,
+    );
   } else if (demosOnly || measureCoverage || navigationOnly) {
     const focusedDemo = navigationOnly
       ? testDemoNavigation

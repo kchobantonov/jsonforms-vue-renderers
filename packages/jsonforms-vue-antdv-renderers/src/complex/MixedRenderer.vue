@@ -99,22 +99,8 @@
                 class="jsonforms-antdv-mixed-tree-search"
                 placeholder="Search tree..."
               />
-              <Button
-                class="jsonforms-antdv-mixed-tree-action"
-                size="small"
-                type="text"
-                shape="circle"
-                :aria-label="primitiveToggleLabel"
-                :aria-pressed="showPrimitivesInTree"
-                :title="primitiveToggleLabel"
-                @click.stop="toggleShowPrimitives"
-              >
-                <MixedTreeIcon :name="showPrimitivesInTree ? 'eye' : 'eye-off'" :size="12" />
-              </Button>
             </div>
-            <!-- Start with fresh native tree rows after an empty filter result. -->
             <Tree
-              v-if="antdvTreeData.length"
               block-node
               show-line
               class="jsonforms-antdv-mixed-tree"
@@ -129,6 +115,9 @@
                   v-model:rename-value="renameValue"
                   :node="slotTreeNode(slotProps)"
                   :title="slotProps.title"
+                  :primitive-toggle-label="primitiveToggleLabel"
+                  :show-primitives="showPrimitivesInTree"
+                  @toggle-primitives="toggleShowPrimitives"
                   :renaming="renamingNodeId === slotTreeNode(slotProps)?.nodeId"
                   @start-rename="startSlotRename(slotProps)"
                   @commit-rename="commitSlotRename(slotProps)"
@@ -221,7 +210,6 @@ import {
 } from '@jsonforms/vue';
 import {
   MixedTreeDetail,
-  MixedTreeIcon,
   MixedTypeConfirmation,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
@@ -488,25 +476,6 @@ onBeforeUnmount(stopSplitterDrag);
 
 .jsonforms-antdv-mixed-tree {
   min-width: 0;
-}
-
-.jsonforms-antdv-mixed-tree-toolbar .jsonforms-antdv-mixed-tree-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.35rem;
-  min-width: 1.35rem;
-  height: 1.35rem;
-  min-height: 1.35rem;
-  border-color: transparent;
-  background: transparent;
-  padding: 0;
-}
-
-.jsonforms-antdv-mixed-tree-toolbar .jsonforms-antdv-mixed-tree-action:hover,
-.jsonforms-antdv-mixed-tree-toolbar .jsonforms-antdv-mixed-tree-action:focus-visible {
-  border-color: #d9d9d9;
-  background: rgb(15 23 42 / 0.07);
 }
 
 .jsonforms-antdv-mixed-splitter {

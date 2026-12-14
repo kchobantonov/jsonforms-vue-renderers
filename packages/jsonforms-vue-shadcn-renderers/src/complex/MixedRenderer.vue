@@ -118,21 +118,6 @@
                   class="jsonforms-shadcn-input jsonforms-shadcn-mixed-tree-search"
                   placeholder="Search tree..."
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  class="jsonforms-shadcn-mixed-tree-action"
-                  :aria-label="mixed.primitiveToggleLabel"
-                  :aria-pressed="mixed.showPrimitivesInTree"
-                  :title="mixed.primitiveToggleLabel"
-                  @click.stop="mixed.toggleShowPrimitives"
-                >
-                  <MixedTreeIcon
-                    :name="mixed.showPrimitivesInTree ? 'eye' : 'eye-off'"
-                    :size="12"
-                  />
-                </Button>
               </div>
               <MixedTreeRow
                 v-for="row in mixed.treeRows"
@@ -140,6 +125,9 @@
                 v-model:rename-value="mixed.renameValue"
                 :node="row.node"
                 :depth="row.depth"
+                :primitive-toggle-label="mixed.primitiveToggleLabel"
+                :show-primitives="mixed.showPrimitivesInTree"
+                @toggle-primitives="mixed.toggleShowPrimitives"
                 :active="mixed.activeNodeId === row.node.nodeId"
                 :opened="mixed.openedNodeIds.includes(row.node.nodeId)"
                 :filter-active="!!mixed.treeSearch.trim()"
@@ -226,7 +214,6 @@ import {
 } from '@jsonforms/vue';
 import {
   MixedTreeDetail,
-  MixedTreeIcon,
   MixedTypeConfirmation,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';

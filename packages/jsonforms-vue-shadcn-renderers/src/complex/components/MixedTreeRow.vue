@@ -2,6 +2,7 @@
   <div
     class="jsonforms-shadcn-mixed-tree-row"
     :class="{ active }"
+    :data-mixed-tree-root="depth === 0 || undefined"
     :style="{ paddingInlineStart: `${depth * 1.15}rem` }"
   >
     <Button
@@ -42,6 +43,24 @@
       @blur="emit('commit-rename')"
     />
     <div class="jsonforms-shadcn-mixed-tree-actions">
+      <Tooltip v-if="depth === 0">
+        <TooltipTrigger>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            class="jsonforms-shadcn-mixed-tree-action"
+            :aria-label="primitiveToggleLabel"
+            :aria-pressed="showPrimitives"
+            @click.stop="emit('toggle-primitives')"
+          >
+            <component :is="showPrimitives ? EyeIcon : EyeOffIcon" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent :aria-label="primitiveToggleLabel">{{
+          primitiveToggleLabel
+        }}</TooltipContent>
+      </Tooltip>
       <Button
         v-if="node.canRename"
         type="button"
@@ -75,11 +94,15 @@ import { JsonTypeIcon, MixedTreeIcon } from '@chobantonov/jsonforms-vue-extended
 import type { MixedTreeNode } from '@chobantonov/jsonforms-vue-renderer-common';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
+import { EyeIcon, EyeOffIcon } from '@lucide/vue';
 import { computed } from 'vue';
 
 const props = defineProps<{
   node: MixedTreeNode;
   depth: number;
+  primitiveToggleLabel: string;
+  showPrimitives: boolean;
   active: boolean;
   opened: boolean;
   filterActive: boolean;
@@ -89,6 +112,7 @@ const expandable = computed(() => !!props.node.children?.length);
 const renameValue = defineModel<string>('renameValue', { required: true });
 const emit = defineEmits<{
   toggle: [];
+  'toggle-primitives': [];
   select: [];
   'start-rename': [];
   'commit-rename': [];

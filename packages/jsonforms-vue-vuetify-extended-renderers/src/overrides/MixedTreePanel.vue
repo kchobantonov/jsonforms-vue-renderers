@@ -16,18 +16,6 @@
           density="compact"
           hide-details
         />
-        <VBtn
-          :aria-label="
-            showPrimitivesInTree
-              ? t('mixed.hidePrimitives', 'Hide primitive values')
-              : t('mixed.showPrimitives', 'Show primitive values')
-          "
-          :aria-pressed="showPrimitivesInTree"
-          :icon="showPrimitivesInTree ? 'mdi-eye' : 'mdi-eye-off'"
-          variant="text"
-          size="small"
-          @click="toggleShowPrimitives"
-        />
       </div>
       <ul class="jsonforms-vuetify-mixed-rows">
         <MixedTreeRow
@@ -85,7 +73,7 @@ import type {
 import { useTranslator } from '@jsonforms/vue';
 import { IsDynamicPropertyContext } from '@jsonforms/vue-vuetify';
 import { ref } from 'vue';
-import { VBtn, VTextField } from 'vuetify/components';
+import { VTextField } from 'vuetify/components';
 import MixedTreeRow from './MixedTreeRow.vue';
 
 const props = defineProps<{
@@ -97,15 +85,7 @@ const props = defineProps<{
   cells: JsonFormsCellRendererRegistryEntry[];
 }>();
 const t = useTranslator();
-const {
-  selectSegments,
-  selectedNode,
-  showPrimitivesInTree,
-  toggleShowPrimitives,
-  treeRows,
-  treeSearch,
-  updateIsolatedNode,
-} = props.tree;
+const { selectSegments, selectedNode, treeRows, treeSearch, updateIsolatedNode } = props.tree;
 
 const workspace = ref<HTMLElement>();
 const treeWidth = ref(28);

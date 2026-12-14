@@ -318,10 +318,12 @@ async function testMixedTreeFilterExample(page, tag) {
       `.jsonforms-${family}-mixed-tree-${family === 'antdv' ? 'title' : 'row'}`,
     );
     const search = tree.getByPlaceholder('Search tree...');
-    await rows.first().waitFor();
+    const root = rows.locator('xpath=self::*[@data-mixed-tree-root]');
+    const descendants = rows.locator('xpath=self::*[not(@data-mixed-tree-root)]');
+    await root.waitFor();
     await search.fill('supplier');
-    await rows.first().waitFor({ state: 'hidden' });
-    await tree.getByRole('button', { name: 'Show primitive values' }).press('Space');
+    await descendants.first().waitFor({ state: 'hidden' });
+    await root.getByRole('button', { name: 'Show primitive values' }).press('Space');
     await rows.getByText('supplier', { exact: true }).click();
     const detail = page
       .locator(`.jsonforms-${family}-mixed-detail-pane:visible`)

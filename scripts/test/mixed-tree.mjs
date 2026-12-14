@@ -110,19 +110,29 @@ async function testFilterRecovery(page, tag) {
   const rows = tree.locator(
     `.jsonforms-${family}-mixed-tree-${family === 'antdv' ? 'title' : 'row'}`,
   );
+  const root = rows.locator('xpath=self::*[@data-mixed-tree-root]');
+  const descendants = rows.locator('xpath=self::*[not(@data-mixed-tree-root)]');
   const search = tree.getByPlaceholder('Search tree...');
   const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
   const field = detail.getByRole('textbox');
   const viewport = page.viewportSize();
   try {
-    await rows.first().waitFor();
+    await root.waitFor();
     await search.fill('a.b');
-    await rows.first().waitFor({ state: 'hidden' });
-    await tree.getByRole('button', { name: 'Show primitive values' }).press('Space');
+    await descendants.first().waitFor({ state: 'hidden' });
+    const show = root.getByRole('button', { name: 'Show primitive values', exact: true });
+    await page.keyboard.press('Tab');
+    await show.focus();
+    await page
+      .locator('[role="tooltip"], [data-slot="tooltip-content"]')
+      .filter({ hasText: 'Show primitive values', visible: true })
+      .first()
+      .waitFor({ timeout: 5000 });
+    await show.press('Space');
     const match = rows.getByText('a.b', { exact: true });
     await match.waitFor();
     assert.equal(await search.inputValue(), 'a.b');
-    const hide = tree.getByRole('button', { name: 'Hide primitive values' });
+    const hide = root.getByRole('button', { name: 'Hide primitive values' });
     assert.equal(
       await hide.evaluate((element) => element === element.getRootNode().activeElement),
       true,
@@ -162,7 +172,8 @@ async function testFilterRecovery(page, tag) {
     const nested = rows.getByText('b', { exact: true });
     await nested.waitFor();
     await search.fill('no matching tree nodes');
-    await rows.first().waitFor({ state: 'hidden' });
+    await descendants.first().waitFor({ state: 'hidden' });
+    assert.ok(await root.isVisible());
     await search.fill('');
     await nested.waitFor();
     assert.equal(await field.getAttribute('data-selection-probe'), 'retained');
