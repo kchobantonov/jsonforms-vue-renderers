@@ -142,7 +142,7 @@ useMonacoJsonSchema(
 const ensureWorkers = () => {
   if (self.MonacoEnvironment?.getWorker || self.MonacoEnvironment?.getWorkerUrl) return;
   self.MonacoEnvironment = {
-    ...(self.MonacoEnvironment ?? {}),
+    ...self.MonacoEnvironment,
     getWorker(_moduleId: string, label: string) {
       if (label === 'json') return new jsonWorker();
       if (label === 'css' || label === 'scss' || label === 'less') {

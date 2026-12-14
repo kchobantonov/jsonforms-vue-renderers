@@ -14,9 +14,7 @@ export const input = {
   preset: preset,
   uischemas: uischemas.map((item) => ({
     ...item,
-    tester: (jsonSchema, schemaPath, path) => {
-      return -1;
-    },
+    tester: () => -1,
   })),
   data,
   config: { jsonformsExtended: { security: { allowScriptEvaluation: true } } },

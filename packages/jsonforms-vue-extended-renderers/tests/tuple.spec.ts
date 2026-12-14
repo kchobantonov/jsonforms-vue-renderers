@@ -57,7 +57,9 @@ it('fills only preceding gaps and copies schema defaults without changing the in
   const original: unknown[] = [];
   const result = fillTuplePrefix(original, 2, prefix, root);
   expect(result).toEqual({ next: [{ labels: ['Paris'] }, ''] });
-  (result.next?.[0] as { labels: string[] }).labels.push('Rome');
+  if (!result.next) throw new Error('No tuple prefix was filled');
+  const copiedValue = result.next[0] as { labels: string[] };
+  copiedValue.labels.push('Rome');
   expect(root.definitions?.city.default).toEqual({ labels: ['Paris'] });
   expect(original).toEqual([]);
   expect(

@@ -214,7 +214,7 @@ export const useShadcnControl = <
   );
 
   const controlWrapper = computed(() => {
-    const { id, description, errors, label, visible, required } = input.control.value;
+    const { id, description, label, visible, required } = input.control.value;
     return {
       id,
       description,

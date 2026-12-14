@@ -7,7 +7,7 @@ import {
 import type { VueNode } from 'ant-design-vue/es/_util/type';
 import { useTranslator } from '@jsonforms/vue';
 import type { Dayjs } from 'dayjs';
-import { computed, defineComponent, h, nextTick, ref, shallowRef, watch, type Ref } from 'vue';
+import { computed, h, nextTick, ref, shallowRef, watch, type Ref } from 'vue';
 import DateTimeCalendarPanel from '../components/DateTimeCalendarPanel.vue';
 import { useClockPickerDialog, type TemporalOptions } from './temporalPanel';
 

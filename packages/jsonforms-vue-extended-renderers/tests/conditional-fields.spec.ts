@@ -149,7 +149,8 @@ it('terminates cyclic discovery and preserves fields declared after the cycle', 
           reference,
           {
             if: { required: ['kind'] },
-            ['then']: { properties: { note: { type: 'string' } } },
+            // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema conditional branch
+            then: { properties: { note: { type: 'string' } } },
           },
         ],
       },
@@ -206,7 +207,8 @@ it('keeps conditional predicate work at the layout owner and skips it when disab
     type: 'object',
     properties: { base: { type: 'string' } },
     if: { projectionProbe: true },
-    ['then']: { properties: { branch: { type: 'string' } }, required: ['base'] },
+    // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema conditional branch
+    then: { properties: { branch: { type: 'string' } }, required: ['base'] },
   } as JsonSchema;
   const field = defineComponent({
     props: rendererProps<ControlElement>(),
@@ -499,7 +501,8 @@ it('selects the projected object editor only when composition and options permit
     definitions: {
       Branch: {
         if: { required: ['child'] },
-        ['then']: { properties: { name: { type: 'string' } } },
+        // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema conditional branch
+        then: { properties: { name: { type: 'string' } } },
       },
     },
   } as JsonSchema;

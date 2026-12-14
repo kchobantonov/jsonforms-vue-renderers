@@ -17,7 +17,6 @@
 import {
   defaultMiddleware,
   Generate,
-  type JsonFormsCore,
   type JsonFormsI18nState,
   type JsonFormsSubStates,
   type JsonSchema,
@@ -313,7 +312,7 @@ export const useResolvedJsonForms = <TContext = any>(
     errors: computed(() => [...(jsonformsCore.value?.errors ?? []), ...additionalErrors.value]),
     additionalErrors: additionalErrors,
 
-    ...(extraContext?.() ?? {}),
+    ...extraContext?.(),
 
     fireActionEvent: async <TypeEl extends Element = any>(
       action: string,

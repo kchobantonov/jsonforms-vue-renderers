@@ -51,7 +51,7 @@ export const createAjv = (
     useDefaults: true,
     $data: true,
     discriminator: true,
-    ...(options ?? {}),
+    ...options,
   };
 
   if (dialect === 'draft-07')

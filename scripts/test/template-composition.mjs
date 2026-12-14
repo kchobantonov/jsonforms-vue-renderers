@@ -441,7 +441,8 @@ async function testTemplateUrlPolicy(page, tag, lang) {
     await form.evaluate((el, next) => (el.config = next), config(replacementUrlPolicy));
     await form.locator('[data-policy-link]:not([href])').waitFor();
     await form.evaluate((el) => {
-      const { href: previous, ...rest } = el.latestData;
+      const rest = { ...el.latestData };
+      delete rest.href;
       el.data = rest;
     });
     const host = await form.elementHandle();

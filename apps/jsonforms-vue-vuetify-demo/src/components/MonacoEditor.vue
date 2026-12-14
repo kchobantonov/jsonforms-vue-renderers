@@ -67,7 +67,7 @@ const resizeObserver = new ResizeObserver(() => {
 onMounted(() => {
   props.editorBeforeMount?.(monaco);
   editor = monaco.editor.create(container.value!, {
-    ...(props.options ?? {}),
+    ...props.options,
     value: typeof props.modelValue === 'string' ? props.modelValue : undefined,
     model: typeof props.modelValue !== 'string' ? props.modelValue : undefined,
     theme: theme.current.value.dark ? 'vs-dark' : 'vs',

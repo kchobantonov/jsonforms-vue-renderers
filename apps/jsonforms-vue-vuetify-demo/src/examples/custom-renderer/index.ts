@@ -25,7 +25,7 @@ const actions = [
     apply: (props: StateProps) => {
       return {
         ...props,
-        renderers: [...props.renderers.filter((r) => r !== customArrayRendererEntry)],
+        renderers: props.renderers.filter((r) => r !== customArrayRendererEntry),
       };
     },
   },

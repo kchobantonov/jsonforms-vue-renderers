@@ -14,9 +14,7 @@ export const jobInput: ExampleInputDescription = {
   i18n,
   uischemas: uischemas.map((item) => ({
     ...item,
-    tester: (jsonSchema, schemaPath, path) => {
-      return NOT_APPLICABLE;
-    },
+    tester: () => NOT_APPLICABLE,
   })),
   data,
   config: { jsonformsExtended: { security: { allowScriptEvaluation: true } } },

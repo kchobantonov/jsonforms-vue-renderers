@@ -27,7 +27,8 @@ function toIconSetAliases(iconset: string) {
   if (iconset === 'fa') {
     // override vuetify calendar to use fa-regular calendar instead of fa-solid
     return {
-      ...{ ...faAliases, ...{ calendar: 'far fa-calendar' } },
+      ...faAliases,
+      calendar: 'far fa-calendar',
       ...faIconAliases,
       ...appFaAliases,
     };
@@ -88,7 +89,7 @@ function createVuetifyInstance(appStore: ReturnType<typeof useAppStore>) {
       };
 
   let defaultTheme = appStore.theme;
-  const themeNames = [...['light', 'dark', 'system'], ...Object.keys(themes ?? {})];
+  const themeNames = ['light', 'dark', 'system', ...Object.keys(themes ?? {})];
 
   if (!themeNames.includes(defaultTheme)) {
     defaultTheme = appStore.dark === undefined ? 'system' : appStore.dark ? 'dark' : 'light';

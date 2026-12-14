@@ -145,7 +145,7 @@ function getTemplateRactive() {
   return templateRactive;
 }
 
-export class RactiveTemplateController<T extends Ractive<T> = Ractive> {
+export class RactiveTemplateController<_T extends Ractive<_T> = Ractive> {
   private ractive: Ractive | null = null;
   private container: HTMLElement | null = null;
   private template: ParsedTemplate | null = null;

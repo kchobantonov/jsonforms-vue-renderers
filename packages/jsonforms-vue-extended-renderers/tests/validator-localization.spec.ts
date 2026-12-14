@@ -142,6 +142,7 @@ const constraints: Array<{ keyword: string; schema: AnySchema; data: unknown; me
     schema: {
       type: 'object',
       if: { properties: { billing: { const: 'company' } }, required: ['billing'] },
+      // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema conditional branch
       then: { required: ['taxId'] },
     },
     data: { billing: 'company' },

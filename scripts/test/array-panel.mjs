@@ -13,7 +13,7 @@ function publishedControl(name) {
 async function mount(page, tag, name, inputs = {}) {
   const options = { ...publishedControl(name).options, ...inputs.options };
   await page.evaluate(
-    ({ tag, schema, data, name, control, options, inputs }) => {
+    ({ tag, schema, data, control, options, inputs }) => {
       const element = Object.assign(document.createElement(tag), {
         schema: { ...schema, properties: { ...schema.properties, ...inputs.properties } },
         data: { ...data, ...inputs.data },
@@ -30,7 +30,7 @@ async function mount(page, tag, name, inputs = {}) {
       }
       document.body.append(element);
     },
-    { tag, schema, data, name, control: publishedControl(name), options, inputs },
+    { tag, schema, data, control: publishedControl(name), options, inputs },
   );
   return page.locator(tag).last();
 }

@@ -8,7 +8,9 @@ async function registerTags(page, defaultTag) {
     async ({ defaults, customTag, defaultTag }) => {
       const module = await import(new URL('./define.js', location.href));
       const definedOnImport = customElements.get(defaultTag) !== undefined;
-      const register = Object.entries(module).find(([name]) => /^registerJsonForms/.test(name))[1];
+      const register = Object.entries(module).find(([name]) =>
+        name.startsWith('registerJsonForms'),
+      )[1];
       const first = document.createElement(customTag);
       first.id = 'manual-first';
       first.data = { name: 'Before upgrade' };

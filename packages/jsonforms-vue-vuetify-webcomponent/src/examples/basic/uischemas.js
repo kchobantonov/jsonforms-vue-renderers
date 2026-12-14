@@ -2,7 +2,7 @@ import { NOT_APPLICABLE } from '@jsonforms/core';
 
 export default [
   {
-    tester: (jsonSchema, schemaPath, path) => {
+    tester: (jsonSchema, schemaPath) => {
       return jsonSchema.$id === '#/definitions/address' &&
         schemaPath !== '#/properties/home_address'
         ? 2
