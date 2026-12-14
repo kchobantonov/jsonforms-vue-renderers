@@ -117,7 +117,8 @@ const spec13Only = process.argv.includes('--spec-1.3-only');
 const sliderOnly = process.argv.includes('--slider-only');
 const tablesOnly = process.argv.includes('--tables-only');
 const collectionsOnly = process.argv.includes('--collections-only');
-const focusedSpec = sliderOnly || spec13Only || tablesOnly || collectionsOnly;
+const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
+const focusedSpec = sliderOnly || spec13Only || tablesOnly || collectionsOnly || antdvMixedOnly;
 const fontsOnly = process.argv.includes('--fonts-only');
 const measureCoverage = process.argv.includes('--coverage');
 assert.ok(!(packed && measureCoverage), 'Collect browser coverage from workspace builds');
@@ -618,6 +619,14 @@ async function testDurationCell(page, tag, grid = false) {
 }
 
 async function testFocusedSpec(page, tag) {
+  if (antdvMixedOnly) {
+    await testMixedSelection(page, tag);
+    await testMixedTree(page, tag);
+    await testMixedLayout(page, tag);
+    await testMixedLayout(page, tag, 'tree');
+    console.log(`Verified ${tag} mixed selection and structured panels`);
+    return;
+  }
   if (collectionsOnly) {
     await testArrayPanel(page, tag);
     await testCollectionItemValidation(page, tag);
@@ -877,6 +886,7 @@ async function testWebComponents(browser) {
       .split('/')
       .at(-1)
       .replace(/-webcomponent$/, '');
+    if (antdvMixedOnly && tag !== 'jsonforms-vue-antdv') continue;
     if (!packed) {
       await testElement(join(directory, 'dist'), tag, browser);
       continue;

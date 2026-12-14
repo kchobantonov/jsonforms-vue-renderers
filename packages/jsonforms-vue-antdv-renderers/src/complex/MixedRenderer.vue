@@ -1,7 +1,7 @@
 <template>
   <div v-if="control.visible" class="jsonforms-antdv-mixed">
     <div
-      v-if="!showTreeView"
+      v-if="!showStructuredPanel"
       class="jsonforms-antdv-mixed-selector-row"
       :class="{ 'jsonforms-antdv-mixed-selector-row-inline': showPrimitiveInline }"
     >
@@ -60,161 +60,136 @@
       {{ control.errors }}
     </div>
 
-    <details
-      v-if="showTreeView"
-      class="jsonforms-antdv-mixed-panel jsonforms-antdv-mixed-tree-panel"
-      :open="expanded"
-      @toggle="handlePanelToggle"
+    <Collapse
+      v-if="showStructuredPanel"
+      :active-key="expanded ? ['value'] : []"
+      :collapsible="collapsible ? undefined : 'disabled'"
+      :class="['jsonforms-antdv-mixed-panel', { 'jsonforms-antdv-mixed-tree-panel': showTreeView }]"
+      expand-icon-position="end"
+      @change="expanded = Array.isArray($event) && $event.includes('value')"
     >
-      <summary
-        class="jsonforms-antdv-mixed-summary jsonforms-antdv-mixed-tree-summary"
-        :class="{ 'jsonforms-antdv-mixed-static-summary': !collapsible }"
-        :tabindex="collapsible ? undefined : -1"
-        @click="preventLockedToggle"
-      >
-        <MixedTypeSelector
-          :id="`${control.id}-tree-input-selector`"
-          field-class="jsonforms-antdv-mixed-selector-field"
-          label-class="jsonforms-antdv-control-label"
-          select-class="jsonforms-antdv-native-select jsonforms-antdv-mixed-selector"
-          :label="displayLabel"
-          :value="selectValue"
-          :items="mixedTypeOptions"
-          :required="control.required && !appliedOptions.hideRequiredAsterisk"
-          :clearable="canClear"
-          :disabled="!control.enabled || control.readonly"
-          :invalid="!!control.errors"
-          @click.stop
-          @change="handleSelectChange"
-          @focus="handleFocus"
-          @blur="handleBlur"
-        />
-      </summary>
-      <div ref="splitterRoot" class="jsonforms-antdv-mixed-tree-layout" :style="splitterStyle">
-        <div class="jsonforms-antdv-mixed-tree-pane">
-          <div class="jsonforms-antdv-mixed-tree-toolbar">
-            <Input
-              v-model:value="treeSearch"
-              allow-clear
-              class="jsonforms-antdv-mixed-tree-search"
-              placeholder="Search tree..."
+      <CollapsePanel key="value" :show-arrow="collapsible" @keydown.space="activateCollapseHeader">
+        <template #header>
+          <div @click.stop @keypress.stop>
+            <MixedTypeSelector
+              :id="`${control.id}${showTreeView ? '-tree' : ''}-input-selector`"
+              field-class="jsonforms-antdv-mixed-selector-field jsonforms-antdv-mixed-structured-selector"
+              label-class="jsonforms-antdv-control-label"
+              select-class="jsonforms-antdv-native-select jsonforms-antdv-mixed-selector"
+              :label="displayLabel"
+              :value="selectValue"
+              :items="mixedTypeOptions"
+              :required="control.required && !appliedOptions.hideRequiredAsterisk"
+              :clearable="canClear"
+              :disabled="!control.enabled || control.readonly"
+              :invalid="!!control.errors"
+              @change="handleSelectChange"
+              @focus="handleFocus"
+              @blur="handleBlur"
             />
-            <Button
-              class="jsonforms-antdv-mixed-tree-action"
-              size="small"
-              type="text"
-              shape="circle"
-              :aria-label="primitiveToggleLabel"
-              :aria-pressed="showPrimitivesInTree"
-              :title="primitiveToggleLabel"
-              @click.stop="toggleShowPrimitives"
-            >
-              <MixedTreeIcon :name="showPrimitivesInTree ? 'eye' : 'eye-off'" :size="12" />
-            </Button>
           </div>
-          <!-- Start with fresh native tree rows after an empty filter result. -->
-          <Tree
-            v-if="antdvTreeData.length"
-            block-node
-            show-line
-            class="jsonforms-antdv-mixed-tree"
-            :tree-data="antdvTreeData"
-            :expanded-keys="effectiveExpandedKeys"
-            :selected-keys="[activeNodeId]"
-            @expand="handleTreeExpand"
-            @select="handleTreeSelect"
-          >
-            <template #title="slotProps">
-              <div class="jsonforms-antdv-mixed-tree-title">
-                <Input
-                  v-if="renamingNodeId === slotTreeNode(slotProps)?.nodeId"
-                  v-model:value="renameValue"
-                  class="jsonforms-antdv-mixed-rename-input"
-                  size="small"
-                  autofocus
-                  @click.stop
-                  @keydown.stop.enter="commitSlotRename(slotProps)"
-                  @keydown.stop.esc="cancelRename"
-                  @blur="commitSlotRename(slotProps)"
-                />
-                <template v-else>
-                  <JsonTypeIcon
-                    v-if="slotTreeNode(slotProps)?.jsonType"
-                    class="jsonforms-antdv-mixed-tree-type"
-                    :type="slotTreeNode(slotProps)!.jsonType"
-                  />
-                  <span class="jsonforms-antdv-mixed-tree-label">
-                    {{ slotTreeNode(slotProps)?.title ?? slotProps.title }}
-                  </span>
-                </template>
-
-                <div class="jsonforms-antdv-mixed-tree-actions">
-                  <Button
-                    v-if="slotTreeNode(slotProps)?.canRename"
-                    class="jsonforms-antdv-mixed-tree-action jsonforms-antdv-mixed-tree-secondary-action"
-                    size="small"
-                    type="text"
-                    shape="circle"
-                    aria-label="Rename"
-                    title="Rename"
-                    @click.stop="startSlotRename(slotProps)"
-                  >
-                    <MixedTreeIcon name="pencil" :size="12" />
-                  </Button>
-                  <Button
-                    v-if="slotTreeNode(slotProps)?.canDelete"
-                    class="jsonforms-antdv-mixed-tree-action jsonforms-antdv-mixed-tree-secondary-action"
-                    danger
-                    size="small"
-                    type="text"
-                    shape="circle"
-                    aria-label="Delete"
-                    title="Delete"
-                    @click.stop="deleteSlotNode(slotProps)"
-                  >
-                    <MixedTreeIcon name="trash" :size="12" />
-                  </Button>
-                </div>
-              </div>
-            </template>
-          </Tree>
-          <div v-if="renameError" class="jsonforms-antdv-control-error">
-            {{ renameError }}
-          </div>
-        </div>
+        </template>
         <div
-          class="jsonforms-antdv-mixed-splitter"
-          role="separator"
-          tabindex="0"
-          aria-orientation="vertical"
-          aria-valuemin="15"
-          aria-valuemax="70"
-          :aria-valuenow="Math.round(treePanePercent)"
-          @pointerdown="startSplitterDrag"
-          @keydown.left.prevent="nudgeSplitter(-5)"
-          @keydown.right.prevent="nudgeSplitter(5)"
-        />
-        <div class="jsonforms-antdv-mixed-detail-pane">
-          <div class="jsonforms-antdv-mixed-detail-header">
-            {{ selectedNode?.title ?? computedLabel }}
+          v-if="showTreeView"
+          ref="splitterRoot"
+          class="jsonforms-antdv-mixed-tree-layout"
+          :style="splitterStyle"
+        >
+          <div class="jsonforms-antdv-mixed-tree-pane">
+            <div class="jsonforms-antdv-mixed-tree-toolbar">
+              <Input
+                v-model:value="treeSearch"
+                allow-clear
+                class="jsonforms-antdv-mixed-tree-search"
+                placeholder="Search tree..."
+              />
+              <Button
+                class="jsonforms-antdv-mixed-tree-action"
+                size="small"
+                type="text"
+                shape="circle"
+                :aria-label="primitiveToggleLabel"
+                :aria-pressed="showPrimitivesInTree"
+                :title="primitiveToggleLabel"
+                @click.stop="toggleShowPrimitives"
+              >
+                <MixedTreeIcon :name="showPrimitivesInTree ? 'eye' : 'eye-off'" :size="12" />
+              </Button>
+            </div>
+            <!-- Start with fresh native tree rows after an empty filter result. -->
+            <Tree
+              v-if="antdvTreeData.length"
+              block-node
+              show-line
+              class="jsonforms-antdv-mixed-tree"
+              :tree-data="antdvTreeData"
+              :expanded-keys="effectiveExpandedKeys"
+              :selected-keys="[activeNodeId]"
+              @expand="handleTreeExpand"
+              @select="handleTreeSelect"
+            >
+              <template #title="slotProps">
+                <MixedTreeTitle
+                  v-model:rename-value="renameValue"
+                  :node="slotTreeNode(slotProps)"
+                  :title="slotProps.title"
+                  :renaming="renamingNodeId === slotTreeNode(slotProps)?.nodeId"
+                  @start-rename="startSlotRename(slotProps)"
+                  @commit-rename="commitSlotRename(slotProps)"
+                  @cancel-rename="cancelRename"
+                  @delete="deleteSlotNode(slotProps)"
+                />
+              </template>
+            </Tree>
+            <div v-if="renameError" class="jsonforms-antdv-control-error">
+              {{ renameError }}
+            </div>
           </div>
-          <MixedTreeDetail
-            v-if="selectedNode && detail"
-            :key="selectedNode.nodeId"
-            :node="selectedNode"
-            :detail="detail"
-            :root-value="control.data"
-            :root-schema="control.rootSchema"
-            :renderers="control.renderers"
-            :cells="control.cells"
-            :update-node="updateIsolatedNode"
-            :dynamic-property-context="IsDynamicPropertyContext"
-            content-class="jsonforms-antdv-mixed-content"
-            @navigate="selectSegments"
+          <div
+            class="jsonforms-antdv-mixed-splitter"
+            role="separator"
+            tabindex="0"
+            aria-orientation="vertical"
+            aria-valuemin="15"
+            aria-valuemax="70"
+            :aria-valuenow="Math.round(treePanePercent)"
+            @pointerdown="startSplitterDrag"
+            @keydown.left.prevent="nudgeSplitter(-5)"
+            @keydown.right.prevent="nudgeSplitter(5)"
           />
+          <div class="jsonforms-antdv-mixed-detail-pane">
+            <div class="jsonforms-antdv-mixed-detail-header">
+              {{ selectedNode?.title ?? computedLabel }}
+            </div>
+            <MixedTreeDetail
+              v-if="selectedNode && detail"
+              :key="selectedNode.nodeId"
+              :node="selectedNode"
+              :detail="detail"
+              :root-value="control.data"
+              :root-schema="control.rootSchema"
+              :renderers="control.renderers"
+              :cells="control.cells"
+              :update-node="updateIsolatedNode"
+              :dynamic-property-context="IsDynamicPropertyContext"
+              content-class="jsonforms-antdv-mixed-content"
+              @navigate="selectSegments"
+            />
+          </div>
         </div>
-      </div>
-    </details>
+        <DispatchRenderer
+          v-else-if="schema && uischema"
+          class="jsonforms-antdv-mixed-content"
+          :schema="schema"
+          :uischema="uischema"
+          :path="selected?.path ?? props.path"
+          :renderers="control.renderers"
+          :cells="control.cells"
+          :enabled="control.enabled"
+          :readonly="control.readonly"
+        />
+      </CollapsePanel>
+    </Collapse>
 
     <Button
       v-else-if="isNestedComplexType"
@@ -224,32 +199,6 @@
     >
       View in tree
     </Button>
-
-    <details
-      v-else-if="isComplexSelected && schema && uischema && !hideDispatch"
-      class="jsonforms-antdv-mixed-panel"
-      :open="expanded"
-      @toggle="handlePanelToggle"
-    >
-      <summary
-        class="jsonforms-antdv-mixed-summary"
-        :class="{ 'jsonforms-antdv-mixed-static-summary': !collapsible }"
-        :tabindex="collapsible ? undefined : -1"
-        @click="preventLockedToggle"
-      >
-        {{ computedLabel }}
-      </summary>
-      <DispatchRenderer
-        class="jsonforms-antdv-mixed-content"
-        :schema="schema"
-        :uischema="uischema"
-        :path="selected?.path ?? props.path"
-        :renderers="control.renderers"
-        :cells="control.cells"
-        :enabled="control.enabled"
-        :readonly="control.readonly"
-      />
-    </details>
 
     <DispatchRenderer
       v-else-if="!showPrimitiveInline && schema && uischema && !hideDispatch"
@@ -276,7 +225,6 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import {
-  JsonTypeIcon,
   MixedTreeDetail,
   MixedTreeIcon,
   MixedTypeConfirmation,
@@ -292,8 +240,10 @@ import {
   useMixedTree,
   type MixedTreeNode,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { Button, Input, Modal, Tree } from 'ant-design-vue';
+import { Button, Collapse, CollapsePanel, Input, Modal, Tree, theme } from 'ant-design-vue';
 import { computed, onBeforeUnmount, provide, ref } from 'vue';
+import MixedTreeTitle from './components/MixedTreeTitle.vue';
+import { activateCollapseHeader } from '../layouts/common';
 import { IsDynamicPropertyContext, useAntdvControl } from '../util';
 
 interface AntdvTreeNode {
@@ -307,6 +257,7 @@ const props = defineProps(rendererProps<ControlElement>());
 const input = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 const jsonforms = useJsonForms();
 const t = useTranslator();
+const { token } = theme.useToken();
 
 provide(IsDynamicPropertyContext, true);
 
@@ -404,6 +355,11 @@ const primitiveToggleLabel = computed(() =>
   showPrimitivesInTree.value
     ? t.value('mixed.hidePrimitives', 'Hide primitive values')
     : t.value('mixed.showPrimitives', 'Show primitive values'),
+);
+const showStructuredPanel = computed(
+  () =>
+    showTreeView.value ||
+    (isComplexSelected.value && !!schema.value && !!uischema.value && !isNestedComplexType.value),
 );
 const showPrimitiveInline = computed(
   () =>
@@ -527,14 +483,6 @@ function handleSelectChange(value: string) {
     if (type) selectType(type);
   }
 }
-
-const handlePanelToggle = (event: Event) => {
-  expanded.value = (event.currentTarget as HTMLDetailsElement).open;
-};
-
-function preventLockedToggle(event: MouseEvent) {
-  if (!collapsible.value) event.preventDefault();
-}
 </script>
 
 <style scoped>
@@ -596,8 +544,8 @@ function preventLockedToggle(event: MouseEvent) {
 }
 
 .jsonforms-antdv-control-error {
-  color: #dc2626;
-  font-size: 0.82rem;
+  color: v-bind('token.colorError');
+  font-size: v-bind('token.fontSizeSM + "px"');
 }
 
 .jsonforms-antdv-button {
@@ -623,51 +571,24 @@ function preventLockedToggle(event: MouseEvent) {
   opacity: 0.55;
 }
 
-.jsonforms-antdv-mixed-panel,
-.jsonforms-antdv-mixed-tree-toolbar {
-  display: grid;
-  gap: 0.75rem;
+.jsonforms-antdv-mixed-panel {
   min-width: 0;
 }
 
+.jsonforms-antdv-mixed-structured-selector {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 18rem) auto;
+  justify-content: start;
+  column-gap: 0.75rem;
+}
+
+.jsonforms-antdv-mixed-structured-selector :deep(label) {
+  order: 1;
+}
+
 .jsonforms-antdv-mixed-tree-toolbar {
-  display: block;
   margin-block-end: 0.75rem;
-}
-
-.jsonforms-antdv-mixed-tree-panel {
-  display: block;
-  overflow: hidden;
-  border: 1px solid #d9d9d9;
-  border-radius: 8px;
-}
-
-.jsonforms-antdv-mixed-tree-summary {
-  padding: 0.75rem;
-}
-
-.jsonforms-antdv-mixed-tree-panel[open] > .jsonforms-antdv-mixed-tree-summary {
-  border-block-end: 1px solid #d9d9d9;
-}
-
-.jsonforms-antdv-mixed-tree-panel > .jsonforms-antdv-mixed-tree-layout {
-  padding: 0.75rem;
-}
-
-.jsonforms-antdv-mixed-summary {
-  color: rgb(100 116 139);
-  cursor: pointer;
-  font-size: 0.82rem;
-  font-weight: 650;
-}
-
-.jsonforms-antdv-mixed-static-summary {
-  cursor: default;
-  list-style: none;
-}
-
-.jsonforms-antdv-mixed-static-summary::-webkit-details-marker {
-  display: none;
 }
 
 .jsonforms-antdv-mixed-tree-layout {
@@ -680,9 +601,9 @@ function preventLockedToggle(event: MouseEvent) {
 .jsonforms-antdv-mixed-tree-pane,
 .jsonforms-antdv-mixed-detail-pane {
   min-width: 0;
-  border: 1px solid #d9d9d9;
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid v-bind('token.colorBorderSecondary');
+  border-radius: v-bind('token.borderRadiusLG + "px"');
+  background: v-bind('token.colorBgContainer');
   padding: 0.75rem;
 }
 
@@ -694,38 +615,7 @@ function preventLockedToggle(event: MouseEvent) {
   min-width: 0;
 }
 
-.jsonforms-antdv-mixed-tree-title {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2rem;
-  min-width: 0;
-  width: 100%;
-}
-
-.jsonforms-antdv-mixed-tree-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  color: rgb(17 24 39);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.jsonforms-antdv-mixed-tree-type {
-  flex: 0 0 auto;
-  color: rgb(100 116 139);
-  font-size: 0.75rem;
-  font-weight: 650;
-}
-
-.jsonforms-antdv-mixed-tree-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 0.25rem;
-}
-
-.jsonforms-antdv-mixed-tree-action {
+.jsonforms-antdv-mixed-tree-toolbar .jsonforms-antdv-mixed-tree-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -738,24 +628,10 @@ function preventLockedToggle(event: MouseEvent) {
   padding: 0;
 }
 
-.jsonforms-antdv-mixed-tree-action:hover,
-.jsonforms-antdv-mixed-tree-action:focus-visible {
+.jsonforms-antdv-mixed-tree-toolbar .jsonforms-antdv-mixed-tree-action:hover,
+.jsonforms-antdv-mixed-tree-toolbar .jsonforms-antdv-mixed-tree-action:focus-visible {
   border-color: #d9d9d9;
   background: rgb(15 23 42 / 0.07);
-}
-
-.jsonforms-antdv-mixed-tree-secondary-action {
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.jsonforms-antdv-mixed-tree-title:hover .jsonforms-antdv-mixed-tree-secondary-action,
-.jsonforms-antdv-mixed-tree-title:focus-within .jsonforms-antdv-mixed-tree-secondary-action {
-  opacity: 1;
-}
-
-.jsonforms-antdv-mixed-rename-input {
-  min-height: 1.9rem;
 }
 
 .jsonforms-antdv-mixed-splitter {

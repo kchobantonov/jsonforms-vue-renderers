@@ -34,15 +34,14 @@ describe('MixedRenderer', () => {
     };
 
     await selectType('object');
-    let panel = wrapper.get('details.jsonforms-antdv-mixed-tree-panel');
-    expect((panel.element as HTMLDetailsElement).open).toBe(true);
+    const header = () => wrapper.get('.jsonforms-antdv-mixed-tree-panel .ant-collapse-header');
+    expect(header().attributes('aria-expanded')).toBe('true');
 
-    (panel.element as HTMLDetailsElement).open = false;
-    await panel.trigger('toggle');
-    expect((panel.element as HTMLDetailsElement).open).toBe(false);
+    await header().trigger('click');
+    expect(header().attributes('aria-expanded')).toBe('false');
 
     await selectType('array');
-    panel = wrapper.get('details.jsonforms-antdv-mixed-tree-panel');
-    expect((panel.element as HTMLDetailsElement).open).toBe(true);
+    expect(header().attributes('aria-expanded')).toBe('true');
+    wrapper.unmount();
   });
 });

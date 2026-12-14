@@ -16,6 +16,7 @@ function expandMixedTreeRow(tree, page, family, title) {
 }
 
 export async function testMixedTree(page, tag) {
+  if (tag === 'jsonforms-vue-antdv') await testAntdvMixedPanel(page, tag);
   await testFilterRecovery(page, tag);
   await testMixedTreeConjunctiveProperties(page, tag);
   await testSelectedValueClearing(page, tag);
@@ -351,6 +352,49 @@ export async function testMixedLayout(page, tag, localLayout) {
   await input.waitFor();
   assert.equal(await input.inputValue(), 'edited title');
   await form.evaluate((element) => element.remove());
+}
+
+async function testAntdvMixedPanel(page, tag) {
+  const form = await mountTree(page, tag);
+  const panel = form.locator('.jsonforms-antdv-mixed-tree-panel');
+  const selector = panel.getByRole('combobox', { name: 'Payload' });
+  const header = panel.locator('.ant-collapse-header');
+  const disclosure = panel.locator('.ant-collapse-expand-icon');
+  const search = panel.getByPlaceholder('Search tree...');
+  try {
+    await search.fill('customer');
+    await header.press('Space');
+    await search.waitFor({ state: 'hidden' });
+    assert.equal(await header.getAttribute('aria-expanded'), 'false');
+    await selector.press('Enter');
+    await selector.press('Escape');
+    assert.equal(await header.getAttribute('aria-expanded'), 'false');
+
+    const selectBox = await selector.boundingBox();
+    const labelBox = await header.locator('label').boundingBox();
+    const disclosureBox = await disclosure.boundingBox();
+    assert.ok(selectBox.x + selectBox.width <= labelBox.x);
+    assert.ok(labelBox.x + labelBox.width <= disclosureBox.x);
+
+    await disclosure.click();
+    await search.waitFor();
+    assert.equal(await search.inputValue(), 'customer');
+    await header.press('Enter');
+    await search.waitFor({ state: 'hidden' });
+
+    await form.evaluate((element) => {
+      element.uischema = {
+        ...element.uischema,
+        options: { collapsible: false },
+      };
+    });
+    await search.waitFor();
+    assert.equal(await header.getAttribute('aria-expanded'), 'true');
+    assert.equal(await disclosure.count(), 0);
+    assert.ok(await selector.isEnabled());
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
 }
 
 async function testResponsiveSplit(page, form, input) {
