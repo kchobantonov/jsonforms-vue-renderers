@@ -1,8 +1,15 @@
 import { Resolve, type JsonSchema } from '@jsonforms/core';
-import { commonMultipleOf, numericBounds } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  commonMultipleOf,
+  numericBounds,
+  setTemporalConjuncts,
+  temporalLimitKeywords,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 
 const combinators = ['allOf', 'anyOf', 'oneOf'] as const;
 const scalarTypes = new Set(['string', 'number', 'integer', 'boolean', 'null']);
+const temporalFormats = new Set(['date', 'time', 'date-time']);
+const temporalLimits = new Set<string>(temporalLimitKeywords);
 const assertions = new Set([
   'type',
   'minimum',
@@ -35,19 +42,21 @@ function resolvePart(part: JsonSchema, root: JsonSchema): JsonSchema | undefined
 function compatible(
   schema: JsonSchema,
   root: JsonSchema,
-  type: string,
+  shape: { type: string; format?: string },
   ancestors: ReadonlySet<JsonSchema>,
 ): boolean {
   const part = resolvePart(schema, root);
   if (!part || ancestors.has(part)) return false;
   const next = new Set(ancestors).add(part);
   return Object.entries(part).every(([key, value]) => {
-    if (key === 'type') return value === type;
+    if (key === 'type') return value === shape.type;
+    if (key === 'format') return value === shape.format;
+    if (temporalLimits.has(key)) return !!shape.format && part.format === shape.format;
     if (combinators.some((keyword) => keyword === key)) {
       return (
         Array.isArray(value) &&
         value.length > 0 &&
-        value.every((child) => compatible(child, root, type, next))
+        value.every((child) => compatible(child, root, shape, next))
       );
     }
     return assertions.has(key);
@@ -67,19 +76,36 @@ function inferType(schema: JsonSchema, root: JsonSchema) {
   return types.length > 0 && types.every((type) => type === types[0]) ? types[0] : undefined;
 }
 
-export function scalarCompositionType(schema: JsonSchema, root: JsonSchema) {
-  if (
-    schema.enum ||
+function hasSpecializedControl(schema: JsonSchema) {
+  return (
+    !!schema.enum ||
     Object.prototype.hasOwnProperty.call(schema, 'const') ||
     schema.anyOf?.length === 1 ||
     schema.oneOf?.length === 1
-  )
-    return undefined;
+  );
+}
+
+function scalarShape(schema: JsonSchema, root: JsonSchema, conjuncts: JsonSchema[]) {
+  if (hasSpecializedControl(schema)) return undefined;
   const parts = combinators.flatMap<JsonSchema>((keyword) => schema[keyword] ?? []);
   if (!parts.length) return undefined;
   const type = schema.type ?? inferType(schema, root);
   if (typeof type !== 'string' || !scalarTypes.has(type)) return undefined;
-  return parts.every((part) => compatible(part, root, type, new Set([schema]))) ? type : undefined;
+  const format = temporalFormat(schema, type, conjuncts);
+  const shape = { type, format };
+  return parts.every((part) => compatible(part, root, shape, new Set([schema])))
+    ? shape
+    : undefined;
+}
+
+function temporalFormat(schema: JsonSchema, type: string, conjuncts: JsonSchema[]) {
+  if (type !== 'string') return;
+  const format = schema.format ?? conjuncts.find((part) => part.format)?.format;
+  if (format && temporalFormats.has(format)) return format;
+}
+
+export function scalarCompositionType(schema: JsonSchema, root: JsonSchema) {
+  return scalarShape(schema, root, scalarConjuncts(schema, root))?.type;
 }
 
 export function scalarConjuncts(schema: JsonSchema, root: JsonSchema): JsonSchema[] {
@@ -94,11 +120,20 @@ export function scalarConjuncts(schema: JsonSchema, root: JsonSchema): JsonSchem
 }
 
 export function scalarCompositionSchema(schema: JsonSchema, root: JsonSchema) {
-  const type = scalarCompositionType(schema, root);
-  if (!type) return undefined;
+  const branches = scalarConjuncts(schema, root);
+  const shape = scalarShape(schema, root, branches);
+  if (!shape) return undefined;
+  const { type, format } = shape;
   const projected = { ...schema, type } as JsonSchema;
   for (const keyword of combinators) delete projected[keyword];
-  const conjuncts = [schema, ...scalarConjuncts(schema, root)];
+  if (format) {
+    projected.format = format;
+    setTemporalConjuncts(
+      projected,
+      branches.filter((branch) => branch.format === format),
+    );
+  }
+  const conjuncts = [schema, ...branches];
   if (type === 'number' || type === 'integer') {
     projectNumericBounds(projected, conjuncts);
     const multiple = commonMultipleOf(conjuncts.map((part) => part.multipleOf));

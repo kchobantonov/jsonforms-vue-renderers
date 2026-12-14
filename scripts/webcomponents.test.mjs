@@ -124,6 +124,7 @@ const arrayChoicesOnly = process.argv.includes('--array-choices-only');
 const layoutsOnly = process.argv.includes('--layouts-only');
 const oneOfOnly = process.argv.includes('--oneof-only');
 const branchFeedbackOnly = process.argv.includes('--branch-feedback-only');
+const temporalOnly = process.argv.includes('--temporal-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
@@ -134,6 +135,7 @@ const focusedRendererSuite = [
   [layoutsOnly, testLayouts],
   [oneOfOnly, testOneOfDropdown],
   [branchFeedbackOnly, testBranchFeedback],
+  [temporalOnly, testTemporalPickers],
 ].find(([enabled]) => enabled)?.[1];
 const focusedSpec =
   sliderOnly ||
@@ -665,6 +667,13 @@ async function testCollectionPanels(page, tag) {
   console.log(`Verified ${tag} collection panels and item validation`);
 }
 
+async function testTemporalPickers(page, tag) {
+  await testTemporalDate(page, tag);
+  await testTemporalClock(page, tag);
+  await testTemporalDateTime(page, tag);
+  await testTemporalClearing(page, tag);
+}
+
 async function testFocusedSpec(page, tag) {
   if (antdvMixedOnly || mixedSelectorsOnly || vuetifyMixedOnly) {
     await testMixedNumericControl(page, tag);
@@ -865,10 +874,7 @@ async function testElement(root, tag, browser) {
     await testDurationControl(page, tag);
     await testDurationCell(page, tag);
     if (tag.endsWith('vuetify')) await testDurationCell(page, tag, true);
-    await testTemporalDate(page, tag);
-    await testTemporalClock(page, tag);
-    await testTemporalDateTime(page, tag);
-    await testTemporalClearing(page, tag);
+    await testTemporalPickers(page, tag);
     await testTextLifecycleClearing(page, tag);
     await testFileSelection(page, tag);
     await testFileArrayCell(page, tag);

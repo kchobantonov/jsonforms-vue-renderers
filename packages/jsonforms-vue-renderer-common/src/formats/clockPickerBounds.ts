@@ -2,18 +2,18 @@ import type { JsonSchema } from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
 import dayjs from 'dayjs';
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
-import { resolveTemporalLimit } from './datePickerBounds';
+import { temporalLimits } from './temporalLimits';
 import { parseTemporalText } from './temporalDraft';
 
 const day = 86_400_000;
 const clockPattern = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(\.\d+)?)?$/;
 const offsetPattern = /(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)$/i;
-const keywords = [
-  ['formatMinimum', 'min', false],
-  ['formatExclusiveMinimum', 'min', true],
-  ['formatMaximum', 'max', false],
-  ['formatExclusiveMaximum', 'max', true],
-] as const;
+const keywords = {
+  formatMinimum: ['min', false],
+  formatExclusiveMinimum: ['min', true],
+  formatMaximum: ['max', false],
+  formatExclusiveMaximum: ['max', true],
+} as const;
 
 export type ClockPickerMode = 'time' | 'date-time';
 export type ClockPickerBounds = {
@@ -78,10 +78,8 @@ export function resolveClockPickerBounds(
   const bounds: ClockPickerBounds = { mode, seconds, empty: false };
   if (!restrict) return bounds;
   const step = seconds ? 1000 : 60_000;
-  const format = schema as JsonSchema & Record<string, unknown>;
-  for (const [keyword, side, exclusive] of keywords) {
-    const raw = resolveTemporalLimit(format[keyword], data, path);
-    if (typeof raw !== 'string') continue;
+  for (const [keyword, raw] of temporalLimits(schema, data, path)) {
+    const [side, exclusive] = keywords[keyword];
     const value = mode === 'time' ? clockValue(raw.replace(offsetPattern, '')) : dateTimeValue(raw);
     if (value === undefined) continue;
     bounds[side] = tighterEdge(side, roundBoundary(value, step, side, exclusive), bounds[side]);

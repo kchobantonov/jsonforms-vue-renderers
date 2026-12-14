@@ -224,6 +224,7 @@ async function testDateComposition(page, form, field) {
 }
 
 export async function testTemporalDate(page, tag) {
+  await testComposedTemporalDate(page, tag);
   await testVariableWidthMonths(page, tag);
   const { form, field } = await mountDate(page, tag, true);
   const day = (suffix) => calendarDate(form, tag, `2026-10-${suffix}`);
@@ -280,6 +281,51 @@ export async function testTemporalDate(page, tag) {
     await testDateComposition(page, masked.form, masked.field);
     await testDateDraft(masked.form, masked.field);
     await masked.form.evaluate((el) => el.remove());
+  }
+}
+
+async function testComposedTemporalDate(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        from: { type: 'string', format: 'date' },
+        to: {
+          allOf: [
+            { type: 'string', format: 'date', formatMinimum: '2026-10-20' },
+            { format: 'date', formatMinimum: { $data: '1/from' } },
+            { format: 'date', formatExclusiveMaximum: '2026-10-24' },
+          ],
+        },
+      },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/to',
+      options: { dateFormat: 'YYYY-MM-DD', placeholder: 'Combined date', restrict: true },
+    },
+    data: { from: '2026-10-19', to: '2026-10-21' },
+  });
+  try {
+    const field = form.getByPlaceholder('Combined date');
+    await field.waitFor();
+    assert.equal(await form.getByRole('textbox').count(), 1);
+    await openCalendar(form, field, tag);
+    const day = (suffix) => calendarDate(form, tag, `2026-10-${suffix}`);
+    assert.equal(await isDateDisabled(day('19')), true);
+    assert.equal(await isDateDisabled(day('20')), false);
+    assert.equal(await isDateDisabled(day('24')), true);
+    await form.evaluate((el) => {
+      el.data = { from: '2026-10-22', to: '2026-10-21' };
+    });
+    assert.equal(await isDateDisabled(day('21')), true);
+    await day('22').click();
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      from: '2026-10-22',
+      to: '2026-10-22',
+    });
+  } finally {
+    await form.evaluate((el) => el.remove());
   }
 }
 

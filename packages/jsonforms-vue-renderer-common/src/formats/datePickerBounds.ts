@@ -3,64 +3,28 @@ import { useJsonForms } from '@jsonforms/vue';
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { computed, type Ref } from 'vue';
+import { temporalLimits, type TemporalLimitKeyword } from './temporalLimits';
+export { resolveTemporalLimit } from './temporalLimits';
 
 dayjs.extend(customParseFormat);
 
 const key = 'YYYY-MM-DD';
 const lowerBounds = ['formatMinimum', 'formatExclusiveMinimum'] as const;
 const upperBounds = ['formatMaximum', 'formatExclusiveMaximum'] as const;
-type BoundKeyword = (typeof lowerBounds)[number] | (typeof upperBounds)[number];
 type DateBounds = { min?: string; max?: string };
-type DateControl = { path: string; schema: JsonSchema & Partial<Record<BoundKeyword, unknown>> };
-
-function readPath(data: unknown, segments: string[]) {
-  for (const part of segments) {
-    if (
-      data === null ||
-      typeof data !== 'object' ||
-      !Object.prototype.hasOwnProperty.call(data, part)
-    )
-      return undefined;
-    data = (data as Record<string, unknown>)[part];
-  }
-  return data;
-}
-
-function pointerSegments(pointer: string) {
-  return pointer
-    .slice(1)
-    .split('/')
-    .map((part) => part.replace(/~1/g, '/').replace(/~0/g, '~'));
-}
-
-export function resolveTemporalLimit(value: unknown, data: unknown, path: string): unknown {
-  if (typeof value === 'string') return value;
-  if (!value || typeof value !== 'object' || !('$data' in value) || typeof value.$data !== 'string')
-    return;
-  const pointer = value.$data;
-  if (/~(?![01])/.test(pointer)) return;
-  if (pointer.startsWith('/')) return readPath(data, pointerSegments(pointer));
-
-  const relative = /^(0|[1-9]\d*)(\/.*)?$/.exec(pointer);
-  const segments = path ? path.split('.') : [];
-  if (!relative || Number(relative[1]) > segments.length) return;
-  const parent = segments.slice(0, segments.length - Number(relative[1]));
-  return readPath(data, relative[2] ? parent.concat(pointerSegments(relative[2])) : parent);
-}
+type DateControl = { path: string; schema: JsonSchema };
 
 function boundDates(
-  schema: Partial<Record<BoundKeyword, unknown>>,
-  keywords: readonly [BoundKeyword, BoundKeyword],
+  limits: ReturnType<typeof temporalLimits>,
+  [inclusive, exclusive]: readonly [TemporalLimitKeyword, TemporalLimitKeyword],
   direction: number,
-  data: unknown,
-  path: string,
 ) {
-  return keywords
-    .flatMap((keyword, index) => {
-      const value = resolveTemporalLimit(schema[keyword], data, path);
-      if (typeof value !== 'string') return [];
+  return limits
+    .flatMap(([keyword, value]) => {
+      if (keyword !== inclusive && keyword !== exclusive) return [];
       const date = dayjs(value, key, true);
-      return date.isValid() ? [date.add(index * direction, 'day').format(key)] : [];
+      const offset = keyword === exclusive ? direction : 0;
+      return date.isValid() ? [date.add(offset, 'day').format(key)] : [];
     })
     .sort();
 }
@@ -71,10 +35,11 @@ export function resolveDatePickerBounds(
   restrict: boolean,
 ): DateBounds {
   if (!restrict) return {};
-  const minimums = boundDates(schema, lowerBounds, 1, data, path);
+  const limits = temporalLimits(schema, data, path);
+  const minimums = boundDates(limits, lowerBounds, 1);
   return {
     min: minimums[minimums.length - 1],
-    max: boundDates(schema, upperBounds, -1, data, path)[0],
+    max: boundDates(limits, upperBounds, -1)[0],
   };
 }
 

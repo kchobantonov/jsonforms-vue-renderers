@@ -502,7 +502,7 @@ async function testClockDraft(page, form, field, mode, mask = false, table) {
   const invalid = isTime ? '10:75' : '2026-02-30 12:01';
   await finishAppointment(field, invalid);
   await field.press('Tab');
-  assert.equal(await field.inputValue(), mask && isTime ? '10:5' : invalid);
+  assert.equal(await field.inputValue(), invalid);
   if (table) {
     assert.equal(await field.getAttribute('aria-invalid'), 'true');
   } else {

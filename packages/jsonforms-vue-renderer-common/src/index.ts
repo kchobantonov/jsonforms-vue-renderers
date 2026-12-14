@@ -46,6 +46,7 @@ export * from './controls/useNumericInput';
 export * from './formats/clockPickerBounds';
 export * from './formats/datePickerBounds';
 export * from './formats/temporalDraft';
+export { setTemporalConjuncts, temporalLimitKeywords } from './formats/temporalLimits';
 export * from './formats/temporalViews';
 export * from './interaction/confirmation';
 export * from './interaction/detailDialogGeometry';

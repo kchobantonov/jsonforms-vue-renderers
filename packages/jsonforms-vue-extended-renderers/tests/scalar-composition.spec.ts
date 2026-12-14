@@ -15,7 +15,11 @@ import { createAjv } from '../src/core/validate';
 import { scalarCompositionRendererEntry } from '../src/renderers/ScalarCompositionRenderer.entry';
 import { scalarCompositionSchema } from '../src/util/scalarComposition';
 import { scalarDisplayErrors } from '../src/util/scalarCompositionErrors';
-import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  resolveClockPickerBounds,
+  resolveDatePickerBounds,
+  usePendingEdits,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 
 it('keeps only enclosing bounds for alternatives and retains a referenced allOf minimum', () => {
   const root: JsonSchema = {
@@ -100,6 +104,54 @@ it('intersects numeric limits and decimal steps without importing alternative co
   });
   expect(schema.allOf).toHaveLength(2);
   expect(schema.oneOf).toHaveLength(2);
+});
+
+it('keeps one temporal editor and intersects its live date bounds', () => {
+  const date: JsonSchema = {
+    allOf: [
+      { type: 'string', format: 'date', formatMinimum: '2026-10-20' },
+      { format: 'date', formatMinimum: { $data: '1/from' } },
+      { format: 'date', formatExclusiveMaximum: '2026-10-24' },
+    ] as JsonSchema['allOf'],
+    anyOf: [
+      { format: 'date', formatMaximum: '2026-10-21' },
+      { format: 'date', formatMinimum: '2026-10-22' },
+    ] as JsonSchema['anyOf'],
+  };
+  const projected = scalarCompositionSchema(date, date)!;
+  expect(projected.format).toBe('date');
+  const control = { schema: projected, path: 'booking.to' };
+  expect(resolveDatePickerBounds(control, { booking: { from: '2026-10-19' } }, true)).toEqual({
+    min: '2026-10-20',
+    max: '2026-10-23',
+  });
+  expect(resolveDatePickerBounds(control, { booking: { from: '2026-10-22' } }, true).min).toBe(
+    '2026-10-22',
+  );
+  expect(resolveDatePickerBounds(control, {}, false)).toEqual({});
+});
+
+it('projects time and date-time conjuncts at the native clock precision', () => {
+  for (const [mode, lower, upper] of [
+    ['time', '09:30:30Z', '09:32:00Z'],
+    ['date-time', '2026-10-20T09:30:30Z', '2026-10-20T09:32:00Z'],
+  ] as const) {
+    const schema: JsonSchema = {
+      type: 'string',
+      format: mode,
+      allOf: [
+        { format: mode, formatMinimum: lower },
+        { format: mode, formatExclusiveMaximum: upper },
+      ] as JsonSchema['allOf'],
+    };
+    const projected = scalarCompositionSchema(schema, schema)!;
+    const bounds = resolveClockPickerBounds({ schema: projected, path: '' }, {}, mode, false, true);
+    expect(bounds.min).toBe(
+      mode === 'time' ? (9 * 60 + 31) * 60_000 : Date.parse('2026-10-20T09:31:00Z'),
+    );
+    expect(bounds.min).toBe(bounds.max);
+    expect(bounds.empty).toBe(false);
+  }
 });
 
 it('hides referenced alternative failures without hiding the enclosing error', () => {
