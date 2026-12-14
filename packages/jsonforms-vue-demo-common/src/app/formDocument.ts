@@ -15,54 +15,68 @@ interface EmbeddedFormDocument {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-export function parseEmbeddedFormDocument(text: string): EmbeddedFormDocument {
-  const form: unknown = JSON.parse(text);
-  if (!isObject(form) || !parts.some((part) => Object.prototype.hasOwnProperty.call(form, part))) {
-    throw new Error('Choose a .form.json file with at least one embedded form part.');
-  }
-  if (
-    Object.prototype.hasOwnProperty.call(form, 'resources') ||
-    Object.prototype.hasOwnProperty.call(form, 'translations')
-  ) {
-    throw new Error('Embed form parts in the file and use i18n for translations.');
-  }
-  for (const part of ['config', 'i18n'] as const) {
-    if (form[part] !== undefined && !isObject(form[part])) {
-      throw new Error(`The ${part} part must be an object.`);
-    }
-  }
-  if (form.schema !== undefined && !isObject(form.schema) && typeof form.schema !== 'boolean') {
-    throw new Error('The schema part must be a JSON Schema.');
-  }
-  if (
-    form.uischema !== undefined &&
-    (!isObject(form.uischema) || typeof form.uischema.type !== 'string')
-  ) {
-    throw new Error('The uischema part must be a UI schema with a type.');
-  }
-  if (
-    form.uischemas !== undefined &&
-    (!Array.isArray(form.uischemas) ||
-      form.uischemas.some(
-        (entry) =>
-          !isObject(entry) ||
-          !isObject(entry.uischema) ||
-          typeof entry.uischema.type !== 'string' ||
-          typeof entry.uischema.name !== 'string' ||
-          entry.tester != null,
-      ))
-  ) {
+const hasOwn = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
+
+function isUiSchema(value: unknown): value is Record<string, unknown> {
+  return isObject(value) && typeof value.type === 'string';
+}
+
+function isNamedRegistryEntry(value: unknown) {
+  return (
+    isObject(value) &&
+    isUiSchema(value.uischema) &&
+    typeof value.uischema.name === 'string' &&
+    value.tester == null
+  );
+}
+
+function validateRegistry(value: unknown) {
+  if (!Array.isArray(value) || !value.every(isNamedRegistryEntry)) {
     throw new Error('Imported UI schema entries must have a name and omit executable testers.');
   }
-  const extension = isObject(form.config) ? form.config.jsonformsExtended : undefined;
+}
+
+function validateConfig(value: unknown) {
+  if (!isObject(value)) throw new Error('The config part must be an object.');
+  const extension = value.jsonformsExtended;
   const security = isObject(extension) ? extension.security : undefined;
   if (isObject(security) && security.allowScriptEvaluation === true) {
     throw new Error('Imported forms cannot enable script evaluation.');
   }
+}
+
+const validateParts: Partial<Record<DemoEditorKind, (value: unknown) => void>> = {
+  schema(value) {
+    if (!isObject(value) && typeof value !== 'boolean') {
+      throw new Error('The schema part must be a JSON Schema.');
+    }
+  },
+  uischema(value) {
+    if (!isUiSchema(value)) throw new Error('The uischema part must be a UI schema with a type.');
+  },
+  uischemas: validateRegistry,
+  config: validateConfig,
+  i18n(value) {
+    if (!isObject(value)) throw new Error('The i18n part must be an object.');
+  },
+};
+
+export function parseEmbeddedFormDocument(text: string): EmbeddedFormDocument {
+  const form: unknown = JSON.parse(text);
+  if (!isObject(form) || !parts.some((part) => hasOwn(form, part))) {
+    throw new Error('Choose a .form.json file with at least one embedded form part.');
+  }
+  if (hasOwn(form, 'resources') || hasOwn(form, 'translations')) {
+    throw new Error('Embed form parts in the file and use i18n for translations.');
+  }
   return Object.fromEntries(
     parts
-      .filter((part) => Object.prototype.hasOwnProperty.call(form, part))
-      .map((part) => [part, form[part]]),
+      .filter((part) => hasOwn(form, part))
+      .map((part) => {
+        const value = form[part];
+        validateParts[part]?.(value);
+        return [part, value];
+      }),
   );
 }
 

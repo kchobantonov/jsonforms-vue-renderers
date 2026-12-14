@@ -2,6 +2,7 @@ import type { JsonFormsProps } from '@chobantonov/jsonforms-vue-extended-rendere
 import { NOT_APPLICABLE, type JsonFormsUISchemaRegistryEntry } from '@jsonforms/core';
 import type { StateProps } from '@jsonforms/examples';
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
+import isEqual from 'lodash/isEqual';
 import { reactive, ref, shallowReactive } from 'vue';
 import type { DemoExample } from '../examples/definitions';
 import { cloneDemoValue } from './clone';
@@ -87,7 +88,7 @@ export function useDemoEditorModels() {
 
   function onChange(event: JsonFormsChangeEvent) {
     errors.value = event.errors ?? [];
-    setData(event.data);
+    if (!isEqual(event.data, state.data)) setData(event.data);
   }
 
   function applyModel(kind: DemoEditorKind) {

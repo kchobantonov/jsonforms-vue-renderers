@@ -33,6 +33,25 @@ describe('embedded editor form files', () => {
     ).toThrow('script evaluation');
   });
 
+  it.each([
+    ['{"schema":0}', 'JSON Schema'],
+    ['{"uischema":{"type":0}}', 'UI schema with a type'],
+    ['{"uischemas":[{"uischema":{"type":"Control"}}]}', 'must have a name'],
+    ['{"uischemas":[null]}', 'must have a name'],
+    ['{"config":[]}', 'config part must be an object'],
+    ['{"i18n":null}', 'i18n part must be an object'],
+    ['{"model":{"data":{}}}', 'at least one embedded form part'],
+  ])('rejects malformed embedded parts in %s', (file, message) => {
+    expect(() => parseEmbeddedFormDocument(file)).toThrow(message);
+  });
+
+  it('keeps an explicit boolean schema and disregards unrelated metadata', () => {
+    expect(parseEmbeddedFormDocument('{"schema":false,"data":null,"title":"Example"}')).toEqual({
+      schema: false,
+      data: null,
+    });
+  });
+
   it('omits empty tabs and identifies tabs with invalid JSON', () => {
     const file = serializeEmbeddedFormDocument((part) => (part === 'data' ? '0' : ''));
     expect(parseEmbeddedFormDocument(file)).toEqual({ data: 0 });

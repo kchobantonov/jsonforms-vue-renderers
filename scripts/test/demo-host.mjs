@@ -1052,6 +1052,12 @@ async function testSplitEditorActions(page, pane, editor) {
   await reload.click();
   await editor.locator('.view-lines').getByText(original, { exact: false }).waitFor();
   assert.equal(await field.inputValue(), 'Edited name');
+
+  await page.getByRole('button', { name: 'Show form only' }).click();
+  assert.equal(await field.inputValue(), 'Edited name');
+  await page.getByRole('button', { name: 'Show full app' }).click();
+  await editor.locator('.view-lines').getByText(original, { exact: false }).waitFor();
+  assert.equal(await field.inputValue(), 'Edited name');
 }
 
 const demoFamilies = ['antdv', 'shadcn', 'vuetify'];
