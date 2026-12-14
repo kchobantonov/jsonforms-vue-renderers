@@ -301,6 +301,12 @@ uses `cells[field].dialog`. When dragging is enabled, focus the dialog title
 and use the arrow keys to move it. The resize handle also accepts arrow keys.
 The dialog and its action tooltips follow the active theme.
 
+Ordinary table row deletion uses `options.confirmation.delete`, then
+`config.jsonformsExtended.confirmation.renderers.arrayTable.delete`, then the
+global confirmation default. With no configured policy, only nonempty objects
+and arrays prompt. Confirmation rechecks the row, edit permission, and the
+minimum item count.
+
 Composite table cells keep preview text selectable and give Edit its own button.
 The separate Remove button follows `clearable` and the deletion confirmation
 policy. Set `showTypeIndicator` in `cells[field]` or top-level `config` to show

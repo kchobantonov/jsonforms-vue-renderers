@@ -35,6 +35,7 @@ const ordinaryRows = (form) => form.locator('[data-array-table-row]');
 async function testOrdinaryPagination(page, tag) {
   const form = await mount(page, tag, {
     config: { pagination: false, jsonformsExtended: { array: { pagination: false } } },
+    options: { confirmation: { delete: 'never' } },
   });
   const rows = ordinaryRows(form);
   await pager(form).getByText('Page 1 of 3', { exact: true }).waitFor();

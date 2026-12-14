@@ -1,5 +1,5 @@
 <template>
-  <div v-if="table.control.visible" ref="tableRoot" :class="styles.arrayList.root">
+  <div v-if="table.control.visible" ref="tableRoot" tabindex="-1" :class="styles.arrayList.root">
     <Space :class="styles.arrayList.toolbar" style="width: 100%; justify-content: space-between">
       <strong :class="styles.arrayList.title">{{ table.control.label }}</strong>
       <div class="jsonforms-detail-toolbar-actions">
@@ -70,7 +70,7 @@
                 :aria-label="`Remove item ${record.index + 1}`"
                 :title="`Remove item ${record.index + 1}`"
                 v-bind="antdvProps('RemoveButton')"
-                @click="table.remove(record.index)"
+                @click="table.remove(record.index, $event)"
                 ><DeleteOutlined
               /></Button>
             </Space>
@@ -87,6 +87,20 @@
         />
       </RowDetailFrame>
     </ArrayPanelBody>
+    <Modal
+      :open="table.removal.isConfirming.value"
+      :get-container="false"
+      :title="table.removal.confirmation.value.title"
+      :ok-text="table.removal.confirmation.value.accept"
+      :cancel-text="table.removal.confirmation.value.cancel"
+      :ok-button-props="{ danger: true }"
+      :focus-trigger-after-close="false"
+      :after-close="() => table.removal.restoreFocus()"
+      @ok="table.removal.confirmRemoval"
+      @cancel="table.removal.cancelRemoval"
+    >
+      {{ table.removal.confirmation.value.message }}
+    </Modal>
   </div>
 </template>
 
@@ -111,7 +125,7 @@ import {
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { Button, Empty, Space, Table, theme, type TableColumnsType } from 'ant-design-vue';
+import { Button, Empty, Modal, Space, Table, theme, type TableColumnsType } from 'ant-design-vue';
 import { computed, h, proxyRefs } from 'vue';
 import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons-vue';
 import { useAntdvProps, useControlAppliedOptions } from '../util';

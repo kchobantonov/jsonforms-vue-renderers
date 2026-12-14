@@ -17,7 +17,7 @@ export interface TableRowAction {
   icon: IconValue;
   className?: string;
   disabled: boolean;
-  run: () => void;
+  run: (event: MouseEvent) => void;
 }
 
 export function resolveTableCellUiSchema(

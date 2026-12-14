@@ -17,6 +17,7 @@ behavioral contract and keep this file up to date with measured results.
 - [x] Resolve the workspace lint warnings and Fallow dead-code findings.
 - [x] Share Ant Design Vue and shadcn-vue control composition and schema dispatch, and share array table pagination, row details, and column titles across all three renderer families. Fallow reported 205 clone groups and 6,442 duplicated lines, down from 213 groups and 7,037 lines.
 - [x] Use Ant Design Vue's Table for ordinary array tables, with the shared column resize handle and collection state. Verify column sizing, pagination, and row details for all three Web Components with `node scripts/webcomponents.test.mjs --tables-only`.
+- [x] Apply the shared `arrayTable` delete policy in the three ordinary table renderers. The focused table tests verify native dialog cancellation and focus, stale target rejection, policy precedence for a zero value, and the minimum item count.
 - [ ] Resolve the remaining Fallow complexity and duplication findings with focused behavior checks.
 
 ## 2. Establish release and development checks

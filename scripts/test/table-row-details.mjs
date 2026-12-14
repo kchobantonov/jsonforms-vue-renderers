@@ -3,6 +3,7 @@ import config from '@chobantonov/jsonforms-extended-spec/examples/table-row-deta
 import data from '@chobantonov/jsonforms-extended-spec/examples/table-row-details/data.json' with { type: 'json' };
 import schema from '@chobantonov/jsonforms-extended-spec/examples/table-row-details/schema.json' with { type: 'json' };
 import fixture from '@chobantonov/jsonforms-extended-spec/examples/table-row-details/uischema.json' with { type: 'json' };
+import { mountTemplateForm } from './template-composition.mjs';
 
 async function mount(page, tag, name, options = {}, readonly = false) {
   const ui = fixture.elements.find(({ label }) => label === name).elements[0];
@@ -40,6 +41,78 @@ const notes = (section) => section.locator('textarea');
 const rows = (form) => form.locator('[data-array-table-row]');
 const remove = (form) => form.evaluate((el) => el.remove());
 const waitForFocus = (locator) => locator.and(locator.page().locator(':focus')).waitFor();
+const removeRow = (form) =>
+  rows(form)
+    .first()
+    .getByRole('button', { name: /^(Remove item|Delete)/ });
+
+async function testObjectRowRemoval(page, tag) {
+  const form = await mount(page, tag, 'Side panel');
+  await button(form, 1).click();
+  await pane(form, 1).waitFor();
+  const action = removeRow(form);
+  const prompt = form.getByRole('dialog', { name: 'Delete row?' });
+  const current = () => form.evaluate((el) => el.rowChanges.at(-1).applicants);
+
+  await action.click();
+  await prompt.getByRole('button', { name: 'Cancel' }).click();
+  await prompt.waitFor({ state: 'hidden' });
+  await waitForFocus(action);
+  assert.deepEqual(await current(), data.applicants);
+  assert.ok(await pane(form, 1).isVisible());
+
+  await action.click();
+  const replacement = { ...data.applicants[0], name: 'Host replacement' };
+  await form.evaluate((el, replacement) => {
+    const latest = el.rowChanges.at(-1);
+    el.data = { ...latest, applicants: [replacement, ...latest.applicants.slice(1)] };
+  }, replacement);
+  await prompt.getByRole('button', { name: 'Confirm' }).click();
+  await prompt.waitFor({ state: 'hidden' });
+  assert.deepEqual(await current(), [replacement, ...data.applicants.slice(1)]);
+
+  await action.click();
+  await prompt.getByRole('button', { name: 'Confirm' }).click();
+  await prompt.waitFor({ state: 'hidden' });
+  assert.deepEqual(await current(), data.applicants.slice(1));
+  await remove(form);
+}
+
+async function testScalarRowRemoval(page, tag) {
+  const control = (options) => ({ type: 'Control', scope: '#/properties/values', options });
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { values: { type: 'array', minItems: 1, items: { type: 'integer' } } },
+    },
+    uischema: control({}),
+    config: {
+      jsonformsExtended: {
+        confirmation: { default: 'never', renderers: { arrayTable: { delete: 'always' } } },
+      },
+    },
+    data: { values: [0, 2] },
+  });
+  const action = removeRow(form);
+  const prompt = form.getByRole('dialog', { name: 'Delete row?' });
+  await action.click();
+  await prompt.getByRole('button', { name: 'Cancel' }).click();
+  await prompt.waitFor({ state: 'hidden' });
+  assert.deepEqual(await form.evaluate((el) => el.latestData.values), [0, 2]);
+
+  await form.evaluate(
+    (el, uischema) => {
+      el.uischema = uischema;
+    },
+    control({ confirmation: { delete: 'never' } }),
+  );
+  await action.click();
+  await rows(form).nth(1).waitFor({ state: 'detached' });
+  assert.deepEqual(await form.evaluate((el) => el.latestData.values), [2]);
+  assert.ok(await action.isDisabled());
+  assert.equal(await prompt.count(), 0);
+  await remove(form);
+}
 
 const swapFirstRows = (form, replace = false) =>
   form.evaluate((el, cloneRows) => {
@@ -534,6 +607,8 @@ export async function testTableRowDetails(page, tag) {
   await testRowDetailIdentity(page, tag);
   await testPanel(page, tag);
   await testReadonly(page, tag);
+  await testObjectRowRemoval(page, tag);
+  await testScalarRowRemoval(page, tag);
   if (tag === 'jsonforms-vue-vuetify') {
     await testGrid(page, tag);
     await testCellDialogGeometry(page, tag, true);

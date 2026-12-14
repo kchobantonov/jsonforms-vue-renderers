@@ -3,6 +3,7 @@ import type { useJsonFormsArrayControl } from '@jsonforms/vue';
 import { computed, ref } from 'vue';
 import { isControlEditable, type useControlAppliedOptions } from '../controls/controlOptions';
 import { useArrayTableRows } from './arrayTablePages';
+import { useArrayRowRemoval } from './useArrayRowRemoval';
 import { useTableColumnWidths } from './tableColumnWidths';
 import { tableColumns, tableColumnTitle, type TableColumn } from './tableSummaries';
 
@@ -33,17 +34,20 @@ export function useArrayTableControl(
   const canAdd = computed(
     () =>
       isControlEditable(control.value) &&
+      appliedOptions.value.disableAdd !== true &&
       (!appliedOptions.value.restrict ||
         control.value.arraySchema?.maxItems === undefined ||
         dataLength.value < control.value.arraySchema.maxItems),
   );
-  const canRemove = computed(
-    () =>
-      isControlEditable(control.value) &&
-      (!appliedOptions.value.restrict ||
-        control.value.arraySchema?.minItems === undefined ||
-        dataLength.value > control.value.arraySchema.minItems),
+  const removal = useArrayRowRemoval(
+    control,
+    appliedOptions,
+    detail,
+    (path, indices) => input.removeItems?.(path, indices)(),
+    'arrayTable',
+    () => tableRoot.value,
   );
+  const canRemove = computed(() => removal.canRemove([0]));
 
   const add = () => {
     if (!canAdd.value) return;
@@ -54,8 +58,7 @@ export function useArrayTableControl(
       ),
     );
   };
-  const remove = (index: number) =>
-    detail.mutate(index, (target) => input.removeItems?.(control.value.path, [target])());
+  const remove = (index: number, event: MouseEvent) => removal.requestRemoval([index], event);
   const moveUp = (index: number) =>
     detail.mutate(index, (target) => input.moveUp?.(control.value.path, target)());
   const moveDown = (index: number) =>
@@ -76,6 +79,7 @@ export function useArrayTableControl(
     canRemove,
     add,
     remove,
+    removal,
     moveUp,
     moveDown,
     title,

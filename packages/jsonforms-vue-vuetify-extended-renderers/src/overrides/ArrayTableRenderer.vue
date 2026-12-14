@@ -2,6 +2,7 @@
   <v-card
     v-if="control.visible"
     ref="tableRoot"
+    tabindex="-1"
     :class="styles.arrayList.root"
     elevation="0"
     v-bind="vuetifyProps('v-card')"
@@ -107,6 +108,27 @@
         </RowDetailFrame>
       </ArrayPanelBody>
     </v-card-text>
+    <VDialog
+      :model-value="removal.isConfirming.value"
+      :aria-label="removal.confirmation.value.title"
+      max-width="600"
+      @update:model-value="(open) => !open && removal.cancelRemoval()"
+      @after-leave="() => removal.restoreFocus()"
+    >
+      <VCard>
+        <VCardTitle>{{ removal.confirmation.value.title }}</VCardTitle>
+        <VCardText>{{ removal.confirmation.value.message }}</VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn variant="text" autofocus @click="removal.cancelRemoval">
+            {{ removal.confirmation.value.cancel }}
+          </VBtn>
+          <VBtn variant="text" @click="removal.confirmRemoval">
+            {{ removal.confirmation.value.accept }}
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
   </v-card>
 </template>
 
@@ -125,6 +147,7 @@ import {
   tableColumns,
   tableColumnTitle,
   useArrayTableRows,
+  useArrayRowRemoval,
   useTableColumnWidths,
   type TableColumn,
 } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -135,9 +158,11 @@ import { computed, ref, type ComponentPublicInstance } from 'vue';
 import {
   VBtn,
   VCard,
+  VCardActions,
   VCardText,
   VCardTitle,
   VContainer,
+  VDialog,
   VIcon,
   VRow,
   VSpacer,
@@ -179,14 +204,17 @@ const actionsClass = computed(() =>
 const canAdd = computed(
   () =>
     editable.value &&
+    appliedOptions.value.disableAdd !== true &&
     (!appliedOptions.value.restrict ||
       dataLength.value < (control.value.arraySchema?.maxItems ?? Infinity)),
 );
-const canRemove = computed(
-  () =>
-    editable.value &&
-    (!appliedOptions.value.restrict ||
-      dataLength.value > (control.value.arraySchema?.minItems ?? 0)),
+const removal = useArrayRowRemoval(
+  control,
+  appliedOptions,
+  detail,
+  (path, indices) => input.removeItems?.(path, indices)(),
+  'arrayTable',
+  () => tableRoot.value?.$el,
 );
 const columns = computed(() => {
   const authored = control.value.uischema.options?.columnDefs;
@@ -229,10 +257,8 @@ function rowActions(index: number): TableRowAction[] {
     tooltip: translations.removeTooltip,
     icon: current.value.itemDelete,
     className: arrayList.itemDelete,
-    disabled: !canRemove.value,
-    run: () => {
-      void detail.mutate(index, (target) => input.removeItems?.(path, [target])());
-    },
+    disabled: !removal.canRemove([index]),
+    run: (event) => removal.requestRemoval([index], event),
   };
   if (!appliedOptions.value.showSortButtons) return [remove];
   return [

@@ -613,6 +613,7 @@ async function testDurationCell(page, tag, grid = false) {
 async function testFocusedSpec(page, tag) {
   if (tablesOnly) {
     await testTableColumns(page, tag);
+    await testTablePagination(page, tag);
     await testTableRowDetails(page, tag);
     console.log(`Verified ${tag} table columns and row details`);
     return;

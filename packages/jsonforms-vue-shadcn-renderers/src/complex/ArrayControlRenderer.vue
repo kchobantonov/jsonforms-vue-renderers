@@ -1,5 +1,5 @@
 <template>
-  <div v-if="control.visible" ref="tableRoot" :class="styles.arrayList.root">
+  <div v-if="control.visible" ref="tableRoot" tabindex="-1" :class="styles.arrayList.root">
     <div :class="styles.arrayList.toolbar">
       <strong :class="styles.arrayList.title">{{ control.label }}</strong>
       <div class="jsonforms-detail-toolbar-actions">
@@ -60,47 +60,12 @@
                   class="jsonforms-shadcn-array-actions-column"
                   @click.stop
                 >
-                  <div class="jsonforms-shadcn-array-actions">
-                    <RowDetailActions :state="detail" :index="index" />
-                    <template v-if="control.enabled">
-                      <Button
-                        v-if="appliedOptions.showSortButtons"
-                        type="button"
-                        variant="outline"
-                        size="icon-xs"
-                        :disabled="index === 0"
-                        aria-label="Move up"
-                        title="Move up"
-                        @click="moveUp(index)"
-                      >
-                        <ChevronUpIcon aria-hidden="true" />
-                      </Button>
-                      <Button
-                        v-if="appliedOptions.showSortButtons"
-                        type="button"
-                        variant="outline"
-                        size="icon-xs"
-                        :disabled="index === dataLength - 1"
-                        aria-label="Move down"
-                        title="Move down"
-                        @click="moveDown(index)"
-                      >
-                        <ChevronDownIcon aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="icon-xs"
-                        :disabled="!canRemove"
-                        :aria-label="`Remove item ${index + 1}`"
-                        :title="`Remove item ${index + 1}`"
-                        v-bind="shadcnProps('RemoveButton')"
-                        @click="remove(index)"
-                      >
-                        <Trash2Icon aria-hidden="true" />
-                      </Button>
-                    </template>
-                  </div>
+                  <ArrayTableRowActions
+                    :table="table"
+                    :index="index"
+                    :show-sort-buttons="!!appliedOptions.showSortButtons"
+                    :remove-button-props="shadcnProps('RemoveButton')"
+                  />
                 </TableCell>
               </TableRow>
               <TableRow v-if="dataLength === 0">
@@ -122,6 +87,22 @@
         />
       </RowDetailFrame>
     </ArrayPanelBody>
+    <Dialog :open="removal.isConfirming.value" @update:open="!$event && removal.cancelRemoval()">
+      <DialogContent @close-auto-focus="removal.restoreFocus">
+        <DialogHeader>
+          <DialogTitle>{{ removal.confirmation.value.title }}</DialogTitle>
+          <DialogDescription>{{ removal.confirmation.value.message }}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="outline" @click="removal.cancelRemoval">
+            {{ removal.confirmation.value.cancel }}
+          </Button>
+          <Button type="button" variant="destructive" @click="removal.confirmRemoval">
+            {{ removal.confirmation.value.accept }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>
 
@@ -146,8 +127,16 @@ import {
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { ChevronDownIcon, ChevronUpIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
+import { PlusIcon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@jsonforms-vue-shadcn-ui/dialog';
 import {
   Table,
   TableBody,
@@ -158,6 +147,7 @@ import {
 } from '@jsonforms-vue-shadcn-ui/table';
 import { useShadcnProps, useControlAppliedOptions } from '../util';
 import { useStyles } from '../styles';
+import ArrayTableRowActions from './components/ArrayTableRowActions.vue';
 import RowDetailSplitter from './RowDetailSplitter.vue';
 
 const headerComponents = { header: TableHeader, row: TableRow, head: TableHead };
@@ -166,6 +156,7 @@ const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);
 const appliedOptions = useControlAppliedOptions(input);
 const styles = useStyles(input.control.value.uischema);
 const shadcnProps = useShadcnProps(appliedOptions);
+const table = useArrayTableControl(input, appliedOptions);
 const {
   control,
   tableRoot,
@@ -184,11 +175,8 @@ const {
   actionWidth,
   columnWidths,
   canAdd,
-  canRemove,
   add,
-  remove,
-  moveUp,
-  moveDown,
+  removal,
   title,
-} = useArrayTableControl(input, appliedOptions);
+} = table;
 </script>
