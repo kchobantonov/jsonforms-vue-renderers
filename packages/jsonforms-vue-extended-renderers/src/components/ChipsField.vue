@@ -9,7 +9,7 @@
         <button
           v-if="!disabled"
           type="button"
-          :disabled="!canRemove"
+          :disabled="!canRemoveAt(token.index)"
           :aria-label="removeLabel(token.label)"
           :aria-describedby="token.feedbackId"
           @click="remove(token, $event)"
@@ -75,7 +75,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: [values: unknown[]]; focus: []; blur: [] }>();
 const t = useTranslator();
-const { values, disabled, canResize, canClear, clear } = useArrayChoiceModel(
+const { values, disabled, canResize, canRemoveAt, canClear, clear } = useArrayChoiceModel(
   toRef(props, 'control'),
   toRef(props, 'options'),
   (values) => emit('change', values),
@@ -87,7 +87,6 @@ const editable = computed(
   () => props.control.data === undefined || Array.isArray(props.control.data),
 );
 const canAdd = computed(() => editable.value && canResize(values.value.length + 1));
-const canRemove = computed(() => values.value.length > 0 && canResize(values.value.length - 1));
 const choices = computed(() =>
   (props.control.options ?? []).flatMap(({ value, label }, index) =>
     typeof value === 'string' ? [{ id: String(index), value, label }] : [],
@@ -170,7 +169,7 @@ function removeLabel(label: string) {
 }
 
 async function remove(token: Token, event: MouseEvent) {
-  if (!canRemove.value || tokens.value[token.index] !== token) return;
+  if (!canRemoveAt(token.index) || tokens.value[token.index] !== token) return;
   const button = event.currentTarget as HTMLButtonElement;
   const { index } = token;
   emit('change', [...values.value.slice(0, index), ...values.value.slice(index + 1)]);
@@ -224,7 +223,7 @@ function blur(event: FocusEvent) {
 .jsonforms-chip-error {
   flex-basis: 100%;
   color: var(--jsonforms-chip-error, #b91c1c);
-  font-size: 0.85em;
+  font-size: var(--ant-font-size-sm, 0.85em);
 }
 
 .jsonforms-invalid-chip {

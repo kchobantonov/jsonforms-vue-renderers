@@ -28,7 +28,7 @@ import { testTemporalDate } from './test/temporal-date.mjs';
 import { testTemporalClearing } from './test/temporal-clearing.mjs';
 import { testTextLifecycleClearing } from './test/text-lifecycle-clearing.mjs';
 import { testArrayChoiceFeedback } from './test/array-choice-feedback.mjs';
-import { testArrayChoiceClearing } from './test/array-choice-clearing.mjs';
+import { testArrayChoiceClearing, testArrayChoiceContains } from './test/array-choice-clearing.mjs';
 import { testChips } from './test/chips.mjs';
 import { testMultiChoice } from './test/multi-choice.mjs';
 import { testLabelInterpolation, testPresentation } from './test/presentation.mjs';
@@ -120,16 +120,22 @@ const spec13Only = process.argv.includes('--spec-1.3-only');
 const sliderOnly = process.argv.includes('--slider-only');
 const tablesOnly = process.argv.includes('--tables-only');
 const tuplesOnly = process.argv.includes('--tuples-only');
+const arrayChoicesOnly = process.argv.includes('--array-choices-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
 const vuetifyMixedOnly = process.argv.includes('--vuetify-mixed-only');
+const collectionSuite = arrayChoicesOnly
+  ? testArrayChoices
+  : collectionsOnly
+    ? testCollectionPanels
+    : undefined;
 const focusedSpec =
   sliderOnly ||
   spec13Only ||
   tablesOnly ||
   tuplesOnly ||
-  collectionsOnly ||
+  !!collectionSuite ||
   antdvMixedOnly ||
   mixedSelectorsOnly ||
   vuetifyMixedOnly;
@@ -634,6 +640,21 @@ async function testTuples(page, tag) {
   await testContainsRemoval(page, tag);
 }
 
+async function testArrayChoices(page, tag) {
+  await testMultiChoice(page, tag);
+  await testArrayChoiceClearing(page, tag);
+  await testArrayChoiceContains(page, tag);
+  await testChips(page, tag);
+  await testArrayChoiceFeedback(page, tag);
+  if (arrayChoicesOnly) console.log(`Verified ${tag} array choices and restricted removals`);
+}
+
+async function testCollectionPanels(page, tag) {
+  await testArrayPanel(page, tag);
+  await testCollectionItemValidation(page, tag);
+  console.log(`Verified ${tag} collection panels and item validation`);
+}
+
 async function testFocusedSpec(page, tag) {
   if (antdvMixedOnly || mixedSelectorsOnly || vuetifyMixedOnly) {
     await testMixedNumericControl(page, tag);
@@ -645,10 +666,8 @@ async function testFocusedSpec(page, tag) {
     console.log(`Verified ${tag} mixed selection and structured panels`);
     return;
   }
-  if (collectionsOnly) {
-    await testArrayPanel(page, tag);
-    await testCollectionItemValidation(page, tag);
-    console.log(`Verified ${tag} collection panels and item validation`);
+  if (collectionSuite) {
+    await collectionSuite(page, tag);
     return;
   }
   if (tuplesOnly) {
@@ -805,10 +824,7 @@ async function testElement(root, tag, browser) {
     await testValidatorLocalization(page, tag);
     await testCollectionItemValidation(page, tag);
     await testArrayPanel(page, tag);
-    await testMultiChoice(page, tag);
-    await testArrayChoiceClearing(page, tag);
-    await testChips(page, tag);
-    await testArrayChoiceFeedback(page, tag);
+    await testArrayChoices(page, tag);
     await testAdditionalProperties(page, tag);
     await testAdditionalPropertyPagination(page, tag);
     await testTuples(page, tag);

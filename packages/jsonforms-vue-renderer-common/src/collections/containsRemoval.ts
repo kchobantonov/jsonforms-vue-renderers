@@ -27,7 +27,7 @@ function requiresDocument(value: unknown, seen = new WeakSet<object>()): boolean
   );
 }
 
-export function containsRemovalGuard(
+export function containsTransitionGuard(
   ajv: Ajv | undefined,
   schema: JsonSchema | undefined,
   rootSchema: JsonSchema | undefined,
@@ -46,14 +46,22 @@ export function containsRemovalGuard(
   const validate = branchValidator(ajv, constraint, rootSchema ?? schema);
   if (!validate || ('$async' in validate && validate.$async)) return;
 
+  return (before: readonly unknown[], after: readonly unknown[]) =>
+    probe(validate, before) !== true || probe(validate, after) !== false;
+}
+
+export function containsRemovalGuard(
+  ajv: Ajv | undefined,
+  schema: JsonSchema | undefined,
+  rootSchema: JsonSchema | undefined,
+) {
+  const permitsTransition = containsTransitionGuard(ajv, schema, rootSchema);
+  if (!permitsTransition) return;
   return (values: readonly unknown[], indices: readonly number[]) => {
-    if (probe(validate, values) !== true) return true;
     const removed = new Set(indices);
-    return (
-      probe(
-        validate,
-        values.filter((_, index) => !removed.has(index)),
-      ) !== false
+    return permitsTransition(
+      values,
+      values.filter((_, index) => !removed.has(index)),
     );
   };
 }

@@ -1,7 +1,8 @@
 import type { JsonSchema } from '@jsonforms/core';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json';
 import { expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { createSSRApp, ref } from 'vue';
+import { createAjv } from '../src/core/validate';
 import {
   isChipsChoiceArray,
   useCheckboxChoices,
@@ -194,4 +195,26 @@ it('dispatches chips for string choices and leaves heterogeneous arrays to their
   expect(accepts({ oneOf: [{ const: 'eng' }, { const: 'ops' }] })).toBe(true);
   expect(accepts({ oneOf: [{ const: 'eng' }, { const: 1 }] })).toBe(false);
   expect(accepts({ type: ['string', 'number'] })).toBe(false);
+});
+
+it('rechecks the final multi-select value when one event removes and adds choices', () => {
+  const target = ref({
+    data: ['Email'],
+    options: ['Email', 'Inbox', 'SMS'].map((value) => ({ label: value, value })),
+    label: 'Channels',
+    enabled: true,
+    readonly: false,
+    errors: '',
+    schema: { contains: { enum: ['Email', 'Inbox'] } },
+    uischema: { type: 'Control' },
+  });
+  const change = vi.fn();
+  const app = createSSRApp({}).provide('jsonforms', { core: { ajv: createAjv() } });
+  const model = app.runWithContext(() =>
+    useMultiSelectChoices(target, ref({ restrict: true }), change),
+  );
+  model.update(['choice-2']);
+  expect(change).not.toHaveBeenCalled();
+  model.update(['choice-1']);
+  expect(change).toHaveBeenCalledExactlyOnceWith(['Inbox']);
 });

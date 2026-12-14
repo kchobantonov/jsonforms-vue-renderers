@@ -27,7 +27,6 @@
       item-value="value"
       multiple
       chips
-      :closable-chips="model.canRemove.value"
       v-bind="selectProps"
       :clearable="clearable"
       :can-clear="model.canClear.value"
@@ -36,6 +35,9 @@
       @focus="handleFocus"
       @blur="handleBlur"
     >
+      <template #chip="{ props: chipProps, index }">
+        <VChip v-bind="chipProps" :closable="model.canRemoveItem(model.selected.value[index])" />
+      </template>
       <template v-if="$slots.prepend" #prepend><slot name="prepend" /></template>
       <template v-if="$slots.append" #append><slot name="append" /></template>
     </ClearableField>
@@ -53,7 +55,7 @@ import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from '@jsonforms/vue';
 import { ControlWrapper, useVuetifyControl } from '@jsonforms/vue-vuetify';
 import { computed } from 'vue';
-import { VAutocomplete, VSelect } from 'vuetify/components';
+import { VAutocomplete, VChip, VSelect } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
 import { useVuetifyChoiceSearch } from '../util/choiceSearch';
 

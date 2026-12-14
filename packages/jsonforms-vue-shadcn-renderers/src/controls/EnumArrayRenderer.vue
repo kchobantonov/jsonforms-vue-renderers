@@ -10,7 +10,7 @@
           >
             {{ item.label }}
             <button
-              v-if="model.canRemove.value"
+              v-if="model.canRemoveItem(item.id)"
               type="button"
               :aria-label="removeLabel(item.label)"
               @click="remove(item.id, $event)"

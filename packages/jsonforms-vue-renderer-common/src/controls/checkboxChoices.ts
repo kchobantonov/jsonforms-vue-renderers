@@ -8,10 +8,13 @@ import {
   schemaMatches,
   schemaSubPathMatches,
   uiTypeIs,
+  type JsonSchema,
   type UISchemaElement,
 } from '@jsonforms/core';
+import { useJsonForms } from '@jsonforms/vue';
 import isEqual from 'lodash/isEqual';
-import { computed, type Ref } from 'vue';
+import { computed, hasInjectionContext, type Ref } from 'vue';
+import { containsTransitionGuard } from '../collections/containsRemoval';
 import { resolveChoiceOrientation } from './choiceOptions';
 
 const isFiniteChoiceArray = and(
@@ -66,12 +69,17 @@ export type ArrayChoiceTarget = {
   readonly: boolean;
   label: string;
   errors: string;
-  schema: { minItems?: number; maxItems?: number };
+  schema: JsonSchema;
+  rootSchema?: JsonSchema;
   uischema: UISchemaElement;
   options?: { label: string; value: unknown }[];
 };
 
 type ArrayChoiceOptions = Readonly<Ref<{ restrict?: boolean; clearable?: boolean }>>;
+
+function withoutIndex(values: unknown[], index: number) {
+  return [...values.slice(0, index), ...values.slice(index + 1)];
+}
 
 export function useArrayChoiceModel(
   target: Readonly<Ref<ArrayChoiceTarget>>,
@@ -82,6 +90,12 @@ export function useArrayChoiceModel(
     Array.isArray(target.value.data) ? target.value.data : [],
   );
   const disabled = computed(() => !target.value.enabled || target.value.readonly);
+  const form = hasInjectionContext() ? useJsonForms(true) : undefined;
+  const containsGuard = computed(() =>
+    options.value.restrict === false
+      ? undefined
+      : containsTransitionGuard(form?.core?.ajv, target.value.schema, target.value.rootSchema),
+  );
 
   function canResize(size: number) {
     if (disabled.value) return false;
@@ -93,14 +107,31 @@ export function useArrayChoiceModel(
     return true;
   }
 
+  function preservesMatches(next: unknown[]) {
+    return containsGuard.value?.(values.value, next) ?? true;
+  }
+
+  function canRemoveAt(index: number) {
+    return (
+      index >= 0 &&
+      index < values.value.length &&
+      canResize(values.value.length - 1) &&
+      preservesMatches(withoutIndex(values.value, index))
+    );
+  }
+
   const canClear = computed(
-    () => options.value.clearable !== false && values.value.length > 0 && canResize(0),
+    () =>
+      options.value.clearable !== false &&
+      values.value.length > 0 &&
+      canResize(0) &&
+      preservesMatches([]),
   );
   function clear() {
     if (canClear.value) onChange([]);
   }
 
-  return { values, disabled, canResize, canClear, clear };
+  return { values, disabled, canResize, canRemoveAt, preservesMatches, canClear, clear };
 }
 
 export function useCheckboxChoices(
@@ -108,7 +139,7 @@ export function useCheckboxChoices(
   appliedOptions: ArrayChoiceOptions,
   onChange: (values: unknown[]) => void,
 ) {
-  const { values, canResize, canClear, clear } = useArrayChoiceModel(
+  const { values, canResize, canRemoveAt, canClear, clear } = useArrayChoiceModel(
     target,
     appliedOptions,
     onChange,
@@ -127,14 +158,15 @@ export function useCheckboxChoices(
     },
   }));
 
-  function canToggle(checked: boolean) {
-    return canResize(values.value.length + (checked ? -1 : 1));
-  }
-
   const options = computed(() =>
     (target.value.options ?? []).map((choice) => {
-      const checked = values.value.some((value) => isEqual(value, choice.value));
-      return { ...choice, checked, disabled: !canToggle(checked) };
+      const index = values.value.findIndex((value) => isEqual(value, choice.value));
+      const checked = index >= 0;
+      return {
+        ...choice,
+        checked,
+        disabled: checked ? !canRemoveAt(index) : !canResize(values.value.length + 1),
+      };
     }),
   );
 
@@ -142,19 +174,22 @@ export function useCheckboxChoices(
     const current = values.value;
     const index = current.findIndex((existing) => isEqual(value, existing));
     const present = index >= 0;
-    if (checked === present || !canToggle(present)) return;
+    if (checked === present) return;
     if (checked) {
-      if (options.value.some((choice) => isEqual(choice.value, value)))
+      if (
+        canResize(current.length + 1) &&
+        options.value.some((choice) => isEqual(choice.value, value))
+      )
         onChange([...current, value]);
-    } else {
-      onChange([...current.slice(0, index), ...current.slice(index + 1)]);
+    } else if (canRemoveAt(index)) {
+      onChange(withoutIndex(current, index));
     }
   }
 
-  const canRemoveImported = computed(() => canToggle(true));
+  const canRemoveImported = computed(() => values.value.some((_, index) => canRemoveAt(index)));
   function removeImported(index: number, value: unknown) {
     const current = values.value;
-    if (!canRemoveImported.value || index < 0 || index >= current.length) return;
+    if (!canRemoveAt(index)) return;
     if (
       !isEqual(current[index], value) ||
       options.value.some((option) => isEqual(option.value, value))
@@ -163,7 +198,16 @@ export function useCheckboxChoices(
     onChange([...current.slice(0, index), ...current.slice(index + 1)]);
   }
 
-  return { groupAttrs, options, toggle, canRemoveImported, removeImported, canClear, clear };
+  return {
+    groupAttrs,
+    options,
+    toggle,
+    canRemoveImported,
+    canRemoveAt,
+    removeImported,
+    canClear,
+    clear,
+  };
 }
 
 type SelectItem = { id: string; label: string; value: unknown };
@@ -173,11 +217,8 @@ export function useMultiSelectChoices(
   appliedOptions: ArrayChoiceOptions,
   onChange: (values: unknown[]) => void,
 ) {
-  const { values, disabled, canResize, canClear, clear } = useArrayChoiceModel(
-    target,
-    appliedOptions,
-    onChange,
-  );
+  const { values, disabled, canResize, canRemoveAt, preservesMatches, canClear, clear } =
+    useArrayChoiceModel(target, appliedOptions, onChange);
   const choices = computed<SelectItem[]>(() =>
     (target.value.options ?? []).map((choice, index) => ({ ...choice, id: `choice-${index}` })),
   );
@@ -204,7 +245,10 @@ export function useMultiSelectChoices(
     });
   });
   const selected = computed(() => selectedItems.value.map(({ id }) => id));
-  const canRemove = computed(() => canResize(values.value.length - 1));
+  function canRemoveItem(id: string) {
+    return canRemoveAt(selected.value.indexOf(id));
+  }
+  const canRemove = computed(() => selected.value.some(canRemoveItem));
   const options = computed(() => {
     const current = new Set(selected.value);
     return [
@@ -214,7 +258,7 @@ export function useMultiSelectChoices(
       value: id,
       label,
       disabled: current.has(id)
-        ? !canRemove.value
+        ? !canRemoveItem(id)
         : !canResize(values.value.length + 1) || values.value.some((old) => isEqual(old, value)),
     }));
   });
@@ -225,6 +269,7 @@ export function useMultiSelectChoices(
     const next = selectedItems.value
       .filter(({ id }) => requested.has(id))
       .map(({ value }) => value);
+    const removed = next.length < selected.value.length;
     const current = new Set(selected.value);
     for (const id of requested) {
       if (typeof id !== 'string') return;
@@ -233,14 +278,30 @@ export function useMultiSelectChoices(
       if (!choice) return;
       if (!next.some((value) => isEqual(value, choice.value))) next.push(choice.value);
     }
-    if (canResize(next.length) && !isEqual(next, values.value)) onChange(next);
+    commitSelection(next, removed);
+  }
+
+  function commitSelection(next: unknown[], removed: boolean) {
+    if (!canResize(next.length) || isEqual(next, values.value)) return;
+    if (!removed || preservesMatches(next)) onChange(next);
   }
 
   function remove(id: string) {
-    if (canRemove.value) update(selected.value.filter((current) => current !== id));
+    if (canRemoveItem(id)) update(selected.value.filter((current) => current !== id));
   }
 
-  return { selectedItems, selected, options, disabled, canClear, canRemove, update, remove, clear };
+  return {
+    selectedItems,
+    selected,
+    options,
+    disabled,
+    canClear,
+    canRemove,
+    canRemoveItem,
+    update,
+    remove,
+    clear,
+  };
 }
 
 export function displayImported(value: unknown) {

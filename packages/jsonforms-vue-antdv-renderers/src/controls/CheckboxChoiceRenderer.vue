@@ -21,7 +21,7 @@
     <ArrayChoiceFeedback
       :id="feedbackId"
       :entries="entries"
-      :removable="canRemoveImported"
+      :removable="canRemoveAt"
       @remove="removeImported"
     />
   </ControlWrapper>
@@ -52,7 +52,7 @@ const {
   onChange,
   styles,
 } = useAntdvControl(useJsonFormsMultiEnumControl(props as RendererProps<ControlElement>));
-const { groupAttrs, options, toggle, canRemoveImported, removeImported, canClear, clear } =
+const { groupAttrs, options, toggle, canRemoveAt, removeImported, canClear, clear } =
   useCheckboxChoices(control, appliedOptions, onChange);
 const { id: feedbackId, entries, describedBy, invalid } = useArrayChoiceFeedback(control, true);
 </script>

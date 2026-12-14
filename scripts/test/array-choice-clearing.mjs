@@ -112,3 +112,42 @@ export async function testArrayChoiceClearing(page, tag) {
     await verifyArrayChoiceClear(page, tag, presentation);
   }
 }
+
+export async function testArrayChoiceContains(page, tag) {
+  for (const presentation of ['checkboxes', 'multi-select', 'chips', 'free chips']) {
+    const fixture = arrayChoiceControl(presentation);
+    fixture.schema.properties.channels.minItems = 0;
+    fixture.schema.properties.channels.contains = { const: 'Email' };
+    fixture.data.channels = ['Email', 'SMS'];
+    const form = await mountTemplateForm(page, tag, fixture);
+    const field = getArrayChoiceInput(form, tag, presentation);
+    const clear = form.getByRole('button', { name: clearLabel, exact: true });
+    try {
+      await field.waitFor();
+      assert.equal(await clear.count(), 0, presentation);
+      if (presentation === 'checkboxes') {
+        assert.equal(await field.isDisabled(), true);
+        await form.getByRole('checkbox', { name: 'SMS', exact: true }).click();
+      } else {
+        const buttons = {
+          'jsonforms-vue-antdv': '.ant-select-selection-item-remove',
+          'jsonforms-vue-shadcn': 'button[aria-label="Remove SMS"]',
+          'jsonforms-vue-vuetify': '.v-chip__close',
+        };
+        const remove =
+          presentation === 'multi-select'
+            ? form.locator(buttons[tag])
+            : form.getByRole('button', { name: 'Remove SMS', exact: true });
+        assert.equal(await remove.count(), 1);
+        await remove.click();
+      }
+      assert.deepEqual(await form.evaluate((el) => el.latestData.channels), ['Email']);
+      await form.evaluate((el) => {
+        el.uischema = { ...el.uischema, options: { ...el.uischema.options, restrict: false } };
+      });
+      await clear.waitFor();
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
+  }
+}

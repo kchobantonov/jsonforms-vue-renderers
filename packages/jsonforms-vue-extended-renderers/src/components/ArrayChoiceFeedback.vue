@@ -8,7 +8,9 @@
       <strong>{{ item.label }}</strong>
       <span>{{ item.message }}</span>
       <button
-        v-if="item.imported && removable"
+        v-if="
+          item.imported && (typeof removable === 'function' ? removable(item.index) : removable)
+        "
         type="button"
         @click="$emit('remove', item.index, item.value)"
       >
@@ -31,7 +33,7 @@ defineProps<{
     invalid: boolean;
     imported: boolean;
   }[];
-  removable?: boolean;
+  removable?: boolean | ((index: number) => boolean);
 }>();
 defineEmits<{ remove: [index: number, value: unknown] }>();
 const t = useTranslator();
@@ -48,7 +50,7 @@ function removeLabel(label: string) {
   list-style: none;
   margin: 0.35rem 0 0;
   padding: 0;
-  font-size: 0.875em;
+  font-size: var(--ant-font-size-sm, 0.875em);
 }
 
 .jsonforms-choice-feedback li {
