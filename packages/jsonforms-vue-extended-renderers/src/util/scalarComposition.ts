@@ -5,6 +5,7 @@ import {
   setTemporalConjuncts,
   temporalLimitKeywords,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+import { conjunctiveAnnotations, presentationAnnotationKeys } from './conjunctiveAnnotations';
 
 const combinators = ['allOf', 'anyOf', 'oneOf'] as const;
 const scalarTypes = new Set(['string', 'number', 'integer', 'boolean', 'null']);
@@ -22,12 +23,7 @@ const assertions = new Set([
   'minLength',
   'maxLength',
   'pattern',
-  'title',
-  'description',
-  'default',
-  'examples',
-  'deprecated',
-  '$comment',
+  ...presentationAnnotationKeys,
 ]);
 
 function resolvePart(part: JsonSchema, root: JsonSchema): JsonSchema | undefined {
@@ -144,7 +140,8 @@ export function scalarCompositionSchema(schema: JsonSchema, root: JsonSchema) {
   const shape = scalarShape(schema, root, branches);
   if (!shape) return undefined;
   const { type, format } = shape;
-  const projected = { ...schema, type } as JsonSchema;
+  const conjuncts = [schema, ...branches];
+  const projected = { ...schema, ...conjunctiveAnnotations(conjuncts), type } as JsonSchema;
   for (const keyword of combinators) delete projected[keyword];
   if (format) {
     projected.format = format;
@@ -153,7 +150,6 @@ export function scalarCompositionSchema(schema: JsonSchema, root: JsonSchema) {
       branches.filter((branch) => branch.format === format),
     );
   }
-  const conjuncts = [schema, ...branches];
   if (type === 'number' || type === 'integer') {
     projectNumericBounds(projected, conjuncts);
     const multiple = commonMultipleOf(conjuncts.map((part) => part.multipleOf));

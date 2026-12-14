@@ -14,6 +14,7 @@ async function assertOnlyTwoScalarInputs(form) {
 
 export async function testScalarComposition(page, tag) {
   await testNumericTypes(page, tag);
+  await testConjunctiveReadonly(page, tag);
   const controls = uischema.elements[1].elements[3].elements.filter(({ scope }) => scope);
   await page.evaluate(
     ({ tag, config, data, schema, translations, controls }) => {
@@ -83,6 +84,63 @@ export async function testScalarComposition(page, tag) {
     assert.equal(await form.evaluate((element) => element.latest.errors.length), 0);
   } finally {
     await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testConjunctiveReadonly(page, tag) {
+  const ui = {
+    type: 'Control',
+    scope: '#/properties/value',
+    label: 'Outer value',
+    options: { showUnfocusedDescription: true },
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        value: {
+          allOf: [
+            { type: 'string', title: 'Branch label', readOnly: true },
+            { description: 'Description from the conjunction.' },
+          ],
+        },
+      },
+    },
+    uischema: ui,
+    data: { value: 'protected' },
+    config: { separateReadonlyFromDisabled: true },
+  });
+  try {
+    const input = form.getByRole('textbox', { name: 'Outer value' });
+    await input.waitFor();
+    assert.equal(await input.isEnabled(), true);
+    assert.equal(await input.isEditable(), false);
+    await form.getByText('Description from the conjunction.', { exact: true }).waitFor();
+
+    await form.evaluate((el) => {
+      el.config = { ...el.config, readOnly: false };
+    });
+    assert.equal(await input.isEditable(), true);
+
+    await form.evaluate((el, control) => {
+      el.config = { separateReadonlyFromDisabled: true, readonly: true };
+      el.uischema = {
+        ...control,
+        rule: { effect: 'WRITABLE', condition: { scope: '#', schema: {} } },
+      };
+    }, ui);
+    assert.equal(await input.isEditable(), true);
+    await input.fill('allowed by rule');
+    await input.press('Tab');
+    assert.deepEqual(await form.evaluate((el) => el.latestData), { value: 'allowed by rule' });
+
+    await form.evaluate((el) => {
+      el.readonly = true;
+    });
+    assert.equal(await input.isEditable(), false);
+    assert.equal(await input.inputValue(), 'allowed by rule');
+  } finally {
+    await form.evaluate((el) => el.remove());
   }
 }
 

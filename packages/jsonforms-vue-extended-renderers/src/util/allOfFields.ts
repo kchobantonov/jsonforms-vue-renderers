@@ -1,5 +1,6 @@
 import { Resolve, type JsonSchema, type JsonSchema7 } from '@jsonforms/core';
 import { toRaw } from 'vue';
+import { conjunctiveAnnotations } from './conjunctiveAnnotations';
 
 type Field = JsonSchema7 | boolean;
 const projections = new WeakMap<JsonSchema, WeakMap<JsonSchema, JsonSchema>>();
@@ -25,13 +26,11 @@ function fieldSchema(
   if (fields.length === 1) return fields[0];
   if (parts.has(false)) return false;
   const allOf = fields.filter((field): field is JsonSchema7 => typeof field === 'object');
-  const title = allOf.find((field) => field.title !== undefined)?.title;
-  const description = allOf.find((field) => field.description !== undefined)?.description;
-  const initial = allOf.find((field) => field.default !== undefined);
-  const annotations = initial
-    ? { title, description, default: initial.default }
-    : { title, description };
-  return projectFields({ ...annotations, allOf }, root, ancestors) as JsonSchema7;
+  return projectFields(
+    { ...conjunctiveAnnotations(allOf), allOf } as JsonSchema7,
+    root,
+    ancestors,
+  ) as JsonSchema7;
 }
 
 /**

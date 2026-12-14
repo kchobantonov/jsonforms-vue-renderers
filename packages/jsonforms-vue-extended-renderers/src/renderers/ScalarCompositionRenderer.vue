@@ -5,8 +5,10 @@
 <script setup lang="ts">
 import {
   composePaths,
+  createLabelDescriptionFrom,
   defaultErrorTranslator,
   getControlPath,
+  hasReadonlyRule,
   toDataPathSegments,
   type ControlElement,
   type ErrorTranslator,
@@ -29,6 +31,7 @@ const delegate = computed(() => {
   const { label, path, required, enabled, readonly, renderers, cells, uischema } = control.value;
   const presentation = projected.value;
   if (!presentation) return undefined;
+  const shown = createLabelDescriptionFrom(uischema, presentation).show;
   const pieces = toDataPathSegments(uischema.scope);
   const property = pieces.pop();
   const scoped = property !== undefined;
@@ -44,7 +47,8 @@ const delegate = computed(() => {
     schema,
     uischema: {
       ...uischema,
-      label: uischema.label === false ? false : label,
+      label: shown ? label || uischema.label : false,
+      options: hasReadonlyRule(uischema) ? { ...uischema.options, readonly } : uischema.options,
       scope,
       rule: undefined,
     },

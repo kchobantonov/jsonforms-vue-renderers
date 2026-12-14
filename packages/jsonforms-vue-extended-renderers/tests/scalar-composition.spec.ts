@@ -34,15 +34,45 @@ it('keeps only enclosing bounds for alternatives and retains a referenced allOf 
     type: 'integer',
     minimum: 0,
     maximum: 6,
+    default: 0,
   });
   expect(scalarCompositionSchema({ allOf: schema.allOf }, root)).toEqual({
     type: 'integer',
     minimum: 0,
     maximum: 6,
+    default: 0,
   });
   expect(
     scalarCompositionSchema({ oneOf: [{ type: 'integer' }, { type: 'integer' }] }, root),
   ).toEqual({ type: 'integer' });
+});
+
+it('preserves conjunctive presentation annotations and skips alternative annotations', () => {
+  const schema: JsonSchema = {
+    type: 'string',
+    title: 'Enclosing label',
+    allOf: [
+      {
+        type: 'string',
+        title: 'Branch label',
+        description: 'Branch description',
+        readOnly: true,
+        default: 'first',
+      } as JsonSchema,
+      { default: 'second' },
+    ],
+    anyOf: [
+      { maxLength: 8, examples: ['alternate'] },
+      { minLength: 1, title: 'Alternative' },
+    ],
+  };
+  expect(scalarCompositionSchema(schema, schema)).toEqual({
+    type: 'string',
+    title: 'Enclosing label',
+    description: 'Branch description',
+    readOnly: true,
+    default: 'first',
+  });
 });
 
 it.each([

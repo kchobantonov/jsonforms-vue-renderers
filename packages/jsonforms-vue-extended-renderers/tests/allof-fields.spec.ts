@@ -3,8 +3,8 @@ import { expect, it } from 'vitest';
 import { allOfFields } from '../src/util/allOfFields';
 
 it('projects the required keys and preserves both constraints on a nested field', () => {
-  const lower = { type: 'number', minimum: 2 } satisfies JsonSchema7;
-  const upper = { maximum: 7 } satisfies JsonSchema7;
+  const lower = { type: 'number', minimum: 2, default: 4 } satisfies JsonSchema7;
+  const upper = { maximum: 7, readOnly: true } satisfies JsonSchema7;
   const schema: JsonSchema7 = {
     definitions: {
       limit: {
@@ -21,7 +21,7 @@ it('projects the required keys and preserves both constraints on a nested field'
     properties: {
       item: {
         required: ['count'],
-        properties: { count: { allOf: [lower, upper] } },
+        properties: { count: { allOf: [lower, upper], default: 4, readOnly: true } },
       },
     },
   });
