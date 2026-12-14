@@ -1,11 +1,13 @@
 <template>
-  <li :style="{ '--node-depth': node.depth }" :class="{ native: !widgets }" data-recursive-node>
+  <span class="recursive-row" :class="{ native: !widgets }" data-recursive-node>
     <component
       :is="widgets?.button ?? 'button'"
       v-bind="widgets?.buttonProps.action ?? { type: 'button' }"
       class="jsonforms-recursive-node"
       :aria-current="selected ? 'true' : undefined"
-      @click="emit('select', node.path)"
+      @click.stop="emit('select', node.path)"
+      @keydown.enter.stop
+      @keydown.space.stop
     >
       {{ node.label }}
     </component>
@@ -14,7 +16,9 @@
       v-if="rename"
       :is="widgets?.button ?? 'button'"
       v-bind="widgets?.buttonProps.action ?? { type: 'button' }"
-      @click="emit('rename', node)"
+      @click.stop="emit('rename', node)"
+      @keydown.enter.stop
+      @keydown.space.stop
     >
       {{ translate('mixed.rename', 'Rename') }}
     </component>
@@ -22,11 +26,13 @@
       v-if="remove"
       :is="widgets?.button ?? 'button'"
       v-bind="widgets?.buttonProps.danger ?? { type: 'button' }"
-      @click="emit('remove', node)"
+      @click.stop="emit('remove', node)"
+      @keydown.enter.stop
+      @keydown.space.stop
     >
       {{ translate('mixed.delete', 'Delete') }}
     </component>
-  </li>
+  </span>
 </template>
 
 <script setup lang="ts">
@@ -54,12 +60,12 @@ const widgets = inject(recursiveTreeWidgets, undefined);
 </script>
 
 <style scoped>
-li {
-  display: flex;
+.recursive-row {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
-  padding-inline-start: min(calc(var(--node-depth) * 0.75rem), 30%);
+  max-inline-size: 100%;
 }
 .native button {
   font: inherit;

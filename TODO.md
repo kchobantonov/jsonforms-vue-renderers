@@ -98,8 +98,8 @@ spec leaves the expected behavior unclear.
   components, and group regions take its disclosure button.
 - For remaining shared templates, move interactive presentation into the
   renderer family or accept it through an explicit slot. Audit row-detail
-  dialogs, recursive tree navigation, password reveal, calendar and duration
-  controls, and tuple editors in that order.
+  dialogs, password reveal, calendar and duration controls, and tuple editors
+  in that order.
   Keep CSS for behavior such as resizing and intrinsic spacer dimensions.
   Plain HTML renderers and library-independent structural components can
   use semantic markup.
@@ -969,16 +969,17 @@ verify that only the enabled editor shows a length error for “Longer text.”
 React Ant Design, React shadcn, and Svelte shadcn agree at 420px.
 
 The published Recursive tree fixture is available with its original branch
-registry and English and Bulgarian catalogs. Its Tree editor uses the shared
-node navigator with each family's buttons, child links, and rename input. It
-retains the native child collection controls. Chromium
-checks that adding a child leaves the branch unset, choosing Folder starts with
+registry and English and Bulgarian catalogs. Its Tree editor uses the Ant
+Design Vue Tree, the Reka Tree in shadcn-vue, and Vuetify Treeview with each
+family's buttons, child links, and rename input. The root opens initially.
+Child links open the required ancestors and keep the native collection controls.
+Chromium verifies keyboard collapse, expansion, and selection. It also checks
+that adding a child leaves the branch unset, choosing Folder starts with
 an empty child list, renaming preserves siblings, removing a selected node
 returns to its parent, and a stale confirmation leaves a replacement child
-intact. Readonly navigation, minItems, and descendant validation indicators
-are covered. Existing tree navigation and the selected Archive editor agree
-across the local Vue, React, and Svelte builds at 420px. The React Ant Design
-tree measured 473px at that viewport, and all three Vue trees fit. The
+intact. Readonly navigation, ancestor permissions, minItems, and descendant
+validation indicators are covered. The selected Archive editor and child links
+are also exercised in both demo modes. The
 separate five-level fixture disables Add at level 5 and reports imported level
 6 data at the child collection.
 

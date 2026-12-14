@@ -22,6 +22,7 @@ import {
   testDemoHosts,
   testDemoNavigation,
   testDemoSpec13,
+  testRecursiveTreeExample,
   testDemoWorkspace,
   testShadcnWorkspace,
   testMixedDemo,
@@ -1003,11 +1004,11 @@ try {
   } else if (demosOnly && (mixedFamily || mixedSelectorsOnly)) {
     await testDemoHosts(browser, undefined, testMixedDemo, mixedFamily ? [mixedFamily] : undefined);
   } else if (demosOnly || measureCoverage || navigationOnly) {
-    const focusedDemo = navigationOnly
-      ? testDemoNavigation
-      : spec13Only
-        ? testDemoSpec13
-        : undefined;
+    const focusedDemo = [
+      [navigationOnly, testDemoNavigation],
+      [spec13Only, testDemoSpec13],
+      [recursiveTreeOnly, testRecursiveTreeExample],
+    ].find(([enabled]) => enabled)?.[1];
     await testDemoHosts(browser, measureCoverage ? browserHits : undefined, focusedDemo);
   }
   if (

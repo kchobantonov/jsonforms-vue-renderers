@@ -360,7 +360,7 @@ export async function testMixedDemo(page, url, tag, webcomponent) {
   await testMixedTreeFilterExample(page, tag);
 }
 
-async function testRecursiveTreeExample(page, url, tag, webcomponent) {
+export async function testRecursiveTreeExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=recursive-tree#/examples/spec-recursive-tree?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -375,6 +375,8 @@ async function testRecursiveTreeExample(page, url, tag, webcomponent) {
   await editor.getByRole('button', { name: 'notes.txt', exact: true }).click();
   assert.equal(await name.inputValue(), 'notes.txt');
   assert.equal(await editor.getByRole('textbox', { name: 'Content' }).inputValue(), 'Saved notes');
+  const selected = nav.getByRole('treeitem', { name: 'notes.txt', exact: true });
+  assert.equal(await selected.getAttribute('aria-selected'), 'true');
   const box = await tree.boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width + 1);
 }

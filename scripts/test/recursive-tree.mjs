@@ -29,6 +29,23 @@ async function change(page, form, matches, value) {
   }
 }
 
+async function checkKeyboardNavigation(nav, tag) {
+  const tree = nav.getByRole('tree');
+  const root = tree.getByRole('treeitem', { name: 'Documents', exact: true });
+  const child = tree.getByRole('treeitem', { name: 'readme.txt', exact: true });
+  const antd = tag.endsWith('antdv');
+  const keyboard = antd ? tree.getByRole('textbox', { name: 'for screen reader' }) : root;
+  assert.equal(await root.getAttribute('aria-expanded'), 'true');
+  await keyboard.press('ArrowLeft');
+  await child.waitFor({ state: 'hidden' });
+  assert.equal(await root.getAttribute('aria-expanded'), 'false');
+  await keyboard.press('ArrowRight');
+  await child.waitFor();
+  await keyboard.press('ArrowDown');
+  await (antd ? keyboard : child).press('Enter');
+  assert.equal(await child.getAttribute('aria-selected'), 'true');
+}
+
 export async function testRecursiveTree(page, tag) {
   const treeUi = uischema.elements[3].elements[0];
   const form = await mountTemplateForm(page, tag, {
@@ -55,17 +72,23 @@ export async function testRecursiveTree(page, tag) {
     await node('Documents').waitFor();
     await node('Documents').and(tree.locator(buttonSelector)).waitFor();
     assert.deepEqual(await form.evaluate((el) => el.latestData), data);
-    assert.equal(await nav.locator('[data-recursive-node]').count(), 4);
+    assert.equal(await nav.locator('[data-recursive-node]:visible').count(), 3);
     assert.equal(await detail.getByRole('textbox', { name: 'Name', exact: true }).count(), 1);
     assert.equal(await row('Documents').getByRole('button', { name: 'Delete' }).count(), 0);
 
+    await checkKeyboardNavigation(nav, tag);
+    assert.equal(
+      await detail.getByRole('textbox', { name: 'Name', exact: true }).inputValue(),
+      'readme.txt',
+    );
     await node('Archive').click();
     await detail.getByRole('textbox', { name: 'Name', exact: true }).waitFor();
     assert.equal(
       await detail.getByRole('textbox', { name: 'Name', exact: true }).inputValue(),
       'Archive',
     );
-    // The native inline collection opens only a navigation link for its child.
+    await node('notes.txt').waitFor({ state: 'hidden' });
+    // The child link opens the detail and reveals the selected node in the tree.
     await detail
       .getByRole('button', { name: 'notes.txt', exact: true })
       .and(detail.locator(buttonSelector))
@@ -75,6 +98,12 @@ export async function testRecursiveTree(page, tag) {
       'Saved notes',
     );
     assert.equal(await node('notes.txt').getAttribute('aria-current'), 'true');
+    assert.equal(
+      await nav
+        .getByRole('treeitem', { name: 'Archive', exact: true })
+        .getAttribute('aria-expanded'),
+      'true',
+    );
 
     await row('notes.txt')
       .getByRole('button', { name: 'Rename' })
@@ -187,6 +216,11 @@ export async function testRecursiveTree(page, tag) {
       has: page.getByRole('button', { name: label, exact: true }),
     });
   try {
+    await guardedRow('Archive').getByRole('button', { name: 'Archive', exact: true }).click();
+    await guarded
+      .locator('.jsonforms-recursive-detail')
+      .getByRole('button', { name: 'notes.txt', exact: true })
+      .click();
     await guardedRow('notes.txt').getByRole('button', { name: 'notes.txt', exact: true }).waitFor();
     assert.equal(await guardedRow('notes.txt').getByRole('button', { name: 'Delete' }).count(), 0);
     await guardedRow('readme.txt').getByRole('button', { name: 'Delete' }).click();
@@ -210,7 +244,34 @@ export async function testRecursiveTree(page, tag) {
   } finally {
     await guarded.evaluate((el) => el.remove());
   }
+  await checkReadonlyAncestor(page, tag, treeUi);
   await testTreeDepth(page, tag);
+}
+
+async function checkReadonlyAncestor(page, tag, treeUi) {
+  const readonlySchema = structuredClone(schema);
+  readonlySchema.definitions.folder.readOnly = true;
+  const form = await mountTemplateForm(page, tag, {
+    schema: readonlySchema,
+    data,
+    uischemas,
+    translations,
+    uischema: treeUi,
+  });
+  const detail = form.locator('.jsonforms-recursive-detail');
+  const nav = form.getByRole('navigation');
+  try {
+    await nav.getByRole('button', { name: 'Archive', exact: true }).click();
+    await detail.getByRole('button', { name: 'notes.txt', exact: true }).click();
+    const name = detail.getByRole('textbox', { name: 'Name', exact: true });
+    assert.equal(await name.inputValue(), 'notes.txt');
+    assert.equal(await name.isEditable(), false);
+    assert.equal(await nav.getByRole('button', { name: 'Rename', exact: true }).count(), 0);
+    assert.equal(await nav.getByRole('button', { name: 'Delete', exact: true }).count(), 0);
+    assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 async function testTreeDepth(page, tag) {

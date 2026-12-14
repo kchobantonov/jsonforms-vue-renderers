@@ -9,6 +9,7 @@ export { default as ArrayLayoutRenderer } from './ArrayLayoutRenderer.vue';
 import { createRecursiveTreeRendererEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { Button, Input } from 'ant-design-vue';
 import ArrayLayoutRenderer from './ArrayLayoutRenderer.vue';
+import RecursiveTreeNavigation from './components/RecursiveTreeNavigation.vue';
 import { arrayLayoutRendererEntry } from './ArrayLayoutRenderer.entry';
 import { categorizationRendererEntry } from './CategorizationRenderer.entry';
 import { categorizationAccordionRendererEntry } from './CategorizationAccordionRenderer.entry';
@@ -20,6 +21,7 @@ import { verticalLayoutRendererEntry } from './VerticalLayoutRenderer.entry';
 
 export const layoutRenderers = [
   createRecursiveTreeRendererEntry(ArrayLayoutRenderer, {
+    tree: RecursiveTreeNavigation,
     button: Button,
     buttonProps: {
       action: { type: 'text', size: 'small' },

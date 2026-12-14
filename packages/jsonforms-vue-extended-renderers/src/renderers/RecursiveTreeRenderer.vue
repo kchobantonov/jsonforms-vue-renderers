@@ -1,20 +1,25 @@
 <template>
   <div v-if="control.visible && options" class="jsonforms-recursive-tree" data-recursive-tree>
     <nav :aria-label="control.label || translate('tree.navigation', 'Tree nodes')">
-      <ul>
+      <component
+        :is="widgets?.tree ?? RecursiveTreeList"
+        v-slot="{ item }"
+        v-model:expanded="expanded"
+        :items="tree.roots"
+        :selected-key="selectedKey"
+        @select="selectKey"
+      >
         <RecursiveTreeRow
-          v-for="node in nodes"
-          :key="node.path"
-          :node="node"
+          :node="item.node"
           :element="control.uischema"
-          :selected="node === selected"
-          :rename="canRename(node)"
-          :remove="canDelete(node)"
+          :selected="item.node === selected"
+          :rename="canRename(item.node)"
+          :remove="canDelete(item.node)"
           @select="select"
           @rename="beginRename"
           @remove="requestDelete"
         />
-      </ul>
+      </component>
       <RecursiveRenameForm
         v-if="rename"
         :id="nameId"
@@ -60,6 +65,7 @@ import {
 } from 'vue';
 import RecursiveRenameForm from '../components/RecursiveRenameForm.vue';
 import RecursiveTreeRow from '../components/RecursiveTreeRow.vue';
+import RecursiveTreeList from '../components/RecursiveTreeList.vue';
 import MixedTypeConfirmation from '../components/MixedTypeConfirmation.vue';
 import {
   branchValidator,
@@ -73,7 +79,12 @@ import {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
 import { recursiveTreeRegistry } from '../util/recursiveTreeRegistry';
-import { recursiveTreeWidgets, type RecursiveTreeWidgets } from '../util/recursiveTreeWidgets';
+import {
+  recursiveTreeItems,
+  recursiveTreeKey,
+  recursiveTreeWidgets,
+  type RecursiveTreeWidgets,
+} from '../util/recursiveTreeWidgets';
 
 const props = defineProps({
   ...rendererProps<ControlElement>(),
@@ -95,6 +106,10 @@ const nodes = computed(() => {
 });
 const previous = shallowRef<RecursiveNode>();
 const selected = computed(() => retainRecursiveSelection(nodes.value, previous.value));
+const selectedKey = computed(() => (selected.value ? recursiveTreeKey(selected.value) : ''));
+const tree = computed(() => recursiveTreeItems(nodes.value));
+const expanded = ref<string[]>([]);
+watch(selectedKey, revealSelection, { immediate: true });
 watch(
   selected,
   (node) => {
@@ -141,6 +156,22 @@ async function select(path: string) {
     previous.value = node;
     rename.value = undefined;
   }
+}
+
+function revealSelection() {
+  const root = nodes.value[0];
+  if (!root) return;
+  const keys = new Set(expanded.value);
+  keys.add(recursiveTreeKey(root));
+  for (let parent = selected.value.parent; parent; parent = parent.parent) {
+    keys.add(recursiveTreeKey(parent));
+  }
+  expanded.value = [...keys];
+}
+
+function selectKey(key: string) {
+  const item = tree.value.byKey.get(key);
+  if (item) void select(item.node.path);
 }
 
 provide(recursiveTreeNavigation, {
@@ -251,11 +282,6 @@ function confirmDelete() {
 .jsonforms-recursive-tree nav {
   flex: 1 1 15rem;
   min-inline-size: 0;
-}
-.jsonforms-recursive-tree ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
 }
 .jsonforms-recursive-detail {
   flex: 2 1 20rem;

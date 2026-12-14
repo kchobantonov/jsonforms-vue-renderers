@@ -10,6 +10,7 @@ import { createRecursiveTreeRendererEntry } from '@chobantonov/jsonforms-vue-ext
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import ArrayLayoutRenderer from './ArrayLayoutRenderer.vue';
+import RecursiveTreeNavigation from './components/RecursiveTreeNavigation.vue';
 import { arrayLayoutRendererEntry } from './ArrayLayoutRenderer.entry';
 import { categorizationRendererEntry } from './CategorizationRenderer.entry';
 import { categorizationAccordionRendererEntry } from './CategorizationAccordionRenderer.entry';
@@ -21,6 +22,7 @@ import { verticalLayoutRendererEntry } from './VerticalLayoutRenderer.entry';
 
 export const layoutRenderers = [
   createRecursiveTreeRendererEntry(ArrayLayoutRenderer, {
+    tree: RecursiveTreeNavigation,
     button: Button,
     buttonProps: {
       action: { type: 'button', variant: 'ghost', size: 'sm' },

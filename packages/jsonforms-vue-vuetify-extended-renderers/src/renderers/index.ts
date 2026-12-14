@@ -27,6 +27,7 @@ import VerticalLayoutRenderer from '../overrides/VerticalLayoutRenderer.vue';
 import CategorizationRenderer from '../overrides/CategorizationRenderer.vue';
 import CategorizationAccordionRenderer from '../overrides/CategorizationAccordionRenderer.vue';
 import ArrayLayoutValidationRenderer from '../overrides/ArrayLayoutValidationRenderer.vue';
+import RecursiveTreeNavigation from './components/RecursiveTreeNavigation.vue';
 import ListWithDetailRenderer from '../overrides/ListWithDetailRenderer.vue';
 import CategorizationStepperRenderer from '../overrides/CategorizationStepperRenderer.vue';
 export { GroupRenderer, VuetifyHorizontalColumnsRenderer };
@@ -83,6 +84,7 @@ const categorization = and(isCategorization, categorizationHasCategory);
 
 export const extraVuetifyRenderers = [
   createRecursiveTreeRendererEntry(ArrayLayoutValidationRenderer, {
+    tree: RecursiveTreeNavigation,
     button: VBtn,
     buttonProps: {
       action: { type: 'button', variant: 'text', size: 'small' },

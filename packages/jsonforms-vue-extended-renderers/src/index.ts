@@ -111,6 +111,7 @@ export { default as GroupItems } from './components/GroupItems.vue';
 export { default as GroupRegions } from './components/GroupRegions.vue';
 
 export { createRecursiveTreeRendererEntry } from './renderers/RecursiveTreeRenderer.entry';
+export type { RecursiveTreeItem, RecursiveTreeViewProps } from './util/recursiveTreeWidgets';
 
 export { withRecursiveObject } from './util/recursiveObject';
 
