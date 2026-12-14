@@ -11,7 +11,7 @@ import {
   useCompositeCellSummary,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
-it('scopes a row-bound detail indicator to its Controls', async () => {
+it('scopes a row-bound detail indicator to whole property names and displayable errors', async () => {
   const propertyError = (name: string) => ({
     instancePath: `/rows/1/${name}`,
     schemaPath: '#/name',
@@ -21,8 +21,9 @@ it('scopes a row-bound detail indicator to its Controls', async () => {
   });
   const form = reactive({
     core: {
-      errors: [propertyError('note')],
+      errors: [propertyError('note'), propertyError('office/city')],
       additionalErrors: [] as ReturnType<typeof propertyError>[],
+      validationMode: 'ValidateAndShow',
     },
   });
   const wrapper = mount(
@@ -37,7 +38,10 @@ it('scopes a row-bound detail indicator to its Controls', async () => {
                 summary: { type: 'Label', text: 'Details' },
                 detail: {
                   type: 'VerticalLayout',
-                  elements: [{ type: 'Control', scope: '#/properties/name' }],
+                  elements: [
+                    { type: 'Control', scope: '#/properties/name' },
+                    { type: 'Control', scope: '#/properties/office.city' },
+                  ],
                 },
               },
             },
@@ -54,11 +58,21 @@ it('scopes a row-bound detail indicator to its Controls', async () => {
     },
     { global: { provide: { jsonforms: form } } },
   );
-  expect(wrapper.text()).toBe('');
-  form.core.additionalErrors = [propertyError('name')];
-  await wrapper.vm.$nextTick();
-  expect(wrapper.text()).toBe('Invalid name from the host');
-  wrapper.unmount();
+  try {
+    expect(wrapper.text()).toBe('');
+    form.core.errors = [propertyError('office.city')];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toBe('Invalid office.city from the host');
+
+    form.core.additionalErrors = [propertyError('name')];
+    for (const mode of ['ValidateAndHide', 'NoValidation']) {
+      form.core.validationMode = mode;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.text()).toBe('Invalid name from the host');
+    }
+  } finally {
+    wrapper.unmount();
+  }
 });
 
 it('derives filter text from the published summary-search vector and follows the same access gate', () => {

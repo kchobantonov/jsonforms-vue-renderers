@@ -1,13 +1,20 @@
 <template>
-  <CompositeCellContent :cell="cell" :frame="CellContent">
+  <CompositeCellContent
+    :cell="cell"
+    :frame="CellContent"
+    :action-button="Button"
+    :action-props="{ type: 'button', variant: 'ghost', size: 'icon-xs' }"
+  >
     <template #edit-icon><PencilIcon aria-hidden="true" /></template>
+    <template #remove-icon><XIcon aria-hidden="true" /></template>
   </CompositeCellContent>
 </template>
 
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
-import { PencilIcon } from '@lucide/vue';
+import { PencilIcon, XIcon } from '@lucide/vue';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { CompositeCellContent } from '@chobantonov/jsonforms-vue-extended-renderers';
 import CellContent from './CellContent.vue';
 

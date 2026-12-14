@@ -104,6 +104,30 @@ async function testVariant(page, tag, grid) {
   const actions = cell.locator('.jsonforms-composite-actions');
   const edit = button(cell, 'Edit Contact');
   const remove = button(cell, 'Remove Contact');
+  const nativeAction = {
+    'jsonforms-vue-antdv': '.ant-btn',
+    'jsonforms-vue-shadcn': '[data-slot="button"]',
+    'jsonforms-vue-vuetify': '.v-btn',
+  }[tag];
+  assert.equal(await edit.and(cell.locator(nativeAction)).count(), 1);
+  assert.equal(await remove.and(cell.locator(nativeAction)).count(), 1);
+  await form.evaluate((el) => {
+    el.config = { ...el.config, hideArraySummaryValidation: true };
+    el.additionalErrors = [
+      {
+        instancePath: '/0/contact/city',
+        schemaPath: '#/city',
+        keyword: 'host',
+        params: {},
+        message: 'Check the contact city',
+      },
+    ];
+  });
+  const cityError = first.locator('[aria-label*="Check the contact city"]');
+  await cityError.waitFor();
+  assert.equal(await form.locator('[data-container-validation]').count(), 0);
+  await form.evaluate((el) => (el.additionalErrors = []));
+  await cityError.waitFor({ state: 'hidden' });
   assert.equal(await cell.locator('[data-composite-type]').count(), 0);
   assert.equal(await first.locator('[data-composite-type]').textContent(), '[]');
   assert.equal(

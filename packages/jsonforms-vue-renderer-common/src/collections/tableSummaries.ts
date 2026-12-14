@@ -1,14 +1,12 @@
 import {
-  composePaths,
   getCombinedErrorMessage,
-  getControlPath,
   getErrorTranslator,
   getTranslator,
   isControl,
   mapStateToLabelProps,
   type JsonFormsSubStates,
   type JsonFormsRendererRegistryEntry,
-  Paths,
+  toDataPathSegments,
   type ControlElement,
   type JsonSchema,
   type LabelElement,
@@ -21,6 +19,8 @@ import { hasExpressions, splitTemplate } from '../label/interpolate';
 import { resolveLabelContent } from '../label/labelContent';
 import { markdownPlainText } from '../label/markdownPresentation';
 import { compositeSummary } from '../composition/compositeSummary';
+import { displayableCellErrors } from '../validation/cellErrors';
+import { hasPathPrefix } from '../validation/errorPaths';
 
 export function labelCellSummary(value: unknown): LabelElement | undefined {
   if (value && typeof value === 'object' && 'type' in value && value.type === 'Label') {
@@ -49,6 +49,20 @@ function positiveWidth(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
+function portableColumnOptions(column: TableColumn): TableColumn {
+  const { field, scope, headerName, width, minWidth, maxWidth } = column;
+  const min = positiveWidth(minWidth);
+  const max = positiveWidth(maxWidth);
+  return {
+    field,
+    ...(scope === '#' && { scope }),
+    ...(typeof headerName === 'string' && { headerName }),
+    ...(positiveWidth(width) !== undefined && { width }),
+    ...(min !== undefined && { minWidth: min }),
+    ...(max !== undefined && { maxWidth: Math.max(min ?? 0, max) }),
+  };
+}
+
 export function tableColumns(
   schema: JsonSchema,
   authored: readonly unknown[] | undefined,
@@ -59,27 +73,16 @@ export function tableColumns(
   return authored.flatMap((entry) => {
     if (!entry || typeof entry !== 'object' || !('field' in entry)) return [];
     const column = entry as TableColumn;
-    const { field, scope, headerName, width, minWidth, maxWidth } = column;
+    const { field, scope } = column;
     if (typeof field !== 'string' || seen.has(field)) return [];
     if (!properties.includes(field) && scope !== '#') return [];
     seen.add(field);
-    const min = positiveWidth(minWidth);
-    const max = positiveWidth(maxWidth);
-    return [
-      {
-        field,
-        ...(scope === '#' && { scope }),
-        ...(typeof headerName === 'string' && { headerName }),
-        ...(positiveWidth(width) !== undefined && { width }),
-        ...(min !== undefined && { minWidth: min }),
-        ...(max !== undefined && { maxWidth: Math.max(min ?? 0, max) }),
-      },
-    ];
+    return [portableColumnOptions(column)];
   });
 }
 
-function exposedDetailPaths(element: UISchemaElement, base: string): string[] {
-  if (isControl(element)) return [composePaths(base, Paths.fromScoped(element))];
+function exposedDetailPaths(element: UISchemaElement, base: string[]): string[][] {
+  if (isControl(element)) return [[...base, ...toDataPathSegments(element.scope)]];
   const { elements } = element as UISchemaElement & { elements?: UISchemaElement[] };
   return (elements ?? []).flatMap((child) => exposedDetailPaths(child, base));
 }
@@ -116,20 +119,16 @@ export function useCompositeCellSummary(cell: Ref<CompositeCell>) {
     return translate('composite.edit', `Edit ${label}`, { label }).replace('{label}', () => label);
   });
   const detailErrors = computed(() => {
-    if (!labelSummary.value) return cell.value.errors;
-    if (!explicitDetail.value) return '';
-    const { core } = form;
-    if (!core) return '';
-    const paths = exposedDetailPaths(explicitDetail.value, cell.value.path);
-    const errors = [
-      ...(core.validationMode === 'ValidateAndHide' ? [] : (core.errors ?? [])),
-      ...(core.additionalErrors ?? []),
-    ].filter((error) => {
-      const actual = getControlPath(error);
-      return paths.some((path) => !path || actual === path || actual.startsWith(path + '.'));
-    });
+    if (!form.core) return labelSummary.value ? '' : cell.value.errors;
+    const path = cell.value.path;
+    const base = path ? path.split('.') : [];
+    const entries = displayableCellErrors(form.core, base);
+    const paths = explicitDetail.value ? exposedDetailPaths(explicitDetail.value, base) : [];
+    const eligible = labelSummary.value
+      ? entries.filter(({ target }) => paths.some((scope) => hasPathPrefix(target, scope)))
+      : entries;
     return getCombinedErrorMessage(
-      errors,
+      eligible.map(({ error }) => error),
       getErrorTranslator()(state),
       getTranslator()(state),
       cell.value.schema,
@@ -186,13 +185,19 @@ export function labelSummaryText(
     item: () => item,
     context: () => context,
   });
-  const markup = mapped.config?.jsonformsExtended?.markup?.markdown;
-  if (label.options?.markup !== 'markdown' || markup?.enabled === false) return result.text;
-  return markdownPlainText(result.text, {
+  return label.options?.markup === 'markdown'
+    ? markdownSummaryText(result.text, mapped.config)
+    : result.text;
+}
+
+function markdownSummaryText(text: string, config: JsonFormsSubStates['config']) {
+  const markup = config?.jsonformsExtended?.markup?.markdown;
+  if (markup?.enabled === false) return text;
+  return markdownPlainText(text, {
     profile: markup?.profile,
     allowImages: markup?.allowImages,
     allowHtml: markup?.allowHtml,
-    urlPolicy: mapped.config?.jsonformsExtended?.security?.urlPolicy,
+    urlPolicy: config?.jsonformsExtended?.security?.urlPolicy,
   });
 }
 

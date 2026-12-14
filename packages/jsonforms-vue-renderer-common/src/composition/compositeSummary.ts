@@ -5,6 +5,7 @@ import {
   Resolve,
   toDataPathSegments,
   type JsonSchema,
+  type ControlElement,
   type Translator,
   type UISchemaElement,
 } from '@jsonforms/core';
@@ -47,6 +48,34 @@ function arraySummary(data: unknown[], segments: string[] | undefined, t: Transl
   };
 }
 
+const generated = (text: string) => ({ text, generated: true });
+
+function objectSummary(
+  data: object,
+  control: ControlElement | undefined,
+  segments: string[] | undefined,
+  schema: JsonSchema,
+  root: JsonSchema,
+  t: Translator,
+) {
+  if (!control || !segments?.length)
+    return generated(schema.title ?? t('composite.summary.details', 'Details'));
+  const value = preview(data, segments);
+  if (value !== undefined) return { text: value, generated: false };
+  const field = Resolve.schema(schema, control.scope, root);
+  const fallback =
+    typeof control.label === 'string'
+      ? control.label
+      : (field?.title ?? createCleanLabel(segments[segments.length - 1]));
+  const label = t(getI18nKey(field, control, segments.join('.'), 'label'), fallback);
+  return generated(
+    t('composite.summary.unspecified', `${label} not specified`, { label }).replace(
+      '{label}',
+      label,
+    ),
+  );
+}
+
 export function compositeSummary(
   data: unknown,
   summary: UISchemaElement | undefined,
@@ -54,7 +83,6 @@ export function compositeSummary(
   root: JsonSchema,
   t: Translator,
 ) {
-  const generated = (text: string) => ({ text, generated: true });
   const control = summary && isControl(summary) ? summary : undefined;
   const segments = control && toDataPathSegments(control.scope);
   if (data == null) return generated(t('composite.summary.unset', 'Not set'));
@@ -62,21 +90,5 @@ export function compositeSummary(
   if (typeof data !== 'object') return { text: String(data), generated: false };
   if (!Object.keys(data).length)
     return generated(t('composite.summary.emptyObject', 'Empty object'));
-  if (control && segments?.length) {
-    const value = preview(data, segments);
-    if (value !== undefined) return { text: value, generated: false };
-    const field = Resolve.schema(schema, control.scope, root);
-    const fallback =
-      typeof control.label === 'string'
-        ? control.label
-        : (field?.title ?? createCleanLabel(segments[segments.length - 1]));
-    const label = t(getI18nKey(field, control, segments.join('.'), 'label'), fallback);
-    return generated(
-      t('composite.summary.unspecified', `${label} not specified`, { label }).replace(
-        '{label}',
-        label,
-      ),
-    );
-  }
-  return generated(schema.title ?? t('composite.summary.details', 'Details'));
+  return objectSummary(data, control, segments, schema, root, t);
 }

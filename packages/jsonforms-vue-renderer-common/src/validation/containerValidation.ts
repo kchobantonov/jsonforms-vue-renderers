@@ -1,5 +1,6 @@
 import { toDataPathSegments, type Layout, type UISchemaElement } from '@jsonforms/core';
 import type { ErrorObject } from 'ajv';
+import { displayableErrors, errorTarget, hasPathPrefix, schemaSummaryErrors } from './errorPaths';
 
 type ValidationCore = {
   errors?: ErrorObject[];
@@ -21,12 +22,9 @@ type ErrorIndex = {
   targets: string[][];
 };
 
-const empty: ErrorObject[] = [];
 const indexes = new WeakMap<ErrorObject[], WeakMap<ErrorObject[], ErrorIndex>>();
 const boundPaths = new WeakMap<UISchemaElement, string[][]>();
 const pathKey = (path: string[]) => JSON.stringify(path);
-const hasPathPrefix = (target: string[], scope: string[]) =>
-  scope.every((part, index) => target[index] === part);
 
 function bindingPaths(element: UISchemaElement) {
   const cached = boundPaths.get(element);
@@ -47,42 +45,6 @@ function bindingPaths(element: UISchemaElement) {
   return paths;
 }
 
-function childProperty(error: ErrorObject): unknown {
-  if ('propertyName' in error) return error.propertyName;
-  switch (error.keyword) {
-    case 'required':
-    case 'dependencies':
-    case 'dependentRequired':
-      return error.params.missingProperty;
-    case 'additionalProperties':
-    case 'unevaluatedProperties':
-      return error.params.additionalProperty ?? error.params.unevaluatedProperty;
-    case 'propertyNames':
-      return error.params.propertyName;
-  }
-}
-
-function errorTarget(error: ErrorObject) {
-  const pointer = error.instancePath.split('/').slice(1);
-  const segments = pointer.map((part) => part.replace(/~1/g, '/').replace(/~0/g, '~'));
-  const property = childProperty(error);
-  if (typeof property === 'string') segments.push(property);
-  return segments;
-}
-
-function schemaSummaryErrors(errors: ErrorObject[]) {
-  const containers = errors.filter(({ keyword }) => keyword === 'contains');
-  if (!containers.length) return errors;
-  return errors.filter(
-    (error) =>
-      !containers.some(
-        ({ schemaPath, instancePath }) =>
-          error.schemaPath.startsWith(schemaPath + '/') &&
-          error.instancePath.startsWith(instancePath + '/'),
-      ),
-  );
-}
-
 function indexErrorTargets(targets: string[][]): ErrorIndex {
   const present = new Set<string>();
   const descendants = new Set<string>();
@@ -95,12 +57,6 @@ function indexErrorTargets(targets: string[][]): ErrorIndex {
     }
   }
   return { present, descendants, targets };
-}
-
-function displayableErrors(core: ValidationCore | undefined) {
-  const { validationMode, errors, additionalErrors } = core ?? {};
-  const hidden = validationMode === 'ValidateAndHide' || validationMode === 'NoValidation';
-  return { schema: hidden ? empty : (errors ?? empty), additional: additionalErrors ?? empty };
 }
 
 function validationIndex(core: ValidationCore | undefined): ErrorIndex {

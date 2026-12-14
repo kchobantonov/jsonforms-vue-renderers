@@ -1,13 +1,20 @@
 <template>
-  <CompositeCellContent :cell="cell" :frame="CellContent">
+  <CompositeCellContent
+    :cell="cell"
+    :frame="CellContent"
+    :action-button="Button"
+    :action-props="{ type: 'text', size: 'small', htmlType: 'button' }"
+  >
     <template #edit-icon><EditOutlined aria-hidden="true" /></template>
+    <template #remove-icon><CloseOutlined aria-hidden="true" /></template>
   </CompositeCellContent>
 </template>
 
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
-import { EditOutlined } from '@ant-design/icons-vue';
+import { CloseOutlined, EditOutlined } from '@ant-design/icons-vue';
+import { Button } from 'ant-design-vue';
 import { CompositeCellContent } from '@chobantonov/jsonforms-vue-extended-renderers';
 import CellContent from './CellContent.vue';
 

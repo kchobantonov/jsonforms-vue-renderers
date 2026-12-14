@@ -21,25 +21,29 @@
         <template v-else>{{ presentation.text }}</template>
       </div>
       <div v-if="hasActions" class="jsonforms-composite-actions">
-        <button
+        <component
+          :is="actionButton ?? 'button'"
           v-if="canOpen"
-          type="button"
+          v-bind="actionProps ?? { type: 'button' }"
+          :class="{ 'jsonforms-composite-action-fallback': !actionButton }"
           :aria-label="editName"
           :title="editName"
           @click.stop="openDetail"
         >
           <slot name="edit-icon" />
-        </button>
-        <button
+        </component>
+        <component
+          :is="actionButton ?? 'button'"
           v-if="showRemove"
-          type="button"
+          v-bind="actionProps ?? { type: 'button' }"
+          :class="{ 'jsonforms-composite-action-fallback': !actionButton }"
           :aria-label="removeName"
           :title="removeName"
           :disabled="!canRemove"
           @click.stop="requestRemoval"
         >
-          <span aria-hidden="true">×</span>
-        </button>
+          <slot name="remove-icon"><span aria-hidden="true">×</span></slot>
+        </component>
       </div>
     </div>
     <CompositeDetailDialog
@@ -92,7 +96,12 @@ import CompositeDetailDialog from './CompositeDetailDialog.vue';
 import MixedTypeConfirmation from './MixedTypeConfirmation.vue';
 import TableLabelSummary from './TableLabelSummary.vue';
 
-const props = defineProps<{ cell: CompositeCell; frame: Component }>();
+const props = defineProps<{
+  cell: CompositeCell;
+  frame: Component;
+  actionButton?: Component;
+  actionProps?: Record<string, unknown>;
+}>();
 const {
   canOpen,
   detail,
@@ -124,29 +133,28 @@ const typeIndicator = computed(() => {
   if ((data && typeof data === 'object') || schema.type === 'object') return '{}';
 });
 const rowBoundLabel = computed(() => !!labelSummary.value && props.cell.uischema.scope === '#');
+function canUnset(restrict: boolean) {
+  return canUnsetCompositeProperty(
+    parent.core?.data,
+    parent.core?.schema ?? {},
+    props.cell.path,
+    restrict,
+  );
+}
 const showRemove = computed(() => {
-  const { enabled, readonly, path, data } = props.cell;
   return (
-    enabled &&
-    !readonly &&
+    !readonly.value &&
     !parent.readonly &&
     !rowBoundLabel.value &&
     (!labelSummary.value || canOpen.value) &&
-    data !== undefined &&
+    props.cell.data !== undefined &&
     options.value.clearable !== false &&
-    canUnsetCompositeProperty(parent.core?.data, parent.core?.schema ?? {}, path, false)
+    canUnset(false)
   );
 });
 const canRemove = computed(
   () =>
-    showRemove.value &&
-    !options.value.disableRemove &&
-    canUnsetCompositeProperty(
-      parent.core?.data,
-      parent.core?.schema ?? {},
-      props.cell.path,
-      options.value.restrict !== false,
-    ),
+    showRemove.value && !options.value.disableRemove && canUnset(options.value.restrict !== false),
 );
 const hasActions = computed(() => canOpen.value || showRemove.value);
 const removeName = computed(() => {

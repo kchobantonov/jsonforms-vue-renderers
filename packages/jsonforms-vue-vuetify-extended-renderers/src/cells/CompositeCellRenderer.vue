@@ -1,13 +1,19 @@
 <template>
-  <CompositeCellContent :cell="cell" :frame="CellContent">
+  <CompositeCellContent
+    :cell="cell"
+    :frame="CellContent"
+    :action-button="VBtn"
+    :action-props="{ type: 'button', icon: true, variant: 'text', size: 'x-small' }"
+  >
     <template #edit-icon><VIcon icon="mdi-pencil" size="small" aria-hidden="true" /></template>
+    <template #remove-icon><VIcon icon="mdi-close" size="small" aria-hidden="true" /></template>
   </CompositeCellContent>
 </template>
 
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
-import { VIcon } from 'vuetify/components';
+import { VBtn, VIcon } from 'vuetify/components';
 import { CompositeCellContent } from '@chobantonov/jsonforms-vue-extended-renderers';
 import CellContent from './CellContent.vue';
 
