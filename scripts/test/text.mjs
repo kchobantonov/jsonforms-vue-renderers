@@ -258,11 +258,17 @@ export async function testTableTextClear(page, tag, grid = false) {
   const form = page.locator(tag).last();
   const row = grid
     ? form.locator('.ag-center-cols-container [row-index="0"]')
-    : form.locator('tbody tr').first();
+    : form.locator('[data-array-table-row="0"]');
   const glyphCell = grid ? row.locator('[col-id="glyph"]') : row.locator('td').nth(1);
   const glyph = glyphCell.getByRole('textbox');
   const clear = glyphCell.getByRole('button', { name: label, exact: true });
   const sourceIndex = grid ? 1 : 0;
+  const editorState = () =>
+    glyph.evaluate((input) => ({
+      focused: input.getRootNode().activeElement === input,
+      selection: [input.selectionStart, input.selectionEnd],
+      width: input.closest('[data-cell-content]').getBoundingClientRect().width,
+    }));
   try {
     assert.equal(await glyph.inputValue(), rows[sourceIndex].glyph);
     assert.equal(
@@ -271,6 +277,30 @@ export async function testTableTextClear(page, tag, grid = false) {
         .count(),
       0,
     );
+    await glyph.focus();
+    await glyph.evaluate((input) => input.setSelectionRange(0, input.value.length));
+    const beforeError = await editorState();
+    assert.equal(beforeError.focused, true);
+    await form.evaluate((el, index) => {
+      el.additionalErrors = [
+        {
+          instancePath: `/${index}/glyph`,
+          schemaPath: '#/glyph',
+          keyword: 'host',
+          params: {},
+          message: 'Check the value',
+        },
+      ];
+    }, sourceIndex);
+    const hostError = glyphCell.getByRole('button', {
+      name: 'Validation error: Check the value',
+      exact: true,
+    });
+    await hostError.waitFor();
+    assert.deepEqual(await editorState(), beforeError);
+    await form.evaluate((el) => (el.additionalErrors = []));
+    await hostError.waitFor({ state: 'hidden' });
+    assert.deepEqual(await editorState(), beforeError);
     await glyph.press('Tab');
     await clear.and(page.locator(':focus')).press('Shift+Tab', { timeout: 3500 });
     await glyph.and(page.locator(':focus')).waitFor();

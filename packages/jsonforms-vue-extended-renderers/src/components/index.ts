@@ -18,6 +18,7 @@ export { default as DurationPicker } from './DurationPicker.vue';
 export { default as CronPicker } from './CronPicker.vue';
 export { default as PrimitivePresence } from './PrimitivePresence.vue';
 export { default as CellErrorSummary } from './CellErrorSummary.vue';
+export { default as CellFeedbackFrame } from './CellFeedbackFrame.vue';
 export { useCellErrorFeedback } from './useCellErrorFeedback';
 
 export { default as MixedTypeConfirmation } from './MixedTypeConfirmation.vue';

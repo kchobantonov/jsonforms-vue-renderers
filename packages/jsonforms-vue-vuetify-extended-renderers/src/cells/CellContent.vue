@@ -1,58 +1,64 @@
 <template>
-  <div class="jsonforms-vuetify-cell" :class="{ 'jsonforms-vuetify-cell-invalid': hasErrors }">
-    <div class="jsonforms-vuetify-cell-control"><slot /></div>
-    <VOverlay
-      v-if="hasErrors && usesPopover"
-      v-model="expanded"
-      location-strategy="connected"
-      location="top"
-      scroll-strategy="reposition"
-      :scrim="false"
-    >
-      <template #activator="{ props: activatorProps, isActive }">
-        <VBtn
-          ref="trigger"
-          v-bind="activatorProps"
-          icon="mdi-alert-circle-outline"
-          variant="text"
-          density="compact"
-          size="small"
-          color="error"
-          :aria-label="label"
-          :aria-expanded="isActive"
-          @click.stop
-          @keydown.esc.stop="closeSummary"
-        />
-      </template>
-      <VCard
-        role="region"
-        :aria-label="label"
-        :title="multiple ? summary : undefined"
-        @keydown.esc.stop="closeSummary"
+  <CellFeedbackFrame
+    class="jsonforms-vuetify-cell"
+    :class="{ 'jsonforms-vuetify-cell-invalid': hasErrors }"
+  >
+    <slot />
+    <template #feedback>
+      <VOverlay
+        v-if="hasErrors && usesPopover"
+        v-model="expanded"
+        location-strategy="connected"
+        location="top"
+        scroll-strategy="reposition"
+        :scrim="false"
       >
-        <VCardText><CellErrorSummary :errors="errors" /></VCardText>
-      </VCard>
-    </VOverlay>
-    <v-tooltip v-else-if="hasErrors" location="top" :text="errors" open-on-focus>
-      <template #activator="{ props: activatorProps }"
-        ><v-btn
-          v-bind="activatorProps"
-          icon="mdi-alert-circle-outline"
-          variant="text"
-          density="compact"
-          size="small"
-          color="error"
+        <template #activator="{ props: activatorProps, isActive }">
+          <VBtn
+            ref="trigger"
+            v-bind="activatorProps"
+            icon="mdi-alert-circle-outline"
+            variant="text"
+            density="compact"
+            size="small"
+            color="error"
+            :aria-label="label"
+            :aria-expanded="isActive"
+            @click.stop
+            @keydown.esc.stop="closeSummary"
+          />
+        </template>
+        <VCard
+          role="region"
           :aria-label="label"
-          @click.stop
-      /></template>
-    </v-tooltip>
-  </div>
+          :title="multiple ? summary : undefined"
+          @keydown.esc.stop="closeSummary"
+        >
+          <VCardText><CellErrorSummary :errors="errors" /></VCardText>
+        </VCard>
+      </VOverlay>
+      <v-tooltip v-else-if="hasErrors" location="top" :text="errors" open-on-focus>
+        <template #activator="{ props: activatorProps }"
+          ><v-btn
+            v-bind="activatorProps"
+            icon="mdi-alert-circle-outline"
+            variant="text"
+            density="compact"
+            size="small"
+            color="error"
+            :aria-label="label"
+            @click.stop
+        /></template>
+      </v-tooltip>
+    </template>
+  </CellFeedbackFrame>
 </template>
 <script setup lang="ts">
 import { VBtn, VCard, VCardText, VOverlay, VTooltip } from 'vuetify/components';
 import { useTemplateRef } from 'vue';
 import {
   CellErrorSummary,
+  CellFeedbackFrame,
   useCellErrorFeedback,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 const props = defineProps<{ errors?: string; errorCount?: number }>();
@@ -66,17 +72,7 @@ function closeSummary() {
 }
 </script>
 <style scoped>
-.jsonforms-vuetify-cell {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.25rem;
-}
-.jsonforms-vuetify-cell-control {
-  min-width: 0;
-  flex: 1;
-}
-.jsonforms-vuetify-cell-control :deep(.jsonforms-file-attachments) {
+:deep([data-cell-content] .jsonforms-file-attachments) {
   flex-wrap: wrap;
 }
 .jsonforms-vuetify-cell-invalid :deep(.v-field) {

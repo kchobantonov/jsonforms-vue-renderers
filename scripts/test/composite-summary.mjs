@@ -141,6 +141,7 @@ async function testVariant(page, tag, grid) {
   const first = row(0);
   const preview = first.locator('[data-composite-summary]').filter({ hasText: /^Portland$/ });
   await preview.waitFor();
+  const previewWidth = (await preview.boundingBox()).width;
   const cell = first.locator('[data-composite-cell]').filter({ hasText: 'Portland' });
   const actions = cell.locator('.jsonforms-composite-actions');
   const edit = button(cell, 'Edit Contact');
@@ -156,6 +157,7 @@ async function testVariant(page, tag, grid) {
     el.config = { ...el.config, hideArraySummaryValidation: true };
   });
   const single = await verifyErrorSummary(form, (trigger) => trigger.press('Enter'), false);
+  assert.ok(Math.abs((await preview.boundingBox()).width - previewWidth) < 1);
   assert.equal(await form.locator('[data-container-validation]').count(), 0);
   await page.keyboard.press('Escape');
   await single.summary.waitFor({ state: 'hidden' });
@@ -168,6 +170,8 @@ async function testVariant(page, tag, grid) {
   assert.equal(await single.feedback.evaluate((el) => el.getRootNode().activeElement === el), true);
   assert.equal(await feedback.count(), 0);
   await form.evaluate((el) => (el.additionalErrors = []));
+  await single.feedback.waitFor({ state: 'hidden' });
+  assert.ok(Math.abs((await preview.boundingBox()).width - previewWidth) < 1);
   assert.equal(await cell.locator('[data-composite-type]').count(), 0);
   assert.equal(await first.locator('[data-composite-type]').textContent(), '[]');
   assert.equal(
