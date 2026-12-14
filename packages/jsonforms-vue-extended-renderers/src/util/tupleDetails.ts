@@ -1,13 +1,11 @@
 import {
   Generate,
-  Resolve,
   findMatchingUISchema,
   isControl,
   toDataPathSegments,
   type ControlElement,
   type JsonFormsUISchemaRegistryEntry,
   type JsonSchema,
-  type JsonSchema7,
   type Translator,
   type UISchemaElement,
 } from '@jsonforms/core';
@@ -122,25 +120,5 @@ function isPreview(value: unknown): value is string | number | boolean {
     (typeof value === 'string' && value.trim().length > 0) ||
     typeof value === 'number' ||
     typeof value === 'boolean'
-  );
-}
-
-export function permitsEmptyTupleValue(
-  schema: JsonSchema,
-  root: JsonSchema,
-  seen = new Set<JsonSchema>(),
-): boolean {
-  if (seen.has(schema)) return true;
-  seen.add(schema);
-  const target = schema.$ref && Resolve.schema(root, schema.$ref, root);
-  if (target && !permitsEmptyTupleValue(target, root, seen)) return false;
-  if (schema.allOf?.some((child) => !permitsEmptyTupleValue(child, root, seen))) return false;
-  const arraySchema = schema as JsonSchema7 & { minContains?: number };
-  const minContains = arraySchema.minContains ?? 1;
-  return !(
-    schema.required?.length ||
-    schema.minProperties ||
-    schema.minItems ||
-    (arraySchema.contains && minContains > 0)
   );
 }

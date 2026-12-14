@@ -3,8 +3,7 @@ import type { Ajv, ValidateFunction } from 'ajv';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import { branchValidator } from '../composition/branchValidation';
-import { ownsProperty } from '../objects/additionalPropertySchema';
-import { isSchemaObject, mapSchemaChildren } from '../objects/schemaChildren';
+import { hasSchemaKeyword, schemaConjunction } from '../objects/schemaConjunction';
 
 function probe(validate: ValidateFunction, values: readonly unknown[]): boolean | undefined {
   const copy = cloneDeep(values);
@@ -29,65 +28,25 @@ function requiresDocument(value: unknown, seen = new WeakSet<object>()): boolean
   );
 }
 
+type ContainsSchema = JsonSchema7 & { minContains?: number };
+
+export function containsMinimum(ajv: Ajv | undefined, schema: JsonSchema) {
+  const { contains, minContains } = schema as ContainsSchema;
+  if (contains === undefined) return 0;
+  return ajv?.getKeyword('minContains') ? (minContains ?? 1) : 1;
+}
+
 function containsMinimumSchema(ajv: Ajv, schema: JsonSchema) {
-  const { contains, minContains } = schema as JsonSchema7 & { minContains?: number };
-  if (contains === undefined) return;
-  const minimum = ajv.getKeyword('minContains') ? minContains : undefined;
+  const minimum = containsMinimum(ajv, schema);
   if (minimum === 0) return;
-
-  const constraint: JsonSchema7 & { minContains?: number } = { type: 'array', contains };
-  if (minimum !== undefined) constraint.minContains = minimum;
-  return constraint;
-}
-
-function localSchemaAt(ref: string, root: JsonSchema) {
-  if (ref === '#') return root;
-  if (!ref.startsWith('#/')) return;
-  try {
-    const path = decodeURIComponent(ref.slice(2)).split('/');
-    return path.reduce<unknown>((value, segment) => {
-      const key = segment.replace(/~1/g, '/').replace(/~0/g, '~');
-      if (value && typeof value === 'object' && ownsProperty(value, key))
-        return (value as Record<string, unknown>)[key];
-    }, root);
-  } catch {
-    // A malformed URI fragment cannot be projected as a local pointer.
-  }
-}
-
-function hasSchemaKeyword(value: unknown, test: (schema: Record<string, unknown>) => boolean) {
-  const seen = new WeakSet<object>();
-  let found = false;
-  function visit(schema: Record<string, unknown>) {
-    if (found || seen.has(schema)) return schema;
-    seen.add(schema);
-    found = test(schema);
-    if (!found) mapSchemaChildren(schema, visit);
-    return schema;
-  }
-  if (isSchemaObject(value)) visit(value);
-  return found;
+  const { contains } = schema as ContainsSchema;
+  return ajv.getKeyword('minContains')
+    ? ({ type: 'array', contains, minContains: minimum } satisfies ContainsSchema)
+    : ({ type: 'array', contains } satisfies ContainsSchema);
 }
 
 function collectMinimumSchemas(ajv: Ajv, schema: JsonSchema, root: JsonSchema) {
-  const fragments: JsonSchema[] = [];
-  const seen = new WeakSet<object>();
-  const hasEmbeddedResources =
-    hasSchemaKeyword(
-      root,
-      (candidate) => candidate !== root && ownsProperty(candidate, ajv.opts.schemaId),
-    ) ||
-    (schema !== root && ownsProperty(schema, ajv.opts.schemaId));
-  function visit(candidate: unknown) {
-    if (!isSchemaObject(candidate) || seen.has(candidate)) return;
-    seen.add(candidate);
-    const { $ref, allOf } = candidate;
-    if (typeof $ref === 'string' && !hasEmbeddedResources) visit(localSchemaAt($ref, root));
-    if ($ref && ajv.opts.ignoreKeywordsWithRef) return;
-    fragments.push(candidate);
-    if (Array.isArray(allOf)) allOf.forEach(visit);
-  }
-  visit(schema);
+  const { fragments, hasEmbeddedResources } = schemaConjunction(schema, root, ajv);
   return fragments
     .map((fragment) => containsMinimumSchema(ajv, fragment))
     .filter((constraint) => constraint !== undefined)

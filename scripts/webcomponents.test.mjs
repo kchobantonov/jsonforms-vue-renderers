@@ -64,6 +64,7 @@ import {
 import { testTableRowDetails } from './test/table-row-details.mjs';
 import { testCompositeSummary, testCompositeSummaryTouch } from './test/composite-summary.mjs';
 import { testCompositeDialogActions } from './test/composite-dialog-actions.mjs';
+import { testCompositeEmptyDialect } from './test/composite-empty.mjs';
 import { testTableColumns } from './test/table-columns.mjs';
 import { testTablePagination } from './test/table-pagination.mjs';
 import { testTableSummaries } from './test/table-summaries.mjs';
@@ -160,7 +161,9 @@ const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
 const mixedRenameOnly = process.argv.includes('--mixed-rename-only');
 const treeContainsOnly = process.argv.includes('--tree-contains-only');
 const containsOnly = process.argv.includes('--contains-only');
+const compositeEmptyOnly = process.argv.includes('--composite-empty-only');
 const focusedRendererSuite = [
+  [compositeEmptyOnly, testCompositeEmptyDialect],
   [treeContainsOnly, testTreeContainsRemoval],
   [containsOnly, testContains],
   [mixedRenameOnly, testMixedTreeRenameComposition],
@@ -541,6 +544,7 @@ async function testContains(page, tag) {
   await testContainsRemoval(page, tag);
   await testArrayChoiceContains(page, tag);
   await testTreeContainsRemoval(page, tag);
+  await testCompositeEmptyDialect(page, tag);
   console.log(`Verified ${tag} constrained removals in collections and trees`);
 }
 
@@ -603,6 +607,7 @@ async function testFocusedSpec(page, tag, baseUrl) {
     await testTablePagination(page, tag);
     await testTableRowDetails(page, tag);
     await testCompositeDialogActions(page, tag);
+    await testCompositeEmptyDialect(page, tag);
     await testCompositeSummary(page, tag);
     console.log(`Verified ${tag} table columns, row details, composite cells, and dialogs`);
     return;
@@ -741,6 +746,7 @@ async function testElement(root, tag, browser) {
     await testTableColumns(page, tag);
     await testTableRowDetails(page, tag);
     await testCompositeDialogActions(page, tag);
+    await testCompositeEmptyDialect(page, tag);
     await testCompositeSummary(page, tag);
     await testContainerValidation(page, tag);
     await testValidatorLocalization(page, tag);

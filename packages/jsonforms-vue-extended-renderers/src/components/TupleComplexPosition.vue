@@ -64,9 +64,10 @@ import {
   type JsonSchema,
 } from '@jsonforms/core';
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
+import { canEmptyCompositeValue } from '@chobantonov/jsonforms-vue-renderer-common';
 import isEqual from 'lodash/isEqual';
 import { computed, inject, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { permitsEmptyTupleValue, tupleDetails, tupleValueSummary } from '../util/tupleDetails';
+import { tupleDetails, tupleValueSummary } from '../util/tupleDetails';
 import TupleAction from './TupleAction.vue';
 import TupleDetailDraft from './TupleDetailDraft.vue';
 import type { TuplePositionOptions } from '../util/tupleLayout';
@@ -146,18 +147,19 @@ const cancelLabel = computed(() => {
   const key = options.value.cancelLabel;
   return key ? t.value(key, key) : t.value('composite.cancel', 'Cancel');
 });
-const canClear = computed(() => {
-  const value = editor.value?.value();
-  return (
+const canClear = computed(
+  () =>
     editable.value &&
     !applying.value &&
     !options.value.disableRemove &&
-    value !== null &&
-    typeof value === 'object' &&
-    Object.keys(value).length > 0 &&
-    (options.value.restrict === false || permitsEmptyTupleValue(props.schema, props.rootSchema))
-  );
-});
+    canEmptyCompositeValue(
+      editor.value?.value(),
+      props.schema,
+      props.rootSchema,
+      form.core?.ajv,
+      options.value.restrict !== false,
+    ),
+);
 
 function open() {
   if (!props.enabled || editorSession.value) return;
@@ -187,7 +189,7 @@ async function finishClose() {
 }
 
 function clear() {
-  if (canClear.value) editor.value?.replace(props.schema.type === 'array' ? [] : {});
+  if (canClear.value) editor.value?.replace(Array.isArray(editor.value.value()) ? [] : {});
 }
 
 async function apply() {

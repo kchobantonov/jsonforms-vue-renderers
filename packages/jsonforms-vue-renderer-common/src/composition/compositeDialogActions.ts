@@ -1,4 +1,22 @@
 import { encode, Resolve, resolveData, type JsonSchema } from '@jsonforms/core';
+import type { Ajv } from 'ajv';
+import { containsMinimum } from '../collections/containsRemoval';
+import { schemaConjunction } from '../objects/schemaConjunction';
+
+export function canEmptyCompositeValue(
+  value: unknown,
+  schema: JsonSchema,
+  root: JsonSchema,
+  ajv: Ajv | undefined,
+  restricted: boolean,
+) {
+  if (!value || typeof value !== 'object' || Object.keys(value).length === 0) return false;
+  if (!restricted) return true;
+  const { fragments } = schemaConjunction(schema, root, ajv);
+  return Array.isArray(value)
+    ? fragments.every((part) => !(part.minItems || containsMinimum(ajv, part)))
+    : fragments.every((part) => !(part.minProperties || part.required?.length));
+}
 
 function minimumProperties(
   schema: JsonSchema,

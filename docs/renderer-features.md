@@ -377,6 +377,12 @@ the enclosing document, alternative branches, or reference scopes that
 cannot be isolated. The check also defers to validation if the validator
 changes the values during the probe.
 
+Clear inside a table cell or tuple-position dialog keeps the object or array
+in place. With restriction enabled, the button checks the edited container's
+own structural bounds, including matching minimums in array schemas. Draft 7
+requires a match even if the schema includes `minContains: 0`. Draft 2020-12
+honors the zero minimum.
+
 ## Mixed values and additional properties
 
 When a mixed field offers Integer and Number, changing the editor preserves an

@@ -5,7 +5,9 @@ import {
   type Layout,
 } from '@jsonforms/core';
 import { expect, it } from 'vitest';
-import { permitsEmptyTupleValue, tupleDetails, tupleValueSummary } from '../src/util/tupleDetails';
+import { canEmptyCompositeValue } from '@chobantonov/jsonforms-vue-renderer-common';
+import { tupleDetails, tupleValueSummary } from '../src/util/tupleDetails';
+import { createAjv } from '../src/core/validate';
 
 const schema: JsonSchema = { type: 'object', properties: { city: { type: 'string' } } };
 const control: ControlElement = { type: 'Control', scope: '#' };
@@ -49,7 +51,23 @@ it('summarizes object values and arrays without coercing or creating a missing v
 
 it('honors applicable empty-value bounds through local schema references', () => {
   const root: JsonSchema = { definitions: { address: { required: ['city'] } } };
-  expect(permitsEmptyTupleValue({ $ref: '#/definitions/address' }, root)).toBe(false);
-  expect(permitsEmptyTupleValue({ allOf: [{ minItems: 1 }] }, root)).toBe(false);
-  expect(permitsEmptyTupleValue({ type: 'array' }, root)).toBe(true);
+  const address = { city: 'Paris' };
+  const constraint = { $ref: '#/definitions/address' };
+  expect(canEmptyCompositeValue(address, constraint, root, undefined, true)).toBe(false);
+  expect(canEmptyCompositeValue(address, constraint, root, undefined, false)).toBe(true);
+  expect(canEmptyCompositeValue([1], { allOf: [{ minItems: 1 }] }, root, undefined, true)).toBe(
+    false,
+  );
+  expect(canEmptyCompositeValue(address, { minItems: 1 }, root, undefined, true)).toBe(true);
+  expect(canEmptyCompositeValue([1], { required: ['city'] }, root, undefined, true)).toBe(true);
+  expect(canEmptyCompositeValue([], { type: 'array' }, root, undefined, false)).toBe(false);
+});
+
+it('takes a zero matching minimum only from a supporting dialect', () => {
+  const value = ['555'];
+  const root = { definitions: { phoneMinimum: { contains: { type: 'string' }, minContains: 0 } } };
+  const constraint = { $ref: '#/definitions/phoneMinimum' };
+  const modern = createAjv(undefined, undefined, 'draft-2020-12');
+  expect(canEmptyCompositeValue(value, constraint, root, createAjv(), true)).toBe(false);
+  expect(canEmptyCompositeValue(value, constraint, root, modern, true)).toBe(true);
 });

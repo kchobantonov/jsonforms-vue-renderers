@@ -74,6 +74,7 @@ import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import {
+  canEmptyCompositeValue,
   canUnsetCompositeProperty,
   needsDestructiveConfirmation,
   type ConfirmationOptions,
@@ -81,7 +82,6 @@ import {
   type DetailDialogOptions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
-import { permitsEmptyTupleValue } from '../util/tupleDetails';
 import CollectionDetailDialog from './CollectionDetailDialog.vue';
 import DetailDialogAction from './DetailDialogAction.vue';
 import MixedTypeConfirmation from './MixedTypeConfirmation.vue';
@@ -145,10 +145,13 @@ const showClear = computed(() => !props.rowBoundLabel && options.value.showEmpty
 const canClear = computed(
   () =>
     canMutate.value &&
-    value.value != null &&
-    typeof value.value === 'object' &&
-    Object.keys(value.value).length > 0 &&
-    (options.value.restrict === false || permitsEmptyTupleValue(props.schema, root.value)),
+    canEmptyCompositeValue(
+      value.value,
+      props.schema,
+      root.value,
+      parent.core?.ajv,
+      options.value.restrict !== false,
+    ),
 );
 const showRemove = computed(
   () =>
