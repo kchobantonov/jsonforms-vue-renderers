@@ -24,6 +24,7 @@ async function assertDocument(page, form, expectedData, valid = true) {
 export async function testBranchFeedback(page, tag) {
   await testAbsentAnyOf(page, tag);
   await testAllOfLayout(page, tag);
+  await testCombinedConjuncts(page, tag);
   const scalarUI = (validateActiveBranch) => ({
     type: 'Control',
     scope: '#',
@@ -149,6 +150,55 @@ export async function testBranchFeedback(page, tag) {
     await assertDocument(page, fixture, publishedData);
   } finally {
     await fixture.evaluate((el) => el.remove());
+  }
+}
+
+async function testCombinedConjuncts(page, tag) {
+  const data = { quantity: 4 };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      definitions: {
+        upper: {
+          properties: { quantity: { maximum: 7 } },
+          required: ['quantity'],
+        },
+      },
+      allOf: [
+        {
+          properties: { quantity: { type: 'integer', minimum: 2, default: 4, title: 'Quantity' } },
+        },
+        { $ref: '#/definitions/upper' },
+      ],
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#',
+      options: {
+        detail: {
+          type: 'VerticalLayout',
+          elements: [
+            { type: 'Control', scope: '#/properties/quantity', options: { slider: true } },
+          ],
+        },
+      },
+    },
+    data,
+  });
+  try {
+    const slider = form.getByRole('slider');
+    await slider.waitFor();
+    assert.equal(await slider.getAttribute('aria-valuemin'), '2');
+    assert.equal(await slider.getAttribute('aria-valuemax'), '7');
+    await assertDocument(page, form, data);
+    await slider.press('End');
+    await page.waitForFunction(
+      (tag) => document.querySelector(tag)?.latestData?.quantity === 7,
+      tag,
+    );
+    await assertDocument(page, form, { quantity: 7 });
+  } finally {
+    await form.evaluate((el) => el.remove());
   }
 }
 

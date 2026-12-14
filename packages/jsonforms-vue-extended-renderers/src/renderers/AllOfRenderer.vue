@@ -29,6 +29,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { computed } from 'vue';
+import { allOfFields } from '../util/allOfFields';
 
 const props = defineProps(rendererProps<ControlElement>());
 const { control } = useJsonFormsAllOfControl(props as RendererProps<ControlElement>);
@@ -51,7 +52,7 @@ const combined = computed(() => {
     rootSchema,
   );
   if (layout !== defaultLayout && !isWholeValueControl(layout))
-    return controlDispatchProps(control, schema, layout);
+    return controlDispatchProps(control, allOfFields(schema, rootSchema), layout);
 });
 
 const branches = computed(() => {
