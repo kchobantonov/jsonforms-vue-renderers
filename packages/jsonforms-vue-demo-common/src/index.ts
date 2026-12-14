@@ -17,6 +17,9 @@ export { useDemoColorMode } from './app/useDemoColorMode';
 export { useDemoMediaQuery } from './app/useDemoMediaQuery';
 export { demoEditorTabs } from './app/useDemoEditorModels';
 export { useDemoWorkspaceForm } from './app/useDemoWorkspaceForm';
+export { useDemoSubmitFeedback } from './app/useDemoSubmitFeedback';
+export { createButtonActionHandler } from './examples/button/actions';
+export type { DemoActionEvent } from './examples/actions';
 export {
   useDemoActiveTab,
   useDemoDrawer,

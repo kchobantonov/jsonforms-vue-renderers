@@ -20,6 +20,7 @@ import {
 } from './test/browser-coverage.mjs';
 import {
   testDemoHosts,
+  testButtonExample,
   testTableDetailExample,
   testDemoNavigation,
   testDemoMonaco,
@@ -143,6 +144,7 @@ const spec13Only = process.argv.includes('--spec-1.3-only');
 const monacoOnly = process.argv.includes('--monaco-only');
 const sliderOnly = process.argv.includes('--slider-only');
 const tablesOnly = process.argv.includes('--tables-only');
+const buttonDemoOnly = process.argv.includes('--button-demo-only');
 const tuplesOnly = process.argv.includes('--tuples-only');
 const arrayChoicesOnly = process.argv.includes('--array-choices-only');
 const layoutsOnly = process.argv.includes('--layouts-only');
@@ -917,6 +919,7 @@ try {
       [monacoOnly, testDemoMonaco],
       [recursiveTreeOnly, testRecursiveTreeExample],
       [tablesOnly, testTableDetailExample],
+      [buttonDemoOnly, testButtonExample],
       [passwordOnly, testPasswordExample],
       [durationOnly, testDurationExample],
       [tuplesOnly, testTupleExample],

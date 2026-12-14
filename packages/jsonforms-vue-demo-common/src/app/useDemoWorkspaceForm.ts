@@ -16,6 +16,7 @@ import {
   type DemoRendererToggle,
 } from './rendererConfig';
 import { useDemoEditorModels } from './useDemoEditorModels';
+import { useDemoSubmitFeedback } from './useDemoSubmitFeedback';
 
 interface DemoWorkspaceOptions {
   example: Readonly<Ref<DemoExample | undefined>>;
@@ -37,6 +38,9 @@ interface DemoWorkspaceOptions {
 
 export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   const { example, locale, mode, readonly, validationMode } = options;
+  const { submitFeedback, showSubmitFeedback, closeSubmitFeedback } = useDemoSubmitFeedback(
+    () => example.value?.name,
+  );
   const { state, errors, setData, onChange, ...editors } = useDemoEditorModels();
   const overrides = reactive<Partial<DemoRendererConfig>>({});
   const renderers = markRaw(withConditionalFields(options.renderers));
@@ -88,7 +92,11 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
     validationMode,
     mode,
     setData,
-    onAction: (event) => example.value?.onHandleAction?.(event as DemoActionEvent),
+    onAction: (event) => {
+      const action = event as DemoActionEvent;
+      action.showSubmitFeedback = showSubmitFeedback;
+      return example.value?.onHandleAction?.(action);
+    },
   });
   const JsonFormsHost = createDemoFormHost({
     form,
@@ -100,5 +108,14 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
     onChange,
     onElementAction,
   });
-  return { ...editors, errors, settings, filterKeywords, updateSetting, JsonFormsHost };
+  return {
+    ...editors,
+    errors,
+    settings,
+    filterKeywords,
+    updateSetting,
+    JsonFormsHost,
+    submitFeedback,
+    closeSubmitFeedback,
+  };
 }

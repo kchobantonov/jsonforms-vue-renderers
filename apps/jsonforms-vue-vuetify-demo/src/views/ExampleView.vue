@@ -4,10 +4,12 @@ import {
   createTranslator,
   demoEditorTabs,
   type DemoEditorKind,
+  type DemoActionEvent,
   downloadEmbeddedFormDocument,
   parseDemoEditorValue,
   resolveRendererConfig,
   useDemoEditorTabs,
+  useDemoSubmitFeedback,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import {
   FormContextKey,
@@ -41,6 +43,7 @@ import type { VuetifyOptions } from 'vuetify';
 import MonacoEditor from '../components/MonacoEditor.vue';
 import ExampleEditorPanel from '../components/ExampleEditorPanel.vue';
 import ExampleForm from '../components/ExampleForm.vue';
+import SubmitFeedbackDialog from '../components/SubmitFeedbackDialog.vue';
 import ExampleWorkspaceSplit from '../components/ExampleWorkspaceSplit.vue';
 import {
   configureDataValidation,
@@ -63,6 +66,10 @@ const props = defineProps<{
 }>();
 
 const appStore = useAppStore();
+const { submitFeedback, showSubmitFeedback, closeSubmitFeedback } = useDemoSubmitFeedback(
+  () => props.example.name,
+);
+const submitTitle = computed(() => (appStore.jsonforms.locale === 'bg' ? 'Изпращане' : 'Submit'));
 const { layout, activeTab } = toRefs(appStore);
 const visibleTabs = useDemoEditorTabs(layout, activeTab);
 const showData = computed(() => layout.value === 'demo-and-data');
@@ -173,9 +180,8 @@ const onChange = (event: JsonFormsChangeEvent): void => {
 };
 
 const onHandleAction = (event: ActionEvent): void => {
-  if (props.example.input.onHandleAction) {
-    props.example.input.onHandleAction(event);
-  }
+  (event as DemoActionEvent).showSubmitFeedback = showSubmitFeedback;
+  props.example.input.onHandleAction?.(event);
 };
 
 const saveMonacoSchema = () => {
@@ -516,6 +522,11 @@ const applyEditor = {
       :element-props="wrapperProps"
       @change="onChange"
       @handle-action="onHandleAction"
+    />
+    <SubmitFeedbackDialog
+      :feedback="submitFeedback"
+      :title="submitTitle"
+      @close="closeSubmitFeedback"
     />
   </div>
 </template>

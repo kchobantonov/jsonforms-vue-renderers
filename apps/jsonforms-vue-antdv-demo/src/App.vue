@@ -97,6 +97,18 @@
           </DemoWorkspace>
         </section>
       </main>
+      <Modal
+        :open="!!submitFeedback"
+        :title="locale === 'bg' ? 'Изпращане' : 'Submit'"
+        @cancel="closeSubmitFeedback"
+      >
+        <p role="status">{{ submitFeedback?.message }}</p>
+        <template #footer>
+          <Button v-if="submitFeedback?.complete" type="primary" @click="closeSubmitFeedback">
+            OK
+          </Button>
+        </template>
+      </Modal>
     </div>
   </ConfigProvider>
 </template>
@@ -125,7 +137,15 @@ import {
   antdvExtendedRenderers,
 } from '@chobantonov/jsonforms-vue-antdv-extended-renderers';
 import type { ValidationMode } from '@jsonforms/core';
-import { Button, Card, ConfigProvider, Space, message, theme as antdTheme } from 'ant-design-vue';
+import {
+  Button,
+  Card,
+  ConfigProvider,
+  Modal,
+  Space,
+  message,
+  theme as antdTheme,
+} from 'ant-design-vue';
 import { computed, defineComponent, h, ref, watch } from 'vue';
 import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
@@ -191,6 +211,8 @@ const {
   applyModel: applyEditorModel,
   applyExampleAction,
   JsonFormsHost,
+  submitFeedback,
+  closeSubmitFeedback,
 } = useDemoWorkspaceForm({
   example: currentExample,
   locale,

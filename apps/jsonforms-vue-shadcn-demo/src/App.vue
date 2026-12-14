@@ -86,6 +86,17 @@
         @update-setting="updateSetting"
         @restore-focus="header?.focusSettings()"
       />
+      <Dialog :open="!!submitFeedback" @update:open="!$event && closeSubmitFeedback()">
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{{ locale === 'bg' ? 'Изпращане' : 'Submit' }}</DialogTitle>
+            <DialogDescription role="status">{{ submitFeedback?.message }}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter v-if="submitFeedback?.complete">
+            <Button type="button" @click="closeSubmitFeedback">OK</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   </ConfigProvider>
 </template>
@@ -114,6 +125,14 @@ import {
 } from '@chobantonov/jsonforms-vue-shadcn-extended-renderers';
 import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@jsonforms-vue-shadcn-ui/dialog';
 import type { ValidationMode } from '@jsonforms/core';
 import { ConfigProvider } from 'reka-ui';
 import { computed, defineComponent, h, reactive, ref, useTemplateRef, watch } from 'vue';
@@ -184,6 +203,8 @@ const {
   applyModel: applyEditorModel,
   applyExampleAction,
   JsonFormsHost,
+  submitFeedback,
+  closeSubmitFeedback,
 } = useDemoWorkspaceForm({
   example: currentExample,
   locale,

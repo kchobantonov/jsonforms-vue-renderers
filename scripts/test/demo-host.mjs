@@ -840,6 +840,27 @@ async function testButtonExample(page, url, tag, webcomponent) {
   } finally {
     await input.dispose();
   }
+
+  if (vuetify) {
+    await field.fill('john.doe@email.com');
+    await page.locator('input[type="password"]').fill('example-password');
+    await page.locator('input[type="password"]').press('Tab');
+  }
+  await page
+    .getByRole('button', { name: vuetify ? 'Simulate Login' : 'Simulate Submit', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Submit', exact: true });
+  await dialog.getByText('Please wait, action in progress...', { exact: true }).waitFor();
+  await dialog.getByText(/^Action complete!/).waitFor();
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await field.inputValue(), vuetify ? 'john.doe@email.com' : '');
+  if (!vuetify) {
+    await page.getByRole('button', { name: 'Switch to Bulgarian', exact: true }).click();
+    await page.getByRole('button', { name: 'Симулирай заявка', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Превключи на английски', exact: true }).click();
+    await page.getByRole('button', { name: 'Simulate Submit', exact: true }).waitFor();
+  }
 }
 
 async function testDemoNavigation(page, url, tag, webcomponent) {
@@ -1273,4 +1294,4 @@ export async function testDemoHosts(browser, hits, focused, families = demoFamil
   }
 }
 
-export { testDemoNavigation, testDemoSpec13, testDemoWorkspace };
+export { testButtonExample, testDemoNavigation, testDemoSpec13, testDemoWorkspace };
