@@ -1,112 +1,89 @@
 <template>
-  <div v-if="control.visible" ref="tableRoot" :class="styles.arrayList.root">
+  <div v-if="table.control.visible" ref="tableRoot" :class="styles.arrayList.root">
     <Space :class="styles.arrayList.toolbar" style="width: 100%; justify-content: space-between">
-      <strong :class="styles.arrayList.title">{{ control.label }}</strong>
+      <strong :class="styles.arrayList.title">{{ table.control.label }}</strong>
       <div class="jsonforms-detail-toolbar-actions">
-        <ArrayPanelToggle :panel="panel" :label="control.label" />
-        <RowDetailActions :state="detail" />
+        <ArrayPanelToggle :panel="table.panel" :label="table.control.label" />
+        <RowDetailActions :state="table.detail" />
         <Button
           type="primary"
           :class="styles.arrayList.addButton"
-          :disabled="!canAdd"
+          :disabled="!table.canAdd"
           aria-label="Add item"
           title="Add item"
           v-bind="antdvProps('AddButton')"
-          @click="add"
+          @click="table.add"
         >
           <PlusOutlined />
         </Button>
       </div>
     </Space>
-    <CollectionFeedback :control="control" :reveal="revealFirstError">
+    <CollectionFeedback :control="table.control" :reveal="table.revealFirstError">
       <template #reveal="{ label, reveal }">
         <Button type="link" size="small" @click="reveal">{{ label }}</Button>
       </template>
     </CollectionFeedback>
-    <ArrayPanelBody :panel="panel">
-      <RowDetailFrame :state="detail" :schema="control.schema">
-        <div class="jsonforms-antdv-array-table-wrap">
-          <table
-            class="jsonforms-antdv-array-table"
-            :style="columnWidths.tableStyle.value"
-            v-bind="antdvProps('Table')"
-          >
-            <ArrayTableHeader
-              :columns="columns"
-              :widths="columnWidths"
-              :action-width="actionWidth"
-              :title="title"
-              :editable="hasActions"
-              actions-class="jsonforms-antdv-array-actions-column"
-              :required-fields="control.schema.required"
-              required-class="jsonforms-antdv-array-required"
-            />
-            <tbody>
-              <tr
-                v-for="index in visibleRows"
-                :data-array-table-row="index"
-                :aria-current="isCurrentRow(index) ? 'true' : undefined"
-                tabindex="-1"
-                @click="detail.isPanel.value && detail.select(index)"
-                :key="control.path + '-' + index"
-                :class="styles.arrayList.item"
-              >
-                <td
-                  v-for="column in columns"
-                  :key="control.path + '-' + index + '-' + column.field"
-                  :class="{ 'jsonforms-table-fixed-cell': columnWidths.fixed.value }"
-                >
-                  <DispatchCell v-bind="arrayCellDispatchProps(input.control, column, index)" />
-                </td>
-                <td v-if="hasActions" class="jsonforms-antdv-array-actions-column" @click.stop>
-                  <Space size="small">
-                    <RowDetailActions :state="detail" :index="index" />
-                    <template v-if="control.enabled">
-                      <Button
-                        v-if="appliedOptions.showSortButtons"
-                        size="small"
-                        :disabled="index === 0"
-                        aria-label="Move up"
-                        title="Move up"
-                        @click="moveUp(index)"
-                        ><UpOutlined
-                      /></Button>
-                      <Button
-                        v-if="appliedOptions.showSortButtons"
-                        size="small"
-                        :disabled="index === dataLength - 1"
-                        aria-label="Move down"
-                        title="Move down"
-                        @click="moveDown(index)"
-                        ><DownOutlined
-                      /></Button>
-                      <Button
-                        danger
-                        size="small"
-                        :disabled="!canRemove"
-                        :aria-label="`Remove item ${index + 1}`"
-                        :title="`Remove item ${index + 1}`"
-                        v-bind="antdvProps('RemoveButton')"
-                        @click="remove(index)"
-                        ><DeleteOutlined
-                      /></Button>
-                    </template>
-                  </Space>
-                </td>
-              </tr>
-              <tr v-if="dataLength === 0">
-                <td :colspan="Math.max(1, columns.length + (hasActions ? 1 : 0))">
-                  <Empty :class="styles.arrayList.noData" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+    <ArrayPanelBody :panel="table.panel">
+      <RowDetailFrame :state="table.detail" :schema="table.control.schema">
+        <Table
+          v-bind="antdvProps('Table')"
+          class="jsonforms-antdv-array-table"
+          :style="tableStyle"
+          :columns="columns"
+          :data-source="rows"
+          :custom-row="rowAttributes"
+          :row-class-name="styles.arrayList.item"
+          :pagination="false"
+          :show-header="columns.length > 0"
+          :table-layout="table.columnWidths.fixed.value ? 'fixed' : 'auto'"
+          :scroll="scroll"
+          row-key="index"
+          size="small"
+          bordered
+        >
+          <template #bodyCell="{ column, record }">
+            <Space v-if="column.key === actionsKey" size="small">
+              <RowDetailActions :state="table.detail" :index="record.index" />
+              <Button
+                v-if="showSortButtons"
+                size="small"
+                :disabled="record.index === 0"
+                aria-label="Move up"
+                title="Move up"
+                @click="table.moveUp(record.index)"
+                ><UpOutlined
+              /></Button>
+              <Button
+                v-if="showSortButtons"
+                size="small"
+                :disabled="record.index === table.dataLength - 1"
+                aria-label="Move down"
+                title="Move down"
+                @click="table.moveDown(record.index)"
+                ><DownOutlined
+              /></Button>
+              <Button
+                v-if="table.control.enabled"
+                danger
+                size="small"
+                :disabled="!table.canRemove"
+                :aria-label="`Remove item ${record.index + 1}`"
+                :title="`Remove item ${record.index + 1}`"
+                v-bind="antdvProps('RemoveButton')"
+                @click="table.remove(record.index)"
+                ><DeleteOutlined
+              /></Button>
+            </Space>
+          </template>
+          <template #emptyText>
+            <Empty :class="styles.arrayList.noData" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
+          </template>
+        </Table>
         <CollectionPager
-          v-bind="pagerProps"
-          @page="goToPage"
-          @size="changePageSize"
-          @issue="revealIssue"
+          v-bind="table.pagerProps"
+          @page="table.goToPage"
+          @size="table.changePageSize"
+          @issue="table.revealIssue"
         />
       </RowDetailFrame>
     </ArrayPanelBody>
@@ -117,7 +94,7 @@
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
   AdditionalPropertiesPager as CollectionPager,
-  ArrayTableHeader,
+  TableColumnResize,
   ArrayPanelBody,
   CollectionFeedback,
   RowDetailActions,
@@ -134,7 +111,8 @@ import {
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { Button, Empty, Space } from 'ant-design-vue';
+import { Button, Empty, Space, Table, theme, type TableColumnsType } from 'ant-design-vue';
+import { computed, h, proxyRefs } from 'vue';
 import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons-vue';
 import { useAntdvProps, useControlAppliedOptions } from '../util';
 import { useStyles } from '../styles';
@@ -144,63 +122,71 @@ const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);
 const appliedOptions = useControlAppliedOptions(input);
 const styles = useStyles(input.control.value.uischema);
 const antdvProps = useAntdvProps(appliedOptions);
-const {
-  control,
-  tableRoot,
-  panel,
-  detail,
-  hasActions,
-  isCurrentRow,
-  visibleRows,
-  pagerProps,
-  goToPage,
-  changePageSize,
-  revealIssue,
-  revealFirstError,
-  dataLength,
-  columns,
-  actionWidth,
-  columnWidths,
-  canAdd,
-  canRemove,
-  add,
-  remove,
-  moveUp,
-  moveDown,
-  title,
-} = useArrayTableControl(input, appliedOptions);
-</script>
+const model = useArrayTableControl(input, appliedOptions);
+const { tableRoot } = model;
+const table = proxyRefs(model);
+const { token } = theme.useToken();
+const actionsKey = 'actions';
+type TableRow = { index: number };
 
-<style scoped>
-.jsonforms-antdv-array-table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--ant-color-border, #d9d9d9);
-  border-radius: 6px;
+const rows = computed(() => table.visibleRows.map((index): TableRow => ({ index })));
+const showSortButtons = computed(
+  () => table.control.enabled && appliedOptions.value.showSortButtons,
+);
+const width = computed(() => table.columnWidths.tableStyle.value?.width);
+const tableStyle = computed(() => ({ width: width.value, maxWidth: '100%' }));
+const scroll = computed(() => ({ x: width.value ?? 'max-content' }));
+const columns = computed<TableColumnsType<TableRow>>(() => {
+  const fields: TableColumnsType<TableRow> = table.columns.map((column) => ({
+    key: `field:${column.field}`,
+    width: table.columnWidths.fixed.value ? table.columnWidths.width(column) : undefined,
+    customHeaderCell: () => ({
+      'data-table-column': column.field,
+      class: 'jsonforms-table-column-heading',
+      scope: 'col',
+    }),
+    customCell: () => ({
+      class: { 'jsonforms-table-fixed-cell': table.columnWidths.fixed.value },
+    }),
+    title: () => {
+      const title = table.title(column);
+      const required = table.control.schema.required?.includes(column.field);
+      return h('span', [
+        title,
+        required ? h('span', { style: { color: token.value.colorError } }, '*') : null,
+        h(TableColumnResize, {
+          column,
+          title,
+          onResize: (width, element) => {
+            table.columnWidths.resize(column, width, element);
+          },
+        }),
+      ]);
+    },
+    customRender: ({ record }) =>
+      h(DispatchCell, arrayCellDispatchProps(input.control, column, record.index)),
+  }));
+  if (table.hasActions) {
+    fields.push({
+      key: actionsKey,
+      width: table.columnWidths.fixed.value ? table.actionWidth : undefined,
+      align: 'center',
+      customCell: () => ({
+        onClick: (event: MouseEvent) => event.stopPropagation(),
+      }),
+    });
+  }
+  return fields;
+});
+
+function rowAttributes({ index }: TableRow) {
+  return {
+    'data-array-table-row': index,
+    'aria-current': table.isCurrentRow(index) ? 'true' : undefined,
+    tabindex: -1,
+    onClick: () => {
+      if (table.detail.isPanel.value) void table.detail.select(index);
+    },
+  };
 }
-.jsonforms-antdv-array-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.jsonforms-antdv-array-table th,
-.jsonforms-antdv-array-table td {
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--ant-color-border-secondary, #f0f0f0);
-  text-align: start;
-  vertical-align: middle;
-}
-.jsonforms-antdv-array-table th {
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-.jsonforms-antdv-array-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-.jsonforms-antdv-array-actions-column {
-  width: 1%;
-  white-space: nowrap;
-  text-align: center !important;
-}
-:deep(.jsonforms-antdv-array-required) {
-  color: var(--ant-color-error, #ff4d4f);
-}
-</style>
+</script>

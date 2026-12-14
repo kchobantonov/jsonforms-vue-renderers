@@ -109,7 +109,8 @@ const demosOnly = process.argv.includes('--demos');
 const navigationOnly = process.argv.includes('--navigation-only');
 const spec13Only = process.argv.includes('--spec-1.3-only');
 const sliderOnly = process.argv.includes('--slider-only');
-const focusedSpec = sliderOnly || spec13Only;
+const tablesOnly = process.argv.includes('--tables-only');
+const focusedSpec = sliderOnly || spec13Only || tablesOnly;
 const fontsOnly = process.argv.includes('--fonts-only');
 const measureCoverage = process.argv.includes('--coverage');
 assert.ok(!(packed && measureCoverage), 'Collect browser coverage from workspace builds');
@@ -610,6 +611,12 @@ async function testDurationCell(page, tag, grid = false) {
 }
 
 async function testFocusedSpec(page, tag) {
+  if (tablesOnly) {
+    await testTableColumns(page, tag);
+    await testTableRowDetails(page, tag);
+    console.log(`Verified ${tag} table columns and row details`);
+    return;
+  }
   await testSliderContract(page, tag);
   if (spec13Only) {
     await testSignatureCapture(page, tag);

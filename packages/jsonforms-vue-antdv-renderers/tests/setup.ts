@@ -19,3 +19,7 @@ if (!globalThis.ResizeObserver) {
     disconnect() {}
   };
 }
+
+// JSDOM lacks pseudo-element styles, which Ant Design probes for scrollbar dimensions.
+const elementStyle = window.getComputedStyle.bind(window);
+globalThis.getComputedStyle = (element) => elementStyle(element);

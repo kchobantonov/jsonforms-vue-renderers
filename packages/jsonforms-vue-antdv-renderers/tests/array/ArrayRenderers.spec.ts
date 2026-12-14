@@ -21,12 +21,12 @@ const schema = {
 };
 const options = { elementLabelProp: 'done', childLabelProp: 'name' };
 
-const mountForms = (type: 'Control' | 'ListWithDetail') =>
+const mountForms = (type: 'Control' | 'ListWithDetail', table = false) =>
   mount(JsonForms, {
     props: {
       data,
       schema,
-      uischema: { type, scope: '#', options },
+      uischema: { type, scope: '#', options: { ...options, table } },
       renderers: markRaw(antdvRenderers),
       cells: markRaw(antdvCells),
     },
@@ -34,6 +34,17 @@ const mountForms = (type: 'Control' | 'ListWithDetail') =>
   });
 
 describe('array item renderers', () => {
+  it('renders the opted-in table with Ant Design cells and collection actions', async () => {
+    const wrapper = mountForms('Control', true);
+    await nextTick();
+
+    const table = wrapper.get('.ant-table');
+    const row = table.get('[data-array-table-row="0"]');
+    expect(table.get('[data-table-column="name"]').text()).toContain('Name');
+    expect(row.get<HTMLInputElement>('input').element.value).toBe('Legacy label');
+    expect(row.get('button[aria-label="Remove item 1"]').exists()).toBe(true);
+  });
+
   it('uses a nested array layout and prefers elementLabelProp', async () => {
     const wrapper = mountForms('Control');
     await nextTick();

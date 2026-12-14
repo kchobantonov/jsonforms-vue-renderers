@@ -71,6 +71,7 @@ export {
 export { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
 export { useTableColumnWidths } from '@chobantonov/jsonforms-vue-renderer-common';
 export { default as ArrayTableHeader } from './components/ArrayTableHeader.vue';
+export { default as TableColumnResize } from './components/TableColumnResize.vue';
 export { useRowDetails, type RowDetailState } from '@chobantonov/jsonforms-vue-renderer-common';
 export { needsDestructiveConfirmation } from '@chobantonov/jsonforms-vue-renderer-common';
 export { default as RowDetailActions } from './components/RowDetailActions.vue';

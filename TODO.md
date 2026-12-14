@@ -16,6 +16,7 @@ behavioral contract and keep this file up to date with measured results.
 - [x] Add one root format and lint policy and a Fallow configuration that recognizes the public packages. Establish lint and Fallow baselines.
 - [x] Resolve the workspace lint warnings and Fallow dead-code findings.
 - [x] Share Ant Design Vue and shadcn-vue control composition and schema dispatch, and share array table pagination, row details, and column titles across all three renderer families. Fallow reported 205 clone groups and 6,442 duplicated lines, down from 213 groups and 7,037 lines.
+- [x] Use Ant Design Vue's Table for ordinary array tables, with the shared column resize handle and collection state. Verify column sizing, pagination, and row details for all three Web Components with `node scripts/webcomponents.test.mjs --tables-only`.
 - [ ] Resolve the remaining Fallow complexity and duplication findings with focused behavior checks.
 
 ## 2. Establish release and development checks
