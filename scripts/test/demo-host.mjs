@@ -882,9 +882,66 @@ async function testDemoWorkspace(page, origin, tag, webcomponent) {
 }
 
 export async function testShadcnWorkspace(page, origin, tag, webcomponent) {
+  await testShadcnNavigationShell(page, origin);
   await testInferenceExample(page, origin, tag, webcomponent);
   await testFormDocument(page, origin, webcomponent);
   await testWorkspacePanels(page, origin, tag, webcomponent);
+}
+
+async function testShadcnNavigationShell(page, origin) {
+  await page.goto(`${origin}#/?drawer=false`);
+  await page.getByText('More Forms. Less Code.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Open Demo' }).click();
+  await page.getByRole('button', { name: 'Show form only' }).click();
+  await page.getByRole('tablist', { name: 'Example workspace' }).waitFor({ state: 'hidden' });
+  const restore = page.getByRole('button', { name: 'Show full app' });
+  assert.equal(await restore.getAttribute('aria-pressed'), 'true');
+  await restore.click();
+  const menu = page.getByRole('button', { name: 'Toggle navigation' });
+  await menu.click();
+  const search = page.getByRole('searchbox', { name: 'Search examples' });
+  await search.fill('no example with this name');
+  await page.getByRole('status').getByText('No examples match your search.').waitFor();
+  await search.fill('Main');
+  assert.equal(
+    await page
+      .getByRole('navigation', { name: 'Examples' })
+      .getByRole('button', {
+        name: 'Main',
+        exact: true,
+      })
+      .getAttribute('aria-current'),
+    'page',
+  );
+  await menu.click();
+  await search.waitFor({ state: 'hidden' });
+
+  const initialViewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await menu.click();
+  const drawer = page.getByRole('dialog', { name: 'Examples' });
+  await drawer.waitFor();
+  await drawer.getByRole('searchbox').press('Escape');
+  await drawer.waitFor({ state: 'hidden' });
+  await menu.and(page.locator(':focus')).waitFor();
+  await menu.click();
+  await drawer.waitFor();
+  await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 385, y: 420 } });
+  await drawer.waitFor({ state: 'hidden' });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.setViewportSize(initialViewport);
+
+  const theme = page.getByRole('button', { name: 'Customize theme' });
+  await theme.click();
+  const mode = page.getByRole('radiogroup', { name: 'Theme mode' });
+  await mode.getByRole('radio', { name: 'Dark' }).click();
+  await page.locator('html.app-dark').waitFor();
+  await mode.getByRole('radio', { name: 'Light' }).click();
+  await page.locator('html:not(.app-dark)').waitFor();
+  await mode.getByRole('radio', { name: 'Light' }).press('Escape');
+  await mode.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'JSON Forms shadcn-vue home' }).click();
+  await page.getByText('More Forms. Less Code.', { exact: true }).waitFor();
 }
 
 async function testWorkspacePanels(page, origin, tag, webcomponent) {
