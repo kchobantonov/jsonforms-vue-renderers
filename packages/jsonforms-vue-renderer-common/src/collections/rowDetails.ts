@@ -83,6 +83,10 @@ function locateDetailRow(selection: RowSelection, rows: unknown[]): number | und
   return rows.findIndex((entry) => Object.is(entry, source));
 }
 
+function isRowIndex(index: number, length: number) {
+  return Number.isInteger(index) && index >= 0 && index < length;
+}
+
 function restoreRowFocus(findTarget: () => HTMLElement | undefined, region?: HTMLElement) {
   let focused = findTarget();
   focused?.focus({ preventScroll: true });
@@ -275,41 +279,46 @@ export function useRowDetails(control: Ref<ArrayControl>): RowDetailState {
     };
   }
 
-  async function select(index: number, reveal = false, trigger?: HTMLElement) {
-    const scope = arrayPath.value;
+  function selectionRequest(index: number, reveal: boolean) {
     const presentation = options.value?.presentation;
-    if (!presentation || index < 0 || index >= rows.value.length || dialog.value) return;
+    if (!presentation || !isRowIndex(index, rows.value.length) || dialog.value) return;
     stopRestoringFocus?.();
-    if (isPanel.value && index === selectedIndex.value && !reveal) return;
-    const target = remember(index);
-    if (
-      !(await pending.resolve()) ||
-      dialog.value ||
-      scope !== arrayPath.value ||
-      options.value?.presentation !== presentation
-    )
-      return;
-    const resolved = indexAfterEdits(target);
-    if (resolved === undefined) return;
-    const selection = remember(resolved);
+    if (presentation === 'panel' && index === selectedIndex.value && !reveal) return;
+    return { scope: arrayPath.value, presentation, target: remember(index) };
+  }
+
+  function displaySelection(selection: RowSelection, reveal: boolean, trigger?: HTMLElement) {
     if (isPanel.value) {
       selected.value = selection;
       if (reveal) panelOpen.value = true;
-    } else {
-      dialog.value = {
-        selection,
-        snapshot: cloneDeep(selection.source),
-        path: composePaths(scope, String(resolved)),
-        focusRegion: trigger?.closest<HTMLElement>('.jsonforms-detail-frame') ?? undefined,
-      };
+      return;
     }
+    dialog.value = {
+      selection,
+      snapshot: cloneDeep(selection.source),
+      path: composePaths(arrayPath.value, String(selection.index)),
+      focusRegion: trigger?.closest<HTMLElement>('.jsonforms-detail-frame') ?? undefined,
+    };
+  }
+
+  async function select(index: number, reveal = false, trigger?: HTMLElement) {
+    const request = selectionRequest(index, reveal);
+    if (!request || !(await pending.resolve())) return;
+    if (
+      dialog.value ||
+      request.scope !== arrayPath.value ||
+      options.value?.presentation !== request.presentation
+    )
+      return;
+    const resolved = indexAfterEdits(request.target);
+    if (resolved !== undefined) displaySelection(remember(resolved), reveal, trigger);
   }
 
   async function mutateRows(indices: readonly number[], action: (indices: number[]) => void) {
     if (
       readonly.value ||
       !indices.length ||
-      indices.some((index) => index < 0 || index >= rows.value.length)
+      indices.some((index) => !isRowIndex(index, rows.value.length))
     )
       return;
     const scope = arrayPath.value;
@@ -354,12 +363,18 @@ export function useRowDetails(control: Ref<ArrayControl>): RowDetailState {
     });
   }
 
+  function editableDialogIndex(active: RowDialog, editor: DetailDraft) {
+    if (dialog.value !== active || draft.value !== editor || readonly.value) return;
+    return currentDialogIndex.value;
+  }
+
   async function apply() {
     const active = dialog.value;
     const editor = draft.value;
-    if (!active || !editor || readonly.value || stale.value || !(await editor.resolve())) return;
-    const index = currentDialogIndex.value;
-    if (dialog.value !== active || readonly.value || index === undefined) return;
+    if (!active || !editor || editableDialogIndex(active, editor) === undefined) return;
+    if (!(await editor.resolve())) return;
+    const index = editableDialogIndex(active, editor);
+    if (index === undefined) return;
     const value = editor.value();
     if (!isEqual(active.snapshot, value)) {
       dispatch(update(composePaths(arrayPath.value, String(index)), () => cloneDeep(value)));

@@ -93,4 +93,51 @@ describe('whole-row detail selection', () => {
     expect(form.core.data[1].name).toBe('Replaced during flush');
     wrapper.unmount();
   });
+
+  it('keeps the replacement editor open when an earlier draft finishes flushing', async () => {
+    const { details, form, wrapper } = setup('dialog');
+    try {
+      await details.select(0);
+      let settle!: (ok: boolean) => void;
+      const flushing = new Promise<boolean>((resolve) => {
+        settle = resolve;
+      });
+      details.draft.value = {
+        resolve: () => flushing,
+        cancel() {},
+        value: () => ({ name: 'Old editor' }),
+      };
+      const applying = details.apply();
+      details.draft.value = {
+        resolve: async () => true,
+        cancel() {},
+        value: () => ({ name: 'New editor' }),
+      };
+      settle(true);
+      await applying;
+      expect(details.dialog.value).toBeDefined();
+      expect(form.core.data).toEqual([first, second]);
+
+      await details.apply();
+      expect(details.dialog.value).toBeUndefined();
+      expect(form.core.data).toEqual([{ name: 'New editor' }, second]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('ignores non-integer selection and mutation indices', async () => {
+    const { details, wrapper } = setup('dialog');
+    try {
+      const changed: number[] = [];
+      for (const index of [NaN, Infinity, -1, 0.5, 2]) {
+        await details.select(index);
+        expect(details.dialog.value).toBeUndefined();
+        await details.mutate(index, (target) => changed.push(target));
+      }
+      expect(changed).toEqual([]);
+    } finally {
+      wrapper.unmount();
+    }
+  });
 });
