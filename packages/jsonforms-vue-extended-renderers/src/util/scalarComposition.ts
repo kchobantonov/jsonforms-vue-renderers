@@ -8,6 +8,8 @@ import {
 
 const combinators = ['allOf', 'anyOf', 'oneOf'] as const;
 const scalarTypes = new Set(['string', 'number', 'integer', 'boolean', 'null']);
+// Keep integers distinct from fractional numbers while intersecting type domains.
+const jsonTypes = [...scalarTypes, 'object', 'array'];
 const temporalFormats = new Set(['date', 'time', 'date-time']);
 const temporalLimits = new Set<string>(temporalLimitKeywords);
 const assertions = new Set([
@@ -49,7 +51,7 @@ function compatible(
   if (!part || ancestors.has(part)) return false;
   const next = new Set(ancestors).add(part);
   return Object.entries(part).every(([key, value]) => {
-    if (key === 'type') return value === shape.type;
+    if (key === 'type') return [value].flat().every((type) => scalarTypes.has(type));
     if (key === 'format') return value === shape.format;
     if (temporalLimits.has(key)) return !!shape.format && part.format === shape.format;
     if (combinators.some((keyword) => keyword === key)) {
@@ -63,17 +65,35 @@ function compatible(
   });
 }
 
+function declaredTypes(type: JsonSchema['type']) {
+  if (type === undefined) return jsonTypes;
+  return [type].flat().flatMap((value) => (value === 'number' ? ['integer', 'number'] : [value]));
+}
+
+function permittedTypes(
+  schema: JsonSchema,
+  root: JsonSchema,
+  ancestors: ReadonlySet<JsonSchema>,
+): readonly string[] {
+  const part = resolvePart(schema, root);
+  if (!part || ancestors.has(part)) return jsonTypes;
+  const next = new Set(ancestors).add(part);
+  const domain = (child: JsonSchema) => permittedTypes(child, root, next);
+  const declared = declaredTypes(part.type);
+  const intersection = (part.allOf ?? []).map(domain);
+  const alternatives = [part.anyOf, part.oneOf].filter((branches) => branches !== undefined);
+  // The union is an upper bound for oneOf. Exclusive matches stay with validation.
+  const unions = alternatives.map((branches) => branches.flatMap(domain));
+  const restrictions = [...intersection, ...unions];
+  return declared.filter((type) => restrictions.every((types) => types.includes(type)));
+}
+
 function inferType(schema: JsonSchema, root: JsonSchema) {
-  // Each alternative must establish its type. An intersection needs just one
-  // typed conjunct, and the remaining conjuncts may be annotations.
-  const types = (schema.allOf ?? [])
-    .map((part) => resolvePart(part, root)?.type)
-    .filter((type) => type !== undefined);
-  for (const alternatives of [schema.anyOf, schema.oneOf]) {
-    const alternativesTypes = alternatives?.map((part) => resolvePart(part, root)?.type) ?? [];
-    if (alternativesTypes.every((type) => type !== undefined)) types.push(...alternativesTypes);
-  }
-  return types.length > 0 && types.every((type) => type === types[0]) ? types[0] : undefined;
+  const possible = permittedTypes(schema, root, new Set());
+  const editors = new Set(
+    possible.map((type) => (type === 'integer' && possible.includes('number') ? 'number' : type)),
+  );
+  if (editors.size === 1) return [...editors][0];
 }
 
 function hasSpecializedControl(schema: JsonSchema) {
@@ -89,7 +109,7 @@ function scalarShape(schema: JsonSchema, root: JsonSchema, conjuncts: JsonSchema
   if (hasSpecializedControl(schema)) return undefined;
   const parts = combinators.flatMap<JsonSchema>((keyword) => schema[keyword] ?? []);
   if (!parts.length) return undefined;
-  const type = schema.type ?? inferType(schema, root);
+  const type = inferType(schema, root);
   if (typeof type !== 'string' || !scalarTypes.has(type)) return undefined;
   const format = temporalFormat(schema, type, conjuncts);
   const shape = { type, format };

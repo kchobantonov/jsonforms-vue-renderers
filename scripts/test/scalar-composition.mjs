@@ -4,8 +4,16 @@ import data from '@chobantonov/jsonforms-extended-spec/examples/combinators/data
 import schema from '@chobantonov/jsonforms-extended-spec/examples/combinators/schema.json' with { type: 'json' };
 import translations from '@chobantonov/jsonforms-extended-spec/examples/combinators/translations.json' with { type: 'json' };
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/combinators/uischema.json' with { type: 'json' };
+import { mountTemplateForm } from './template-composition.mjs';
+
+async function assertOnlyTwoScalarInputs(form) {
+  assert.equal(await form.locator('input').count(), 2);
+  assert.equal(await form.getByRole('tab').count(), 0);
+  assert.equal(await form.getByRole('combobox').count(), 0);
+}
 
 export async function testScalarComposition(page, tag) {
+  await testNumericTypes(page, tag);
   const controls = uischema.elements[1].elements[3].elements.filter(({ scope }) => scope);
   await page.evaluate(
     ({ tag, config, data, schema, translations, controls }) => {
@@ -41,9 +49,7 @@ export async function testScalarComposition(page, tag) {
   try {
     await input('attendees').waitFor();
     await input('seatsPerTable').waitFor();
-    assert.equal(await form.locator('input').count(), 2);
-    assert.equal(await form.getByRole('tab').count(), 0);
-    assert.equal(await form.getByRole('combobox').count(), 0);
+    await assertOnlyTwoScalarInputs(form);
     await enter('attendees', 10);
     await enter('attendees', 55);
     await enter('attendees', 30);
@@ -77,5 +83,66 @@ export async function testScalarComposition(page, tag) {
     assert.equal(await form.evaluate((element) => element.latest.errors.length), 0);
   } finally {
     await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testNumericTypes(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        count: {
+          title: 'Whole count',
+          allOf: [
+            { type: 'number', minimum: 0 },
+            { type: 'integer', maximum: 9 },
+          ],
+        },
+        amount: {
+          title: 'Decimal amount',
+          oneOf: [
+            { type: 'number', minimum: 0 },
+            { type: 'integer', minimum: 0 },
+          ],
+        },
+      },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: ['count', 'amount'].map((key) => ({
+        type: 'Control',
+        scope: '#/properties/' + key,
+      })),
+    },
+    data: { count: 4, amount: 2.5 },
+  });
+  try {
+    const count = form.getByLabel('Whole count', { exact: true });
+    const amount = form.getByLabel('Decimal amount', { exact: true });
+    await count.waitFor();
+    await amount.waitFor();
+    await assertOnlyTwoScalarInputs(form);
+
+    await amount.fill('3');
+    await amount.press('Tab');
+    await page.waitForFunction(
+      (tag) =>
+        document.querySelector(tag)?.latestErrors?.some(({ keyword }) => keyword === 'oneOf'),
+      tag,
+    );
+    await amount.fill('3.5');
+    await amount.press('Tab');
+    assert.deepEqual(await form.evaluate((el) => el.latestData), { count: 4, amount: 3.5 });
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
+
+    await count.fill('4.5');
+    await count.press('Tab');
+    assert.equal(await count.inputValue(), '4.5');
+    assert.equal(await form.evaluate((el) => el.latestData.count), 4);
+    await count.fill('5');
+    await count.press('Tab');
+    assert.equal(await form.evaluate((el) => el.latestData.count), 5);
+  } finally {
+    await form.evaluate((el) => el.remove());
   }
 }

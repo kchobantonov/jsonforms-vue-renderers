@@ -46,7 +46,8 @@ it('keeps only enclosing bounds for alternatives and retains a referenced allOf 
 });
 
 it.each([
-  { anyOf: [{ type: 'number' }, { type: 'integer' }] },
+  { anyOf: [{ type: 'number' }, { type: 'string' }] },
+  { allOf: [{ type: 'boolean' }, { type: 'integer' }] },
   { anyOf: [{ type: 'string' }, { type: 'string', format: 'date' }] },
   { type: 'string', oneOf: [{ const: 'a' }, { const: 'b' }] },
   { type: 'integer', allOf: [{ $ref: 'https://example.com/missing' }] },
@@ -58,6 +59,37 @@ it.each([
       definitions: { recursive: { allOf: [{ $ref: '#/definitions/recursive' }] } },
     }),
   ).toBeUndefined();
+});
+
+it('intersects and unions numeric types without narrowing valid alternatives', () => {
+  const root: JsonSchema = {
+    definitions: {
+      whole: { allOf: [{ type: 'integer', maximum: 9 }, { minimum: 0 }] },
+    },
+  };
+  const intersection: JsonSchema = {
+    type: 'number',
+    allOf: [{ $ref: '#/definitions/whole' }, { minimum: 2 }],
+  };
+  expect(scalarCompositionSchema(intersection, root)).toEqual({
+    type: 'integer',
+    minimum: 2,
+    maximum: 9,
+  });
+  for (const keyword of ['anyOf', 'oneOf'] as const) {
+    const alternatives: JsonSchema = {
+      [keyword]: [
+        { type: 'number', maximum: 1 },
+        { type: 'integer', minimum: 10 },
+      ],
+    };
+    expect(scalarCompositionSchema(alternatives, root)).toEqual({ type: 'number' });
+  }
+  const bounded: JsonSchema = {
+    type: 'integer',
+    anyOf: [{ type: 'number', maximum: 1 }, { minimum: 10 }],
+  };
+  expect(scalarCompositionSchema(bounded, root)).toEqual({ type: 'integer' });
 });
 
 it('keeps authored presentations and does not move draft-04 exclusivity to another bound', () => {
