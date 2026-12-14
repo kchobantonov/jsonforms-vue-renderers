@@ -14,6 +14,7 @@ type Config = {
   };
 };
 type Indicator = { count?: number };
+type ContainerKind = 'section' | 'collection' | 'item';
 type ErrorIndex = {
   present: Set<string>;
   descendants: Set<string>;
@@ -24,6 +25,8 @@ const empty: ErrorObject[] = [];
 const indexes = new WeakMap<ErrorObject[], WeakMap<ErrorObject[], ErrorIndex>>();
 const boundPaths = new WeakMap<UISchemaElement, string[][]>();
 const pathKey = (path: string[]) => JSON.stringify(path);
+const hasPathPrefix = (target: string[], scope: string[]) =>
+  scope.every((part, index) => target[index] === part);
 
 function bindingPaths(element: UISchemaElement) {
   const cached = boundPaths.get(element);
@@ -80,18 +83,9 @@ function schemaSummaryErrors(errors: ErrorObject[]) {
   );
 }
 
-function validationIndex(core: ValidationCore | undefined): ErrorIndex {
-  const mode = core?.validationMode;
-  const errors =
-    mode === 'ValidateAndHide' || mode === 'NoValidation' ? empty : (core?.errors ?? empty);
-  const additional = core?.additionalErrors ?? empty;
-  let secondary = indexes.get(errors);
-  if (!secondary) indexes.set(errors, (secondary = new WeakMap()));
-  const cached = secondary.get(additional);
-  if (cached) return cached;
+function indexErrorTargets(targets: string[][]): ErrorIndex {
   const present = new Set<string>();
   const descendants = new Set<string>();
-  const targets = [...schemaSummaryErrors(errors), ...additional].map(errorTarget);
   for (const target of targets) {
     present.add(pathKey(target));
     for (let length = 0; length < target.length; length++) {
@@ -100,9 +94,46 @@ function validationIndex(core: ValidationCore | undefined): ErrorIndex {
       present.add(ancestor);
     }
   }
-  const index = { present, descendants, targets };
+  return { present, descendants, targets };
+}
+
+function displayableErrors(core: ValidationCore | undefined) {
+  const { validationMode, errors, additionalErrors } = core ?? {};
+  const hidden = validationMode === 'ValidateAndHide' || validationMode === 'NoValidation';
+  return { schema: hidden ? empty : (errors ?? empty), additional: additionalErrors ?? empty };
+}
+
+function validationIndex(core: ValidationCore | undefined): ErrorIndex {
+  const { schema, additional } = displayableErrors(core);
+  let secondary = indexes.get(schema);
+  if (!secondary) indexes.set(schema, (secondary = new WeakMap()));
+  const cached = secondary.get(additional);
+  if (cached) return cached;
+  const index = indexErrorTargets([...schemaSummaryErrors(schema), ...additional].map(errorTarget));
   secondary.set(additional, index);
   return index;
+}
+
+function indicatorPolicy(element: UISchemaElement, kind: ContainerKind, config: Config) {
+  const local = element.options ?? {};
+  const global = config.jsonformsExtended ?? {};
+  const enabled =
+    local.showValidationIndicator ?? global.showValidationIndicator ?? kind !== 'section';
+  const hideCollection =
+    kind === 'collection' &&
+    (local.hideArraySummaryValidation ?? config.hideArraySummaryValidation);
+  return {
+    visible: enabled && !hideCollection,
+    showCount: (local.showValidationIndicatorCount ?? global.showValidationIndicatorCount) === true,
+  };
+}
+
+function countScopedErrors(targets: string[][], scopes: string[][], descendantsOnly: boolean) {
+  return targets.filter((target) =>
+    scopes.some(
+      (scope) => (!descendantsOnly || target.length > scope.length) && hasPathPrefix(target, scope),
+    ),
+  ).length;
 }
 
 export function containerValidation(
@@ -110,37 +141,18 @@ export function containerValidation(
   element: UISchemaElement,
   path: string,
   config?: Config,
-  kind: 'section' | 'collection' | 'item' = 'section',
+  kind: ContainerKind = 'section',
 ): Indicator | undefined {
+  const { visible, showCount } = indicatorPolicy(element, kind, config ?? {});
+  if (!visible) return;
   const collection = kind === 'collection';
-  const options = element.options;
-  const global = config?.jsonformsExtended;
-  if (
-    !(options?.showValidationIndicator ?? global?.showValidationIndicator ?? kind !== 'section')
-  ) {
-    return;
-  }
-  if (collection && (options?.hideArraySummaryValidation ?? config?.hideArraySummaryValidation)) {
-    return;
-  }
   const context = path ? path.split('.') : [];
   const scopes =
     kind === 'section' ? bindingPaths(element).map((bound) => [...context, ...bound]) : [context];
   const { present, descendants, targets } = validationIndex(core);
   const presence = collection ? descendants : present;
   if (!scopes.some((scope) => presence.has(pathKey(scope)))) return;
-  if ((options?.showValidationIndicatorCount ?? global?.showValidationIndicatorCount) !== true) {
-    return {};
-  }
-  return {
-    count: targets.filter((target) =>
-      scopes.some(
-        (scope) =>
-          (!collection || target.length > scope.length) &&
-          scope.every((part, index) => target[index] === part),
-      ),
-    ).length,
-  };
+  return showCount ? { count: countScopedErrors(targets, scopes, collection) } : {};
 }
 
 export function firstInvalidArrayIndex(
@@ -151,7 +163,7 @@ export function firstInvalidArrayIndex(
   const parent = path ? path.split('.') : [];
   let first: number | undefined;
   for (const target of validationIndex(core).targets) {
-    if (!parent.every((value, index) => value === target[index])) continue;
+    if (!hasPathPrefix(target, parent)) continue;
     const item = target[parent.length];
     if (item === undefined || !/^(0|[1-9]\d*)$/.test(item)) continue;
     const index = Number(item);
