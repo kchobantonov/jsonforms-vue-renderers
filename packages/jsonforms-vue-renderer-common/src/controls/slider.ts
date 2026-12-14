@@ -103,6 +103,67 @@ function numberTrack(lower: NumericBound, upper: NumericBound, candidate: number
   return continuousState(lower, upper, candidate);
 }
 
+function decimalGrid(step: number, integer: boolean) {
+  const increment = decimal(step);
+  const scale = integer ? 0 : increment.scale;
+  const stride = integer
+    ? increment.coefficient / gcd(increment.coefficient, 10n ** BigInt(increment.scale))
+    : increment.coefficient;
+  const units = 10n ** BigInt(scale);
+  const ratio = (value: number) => {
+    const input = decimal(value);
+    return {
+      numerator: input.coefficient * units,
+      denominator: stride * 10n ** BigInt(input.scale),
+    };
+  };
+  const at = (index: bigint) => Number(`${index * stride}e-${scale}`);
+  return { scale, stride, ratio, at };
+}
+
+type DecimalGrid = ReturnType<typeof decimalGrid>;
+
+function gridEndpoint(grid: DecimalGrid, bound: NumericBound, lower: boolean) {
+  const { numerator, denominator } = grid.ratio(bound.value);
+  const index = lower ? -floor(-numerator, denominator) : floor(numerator, denominator);
+  if (!bound.exclusive || numerator % denominator !== 0n) return index;
+  return index + (lower ? 1n : -1n);
+}
+
+const magnitude = (value: bigint) => (value < 0n ? -value : value);
+
+function canRepresentGrid(grid: DecimalGrid, first: bigint, last: bigint) {
+  if (first === last) {
+    // A singleton disables stepping, so only its one value must round-trip.
+    const value = grid.at(first);
+    if (!isNumber(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) return false;
+    const { numerator, denominator } = grid.ratio(value);
+    return numerator === first * denominator;
+  }
+
+  const furthest = magnitude(first) > magnitude(last) ? magnitude(first) : magnitude(last);
+  const largest = furthest * grid.stride;
+  const safeInteger = BigInt(Number.MAX_SAFE_INTEGER);
+  // A common bound proves every point, including the interior. Vuetify uses
+  // toFixed (maximum scale 100) when it rounds stepped slider values.
+  return grid.scale === 0
+    ? largest <= safeInteger && (last - first) * grid.stride <= safeInteger
+    : grid.scale <= 100 && largest < 10n ** 15n;
+}
+
+function resolveGridRange(
+  grid: DecimalGrid,
+  lower: NumericBound,
+  upper: NumericBound,
+  validStep: boolean,
+) {
+  const first = gridEndpoint(grid, lower, true);
+  const last = gridEndpoint(grid, upper, false);
+  const hasPositions = validStep && first <= last;
+  const usable = hasPositions && canRepresentGrid(grid, first, last);
+  return { first, last, usable, precisionLimited: hasPositions && !usable };
+}
+
 function gridState(
   authoredStep: number,
   integer: boolean,
@@ -111,62 +172,27 @@ function gridState(
   candidate: number | undefined,
 ) {
   const validStep = isNumber(authoredStep) && authoredStep > 0;
-  const increment = decimal(validStep ? authoredStep : 1);
-  const scale = integer ? 0 : increment.scale;
-  const stride = integer
-    ? increment.coefficient / gcd(increment.coefficient, 10n ** BigInt(increment.scale))
-    : increment.coefficient;
-  const units = 10n ** BigInt(scale);
-  const quotient = (value: number) => {
-    const input = decimal(value);
-    return {
-      numerator: input.coefficient * units,
-      denominator: stride * 10n ** BigInt(input.scale),
-    };
-  };
-  const minRatio = quotient(lower.value);
-  const maxRatio = quotient(upper.value);
-  const first =
-    -floor(-minRatio.numerator, minRatio.denominator) +
-    (lower.exclusive && minRatio.numerator % minRatio.denominator === 0n ? 1n : 0n);
-  const last =
-    floor(maxRatio.numerator, maxRatio.denominator) -
-    (upper.exclusive && maxRatio.numerator % maxRatio.denominator === 0n ? 1n : 0n);
-  const at = (index: bigint) => Number(`${index * stride}e-${scale}`);
-  const minimum = at(first);
-  const maximum = at(last);
-  const abs = (value: bigint) => (value < 0n ? -value : value);
-  const largest = abs(first) > abs(last) ? abs(first) * stride : abs(last) * stride;
-  const step = at(1n);
-  const safeInteger = BigInt(Number.MAX_SAFE_INTEGER);
-  // A common bound proves every point, including the interior. Vuetify uses
-  // toFixed (maximum scale 100) when it rounds stepped slider values.
-  const representable =
-    scale === 0
-      ? largest <= safeInteger && (last - first) * stride <= safeInteger
-      : scale <= 100 && largest < 10n ** 15n;
-  // A singleton uses a zero-width track with stepping disabled, so it only
-  // needs to round-trip that value and never uses Vuetify's toFixed.
-  const singleRatio = first === last && isNumber(minimum) ? quotient(minimum) : undefined;
-  const exactSingle =
-    singleRatio !== undefined &&
-    (!Number.isInteger(minimum) || Number.isSafeInteger(minimum)) &&
-    singleRatio.numerator === first * singleRatio.denominator;
-  const usable = validStep && first <= last && (first === last ? exactSingle : representable);
+  const grid = decimalGrid(validStep ? authoredStep : 1, integer);
+  const { first, last, usable, precisionLimited } = resolveGridRange(grid, lower, upper, validStep);
+  const minimum = grid.at(first);
+  const maximum = grid.at(last);
+  const step = grid.at(1n);
+  const inRange = (value: unknown): value is number =>
+    usable && isNumber(value) && value >= minimum && value <= maximum;
   const accepts = (value: unknown): value is number => {
-    if (!usable || !isNumber(value) || value < minimum || value > maximum) return false;
-    const ratio = quotient(value);
-    return ratio.numerator % ratio.denominator === 0n;
+    if (!inRange(value)) return false;
+    const { numerator, denominator } = grid.ratio(value);
+    return numerator % denominator === 0n;
   };
 
   const nearest = (value: number) => {
-    const ratio = quotient(value);
-    const index = floor(2n * ratio.numerator + ratio.denominator, 2n * ratio.denominator);
-    return at(index < first ? first : index > last ? last : index);
+    const { numerator, denominator } = grid.ratio(value);
+    const index = floor(2n * numerator + denominator, 2n * denominator);
+    return grid.at(index < first ? first : index > last ? last : index);
   };
   const normalize = (value: unknown) => {
-    if (!usable || !isNumber(value) || value < minimum || value > maximum) return undefined;
-    if (scale === 0) return accepts(value) ? value : undefined;
+    if (!inRange(value)) return undefined;
+    if (grid.scale === 0) return accepts(value) ? value : undefined;
     const snapped = nearest(value);
     // Allow floating-point noise from the widget, while rejecting off-grid input.
     const tolerance = Math.min(
@@ -182,7 +208,7 @@ function gridState(
     step: first === last ? 0 : step,
     position: usable && candidate !== undefined ? nearest(candidate) : minimum,
     usable,
-    precisionLimited: validStep && first <= last && !usable,
+    precisionLimited,
     accepts,
     normalize,
     mapped: undefined,
@@ -193,20 +219,23 @@ export function sliderState(schema: JsonSchema, data: unknown) {
   const bounds = numericBounds(schema);
   const lower = bounds.minimum ?? { value: 0, exclusive: false };
   const upper = bounds.maximum ?? { value: 100, exclusive: false };
-  const candidate = isNumber(data) ? data : isNumber(schema.default) ? schema.default : undefined;
+  const candidate = [data, schema.default].find(isNumber);
   const integer = schema.type === 'integer';
   const state =
     !integer && schema.multipleOf === undefined
       ? numberTrack(lower, upper, candidate)
       : gridState(schema.multipleOf ?? 1, integer, lower, upper, candidate);
+  const { minimum, maximum, step, position } = state.usable
+    ? state
+    : { minimum: 0, maximum: 1, step: 1, position: 0 };
   return {
-    minimum: state.usable ? state.minimum : 0,
-    maximum: state.usable ? state.maximum : 1,
-    step: state.usable ? state.step : 1,
-    position: state.usable ? state.position : 0,
+    minimum,
+    maximum,
+    step,
+    position,
     usable: state.usable,
     precisionLimited: state.precisionLimited,
-    singleValue: state.usable && state.minimum === state.maximum,
+    singleValue: minimum === maximum,
     missing: data === undefined,
     invalid: data !== undefined && !state.accepts(data),
     accepts: state.accepts,
