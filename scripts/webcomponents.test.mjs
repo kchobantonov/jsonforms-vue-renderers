@@ -118,6 +118,7 @@ const navigationOnly = process.argv.includes('--navigation-only');
 const spec13Only = process.argv.includes('--spec-1.3-only');
 const sliderOnly = process.argv.includes('--slider-only');
 const tablesOnly = process.argv.includes('--tables-only');
+const tuplesOnly = process.argv.includes('--tuples-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
@@ -126,6 +127,7 @@ const focusedSpec =
   sliderOnly ||
   spec13Only ||
   tablesOnly ||
+  tuplesOnly ||
   collectionsOnly ||
   antdvMixedOnly ||
   mixedSelectorsOnly ||
@@ -623,6 +625,13 @@ async function testDurationCell(page, tag, grid = false) {
   assert.deepEqual(await form.evaluate((el) => el.durationState.data), [{ elapsed: 'P120M' }]);
 }
 
+async function testTuples(page, tag) {
+  await testTupleControls(page, tag);
+  await testTupleDialect(page, tag);
+  await testTuplePositionLayouts(page, tag);
+  await testTupleComplexDetails(page, tag);
+}
+
 async function testFocusedSpec(page, tag) {
   if (antdvMixedOnly || mixedSelectorsOnly || vuetifyMixedOnly) {
     await testMixedNumericControl(page, tag);
@@ -638,6 +647,11 @@ async function testFocusedSpec(page, tag) {
     await testArrayPanel(page, tag);
     await testCollectionItemValidation(page, tag);
     console.log(`Verified ${tag} collection panels and item validation`);
+    return;
+  }
+  if (tuplesOnly) {
+    await testTuples(page, tag);
+    console.log(`Verified ${tag} tuple layouts, editing, and trailing deletion`);
     return;
   }
   if (tablesOnly) {
@@ -795,10 +809,7 @@ async function testElement(root, tag, browser) {
     await testArrayChoiceFeedback(page, tag);
     await testAdditionalProperties(page, tag);
     await testAdditionalPropertyPagination(page, tag);
-    await testTupleControls(page, tag);
-    await testTupleDialect(page, tag);
-    await testTuplePositionLayouts(page, tag);
-    await testTupleComplexDetails(page, tag);
+    await testTuples(page, tag);
     await testPropertyPatterns(page, tag);
     await testPropertyPatterns(page, tag, true);
     await testDeclaredPropertyPatterns(page, tag);

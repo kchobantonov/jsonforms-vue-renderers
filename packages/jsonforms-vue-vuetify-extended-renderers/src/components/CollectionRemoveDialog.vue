@@ -23,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import type { useArrayRowRemoval } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { CollectionRemoveDialogState } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
   VBtn,
   VCard,
@@ -34,5 +34,5 @@ import {
   VSpacer,
 } from 'vuetify/components';
 
-defineProps<{ removal: ReturnType<typeof useArrayRowRemoval> }>();
+defineProps<{ removal: CollectionRemoveDialogState }>();
 </script>

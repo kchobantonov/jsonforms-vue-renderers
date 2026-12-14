@@ -4,6 +4,7 @@
     class="jsonforms-tuple-tail"
     :aria-label="tailLabel"
     ref="tailRegion"
+    tabindex="-1"
   >
     <header>
       <strong>{{ tailLabel }}</strong>
@@ -31,7 +32,7 @@
         type="button"
         :disabled="!canDelete"
         :aria-label="deleteLabel(Number(key))"
-        @click="requestDelete(Number(key))"
+        @click="requestDelete(Number(key), $event)"
       >
         {{ t('confirm.delete', 'Delete') }}
       </button>
@@ -47,17 +48,21 @@
       @page="goToPage"
       @size="changePageSize"
     />
+    <component v-if="nativeDeleteDialog" :is="nativeDeleteDialog" :removal="removal" />
     <dialog
-      ref="confirmation"
-      :aria-label="t('confirm.delete.title', 'Delete item?')"
+      v-else
+      ref="fallbackDialog"
+      :aria-label="removal.confirmation.value.title"
       @cancel.prevent="cancelDelete"
     >
-      <p>{{ t('confirm.delete.title', 'Delete item?') }}</p>
+      <p>{{ removal.confirmation.value.message }}</p>
       <div class="jsonforms-tuple-dialog-actions">
         <button type="button" autofocus @click="cancelDelete">
-          {{ t('confirm.decline', 'Cancel') }}
+          {{ removal.confirmation.value.cancel }}
         </button>
-        <button type="button" @click="confirmDelete">{{ t('confirm.accept', 'Confirm') }}</button>
+        <button type="button" @click="confirmDelete">
+          {{ removal.confirmation.value.accept }}
+        </button>
       </div>
     </dialog>
   </section>
@@ -65,12 +70,15 @@
 
 <script setup lang="ts">
 import { useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, ref, shallowRef, watch, type Component } from 'vue';
+import cloneDeep from 'lodash/cloneDeep';
+import isEqual from 'lodash/isEqual';
 import CollectionPager from './CollectionPager.vue';
 import TuplePosition from './TuplePosition.vue';
 import type { TuplePositionBinding } from '../util/tupleLayout';
 import {
   useCollectionPages,
+  type CollectionRemoveDialogState,
   needsDestructiveConfirmation,
   usePendingEdits,
   fillTuplePrefix,
@@ -83,6 +91,7 @@ const props = defineProps<{
   control: ReturnType<typeof useJsonFormsControl>['control']['value'];
   definition: NonNullable<ReturnType<typeof tupleDefinition>>;
   positionProps: TuplePositionBinding;
+  deleteDialog?: Component;
 }>();
 const control = computed(() => props.control);
 const definition = computed(() => props.definition);
@@ -119,8 +128,32 @@ const canDelete = computed(
 );
 const addError = ref('');
 const tailRegion = ref<HTMLElement>();
-const confirmation = ref<HTMLDialogElement>();
-const deleteRequest = shallowRef<{ index: number; source: unknown; path: string }>();
+const fallbackDialog = ref<HTMLDialogElement>();
+// Only a browser dialog can join the top layer above another browser modal.
+const nativeDeleteDialog = computed(() =>
+  tailRegion.value?.closest('dialog') ? undefined : props.deleteDialog,
+);
+interface DeleteRequest {
+  index: number;
+  source: unknown;
+  path: string;
+  items: unknown[];
+  value: unknown;
+}
+const deleteRequest = shallowRef<DeleteRequest>();
+let deleteTrigger: HTMLElement | undefined;
+const removal: CollectionRemoveDialogState = {
+  isConfirming: computed(() => !!deleteRequest.value),
+  confirmation: computed(() => ({
+    title: t.value('confirm.delete.title', 'Delete item?'),
+    message: t.value('confirm.delete.message', 'Delete the selected item?'),
+    cancel: t.value('confirm.decline', 'Cancel'),
+    accept: t.value('confirm.accept', 'Confirm'),
+  })),
+  restoreFocus,
+  confirmRemoval: confirmDelete,
+  cancelRemoval: cancelDelete,
+};
 const path = computed(() => control.value.path);
 const pagination = computed(
   () =>
@@ -180,54 +213,90 @@ async function addItem() {
   revealIndex(filled.next.length - prefix.length - 1);
 }
 
+function canRemove(index: number) {
+  return canDelete.value && index >= prefixLength.value && index < data.value.length;
+}
+
 function remove(index: number) {
-  if (!canDelete.value || index < prefixLength.value || index >= data.value.length) return;
+  if (!canRemove(index)) return;
   const next = data.value.slice();
   next.splice(index, 1);
   write(next);
 }
 
-async function requestDelete(index: number) {
-  const source = control.value.data;
-  const sourcePath = path.value;
+async function requestDelete(index: number, event: MouseEvent) {
+  if (deleteRequest.value) return;
+  const trigger = event.currentTarget as HTMLElement;
+  const target = {
+    index,
+    source: control.value.data,
+    path: path.value,
+    items: data.value.slice(),
+    value: cloneDeep(data.value[index]),
+  };
   if (
     !(await pending.resolve()) ||
-    sourcePath !== path.value ||
-    source !== control.value.data ||
-    !canDelete.value
+    !tailRegion.value?.isConnected ||
+    deleteRequest.value ||
+    !targetIsCurrent(target)
   )
     return;
-  if (index < prefixLength.value || index >= data.value.length) return;
   const { config } = control.value;
   if (
-    needsDestructiveConfirmation(
-      data.value[index],
-      'delete',
-      'additionalItems',
-      local.value,
-      config,
-    )
+    needsDestructiveConfirmation(target.value, 'delete', 'additionalItems', local.value, config)
   ) {
-    deleteRequest.value = { index, source, path: sourcePath };
-    confirmation.value?.showModal();
+    deleteTrigger = trigger;
+    deleteRequest.value = target;
+    fallbackDialog.value?.showModal();
   } else remove(index);
 }
 
+function targetIsCurrent(target: DeleteRequest) {
+  const current = data.value;
+  return (
+    target.path === path.value &&
+    target.source === control.value.data &&
+    canRemove(target.index) &&
+    target.items.length === current.length &&
+    target.items.every((item, index) => Object.is(item, current[index])) &&
+    isEqual(target.value, current[target.index])
+  );
+}
+
+function restoreFocus(event?: Event) {
+  event?.preventDefault();
+  const target =
+    deleteTrigger?.isConnected && !deleteTrigger.matches(':disabled')
+      ? deleteTrigger
+      : tailRegion.value;
+  deleteTrigger = undefined;
+  target?.focus({ preventScroll: true });
+}
+
 function cancelDelete() {
+  if (!deleteRequest.value) return;
   deleteRequest.value = undefined;
-  if (confirmation.value?.open) confirmation.value.close();
+  if (fallbackDialog.value?.open) {
+    fallbackDialog.value.close();
+    void nextTick(() => restoreFocus());
+  }
 }
 
 function confirmDelete() {
   const target = deleteRequest.value;
   cancelDelete();
-  if (target?.path === path.value && target.source === control.value.data) remove(target.index);
+  if (target && targetIsCurrent(target)) remove(target.index);
 }
 
 watch([path, () => control.value.data], () => {
   addError.value = '';
-  cancelDelete();
 });
+watch(
+  () => deleteRequest.value && targetIsCurrent(deleteRequest.value),
+  (current) => {
+    if (current === false) cancelDelete();
+  },
+);
 </script>
 
 <style scoped>

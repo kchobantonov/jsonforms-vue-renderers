@@ -133,8 +133,23 @@ export async function testTupleControls(page, tag) {
   await newItem.fill('Second');
   await newItem.press('Tab');
   await waitForTuple(page, tag, 'inspection', ['Jules', 'First', 'Second']);
-  await inspection.getByRole('button', { name: 'Delete Item 3' }).click();
+  const remove = inspection.getByRole('button', { name: 'Delete Item 3' });
   const dialog = page.getByRole('dialog', { name: 'Delete item?' });
+  await remove.press('Enter');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await remove.and(page.locator(':focus')).waitFor();
+  await waitForTuple(page, tag, 'inspection', ['Jules', 'First', 'Second']);
+
+  await remove.press('Enter');
+  assert.notEqual(await dialog.evaluate((element) => element.tagName), 'DIALOG');
+  await dialog.getByText('Delete the selected item?', { exact: true }).waitFor();
+  await form.evaluate((el) => {
+    el.data = { ...el.tupleResult.data, inspection: ['Jules', 'First', 'Replacement'] };
+  });
+  await dialog.waitFor({ state: 'hidden' });
+  await waitForTuple(page, tag, 'inspection', ['Jules', 'First', 'Replacement']);
+  await remove.press('Enter');
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
   await waitForTuple(page, tag, 'inspection', ['Jules', 'First']);
   await inspection.getByLabel('Item 2', { exact: true }).waitFor();
@@ -151,6 +166,63 @@ export async function testTupleControls(page, tag) {
   await waitForTuple(page, tag, 'coordinates', ['', 9]);
   await form.evaluate((el) => el.remove());
   await testTupleTemporalInitialization(page, tag);
+  await testNestedTupleDelete(page, tag);
+}
+
+async function testNestedTupleDelete(page, tag) {
+  const initial = [{ positions: ['Fixed', 'Trailing'] }];
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          positions: {
+            type: 'array',
+            title: 'Positions',
+            items: [{ type: 'string' }],
+            additionalItems: { type: 'string' },
+          },
+        },
+      },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#',
+      options: {
+        table: true,
+        columnDefs: [{ field: 'positions' }],
+        cells: {
+          positions: {
+            summary: { type: 'Label', text: 'Positions' },
+            detail: { type: 'Control', scope: '#' },
+          },
+        },
+      },
+    },
+    data: initial,
+    config: { jsonformsExtended: { confirmation: { default: 'always' } } },
+  });
+  try {
+    await form.getByRole('button', { name: 'Edit Positions' }).press('Enter');
+    const editor = form.getByRole('dialog', { name: 'Edit Positions' });
+    const remove = editor.getByRole('button', { name: 'Delete Item 2' });
+    await remove.press('Enter');
+    const confirm = editor.getByRole('dialog', { name: 'Delete item?' });
+    assert.equal(await confirm.evaluate((element) => element.tagName), 'DIALOG');
+    await confirm.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+    await confirm.waitFor({ state: 'hidden' });
+    await remove.and(page.locator(':focus')).waitFor();
+    await remove.press('Enter');
+    await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await remove.waitFor({ state: 'hidden' });
+    assert.deepEqual(await form.evaluate((el) => el.latestData), initial);
+    await editor.getByRole('button', { name: 'Apply', exact: true }).click();
+    await editor.waitFor({ state: 'hidden' });
+    assert.deepEqual(await form.evaluate((el) => el.latestData), [{ positions: ['Fixed'] }]);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 async function testTupleTemporalInitialization(page, tag) {

@@ -1162,6 +1162,10 @@ following day.
 - [x] Use destructive theme styling for the compact composite cell Remove
       icon. The focused table checks cover hover, keyboard focus and touch,
       including confirmation in plain tables and Vuetify AG Grid.
+- [x] Use the UI library's confirmation dialog for deleting trailing tuple
+      items. The focused `--tuples-only` suite checks localized messages,
+      focus return, invalidation after host replacement, and the browser
+      dialog fallback within a staged composite cell editor.
 - [x] Verify nested composite drafts in ordinary tables and Vuetify AG Grid.
       Inner Apply updates only the outer draft. Escape and backdrop dismissal
       discard it. A pointer gesture that begins inside the dialog keeps it

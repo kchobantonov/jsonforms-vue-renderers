@@ -157,3 +157,8 @@ export function useArrayRowRemoval(
     restoreFocus,
   };
 }
+
+export type CollectionRemoveDialogState = Pick<
+  ReturnType<typeof useArrayRowRemoval>,
+  'isConfirming' | 'confirmation' | 'restoreFocus' | 'confirmRemoval' | 'cancelRemoval'
+>;

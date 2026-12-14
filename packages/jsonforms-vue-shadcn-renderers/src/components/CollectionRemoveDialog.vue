@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import type { useArrayRowRemoval } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { CollectionRemoveDialogState } from '@chobantonov/jsonforms-vue-renderer-common';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Dialog,
@@ -29,5 +29,5 @@ import {
   DialogTitle,
 } from '@jsonforms-vue-shadcn-ui/dialog';
 
-defineProps<{ removal: ReturnType<typeof useArrayRowRemoval> }>();
+defineProps<{ removal: CollectionRemoveDialogState }>();
 </script>

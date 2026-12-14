@@ -22,7 +22,12 @@
         :registry="control.renderers"
         :vertical="vertical"
       />
-      <TupleTail :control="control" :definition="definition" :position-props="positionProps" />
+      <TupleTail
+        :control="control"
+        :definition="definition"
+        :position-props="positionProps"
+        :delete-dialog="deleteDialog"
+      />
     </template>
     <p v-if="control.errors" role="alert" class="jsonforms-tuple-error">{{ control.errors }}</p>
   </fieldset>
@@ -36,12 +41,15 @@ import {
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import { computed } from 'vue';
+import { computed, type PropType, type Component } from 'vue';
 import TupleFields from '../components/TupleFields.vue';
 import TupleTail from '../components/TupleTail.vue';
 import { tupleDefinition } from '@chobantonov/jsonforms-vue-renderer-common';
 
-const props = defineProps(rendererProps<ControlElement>());
+const props = defineProps({
+  ...rendererProps<ControlElement>(),
+  deleteDialog: [Object, Function] as PropType<Component>,
+});
 const { control, handleChange } = useJsonFormsControl(props as RendererProps<ControlElement>);
 const t = useTranslator();
 const local = computed(() => control.value.uischema.options);
@@ -80,7 +88,7 @@ const positionProps = computed(() => ({
 }
 .jsonforms-tuple-bordered {
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 0.375rem;
+  border-radius: var(--ant-border-radius, 0.375rem);
   padding: 0.75rem;
 }
 .jsonforms-tuple legend {

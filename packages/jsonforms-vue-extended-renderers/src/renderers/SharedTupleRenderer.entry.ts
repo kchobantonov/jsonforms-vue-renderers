@@ -10,14 +10,17 @@ export const tupleRendererEntry: JsonFormsRendererRegistryEntry = {
   tester: tupleTester,
 };
 
-export function createTupleRendererEntry(dialog: Component): JsonFormsRendererRegistryEntry {
+export function createTupleRendererEntry(
+  dialog: Component,
+  deleteDialog?: Component,
+): JsonFormsRendererRegistryEntry {
   return {
     tester: tupleTester,
     renderer: defineComponent({
       props: rendererProps<ControlElement>(),
       setup(props) {
         provide(TupleDialogSurface, dialog);
-        return () => h(SharedTupleRenderer, props);
+        return () => h(SharedTupleRenderer, { ...props, deleteDialog });
       },
     }),
   };
