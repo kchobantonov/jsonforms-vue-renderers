@@ -97,38 +97,7 @@
             direction="horizontal"
           >
             <ResizablePanel :default-size="25" :min-size="15" :max-size="70">
-              <MixedTreeViewport pane="tree" class="jsonforms-shadcn-mixed-tree-pane">
-                <div class="jsonforms-shadcn-mixed-tree-toolbar">
-                  <Input
-                    v-model="mixed.treeSearch"
-                    class="jsonforms-shadcn-input jsonforms-shadcn-mixed-tree-search"
-                    placeholder="Search tree..."
-                  />
-                </div>
-                <MixedTreeRow
-                  v-for="row in mixed.treeRows"
-                  :key="row.node.nodeId"
-                  v-model:rename-value="mixed.renameValue"
-                  :node="row.node"
-                  :depth="row.depth"
-                  :primitive-toggle-label="mixed.primitiveToggleLabel"
-                  :show-primitives="mixed.showPrimitivesInTree"
-                  @toggle-primitives="mixed.toggleShowPrimitives"
-                  :active="mixed.activeNodeId === row.node.nodeId"
-                  :opened="mixed.openedNodeIds.includes(row.node.nodeId)"
-                  :filter-active="!!mixed.treeSearch.trim()"
-                  :renaming="mixed.renamingNodeId === row.node.nodeId"
-                  @toggle="mixed.toggleNodeOpen(row.node)"
-                  @select="mixed.selectSegments(row.node.segments)"
-                  @start-rename="mixed.startRename(row.node)"
-                  @commit-rename="mixed.commitRename(row.node)"
-                  @cancel-rename="mixed.cancelRename"
-                  @delete="mixed.deleteNode(row.node)"
-                />
-                <div v-if="mixed.renameError" class="jsonforms-shadcn-control-error">
-                  {{ mixed.renameError }}
-                </div>
-              </MixedTreeViewport>
+              <MixedTreeNavigator :mixed="tree" />
             </ResizablePanel>
             <ResizableHandle
               class="jsonforms-shadcn-mixed-splitter"
@@ -218,14 +187,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@jsonforms-vue-shadcn-ui/dialog';
-import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from '@jsonforms-vue-shadcn-ui/resizable';
 import MixedTreeBreadcrumbs from './components/MixedTreeBreadcrumbs.vue';
-import MixedTreeRow from './components/MixedTreeRow.vue';
+import MixedTreeNavigator from './components/MixedTreeNavigator.vue';
 import MixedTypeSelect from './components/MixedTypeSelect.vue';
 import { IsDynamicPropertyContext, useShadcnControl } from '../util';
 
@@ -237,13 +205,12 @@ const t = useTranslator();
 provide(IsDynamicPropertyContext, true);
 
 const { control, appliedOptions, clearable, handleBlur, handleFocus } = input;
-const mixed = reactive(
-  useMixedControl({
-    ...input,
-    mixedRoot,
-    schema: () => props.schema,
-    clearable: () => clearable.value,
-    restrict: () => appliedOptions.value.restrict !== false,
-  }),
-);
+const tree = useMixedControl({
+  ...input,
+  mixedRoot,
+  schema: () => props.schema,
+  clearable: () => clearable.value,
+  restrict: () => appliedOptions.value.restrict !== false,
+});
+const mixed = reactive(tree);
 </script>

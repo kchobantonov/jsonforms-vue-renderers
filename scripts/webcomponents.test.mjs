@@ -138,9 +138,10 @@ const scalarCompositionOnly = process.argv.includes('--scalar-composition-only')
 const readonlyOnly = process.argv.includes('--readonly-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const conditionalFieldsOnly = process.argv.includes('--conditional-fields-only');
-const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
+const mixedFamily = ['antdv', 'shadcn', 'vuetify'].find((family) =>
+  process.argv.includes(`--${family}-mixed-only`),
+);
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
-const vuetifyMixedOnly = process.argv.includes('--vuetify-mixed-only');
 const focusedRendererSuite = [
   [arrayChoicesOnly, testArrayChoices],
   [collectionsOnly, testCollectionPanels],
@@ -158,9 +159,8 @@ const focusedSpec =
   tablesOnly ||
   tuplesOnly ||
   !!focusedRendererSuite ||
-  antdvMixedOnly ||
-  mixedSelectorsOnly ||
-  vuetifyMixedOnly;
+  !!mixedFamily ||
+  mixedSelectorsOnly;
 const fontsOnly = process.argv.includes('--fonts-only');
 const measureCoverage = process.argv.includes('--coverage');
 assert.ok(!(packed && measureCoverage), 'Collect browser coverage from workspace builds');
@@ -692,7 +692,7 @@ async function testTemporalPickers(page, tag) {
 }
 
 async function testFocusedSpec(page, tag) {
-  if (antdvMixedOnly || mixedSelectorsOnly || vuetifyMixedOnly) {
+  if (mixedFamily || mixedSelectorsOnly) {
     await testMixedNumericControl(page, tag);
     await testMixedSelection(page, tag);
     await testMixedTree(page, tag);
@@ -969,8 +969,7 @@ async function testWebComponents(browser) {
       .split('/')
       .at(-1)
       .replace(/-webcomponent$/, '');
-    if (antdvMixedOnly && tag !== 'jsonforms-vue-antdv') continue;
-    if (vuetifyMixedOnly && tag !== 'jsonforms-vue-vuetify') continue;
+    if (mixedFamily && tag !== `jsonforms-vue-${mixedFamily}`) continue;
     if (!packed) {
       await testElement(join(directory, 'dist'), tag, browser);
       continue;
@@ -998,13 +997,8 @@ try {
     await testDemoHosts(browser, undefined, testShadcnWorkspace, ['shadcn']);
   } else if (demoWorkspaceOnly) {
     await testDemoHosts(browser, undefined, testDemoWorkspace, ['antdv', 'shadcn']);
-  } else if (demosOnly && (vuetifyMixedOnly || mixedSelectorsOnly)) {
-    await testDemoHosts(
-      browser,
-      undefined,
-      testMixedDemo,
-      vuetifyMixedOnly ? ['vuetify'] : undefined,
-    );
+  } else if (demosOnly && (mixedFamily || mixedSelectorsOnly)) {
+    await testDemoHosts(browser, undefined, testMixedDemo, mixedFamily ? [mixedFamily] : undefined);
   } else if (demosOnly || measureCoverage || navigationOnly) {
     const focusedDemo = navigationOnly
       ? testDemoNavigation

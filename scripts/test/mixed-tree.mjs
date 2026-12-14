@@ -25,6 +25,7 @@ export async function testMixedTree(page, tag) {
     await testAntdvMixedPanel(page, tag);
     await testAntdvTreeKeyboard(page, tag);
   }
+  if (tag === 'jsonforms-vue-shadcn') await testShadcnTreeKeyboard(page, tag);
   if (tag === 'jsonforms-vue-vuetify') await testVuetifyMixedPanel(page, tag);
   await testFilterRecovery(page, tag);
   await testMixedTreeViewports(page, tag);
@@ -438,12 +439,44 @@ async function testAntdvTreeKeyboard(page, tag) {
     await customer.waitFor();
     await keyboard.press('ArrowDown');
     await keyboard.press('Enter');
-    assert.equal(await customer.getAttribute('aria-selected'), 'true');
-    assert.equal(await customer.getAttribute('aria-level'), '2');
-    assert.equal(await root.getAttribute('aria-selected'), 'false');
+    await assertSelectedChild(root, customer);
   } finally {
     await form.evaluate((element) => element.remove());
   }
+}
+
+async function testShadcnTreeKeyboard(page, tag) {
+  const form = await mountTree(page, tag);
+  const tree = form.getByRole('tree', { name: 'Value structure' });
+  const root = tree.locator('[role="treeitem"][data-mixed-tree-root]');
+  const customer = tree.getByRole('treeitem', { name: 'customer', exact: true });
+  const focused = tree.locator('[role="treeitem"]:focus');
+  try {
+    await root.waitFor();
+    assert.equal(await root.getAttribute('aria-selected'), 'true');
+    await root.press('ArrowLeft');
+    assert.equal(await root.getAttribute('aria-expanded'), 'false');
+    await customer.waitFor({ state: 'hidden' });
+
+    await form.evaluate((element) => (element.rtl = true));
+    await root.press('ArrowLeft');
+    await customer.waitFor();
+    assert.equal(await root.getAttribute('aria-expanded'), 'true');
+
+    await form.getByRole('textbox', { name: 'Search tree...', exact: true }).fill('customer');
+    await root.press('ArrowDown');
+    await focused.and(customer).waitFor();
+    await focused.press('Enter');
+    await assertSelectedChild(root, customer);
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function assertSelectedChild(root, child) {
+  assert.equal(await child.getAttribute('aria-selected'), 'true');
+  assert.equal(await child.getAttribute('aria-level'), '2');
+  assert.equal(await root.getAttribute('aria-selected'), 'false');
 }
 
 async function testVuetifyMixedPanel(page, tag) {

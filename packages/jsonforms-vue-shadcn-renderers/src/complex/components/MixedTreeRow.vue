@@ -11,13 +11,14 @@
       size="icon-xs"
       class="jsonforms-shadcn-mixed-tree-expander"
       :disabled="!expandable || filterActive"
-      :aria-label="`${opened ? 'Collapse' : 'Expand'} ${node.title}`"
+      :aria-label="`${opened ? t('mixed.collapse', 'Collapse') : t('mixed.expand', 'Expand')} ${node.title}`"
       :aria-expanded="expandable ? filterActive || opened : undefined"
-      @click="emit('toggle')"
+      @keydown.stop
+      @click.stop="emit('toggle')"
     >
-      <MixedTreeIcon
+      <ChevronRightIcon
         v-if="expandable"
-        name="chevron-right"
+        aria-hidden="true"
         :class="{
           'jsonforms-shadcn-mixed-tree-expander-open': filterActive || opened,
         }"
@@ -28,7 +29,7 @@
       type="button"
       variant="ghost"
       class="jsonforms-shadcn-mixed-tree-label"
-      @click="emit('select')"
+      tabindex="-1"
     >
       <JsonTypeIcon class="jsonforms-shadcn-mixed-tree-type" :type="node.jsonType" />
       <span class="jsonforms-shadcn-mixed-tree-label-text">{{ node.title }}</span>
@@ -37,14 +38,17 @@
       v-else
       v-model="renameValue"
       class="jsonforms-shadcn-input jsonforms-shadcn-mixed-rename-input"
+      :aria-label="t('mixed.rename', 'Rename')"
       autofocus
+      @click.stop
+      @keydown.stop
       @keydown.enter="emit('commit-rename')"
       @keydown.esc="emit('cancel-rename')"
       @blur="emit('commit-rename')"
     />
     <div class="jsonforms-shadcn-mixed-tree-actions">
       <Tooltip v-if="depth === 0">
-        <TooltipTrigger>
+        <TooltipTrigger as-child>
           <Button
             type="button"
             variant="ghost"
@@ -52,6 +56,7 @@
             class="jsonforms-shadcn-mixed-tree-action"
             :aria-label="primitiveToggleLabel"
             :aria-pressed="showPrimitives"
+            @keydown.stop
             @click.stop="emit('toggle-primitives')"
           >
             <component :is="showPrimitives ? EyeIcon : EyeOffIcon" aria-hidden="true" />
@@ -67,11 +72,12 @@
         variant="ghost"
         size="icon-xs"
         class="jsonforms-shadcn-mixed-tree-action jsonforms-shadcn-mixed-tree-secondary-action"
-        aria-label="Rename"
-        title="Rename"
+        :aria-label="t('mixed.rename', 'Rename')"
+        :title="t('mixed.rename', 'Rename')"
+        @keydown.stop
         @click.stop="emit('start-rename')"
       >
-        <MixedTreeIcon name="pencil" :size="12" />
+        <PencilIcon aria-hidden="true" />
       </Button>
       <Button
         v-if="node.canDelete"
@@ -79,24 +85,26 @@
         variant="destructive"
         size="icon-xs"
         class="jsonforms-shadcn-mixed-tree-action jsonforms-shadcn-mixed-tree-secondary-action"
-        aria-label="Delete"
-        title="Delete"
+        :aria-label="t('mixed.delete', 'Delete')"
+        :title="t('mixed.delete', 'Delete')"
+        @keydown.stop
         @click.stop="emit('delete')"
       >
-        <MixedTreeIcon name="trash" :size="12" />
+        <Trash2Icon aria-hidden="true" />
       </Button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { JsonTypeIcon, MixedTreeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { JsonTypeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { MixedTreeNode } from '@chobantonov/jsonforms-vue-renderer-common';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
-import { EyeIcon, EyeOffIcon } from '@lucide/vue';
+import { ChevronRightIcon, EyeIcon, EyeOffIcon, PencilIcon, Trash2Icon } from '@lucide/vue';
 import { computed } from 'vue';
+import { useTranslator } from '@jsonforms/vue';
 
 const props = defineProps<{
   node: MixedTreeNode;
@@ -108,15 +116,27 @@ const props = defineProps<{
   filterActive: boolean;
   renaming: boolean;
 }>();
+const t = useTranslator();
 const expandable = computed(() => !!props.node.children?.length);
 const renameValue = defineModel<string>('renameValue', { required: true });
 const emit = defineEmits<{
   toggle: [];
   'toggle-primitives': [];
-  select: [];
   'start-rename': [];
   'commit-rename': [];
   'cancel-rename': [];
   delete: [];
 }>();
 </script>
+
+<style scoped>
+.jsonforms-shadcn-mixed-tree-row:focus-visible {
+  outline: 2px solid var(--jsonforms-shadcn-ring);
+  outline-offset: -2px;
+}
+
+.jsonforms-shadcn-mixed-tree-expander:dir(rtl)
+  > svg:not(.jsonforms-shadcn-mixed-tree-expander-open) {
+  transform: rotate(180deg);
+}
+</style>
