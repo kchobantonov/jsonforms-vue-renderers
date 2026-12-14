@@ -10,6 +10,7 @@ import { activateClear } from './clear-button.mjs';
 import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
 import { selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
 import { replaceJson } from './mixed-json.mjs';
+import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
 import { testFormDocument } from './form-document.mjs';
 import { testEmbeddedJsonCompletions } from './monaco-diagnostics.mjs';
 import { waitForMonacoSurface } from './monaco-themes.mjs';
@@ -932,12 +933,7 @@ async function testShadcnSettings(page) {
   await layout.selectOption('');
 
   const readonly = drawer.getByRole('checkbox', { name: 'Read-only', exact: true });
-  await readonly.check();
-  await readonly.press('Escape');
-  await drawer.waitFor({ state: 'hidden' });
-  await trigger.and(page.locator(':focus')).waitFor();
-  assert.equal(await field.isEditable(), false);
-  assert.equal(await field.inputValue(), before);
+  await checkReadOnlySetting(page, drawer, trigger, readonly, field, before);
 
   await trigger.click();
   await readonly.uncheck();
@@ -948,8 +944,7 @@ async function testShadcnSettings(page) {
   await trigger.click();
   await drawer.waitFor();
   await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 10, y: 100 } });
-  await drawer.waitFor({ state: 'hidden' });
-  await trigger.and(page.locator(':focus')).waitFor();
+  await expectDrawerClosed(page, drawer, trigger);
 }
 
 async function testShadcnNavigationShell(page, origin) {
@@ -986,8 +981,7 @@ async function testShadcnNavigationShell(page, origin) {
   const drawer = page.getByRole('dialog', { name: 'Examples' });
   await drawer.waitFor();
   await drawer.getByRole('searchbox').press('Escape');
-  await drawer.waitFor({ state: 'hidden' });
-  await menu.and(page.locator(':focus')).waitFor();
+  await expectDrawerClosed(page, drawer, menu);
   await menu.click();
   await drawer.waitFor();
   await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 385, y: 420 } });

@@ -11,6 +11,8 @@ export interface ExampleIconAliases {
   formatText: IconValue;
   iconFormWrapperShow: IconValue;
   iconFormWrapperHide: IconValue;
+  importForm: IconValue;
+  exportForm: IconValue;
   reload: IconValue;
   save: IconValue;
   github: IconValue;

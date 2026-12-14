@@ -433,16 +433,6 @@ watch(
   { deep: true },
 );
 
-watch(
-  () => appStore.formOnly,
-  (value) => {
-    if (!value) {
-      // we need to show the wrapper so make sure that the monaco models are updated
-      updateMonacoModels(props.example);
-    }
-  },
-);
-
 type Action = NonNullable<ExampleInputDescription['actions']>[number];
 
 const handleAction = (action: Action) => {

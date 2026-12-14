@@ -114,10 +114,15 @@ import {
   testTupleComplexDetails,
 } from './test/tuples.mjs';
 
+import { testVuetifyShell } from './test/vuetify-shell.mjs';
+
 const packed = process.argv.includes('--packed');
 const demosOnly = process.argv.includes('--demos');
 const demoWorkspaceOnly = process.argv.includes('--demo-workspace-only');
-const antdvShellOnly = process.argv.includes('--antdv-shell-only');
+const focusedDemoShell = [
+  ['--antdv-shell-only', testAntdvShell, 'antdv'],
+  ['--vuetify-shell-only', testVuetifyShell, 'vuetify'],
+].find(([flag]) => process.argv.includes(flag));
 const shadcnWorkspaceOnly = process.argv.includes('--shadcn-workspace-only');
 const navigationOnly = process.argv.includes('--navigation-only');
 const spec13Only = process.argv.includes('--spec-1.3-only');
@@ -986,8 +991,9 @@ async function testWebComponents(browser) {
 
 const browser = await chromium.launch();
 try {
-  if (antdvShellOnly) {
-    await testDemoHosts(browser, undefined, testAntdvShell, ['antdv']);
+  if (focusedDemoShell) {
+    const [, testShell, family] = focusedDemoShell;
+    await testDemoHosts(browser, undefined, testShell, [family]);
   } else if (shadcnWorkspaceOnly) {
     await testDemoHosts(browser, undefined, testShadcnWorkspace, ['shadcn']);
   } else if (demoWorkspaceOnly) {
@@ -1012,7 +1018,7 @@ try {
     !navigationOnly &&
     !demoWorkspaceOnly &&
     !shadcnWorkspaceOnly &&
-    !antdvShellOnly
+    !focusedDemoShell
   )
     await testWebComponents(browser);
 } finally {

@@ -17,6 +17,7 @@ const appStore = useAppStore();
 
 const example = computed(() => appStore.examples.find((ex) => ex.name === appStore.exampleName));
 
+const appBar = ref<InstanceType<typeof ExampleAppBar>>();
 const exampleView = ref<InstanceType<typeof ExampleView>>();
 const formDocumentInput = ref<HTMLInputElement>();
 const formDocumentError = ref('');
@@ -71,6 +72,13 @@ watch(
   },
 );
 
+watch(
+  () => appStore.formOnly,
+  (formOnly) => {
+    if (formOnly) appStore.settings = false;
+  },
+);
+
 const themeInstance = useTheme();
 const isPreferredDark = useMediaQuery('(prefers-color-scheme: dark)');
 
@@ -94,6 +102,7 @@ watch(
     <v-theme-provider :theme="appStore.theme">
       <v-app :key="appKey">
         <example-app-bar
+          ref="appBar"
           :can-export="Boolean(example)"
           @import-form="formDocumentInput?.click()"
           @export-form="exportForm"
@@ -106,8 +115,8 @@ watch(
           @change="importForm"
         />
         <v-snackbar v-model="showFormDocumentError">{{ formDocumentError }}</v-snackbar>
-        <example-drawer></example-drawer>
-        <example-settings></example-settings>
+        <example-drawer v-if="!appStore.formOnly" @restore-focus="appBar?.focusNavigation()" />
+        <example-settings v-if="!appStore.formOnly" @restore-focus="appBar?.focusSettings()" />
         <Suspense>
           <v-main>
             <example-view v-if="example" ref="exampleView" :example="example" />

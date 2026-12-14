@@ -1,8 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useTemplateRef, watch } from 'vue';
+import type { VBtn } from 'vuetify/components';
 import { appstoreLayouts, useAppStore, type AppstoreLayouts } from '../store';
 
 const appStore = useAppStore();
+const emit = defineEmits<{ restoreFocus: [] }>();
+const closeButton = useTemplateRef<VBtn>('closeButton');
+
+watch(
+  () => appStore.settings,
+  (open) => {
+    if (open) closeButton.value?.$el.focus();
+    else emit('restoreFocus');
+  },
+  { flush: 'post' },
+);
 
 const validationModes = [
   { text: 'Validate And Show', value: 'ValidateAndShow' },
@@ -76,25 +88,43 @@ const darkModeValue = computed({
 <template>
   <v-navigation-drawer
     v-model="appStore.settings"
-    :right="!appStore.rtl"
-    :location="appStore.rtl ? 'left' : 'right'"
+    id="example-settings"
+    tag="aside"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Settings"
+    :aria-hidden="!appStore.settings"
+    aria-describedby="example-settings-description"
+    location="end"
     temporary
+    retain-focus
     width="300"
+    @keydown.esc="appStore.settings = false"
   >
     <v-toolbar flat>
-      <v-toolbar-title>Settings</v-toolbar-title>
+      <v-toolbar-title tag="h2">Settings</v-toolbar-title>
       <v-spacer />
       <v-toolbar-items>
-        <v-btn icon variant="text" @click="appStore.settings = false">
+        <v-btn
+          ref="closeButton"
+          v-tooltip="'Close settings'"
+          icon
+          variant="text"
+          aria-label="Close settings"
+          @click="appStore.settings = false"
+        >
           <v-icon>$close</v-icon>
         </v-btn>
       </v-toolbar-items>
     </v-toolbar>
 
     <v-divider />
+    <p id="example-settings-description" class="ma-4">
+      Change the demo layout and how the form is rendered.
+    </p>
 
     <v-container>
-      <v-row><v-col>Theme</v-col></v-row>
+      <v-row><v-col>Mode</v-col></v-row>
       <v-row>
         <v-col>
           <v-btn-toggle
@@ -104,19 +134,19 @@ const darkModeValue = computed({
             color="primary"
             style="display: grid; grid-template-columns: 1fr 1fr 1fr"
           >
-            <v-btn :value="'light'">
+            <v-btn :value="'light'" aria-label="Light">
               <span class="hidden-sm-and-down">Light</span>
 
               <v-icon right> $light </v-icon>
             </v-btn>
 
-            <v-btn :value="'dark'">
+            <v-btn :value="'dark'" aria-label="Dark">
               <span class="hidden-sm-and-down">Dark</span>
 
               <v-icon right> $dark </v-icon>
             </v-btn>
 
-            <v-btn :value="'system'">
+            <v-btn :value="'system'" aria-label="System">
               <span class="hidden-sm-and-down">System</span>
 
               <v-icon right> $lightdark </v-icon>
@@ -140,13 +170,13 @@ const darkModeValue = computed({
             color="primary"
             style="display: grid; grid-template-columns: 1fr 1fr"
           >
-            <v-btn :value="false">
+            <v-btn :value="false" aria-label="LTR">
               <span class="hidden-sm-and-down">LTR</span>
 
               <v-icon right> $ltr</v-icon>
             </v-btn>
 
-            <v-btn :value="true">
+            <v-btn :value="true" aria-label="RTL">
               <span class="hidden-sm-and-down">RTL</span>
 
               <v-icon right> $rtl </v-icon>
@@ -168,6 +198,7 @@ const darkModeValue = computed({
             persistent-hint
             dense
             v-model="appStore.jsonforms.validationMode"
+            aria-label="Validation"
             :items="validationModes"
             item-title="text"
             item-value="value"
@@ -187,6 +218,7 @@ const darkModeValue = computed({
             persistent-hint
             dense
             v-model="appStore.jsonforms.locale"
+            aria-label="Locale"
             :items="locales"
             item-title="text"
             item-value="value"
@@ -206,6 +238,7 @@ const darkModeValue = computed({
             persistent-hint
             dense
             v-model="appStore.layout"
+            aria-label="Demo layout"
             :items="layouts"
             item-title="text"
             item-value="value"

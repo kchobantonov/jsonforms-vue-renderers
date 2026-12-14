@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
 import { testFormDocument } from './form-document.mjs';
 
 async function testNavigation(page, origin, webcomponent) {
@@ -33,14 +34,12 @@ async function testNavigation(page, origin, webcomponent) {
   const drawer = page.getByRole('dialog', { name: 'Examples' });
   await open.click();
   await drawer.getByRole('textbox', { name: 'Search examples' }).press('Escape');
-  await drawer.waitFor({ state: 'hidden' });
-  await open.and(page.locator(':focus')).waitFor();
+  await expectDrawerClosed(page, drawer, open);
 
   await open.click();
   await drawer.waitFor();
   await page.locator('.ant-drawer-open .ant-drawer-mask').click({ position: { x: 385, y: 420 } });
-  await drawer.waitFor({ state: 'hidden' });
-  await open.and(page.locator(':focus')).waitFor();
+  await expectDrawerClosed(page, drawer, open);
 
   await open.click();
   await drawer.getByRole('button', { name: 'Main', exact: true }).click();
@@ -76,12 +75,7 @@ export async function testAntdvSettings(page) {
   await drawer.getByRole('switch', { name: 'RTL direction' }).click();
 
   const readonly = checkbox('Read-only');
-  await readonly.check();
-  await readonly.press('Escape');
-  await drawer.waitFor({ state: 'hidden' });
-  await trigger.and(page.locator(':focus')).waitFor();
-  assert.equal(await field.isEditable(), false);
-  assert.equal(await field.inputValue(), before);
+  await checkReadOnlySetting(page, drawer, trigger, readonly, field, before);
 
   await trigger.click();
   assert.equal(await checkbox('Collapse new array items').isChecked(), false);

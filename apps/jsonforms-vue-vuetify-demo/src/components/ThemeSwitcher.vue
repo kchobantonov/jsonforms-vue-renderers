@@ -4,6 +4,8 @@ import { useAppStore } from '@/store';
 import { computed } from 'vue';
 import { useTheme } from 'vuetify';
 
+defineProps<{ buttonSize: number }>();
+
 // Define interfaces for type safety
 interface ThemeInfo {
   name: string;
@@ -63,7 +65,8 @@ function switchTheme(themeName: string) {
             icon
             variant="text"
             rounded="circle"
-            size="48"
+            :size="buttonSize"
+            aria-label="Customize theme"
             v-bind="{ ...menuProps, ...tooltipProps }"
             :model-value="appStore.dark"
           >
@@ -84,15 +87,15 @@ function switchTheme(themeName: string) {
         <div class="mb-4">
           <v-label class="text-caption mb-2">{{ 'Theme Mode' }}</v-label>
           <v-btn-toggle v-model="darkModeValue" density="compact" class="d-flex">
-            <v-btn :value="'light'" size="small">
+            <v-btn :value="'light'" aria-label="Light" size="small">
               <v-icon>$light</v-icon>
               <span class="ml-1 d-none d-sm-inline">{{ 'Light' }}</span>
             </v-btn>
-            <v-btn :value="'dark'" size="small">
+            <v-btn :value="'dark'" aria-label="Dark" size="small">
               <v-icon>$dark</v-icon>
               <span class="ml-1 d-none d-sm-inline">{{ 'Dark' }}</span>
             </v-btn>
-            <v-btn :value="'system'" size="small">
+            <v-btn :value="'system'" aria-label="System" size="small">
               <v-icon>$lightdark</v-icon>
               <span class="ml-1 d-none d-sm-inline">{{ 'System' }}</span>
             </v-btn>

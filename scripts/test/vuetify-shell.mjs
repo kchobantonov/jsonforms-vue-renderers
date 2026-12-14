@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
+import { testFormDocument } from './form-document.mjs';
+
+async function testNavigation(page, origin, webcomponent) {
+  await page.goto(`${origin}#/?drawer=false&use-webcomponent=${webcomponent}`);
+  await page.getByText('More Forms. Less Code.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Open an example' }).click();
+  await page.getByRole('tablist').waitFor();
+  const open = page.getByRole('button', { name: 'Show navigation' });
+  const close = page.getByRole('button', { name: 'Hide navigation' });
+  await open.click();
+
+  const nav = page.getByRole('navigation', { name: 'Examples', exact: true });
+  const search = nav.getByRole('textbox', { name: 'Search examples' });
+  await search.fill('not an example title');
+  await nav.getByRole('status').waitFor();
+  await search.fill('Main');
+  await nav.getByText('Main', { exact: true }).click();
+  assert.equal(await nav.locator('[aria-current=page]').innerText(), 'Main');
+  assert.match(new URL(page.url()).hash, /^#\/examples\/main/);
+  assert.equal(await close.getAttribute('aria-expanded'), 'true');
+  await close.click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    const drawer = page.getByRole('dialog', { name: 'Examples' });
+    const mobileSearch = drawer.getByRole('textbox', { name: 'Search examples' });
+    await open.click();
+    await mobileSearch.and(page.locator(':focus')).waitFor();
+    await mobileSearch.press('Escape');
+    await expectDrawerClosed(page, drawer, open);
+
+    await open.click();
+    await drawer.waitFor();
+    await page
+      .locator('.v-navigation-drawer__scrim:visible')
+      .click({ position: { x: 365, y: 400 } });
+    await expectDrawerClosed(page, drawer, open);
+
+    await open.click();
+    await drawer.getByText('Main', { exact: true }).click();
+    await drawer.waitFor({ state: 'hidden' });
+    assert.ok(
+      await page
+        .locator('.v-app-bar .v-toolbar__content')
+        .evaluate((bar) => bar.scrollWidth <= bar.clientWidth),
+    );
+    await page.getByRole('button', { name: 'Show form only' }).click();
+    const restore = page.getByRole('button', { name: 'Show full app' });
+    assert.equal(await restore.getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'Settings', exact: true }).waitFor({ state: 'hidden' });
+    await open.waitFor({ state: 'hidden' });
+    await page.getByRole('tablist').waitFor({ state: 'hidden' });
+    await restore.click();
+    await page.getByRole('tablist').waitFor();
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 880 });
+  }
+
+  await page.getByRole('button', { name: 'JSON Forms Vuetify home' }).click();
+  await page.getByText('More Forms. Less Code.', { exact: true }).waitFor();
+}
+
+async function testSettings(page, tag, webcomponent) {
+  await page.getByRole('tab', { name: 'Demo', exact: true }).click();
+  const field = page.getByRole('textbox', { name: 'Imported name', exact: true });
+  const before = await field.inputValue();
+  const trigger = page.getByRole('button', { name: 'Settings', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const close = drawer.getByRole('button', { name: 'Close settings' });
+  await trigger.click();
+  await drawer.getByText('Change the demo layout and how the form is rendered.').waitFor();
+  await close.and(page.locator(':focus')).waitFor();
+  assert.match(await drawer.getAttribute('class'), /v-navigation-drawer--right/);
+  await drawer.getByRole('button', { name: 'RTL', exact: true }).click();
+  assert.match(await drawer.getAttribute('class'), /v-navigation-drawer--left/);
+  await drawer.getByRole('button', { name: 'LTR', exact: true }).click();
+  const readonly = drawer.getByRole('checkbox', { name: /^read-only$/i });
+  await checkReadOnlySetting(page, drawer, trigger, readonly, field, before);
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+
+  await trigger.click();
+  await readonly.uncheck();
+  await close.click();
+  await expectDrawerClosed(page, drawer, trigger);
+  assert.ok(await field.isEditable());
+
+  await field.fill('Retained after form-only');
+  await field.press('Tab');
+  await page.getByRole('button', { name: 'Show form only' }).click();
+  assert.equal(await field.inputValue(), 'Retained after form-only');
+  await page.getByRole('button', { name: 'Show full app' }).click();
+  assert.equal(await field.inputValue(), 'Retained after form-only');
+  await page.getByRole('tab', { name: 'Data', exact: true }).click();
+  await page
+    .locator('.monaco-editor:visible .view-lines')
+    .getByText(/Retained after form-only/)
+    .waitFor();
+}
+
+export async function testVuetifyShell(page, origin, tag, webcomponent) {
+  await testNavigation(page, origin, webcomponent);
+  await testFormDocument(page, origin, webcomponent);
+  await testSettings(page, tag, webcomponent);
+}

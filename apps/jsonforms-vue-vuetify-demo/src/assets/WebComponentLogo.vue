@@ -6,7 +6,7 @@
     viewBox="0 0 161 132"
     :width="width"
     :height="height"
-    :class="play ? 'animate' : null"
+    :class="{ animate }"
   >
     <g fill="none" fill-rule="evenodd">
       <path :fill="primaryDarkerColor" d="M160.6 65.9l-17.4 29.3-24.4-29.7 24.4-28.9z" />
@@ -23,11 +23,11 @@
 
 <script lang="ts" setup>
 import { themeColorToHex } from '@/plugins/themes';
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useTheme } from 'vuetify';
 
 const theme = useTheme();
-const props = defineProps({
+defineProps({
   /**
    * The width of the SVG icon.
    */
@@ -100,21 +100,17 @@ const secondaryColor = computed(() =>
 const onSurfaceColor = computed(() =>
   themeColorToHex(theme.current.value.colors['on-surface'] ?? '#000000'),
 );
-
-const play = ref(props.animate);
-if (props.animate) {
-  watch(primaryColor, () => {
-    play.value = false;
-    setTimeout(() => {
-      play.value = true;
-    }, 10);
-  });
-}
 </script>
 
 <style scoped>
 .animate {
   animation: spin 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate {
+    animation: none;
+  }
 }
 
 @keyframes spin {

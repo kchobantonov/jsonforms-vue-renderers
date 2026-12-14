@@ -11,6 +11,8 @@ const aliases: ExampleIconAliases = {
   formatText: 'fas fa-text',
   iconFormWrapperShow: 'fas fa-compress',
   iconFormWrapperHide: 'fas fa-expand',
+  importForm: 'fas fa-upload',
+  exportForm: 'fas fa-download',
   reload: 'fas fa-rotate-right',
   save: 'fas fa-floppy-disk',
   github: 'fab fa-github',

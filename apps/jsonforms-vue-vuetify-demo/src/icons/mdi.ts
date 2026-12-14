@@ -11,6 +11,8 @@ const aliases: ExampleIconAliases = {
   formatText: 'mdi-format-text',
   iconFormWrapperShow: 'mdi-fullscreen-exit',
   iconFormWrapperHide: 'mdi-fullscreen',
+  importForm: 'mdi-upload',
+  exportForm: 'mdi-download',
   reload: 'mdi-reload',
   save: 'mdi-content-save',
   github: 'mdi-github',
