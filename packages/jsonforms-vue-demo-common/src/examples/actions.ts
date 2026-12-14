@@ -1,6 +1,6 @@
 import type { UISchemaElement } from '@jsonforms/core';
 
-export type DemoContext = {
+type DemoContext = {
   data?: unknown;
   locale?: string;
   appStore?: unknown;

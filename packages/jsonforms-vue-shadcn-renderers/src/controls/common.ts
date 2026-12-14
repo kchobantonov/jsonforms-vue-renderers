@@ -1,14 +1,5 @@
-import dayjs from 'dayjs';
-import { determineClearValue, parseDateTime } from '../util';
-
-export const inputId = (control: any): string => control.id + '-input';
+export { controlInputId as inputId } from '@chobantonov/jsonforms-vue-renderer-common';
 export const isDisabled = (control: any): boolean => !control.enabled || control.readonly;
-
-export const dateInputValue = (value: any, format: string, saveFormat: string, formats: string[]) =>
-  parseDateTime(value, [saveFormat, format, ...formats])?.format(format) ?? '';
-
-export const dateOutputValue = (value: string, saveFormat: string) =>
-  value ? dayjs(value).format(saveFormat) : determineClearValue('');
 
 export const dateFormats = ['YYYY-MM-DD'];
 export const timeFormats = ['HH:mm:ss', 'HH:mm'];

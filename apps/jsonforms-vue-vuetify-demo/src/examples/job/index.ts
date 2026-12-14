@@ -8,7 +8,7 @@ import schema from './schema.json';
 import uischema from './uischema.json';
 import uischemas from './uischemas.json';
 
-export const jobInput: ExampleInputDescription = {
+const jobInput: ExampleInputDescription = {
   schema,
   uischema,
   i18n,

@@ -9,7 +9,7 @@ export interface LegacyExampleDescription {
   input: LegacyExampleInputDescription;
 }
 
-export interface LegacyExampleInputDescription {
+interface LegacyExampleInputDescription {
   schema?: JsonSchema;
   uischema?: UISchemaElement;
   uischemas?: JsonFormsUISchemaRegistryEntry[];
@@ -20,5 +20,4 @@ export interface LegacyExampleInputDescription {
   config?: Record<string, unknown>;
 }
 
-export type ExampleDescription = LegacyExampleDescription;
 export type ExampleInputDescription = LegacyExampleInputDescription;

@@ -8,7 +8,7 @@ import {
   useShadcnProps,
 } from '../util';
 
-export const inputId = (cell: { id?: string }) => (cell.id ? `${cell.id}-input` : undefined);
+export { inputId } from '@chobantonov/jsonforms-vue-renderer-common';
 
 export const isInputDisabled = (cell: { enabled: boolean; readonly: boolean }) =>
   !cell.enabled || cell.readonly;

@@ -16,4 +16,4 @@ const aliases: ExampleIconAliases = {
   github: 'mdi-github',
 };
 
-export { aliases };
+export { aliases as appMdiAliases };

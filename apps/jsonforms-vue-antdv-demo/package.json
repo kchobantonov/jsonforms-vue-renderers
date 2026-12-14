@@ -25,7 +25,6 @@
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
     "ajv": "catalog:",
-    "ajv-formats": "catalog:",
     "ajv-keywords": "catalog:",
     "ant-design-vue": "catalog:",
     "splitpanes": "catalog:",

@@ -105,9 +105,6 @@ catalogs:
     ast-v8-to-istanbul:
       specifier: 1.0.8
       version: 1.0.8
-    core-js:
-      specifier: ^3.9.1
-      version: 3.49.0
     cross-env:
       specifier: ^7.0.3
       version: 7.0.3
@@ -279,9 +276,6 @@ importers:
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
-      ajv-formats:
-        specifier: 'catalog:'
-        version: 3.0.1(ajv@8.20.0)
       ajv-keywords:
         specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
@@ -355,9 +349,6 @@ importers:
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
-      ajv-formats:
-        specifier: 'catalog:'
-        version: 3.0.1(ajv@8.20.0)
       ajv-keywords:
         specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
@@ -422,9 +413,6 @@ importers:
       ajv-keywords:
         specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
-      core-js:
-        specifier: 'catalog:'
-        version: 3.49.0
       dayjs:
         specifier: 'catalog:'
         version: 1.11.21
@@ -852,9 +840,6 @@ importers:
       '@jsonforms/vue-vuetify':
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(@jsonforms/vue@3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3)))(ajv@8.20.0)(dayjs@1.11.21)(lodash@4.18.1)(maska@2.1.11)(vue@3.5.38(typescript@5.9.3))(vuetify@4.4.0)
-      '@mdi/font':
-        specifier: 'catalog:'
-        version: 7.4.47
       '@monaco-editor/loader':
         specifier: 'catalog:'
         version: 1.7.0
@@ -882,9 +867,6 @@ importers:
       ajv-keywords:
         specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
-      core-js:
-        specifier: 'catalog:'
-        version: 3.49.0
       dayjs:
         specifier: 'catalog:'
         version: 1.11.21
@@ -897,9 +879,6 @@ importers:
       ractive:
         specifier: 'catalog:'
         version: 1.4.4
-      resize-observer-polyfill:
-        specifier: ^1.5.1
-        version: 1.5.1
       splitpanes:
         specifier: 'catalog:'
         version: 3.2.0(vue@3.5.38(typescript@5.9.3))
@@ -921,9 +900,6 @@ importers:
       '@date-io/dayjs':
         specifier: ^3.2.0
         version: 3.2.0(dayjs@1.11.21)
-      '@fontsource/roboto':
-        specifier: ^4.5.8
-        version: 4.5.8
       '@fortawesome/fontawesome-free':
         specifier: 'catalog:'
         version: 6.7.2
@@ -954,9 +930,6 @@ importers:
       ajv-keywords:
         specifier: 'catalog:'
         version: 5.1.0(ajv@8.20.0)
-      core-js:
-        specifier: 'catalog:'
-        version: 3.49.0
       dayjs:
         specifier: 'catalog:'
         version: 1.11.21
@@ -1228,9 +1201,6 @@ packages:
 
   '@floating-ui/vue@1.1.11':
     resolution: {integrity: sha512-HzHKCNVxnGS35r9fCHBc3+uCnjw9IWIlCPL683cGgM9Kgj2BiAl8x1mS7vtvP6F9S/e/q4O6MApwSHj8hNLGfw==}
-
-  '@fontsource/roboto@4.5.8':
-    resolution: {integrity: sha512-CnD7zLItIzt86q4Sj3kZUiLcBk1dSk81qcqgMGaZe7SQ1P8hFNxhMl5AZthK1zrDM5m74VVhaOpuMGIL4gagaA==}
 
   '@fortawesome/fontawesome-free@6.7.2':
     resolution: {integrity: sha512-JUOtgFW6k9u4Y+xeIaEiLr3+cjoUPiAuLXoyKOJSia6Duzb7pq+A76P9ZdPDoAoxHdHzq6gE9/jKBGXlZT8FbA==}
@@ -4565,8 +4535,6 @@ snapshots:
     transitivePeerDependencies:
       - '@vue/composition-api'
       - vue
-
-  '@fontsource/roboto@4.5.8': {}
 
   '@fortawesome/fontawesome-free@6.7.2': {}
 

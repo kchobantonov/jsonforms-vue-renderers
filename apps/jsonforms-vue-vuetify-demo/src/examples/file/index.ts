@@ -5,7 +5,7 @@ import i18n from './i18n.json';
 import schema from './schema.json';
 import uischema from './uischema.json';
 
-export const input: ExampleInputDescription = { schema, uischema, data, i18n };
+const input: ExampleInputDescription = { schema, uischema, data, i18n };
 
 registerExamples([
   {

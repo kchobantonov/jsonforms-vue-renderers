@@ -26,7 +26,6 @@
     "@internationalized/date": "catalog:",
     "@lucide/vue": "catalog:",
     "ajv": "catalog:",
-    "ajv-formats": "catalog:",
     "ajv-keywords": "catalog:",
     "reka-ui": "catalog:",
     "splitpanes": "catalog:",

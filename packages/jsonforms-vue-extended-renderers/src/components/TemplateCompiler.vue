@@ -40,6 +40,7 @@ import { useTemplateUrlPolicy } from '../util/templateUrls';
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(
   defineProps<{
+    // fallow-ignore-next-line unused-component-prop
     parent?: ComponentPublicInstance;
     template?: string;
     layout: RendererProps;

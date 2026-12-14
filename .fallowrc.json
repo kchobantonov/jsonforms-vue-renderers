@@ -2,21 +2,44 @@
   "$schema": "./node_modules/fallow/schema.json",
   "minimumVersion": "3.49.0",
   "entry": ["scripts/*.mjs", "scripts/test/*.test.mjs"],
-  "ignorePatterns": ["apps/jsonforms-vue-shadcn-demo/src/components/ui/**"],
+  "ignorePatterns": [
+    "apps/jsonforms-vue-shadcn-demo/src/components/ui/**",
+    "packages/jsonforms-vue-shadcn-webcomponent/src/components/ui/**"
+  ],
   "ignoreUnresolvedImports": [
     "@chobantonov/jsonforms-vue-vuetify-extended-renderers/lib/jsonforms-vue-vuetify-extended.css",
     "@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline"
   ],
-  "ignoreExports": [{ "file": "packages/jsonforms-vue-*/src/**/*.entry.ts", "exports": ["entry"] }],
+  "ignoreExports": [
+    {
+      "file": "packages/jsonforms-vue-*/src/**/*.entry.ts",
+      "exports": ["entry"]
+    }
+  ],
   "publicPackages": [
     "@chobantonov/jsonforms-vue-antdv-extended-renderers",
     "@chobantonov/jsonforms-vue-antdv-renderers",
     "@chobantonov/jsonforms-vue-antdv-webcomponent",
     "@chobantonov/jsonforms-vue-extended-renderers",
+    "@chobantonov/jsonforms-vue-renderer-common",
     "@chobantonov/jsonforms-vue-shadcn-extended-renderers",
     "@chobantonov/jsonforms-vue-shadcn-renderers",
     "@chobantonov/jsonforms-vue-shadcn-webcomponent",
     "@chobantonov/jsonforms-vue-vuetify-extended-renderers",
     "@chobantonov/jsonforms-vue-vuetify-webcomponent"
-  ]
+  ],
+  "supportEntry": ["apps/jsonforms-vue-vuetify-demo/src/examples/job/actions.js"],
+  "workspaces": {
+    "settings": {
+      "apps/jsonforms-vue-shadcn-demo": {
+        "ignoreDependencies": ["@internationalized/date", "@lucide/vue"]
+      },
+      "packages/jsonforms-vue-shadcn-webcomponent": {
+        "ignoreDependencies": ["@internationalized/date", "@lucide/vue"]
+      },
+      "apps/jsonforms-vue-vuetify-demo": {
+        "ignoreDependencies": ["@chobantonov/jsonforms-vue-vuetify-webcomponent"]
+      }
+    }
+  }
 }

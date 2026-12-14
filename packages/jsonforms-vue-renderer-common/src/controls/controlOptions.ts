@@ -126,3 +126,6 @@ export const useFrameworkProps = (appliedOptions: ComputedRef<any>, optionKeys: 
     return {};
   };
 };
+
+export const controlInputId = ({ id }: { id: string }) => `${id}-input`;
+export const inputId = ({ id }: { id?: string }) => (id ? controlInputId({ id }) : undefined);

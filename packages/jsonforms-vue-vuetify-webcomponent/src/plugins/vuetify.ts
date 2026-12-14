@@ -10,7 +10,7 @@ function createVuetifyInstance(appStore: AppStore) {
   return createVuetify(createVuetifyOptions(appStore));
 }
 
-export function buildVuetify(appStore: AppStore) {
+export default function buildVuetify(appStore: AppStore) {
   const vuetify = createVuetifyInstance(appStore);
 
   watch(
@@ -23,5 +23,3 @@ export function buildVuetify(appStore: AppStore) {
 
   return vuetify;
 }
-
-export default buildVuetify;

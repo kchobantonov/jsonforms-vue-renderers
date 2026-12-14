@@ -14,8 +14,8 @@ import * as components from 'vuetify/components';
 import * as directives from 'vuetify/directives';
 import { fa, aliases as faAliases } from 'vuetify/iconsets/fa';
 import { mdi, aliases as mdiAliases } from 'vuetify/iconsets/mdi';
-import { aliases as appFaAliases } from '../icons/fa';
-import { aliases as appMdiAliases } from '../icons/mdi';
+import { appFaAliases } from '../icons/fa';
+import { appMdiAliases } from '../icons/mdi';
 import { useAppStore } from '../store';
 import { themes } from './themes';
 import { getLightDarkTheme } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
@@ -132,7 +132,7 @@ function createVuetifyInstance(appStore: ReturnType<typeof useAppStore>) {
   });
 }
 
-export function buildVuetify() {
+export default function buildVuetify() {
   const appStore = useAppStore();
   const vuetify = createVuetifyInstance(appStore);
 
@@ -205,5 +205,3 @@ export function buildVuetify() {
 
   return vuetify;
 }
-
-export default buildVuetify;

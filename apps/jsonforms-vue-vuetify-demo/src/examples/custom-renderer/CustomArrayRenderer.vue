@@ -22,13 +22,9 @@
 </template>
 
 <script lang="ts">
-import {
-  type ControlElement,
-  type JsonFormsRendererRegistryEntry,
-  withIncreasedRank,
-} from '@jsonforms/core';
+import type { ControlElement } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
-import { ArrayLayoutRenderer, arrayLayoutRendererEntry } from '@jsonforms/vue-vuetify';
+import { ArrayLayoutRenderer } from '@jsonforms/vue-vuetify';
 import { VTooltip, VIcon, VBtn } from 'vuetify/components';
 import { defineComponent } from 'vue';
 
@@ -46,9 +42,4 @@ const controlRenderer = defineComponent({
 });
 
 export default controlRenderer;
-
-export const entry: JsonFormsRendererRegistryEntry = {
-  renderer: controlRenderer,
-  tester: withIncreasedRank(1, arrayLayoutRendererEntry.tester),
-};
 </script>

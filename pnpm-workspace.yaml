@@ -42,7 +42,6 @@ catalog:
   'ajv-keywords': '^5.1.0'
   'ant-design-vue': '^4.2.6'
   'ast-v8-to-istanbul': '1.0.8'
-  'core-js': '^3.9.1'
   'cross-env': '^7.0.3'
   'dayjs': '^1.10.6'
   'jsdom': '^26.1.0'

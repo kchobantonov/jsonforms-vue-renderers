@@ -132,6 +132,8 @@ const props = withDefaults(defineProps<MonacoEditorProps>(), {
 const attrs = useAttrs();
 const slots: Slots = useSlots();
 const emit = defineEmits([
+  // useProxiedModel emits this event from Vuetify.
+  // fallow-ignore-next-line unused-component-emit
   'update:modelValue',
   'focus',
   'blur',

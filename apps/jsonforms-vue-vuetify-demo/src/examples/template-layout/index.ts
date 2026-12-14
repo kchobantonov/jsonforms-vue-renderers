@@ -6,7 +6,7 @@ import i18n from './i18n.json';
 import schema from './schema.json';
 import uischema from './uischema.json';
 
-export const templateLayoutInput: ExampleInputDescription = {
+const templateLayoutInput: ExampleInputDescription = {
   schema,
   uischema,
   data,

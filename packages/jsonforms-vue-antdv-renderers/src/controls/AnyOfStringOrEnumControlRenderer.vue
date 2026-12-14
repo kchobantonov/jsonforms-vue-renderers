@@ -4,7 +4,7 @@
       <AutoComplete
         :id="inputId(control)"
         :class="styles.control.input"
-        :disabled="isInputDisabled(control)"
+        :disabled="isControlDisabled(control)"
         :readonly="control.readonly"
         :autofocus="appliedOptions.focus"
         :placeholder="appliedOptions.placeholder"
@@ -30,7 +30,7 @@ import { computed, mergeProps } from 'vue';
 import { determineClearValue, useAntdvControl } from '../util';
 import ClearableTextField from './ClearableTextField.vue';
 import ControlWrapper from './ControlWrapper.vue';
-import { inputId, isInputDisabled } from './common';
+import { inputId, isControlDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');

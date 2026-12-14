@@ -14,7 +14,8 @@ behavioral contract and keep this file up to date with measured results.
 - [x] Align the custom elements and standalone bundle names. Existing public npm names follow the sibling structure with the Vue-specific `antdv` token. The Vuetify element and standalone entry are now `jsonforms-vue-vuetify` and `jsonforms-vue-vuetify.js`.
 - [x] Add a side-effect-free `/define` entry beside the default auto-registering bundles. The shared Vue registration helper creates a constructor per tag and snapshots its defaults. The `manual-custom-element-registration` vector verifies pre-upgrade inputs, a second tag, first-registration precedence, explicit false and null overrides, reset on attribute removal and undefined, isolated mutable defaults, preserved callback and service identity, and rendered fields, events, slots, and styles. Downstream tests resolve the manual declarations from all three tarballs.
 - [x] Add one root format and lint policy and a Fallow configuration that recognizes the public packages. Establish lint and Fallow baselines.
-- [ ] Check the remaining Fallow complexity and duplication findings, and migrate the existing lint warnings as the affected code is covered by tests.
+- [x] Resolve the workspace lint warnings and Fallow dead-code findings.
+- [ ] Resolve the remaining Fallow complexity and duplication findings with focused behavior checks.
 
 ## 2. Establish release and development checks
 

@@ -13,7 +13,7 @@ import { jsonSchemaDraft7, ruleSchema, uiSchema } from '../core/jsonschema';
  * @param schemas
  *  Schemas to register
  */
-export const addSchema = (
+const addSchema = (
   editor: MonacoApi,
   schemas: {
     uri: string;

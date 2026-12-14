@@ -3,7 +3,7 @@ import {
   type ButtonSemanticColor,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 
-export const semanticColorClassMap: Record<ButtonSemanticColor, string> = {
+const semanticColorClassMap: Record<ButtonSemanticColor, string> = {
   primary: 'jsonforms-shadcn-button-primary',
   secondary: 'jsonforms-shadcn-button-outline',
   alternative: 'jsonforms-shadcn-button-secondary',

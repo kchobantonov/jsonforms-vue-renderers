@@ -3,7 +3,7 @@ import { registerExamples } from '../legacy-register.js';
 import data from './data.json';
 import schema from './schema.json';
 
-export const input: ExampleInputDescription = { schema, data };
+const input: ExampleInputDescription = { schema, data };
 
 registerExamples([
   {

@@ -26,7 +26,7 @@ export const dispatchProps = (
   cells: control.value.cells,
 });
 
-export const arrayItemUiSchema = (schema: any, propName?: string): ControlElement => ({
+const arrayItemUiSchema = (schema: any, propName?: string): ControlElement => ({
   type: 'Control',
   scope: schema.type === 'object' && propName ? '#/properties/' + propName : '#',
   label: false,

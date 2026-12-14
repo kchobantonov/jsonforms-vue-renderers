@@ -1,8 +1,8 @@
 import dayjs from 'dayjs';
 import { determineClearValue, parseDateTime } from '../util';
 
-export const inputId = (control: any): string => control.id + '-input';
-export const isInputDisabled = (control: any): boolean => !control.enabled;
+export { controlInputId as inputId } from '@chobantonov/jsonforms-vue-renderer-common';
+export const isControlDisabled = (control: any): boolean => !control.enabled;
 export const isReadonlyDisabled = (control: any): boolean => !control.enabled || control.readonly;
 
 export const numberValue = (value: any, clearValue: any) =>

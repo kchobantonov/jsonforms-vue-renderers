@@ -1,10 +1,17 @@
 import type { ExampleInputDescription } from '@/core/types';
 import { registerExamples } from '../register';
-import { entry as customArrayRendererEntry } from './CustomArrayRenderer.vue';
+import { withIncreasedRank, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
+import { arrayLayoutRendererEntry } from '@jsonforms/vue-vuetify';
+import CustomArrayRenderer from './CustomArrayRenderer.vue';
 import data from './data.json';
 import schema from './schema.json';
 import uischema from './uischema.json';
 import type { StateProps } from '@jsonforms/examples';
+
+const customArrayRendererEntry: JsonFormsRendererRegistryEntry = {
+  renderer: CustomArrayRenderer,
+  tester: withIncreasedRank(1, arrayLayoutRendererEntry.tester),
+};
 
 const actions = [
   {
@@ -31,7 +38,7 @@ const actions = [
   },
 ];
 
-export const input: ExampleInputDescription = {
+const input: ExampleInputDescription = {
   schema,
   uischema,
   data,

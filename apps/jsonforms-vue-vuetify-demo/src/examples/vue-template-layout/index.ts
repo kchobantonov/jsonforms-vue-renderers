@@ -7,7 +7,7 @@ import schema from './schema.json';
 import uischema from './uischema.json';
 import config from './config.json';
 
-export const input: ExampleInputDescription = {
+const input: ExampleInputDescription = {
   schema,
   uischema,
   data,

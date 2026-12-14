@@ -5,7 +5,7 @@ import data from './data.json';
 import schema from './schema.json';
 import uischema from './uischema.json';
 
-export const buttonInput: ExampleInputDescription = {
+const buttonInput: ExampleInputDescription = {
   schema,
   uischema,
   data,

@@ -16,4 +16,4 @@ const aliases: ExampleIconAliases = {
   github: 'fab fa-github',
 };
 
-export { aliases };
+export { aliases as appFaAliases };
