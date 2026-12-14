@@ -11,6 +11,7 @@ import {
 import type { ValidationMode } from '@jsonforms/core';
 import { useLocalStorage } from '@vueuse/core';
 import { markRaw, reactive } from 'vue';
+import type { RendererConfig } from './rendererConfig';
 
 export const appstoreLayouts = ['', 'demo-and-data'] as const;
 export type AppstoreLayouts = (typeof appstoreLayouts)[number];
@@ -75,20 +76,7 @@ const appstore = reactive({
   jsonforms: {
     readonly: useHistoryHashQuery('read-only', false as boolean),
     validationMode: 'ValidateAndShow' as ValidationMode,
-    config: {
-      restrict: true,
-      trim: false,
-      showUnfocusedDescription: false,
-      hideRequiredAsterisk: true,
-      collapseNewItems: false,
-      breakHorizontal: false,
-      initCollapsed: false,
-      hideAvatar: false,
-      hideArraySummaryValidation: false,
-      enableFilterErrorsBeforeTouch: false,
-      filterErrorKeywordsBeforeTouch: ['required'],
-      allowAdditionalPropertiesIfMissing: false,
-    },
+    configOverrides: {} as Partial<RendererConfig>,
     locale,
   },
 });

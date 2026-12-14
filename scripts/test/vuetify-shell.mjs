@@ -113,8 +113,46 @@ async function testSettings(page, tag, webcomponent) {
   assert.equal(await field.inputValue(), 'Unapplied draft');
 }
 
+async function testConfigSettings(page) {
+  const trigger = page.getByRole('button', { name: 'Settings', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const close = drawer.getByRole('button', { name: 'Close settings' });
+  const option = (name) => drawer.getByRole('checkbox', { name, exact: true });
+  const hint = page.getByText('A description from the imported form.', { exact: true });
+
+  // Import and unrelated read-only changes must leave the authored preferences intact.
+  await hint.waitFor();
+  await trigger.click();
+  assert.ok(await option('Collapse new array items').isChecked());
+  assert.ok(await option('Show unfocused description').isChecked());
+  await option('Collapse new array items').uncheck();
+  await close.click();
+  await expectDrawerClosed(page, drawer, trigger);
+  await hint.waitFor();
+
+  await page.getByRole('tab', { name: 'Config', exact: true }).click();
+  await replaceJson(
+    page,
+    page.locator('.monaco-editor:visible'),
+    '{"collapseNewItems":true,"showUnfocusedDescription":false,"initCollapsed":true}',
+  );
+  await page.getByRole('button', { name: 'Apply Config', exact: true }).click();
+  await page.getByRole('tab', { name: 'Demo', exact: true }).click();
+  await hint.waitFor({ state: 'hidden' });
+
+  await trigger.click();
+  assert.equal(await option('Collapse new array items').isChecked(), false);
+  assert.equal(await option('Show unfocused description').isChecked(), false);
+  assert.ok(await option('Collapse arrays initially').isChecked());
+  await option('Show unfocused description').check();
+  await close.click();
+  await expectDrawerClosed(page, drawer, trigger);
+  await hint.waitFor();
+}
+
 export async function testVuetifyShell(page, origin, tag, webcomponent) {
   await testNavigation(page, origin, webcomponent);
   await testFormDocument(page, origin, webcomponent);
   await testSettings(page, tag, webcomponent);
+  await testConfigSettings(page);
 }

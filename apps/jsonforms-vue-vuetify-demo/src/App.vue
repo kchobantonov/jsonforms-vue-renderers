@@ -11,6 +11,7 @@ import { getLightDarkTheme } from '@chobantonov/jsonforms-vue-vuetify-extended-r
 import { useMediaQuery } from '@vueuse/core';
 import { useTheme, type DefaultsInstance } from 'vuetify';
 import { useAppStore } from './store';
+import { resolveRendererConfig } from './store/rendererConfig';
 import { parseEmbeddedFormDocument } from '@chobantonov/jsonforms-vue-demo-common';
 
 const appStore = useAppStore();
@@ -19,6 +20,11 @@ const example = computed(() => appStore.examples.find((ex) => ex.name === appSto
 
 const appBar = ref<InstanceType<typeof ExampleAppBar>>();
 const exampleView = ref<InstanceType<typeof ExampleView>>();
+const effectiveConfig = computed(
+  () =>
+    exampleView.value?.effectiveConfig ??
+    resolveRendererConfig(example.value?.input.config, appStore.jsonforms.configOverrides),
+);
 const formDocumentInput = ref<HTMLInputElement>();
 const formDocumentError = ref('');
 const showFormDocumentError = ref(false);
@@ -116,7 +122,11 @@ watch(
         />
         <v-snackbar v-model="showFormDocumentError">{{ formDocumentError }}</v-snackbar>
         <example-drawer v-if="!appStore.formOnly" @restore-focus="appBar?.focusNavigation()" />
-        <example-settings v-if="!appStore.formOnly" @restore-focus="appBar?.focusSettings()" />
+        <example-settings
+          v-if="!appStore.formOnly"
+          :config="effectiveConfig"
+          @restore-focus="appBar?.focusSettings()"
+        />
         <Suspense>
           <v-main>
             <example-view v-if="example" ref="exampleView" :example="example" />

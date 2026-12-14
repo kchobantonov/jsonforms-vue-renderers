@@ -49,6 +49,7 @@ import {
 } from '../core/jsonSchemaValidation';
 import monaco, { type MonacoApi } from '../core/monaco';
 import { useAppStore } from '../store';
+import { resolveRendererConfig } from '../store/rendererConfig';
 
 import {
   vuetifyRenderersWithExtensions,
@@ -111,7 +112,6 @@ onUnmounted(() => {
 const exportForm = () => {
   downloadEmbeddedFormDocument(props.example.name, (part) => models[part].value?.getValue());
 };
-defineExpose({ exportForm });
 
 provide(TemplateComponentsKey, { MonacoEditor });
 provide(
@@ -131,7 +131,7 @@ const initialState = (exampleProp: ExampleDescription): JsonFormsProps => {
     uischema: example.input.uischema,
     renderers: markRaw(vuetifyRenderersWithExtensions),
     cells: markRaw([...vuetifyExtendedCells]),
-    config: { ...appStore.jsonforms.config, ...example.input.config },
+    config: example.input.config,
     readonly: appStore.jsonforms.readonly,
     uischemas: example.input.uischemas
       ? parseAndTransformUISchemaRegistryEntries(example.input.uischemas)
@@ -148,6 +148,11 @@ const initialState = (exampleProp: ExampleDescription): JsonFormsProps => {
 };
 
 const state = shallowReactive<JsonFormsProps>(initialState(props.example));
+const effectiveConfig = computed(() =>
+  resolveRendererConfig(state.config, appStore.jsonforms.configOverrides),
+);
+const formState = computed(() => ({ ...state, config: effectiveConfig.value }));
+defineExpose({ exportForm, effectiveConfig });
 
 watch(
   () => state.data,
@@ -442,20 +447,22 @@ watch(
 );
 
 watch(
-  () => appStore.jsonforms,
-  (jsonforms) => {
+  [
+    () => appStore.jsonforms.readonly,
+    () => appStore.jsonforms.validationMode,
+    () => appStore.jsonforms.locale,
+  ],
+  ([readonly, validationMode, locale]) => {
     Object.assign(state, {
-      config: jsonforms.config,
-      readonly: jsonforms.readonly,
-      validationMode: jsonforms.validationMode,
+      readonly,
+      validationMode,
       i18n: {
-        locale: jsonforms.locale,
-        translate: createTranslator(jsonforms.locale, state.i18n?.translations),
+        locale,
+        translate: createTranslator(locale, state.i18n?.translations),
         translations: state.i18n?.translations,
       },
     });
   },
-  { deep: true },
 );
 
 type Action = NonNullable<ExampleInputDescription['actions']>[number];
@@ -505,7 +512,7 @@ const wrapperProps = computed(() => ({
   uischema: state.uischema,
   uischemas: state.uischemas,
   additionalErrors: state.additionalErrors,
-  config: state.config,
+  config: effectiveConfig.value,
   validationMode: state.validationMode,
   readonly: state.readonly,
   locale: state.i18n?.locale ?? 'en',
@@ -595,7 +602,7 @@ const wrapperProps = computed(() => ({
                       </json-forms-vuetify-wrapper>
                       <resolved-json-forms
                         v-else
-                        :state="state as JsonFormsProps"
+                        :state="formState"
                         :vuetify-config="vuetifyConfig"
                         @change="onChange"
                         @handleAction="onHandleAction"
@@ -670,7 +677,7 @@ const wrapperProps = computed(() => ({
                   >
                   <resolved-json-forms
                     v-else
-                    :state="state as JsonFormsProps"
+                    :state="formState"
                     :vuetify-config="vuetifyConfig"
                     @change="onChange"
                     @handleAction="onHandleAction"
@@ -910,7 +917,7 @@ const wrapperProps = computed(() => ({
 
       <resolved-json-forms
         v-else
-        :state="state as JsonFormsProps"
+        :state="formState"
         :vuetify-config="vuetifyConfig"
         @change="onChange"
         @handleAction="onHandleAction"

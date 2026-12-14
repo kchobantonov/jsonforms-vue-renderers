@@ -2,8 +2,11 @@
 import { computed, useTemplateRef, watch } from 'vue';
 import type { VBtn } from 'vuetify/components';
 import { appstoreLayouts, useAppStore, type AppstoreLayouts } from '../store';
+import type { RendererConfig } from '../store/rendererConfig';
 
+defineProps<{ config: RendererConfig }>();
 const appStore = useAppStore();
+const overrides = appStore.jsonforms.configOverrides;
 const emit = defineEmits<{ restoreFocus: [] }>();
 const closeButton = useTemplateRef<VBtn>('closeButton');
 
@@ -15,6 +18,58 @@ watch(
   },
   { flush: 'post' },
 );
+
+const rendererOptions = [
+  {
+    key: 'hideRequiredAsterisk',
+    label: 'Hide required asterisk',
+    hint: 'Remove asterisks from required field labels.',
+  },
+  {
+    key: 'showUnfocusedDescription',
+    label: 'Show unfocused description',
+    hint: 'Keep field descriptions visible when the field loses focus.',
+  },
+  {
+    key: 'restrict',
+    label: 'Restrict',
+    hint: 'Enforce schema limits such as maximum text length and array size.',
+  },
+  {
+    key: 'collapseNewItems',
+    label: 'Collapse new array items',
+    hint: 'Show newly added array items collapsed.',
+  },
+  {
+    key: 'hideArraySummaryValidation',
+    label: 'Hide array summary validation',
+    hint: 'Hide the summary of validation errors on arrays.',
+  },
+  {
+    key: 'initCollapsed',
+    label: 'Collapse arrays initially',
+    hint: 'Show arrays collapsed when they first render.',
+  },
+  {
+    key: 'hideAvatar',
+    label: 'Hide array item avatar',
+    hint: 'Hide the index badges on array items.',
+  },
+  {
+    key: 'enableFilterErrorsBeforeTouch',
+    label: 'Enable filter errors before touch',
+    hint: 'Filter selected validation errors until the control is touched.',
+  },
+  {
+    key: 'allowAdditionalPropertiesIfMissing',
+    label: 'Allow additional properties by default',
+    hint: 'Allow adding properties when the schema omits additionalProperties.',
+  },
+] as const satisfies ReadonlyArray<{
+  key: Exclude<keyof RendererConfig, 'filterErrorKeywordsBeforeTouch'>;
+  label: string;
+  hint: string;
+}>;
 
 const validationModes = [
   { text: 'Validate And Show', value: 'ValidateAndShow' },
@@ -307,169 +362,30 @@ const darkModeValue = computed({
     <v-divider />
 
     <v-container>
-      <v-row><v-col>Options</v-col></v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.config.hideRequiredAsterisk"
-                label="Hide Required Asterisk"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            If asterisks in labels for required fields should be hidden
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.config.showUnfocusedDescription"
-                label="Show Unfocused Description"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            If input descriptions should hide when not focused
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.config.restrict"
-                label="Restrict"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            Whether to restrict the number of characters to maxLength, if specified in the JSON
-            schema
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.readonly"
-                label="Read-Only"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            If true, sets all controls to read-only
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.config.collapseNewItems"
-                label="Collapse new array items"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            If true, new array items are not expanded by default
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.config.hideArraySummaryValidation"
-                label="Hide array summary validation"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            If true, the summary of validation errors in arrays is hidden
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.config.initCollapsed"
-                label="Collapse arrays initially"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            If true, arrays are not expanded initially
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.config.hideAvatar"
-                label="Hide Array Item Avatar"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            Whether the array index avatars shall be shown
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.config.enableFilterErrorsBeforeTouch"
-                label="Enable Filter Errors Before Touch"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            Whether the errors will be displayed for not touched controls
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-combobox
-                v-model="appStore.jsonforms.config.filterErrorKeywordsBeforeTouch"
-                label="Filter Error Keywords Before Touch"
-                placeholder="e.g., required, minLength, pattern"
-                chips
-                closable-chips
-                multiple
-                clearable
-                v-bind="props"
-              ></v-combobox>
-            </template>
-            Hide specific AJV error keywords until the control is touched. Requires "Enable Filter
-            Errors Before Touch".
-          </v-tooltip>
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col>
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-switch
-                v-model="appStore.jsonforms.config.allowAdditionalPropertiesIfMissing"
-                label="Allow Additional Properties By Default"
-                v-bind="props"
-              ></v-switch>
-            </template>
-            Allow adding additional properties when the schema does not specify explicitly the
-            addtionalProperties
-          </v-tooltip>
-        </v-col>
-      </v-row>
+      <h3 class="text-subtitle-1">Options</h3>
+      <v-switch v-model="appStore.jsonforms.readonly" label="Read-only" hide-details />
+      <v-switch
+        v-for="option in rendererOptions"
+        :key="option.key"
+        :model-value="config[option.key]"
+        :label="option.label"
+        :hint="option.hint"
+        persistent-hint
+        @update:model-value="overrides[option.key] = $event === true"
+      />
+      <v-combobox
+        :model-value="config.filterErrorKeywordsBeforeTouch"
+        label="Filter error keywords before touch"
+        placeholder="e.g., required, minLength, pattern"
+        hint="Hide validation errors for these keywords until the control is touched."
+        persistent-hint
+        chips
+        closable-chips
+        multiple
+        clearable
+        :disabled="!config.enableFilterErrorsBeforeTouch"
+        @update:model-value="overrides.filterErrorKeywordsBeforeTouch = $event ?? []"
+      />
     </v-container>
 
     <v-divider />

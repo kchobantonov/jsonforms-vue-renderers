@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const form = {
-  schema: { type: 'object', properties: { name: { type: 'string' } } },
+  schema: {
+    type: 'object',
+    properties: { name: { type: 'string', description: 'A description from the imported form.' } },
+  },
   uischema: { type: 'Control', scope: '#/properties/name', label: 'Imported name' },
   uischemas: [{ uischema: { type: 'VerticalLayout', name: 'details', elements: [] } }],
   data: { name: 'Embedded Ada' },
