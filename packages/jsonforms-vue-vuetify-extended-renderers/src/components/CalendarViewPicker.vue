@@ -22,6 +22,10 @@
       :disabled="disabled || readonly"
       :locale="locale.current.value"
       :allows="allows"
+      :button="VBtn"
+      :navigation-props="{ variant: 'text', icon: true, size: 'small' }"
+      :option-props="{ variant: 'text', size: 'small' }"
+      :selected-props="{ variant: 'tonal', color: 'primary' }"
       @select="emit('update:modelValue', dayjs($event).toDate())"
     />
     <VCardActions v-if="$slots.actions" class="justify-end"><slot name="actions" /></VCardActions>
@@ -33,7 +37,7 @@ import { CalendarPeriodPicker } from '@chobantonov/jsonforms-vue-extended-render
 import dayjs from 'dayjs';
 import { computed, inject } from 'vue';
 import { useDate, useLocale } from 'vuetify';
-import { VCard, VCardActions, VCardTitle, VDatePicker } from 'vuetify/components';
+import { VBtn, VCard, VCardActions, VCardTitle, VDatePicker } from 'vuetify/components';
 import { calendarViewKey } from '../util/calendarView';
 
 defineOptions({ inheritAttrs: false });

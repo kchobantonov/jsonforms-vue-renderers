@@ -27,7 +27,20 @@
         >
           <template #prefix>
             <Popover :open="open" trigger="click" placement="bottomLeft" @update:open="toggle">
-              <template #content><DurationPicker :editor="editor" /></template>
+              <template #content>
+                <DurationPicker :editor="editor" :widgets="pickerWidgets">
+                  <template #mode="mode">
+                    <Select
+                      :id="mode.id"
+                      :aria-labelledby="mode.labelId"
+                      :value="mode.value"
+                      :options="mode.options"
+                      :get-popup-container="(trigger) => trigger.parentElement ?? trigger"
+                      @update:value="mode.change"
+                    />
+                  </template>
+                </DurationPicker>
+              </template>
               <Button type="text" size="small" :disabled="!editable" :aria-label="pickerLabel">
                 <span aria-hidden="true">◷</span>
               </Button>
@@ -57,7 +70,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { computed, useId } from 'vue';
-import { Button, Input, Popover } from 'ant-design-vue';
+import { Button, Input, Popover, Select } from 'ant-design-vue';
 import {
   AntdvCellContent,
   ClearableTextField,
@@ -111,4 +124,12 @@ const {
 } = editor;
 const errors = computed(() => error.value || control.value.errors);
 const suggestionsId = useId();
+const pickerWidgets = {
+  input: Input,
+  inputModel: 'value' as const,
+  inputProps: { size: 'small' },
+  button: Button,
+  cancelProps: { type: 'default', size: 'small' },
+  confirmProps: { type: 'primary', size: 'small' },
+};
 </script>

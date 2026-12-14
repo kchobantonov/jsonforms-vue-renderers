@@ -58,6 +58,10 @@
         :max="pickerBounds.max"
         :disabled="uneditable"
         :locale="locale"
+        :button="Button"
+        :navigation-props="{ variant: 'ghost', size: 'icon' }"
+        :option-props="{ variant: 'ghost', size: 'sm' }"
+        :selected-props="{ variant: 'default' }"
         @select="selectDate(toDateValue($event))"
       />
       <Calendar

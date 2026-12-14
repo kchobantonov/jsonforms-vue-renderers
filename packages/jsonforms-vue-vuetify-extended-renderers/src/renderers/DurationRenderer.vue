@@ -47,7 +47,22 @@
               :aria-label="pickerLabel"
             />
           </template>
-          <VCard class="duration-vuetify-surface"><DurationPicker :editor="editor" /></VCard>
+          <VCard class="duration-vuetify-surface">
+            <DurationPicker :editor="editor" :widgets="pickerWidgets">
+              <template #mode="mode">
+                <VSelect
+                  :id="mode.id"
+                  :aria-labelledby="mode.labelId"
+                  :model-value="mode.value"
+                  :items="mode.options"
+                  item-title="label"
+                  density="compact"
+                  hide-details
+                  @update:model-value="mode.change"
+                />
+              </template>
+            </DurationPicker>
+          </VCard>
         </VMenu>
       </template>
     </ClearableField>
@@ -69,7 +84,7 @@ import {
 } from '@jsonforms/vue';
 import { computed, useId } from 'vue';
 import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
-import { VBtn, VCard, VMenu } from 'vuetify/components';
+import { VBtn, VCard, VMenu, VSelect, VTextField } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
 import CellContent from '../cells/CellContent.vue';
 import { useVuetifyExtendedCell } from '../cells/common';
@@ -118,6 +133,13 @@ const {
 } = editor;
 const errors = computed(() => error.value || control.value.errors);
 const suggestionsId = useId();
+const pickerWidgets = {
+  input: VTextField,
+  inputProps: { density: 'compact', hideDetails: true },
+  button: VBtn,
+  cancelProps: { variant: 'text', size: 'small' },
+  confirmProps: { color: 'primary', size: 'small' },
+};
 
 const presentation = computed(() => ({
   label: compact.value ? undefined : controlBinding?.computedLabel.value,

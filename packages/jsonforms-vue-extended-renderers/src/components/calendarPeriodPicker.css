@@ -13,21 +13,26 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 0.25rem;
 }
-.jsonforms-calendar-period button {
+.jsonforms-calendar-direction:dir(rtl) {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+.jsonforms-calendar-native {
   min-block-size: 2rem;
   padding: 0.25rem 0.5rem;
   color: inherit;
   font: inherit;
   background: transparent;
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  border-radius: 0.375rem;
+  border-radius: var(--ant-border-radius, 0.375rem);
   cursor: pointer;
 }
-.jsonforms-calendar-period button[aria-pressed='true'],
-.jsonforms-calendar-period button:hover:not(:disabled) {
+.jsonforms-calendar-native[aria-pressed='true'],
+.jsonforms-calendar-native:hover {
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
-.jsonforms-calendar-period button:disabled {
+.jsonforms-calendar-native:disabled {
   opacity: 0.35;
+  background: transparent;
   cursor: default;
 }

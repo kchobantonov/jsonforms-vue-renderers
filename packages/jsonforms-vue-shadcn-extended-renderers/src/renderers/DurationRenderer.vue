@@ -50,7 +50,24 @@
         class="duration-popover"
         @close-auto-focus="focusAfterClear"
       >
-        <DurationPicker :editor="editor" />
+        <DurationPicker :editor="editor" :widgets="pickerWidgets">
+          <template #mode="mode">
+            <Select :model-value="mode.value" @update:model-value="mode.change">
+              <SelectTrigger :id="mode.id" :aria-labelledby="mode.labelId">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem
+                  v-for="option in mode.options"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </template>
+        </DurationPicker>
       </PopoverContent>
     </Popover>
     <datalist :id="suggestionsId">
@@ -85,6 +102,13 @@ import {
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@jsonforms-vue-shadcn-ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@jsonforms-vue-shadcn-ui/select';
 import { Clock3Icon } from '@lucide/vue';
 
 defineOptions({ inheritAttrs: false });
@@ -131,6 +155,12 @@ const {
 } = editor;
 const errors = computed(() => error.value || control.value.errors);
 const suggestionsId = useId();
+const pickerWidgets = {
+  input: Input,
+  button: Button,
+  cancelProps: { variant: 'outline', size: 'sm' },
+  confirmProps: { size: 'sm' },
+};
 let clearedPickerInput: HTMLInputElement | HTMLTextAreaElement | null = null;
 
 function clearAndFocus(input: HTMLInputElement | HTMLTextAreaElement | null) {

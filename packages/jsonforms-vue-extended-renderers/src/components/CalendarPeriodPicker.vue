@@ -2,35 +2,38 @@
   <section class="jsonforms-calendar-period" :aria-label="label">
     <component :is="'style'">{{ styles }}</component>
     <div class="jsonforms-calendar-period-heading">
-      <button
-        type="button"
+      <component
+        :is="button ?? 'button'"
+        v-bind="navigationAppearance"
         :disabled="disabled || atFirstPage"
         :aria-label="previousLabel"
         @click="page -= pageSize"
       >
-        ‹
-      </button>
+        <span class="jsonforms-calendar-direction" aria-hidden="true">‹</span>
+      </component>
       <span aria-live="polite">{{ heading }}</span>
-      <button
-        type="button"
+      <component
+        :is="button ?? 'button'"
+        v-bind="navigationAppearance"
         :disabled="disabled || atLastPage"
         :aria-label="nextLabel"
         @click="page += pageSize"
       >
-        ›
-      </button>
+        <span class="jsonforms-calendar-direction" aria-hidden="true">›</span>
+      </component>
     </div>
     <div class="jsonforms-calendar-period-grid">
-      <button
+      <component
+        :is="button ?? 'button'"
         v-for="option in choices"
         :key="option.label"
-        type="button"
+        v-bind="option.selected ? selectedAppearance : optionAppearance"
         :disabled="disabled || !option.value"
         :aria-pressed="option.selected"
         @click="select(option.value)"
       >
         {{ option.label }}
-      </button>
+      </component>
     </div>
   </section>
 </template>
@@ -38,7 +41,7 @@
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
 import dayjs from 'dayjs';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, type Component } from 'vue';
 import { formatCalendarPeriodDate } from '@chobantonov/jsonforms-vue-renderer-common';
 import styles from './calendarPeriodPicker.css?inline';
 
@@ -50,8 +53,22 @@ const props = defineProps<{
   disabled?: boolean;
   locale?: string;
   allows?: (date: string) => boolean;
+  button?: Component;
+  navigationProps?: Record<string, unknown>;
+  optionProps?: Record<string, unknown>;
+  selectedProps?: Record<string, unknown>;
 }>();
 const emit = defineEmits<{ select: [date: string] }>();
+const baseAppearance = computed(() => ({
+  type: 'button',
+  class: props.button ? undefined : 'jsonforms-calendar-native',
+}));
+const navigationAppearance = computed(() => ({
+  ...baseAppearance.value,
+  ...props.navigationProps,
+}));
+const optionAppearance = computed(() => ({ ...baseAppearance.value, ...props.optionProps }));
+const selectedAppearance = computed(() => ({ ...optionAppearance.value, ...props.selectedProps }));
 const selected = computed(() => (props.value ? dayjs(props.value) : undefined));
 const firstYear = computed(() => (props.min ? Number(props.min.slice(0, 4)) : 1000));
 const lastYear = computed(() => (props.max ? Number(props.max.slice(0, 4)) : 9999));

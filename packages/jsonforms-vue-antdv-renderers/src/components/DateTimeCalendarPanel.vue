@@ -6,6 +6,10 @@
       :value="value"
       :min="bounds.min"
       :max="bounds.max"
+      :button="Button"
+      :navigation-props="{ type: 'text', shape: 'circle' }"
+      :option-props="{ type: 'text' }"
+      :selected-props="{ type: 'primary' }"
       @mousedown.stop
       @select="$emit('select', $event)"
     />
@@ -16,6 +20,7 @@
 
 <script setup lang="ts">
 import { CalendarPeriodPicker } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { Button } from 'ant-design-vue';
 
 defineProps<{
   view: 'day' | 'month' | 'year';

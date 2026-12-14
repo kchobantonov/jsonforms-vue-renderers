@@ -1,41 +1,86 @@
 <template>
   <div class="duration-picker" role="group" :aria-label="pickerLabel">
-    <label class="duration-mode">
-      {{ translate('duration.mode', 'Duration units') }}
-      <select :value="weeksOnly ? 'weeks' : 'components'" @change="changeMode">
-        <option value="components">{{ translate('duration.components', 'Date and time') }}</option>
-        <option value="weeks">{{ translate('duration.weeksOnly', 'Weeks only') }}</option>
-      </select>
-    </label>
+    <div class="duration-mode">
+      <label :id="modeLabelId" :for="modeId">{{ modeLabel }}</label>
+      <slot name="mode" v-bind="mode">
+        <select
+          class="duration-native-control"
+          :id="modeId"
+          :value="mode.value"
+          @change="changeMode(($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="option in mode.options" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+      </slot>
+    </div>
     <div class="duration-grid">
-      <label v-for="unit in activeUnits" :key="unit">
-        {{ translate(unitLabels[unit], unitLabels[unit]) }}
-        <input
-          type="text"
-          inputmode="numeric"
-          :value="fields[unit]"
-          :aria-invalid="durationQuantity(fields[unit]) === undefined"
-          @input="updateField(unit, ($event.target as HTMLInputElement).value)"
-        />
-      </label>
+      <div v-for="unit in activeUnits" :key="unit" class="duration-unit">
+        <label :for="fieldId(unit)">{{ translate(unitLabels[unit], unitLabels[unit]) }}</label>
+        <component :is="widgets?.input ?? 'input'" v-bind="quantityProps(unit)" />
+      </div>
     </div>
     <div v-if="invalidPicker" class="duration-error" role="status">
       {{ translate('duration.invalidQuantity', 'Enter an exact non-negative whole number.') }}
     </div>
     <div v-if="showActions" class="duration-actions">
-      <button type="button" @click="toggle(false)">{{ cancelLabel }}</button>
-      <button type="button" :disabled="invalidPicker" @click="confirm">{{ okLabel }}</button>
+      <component :is="widgets?.button ?? 'button'" v-bind="cancelProps" @click="toggle(false)">
+        {{ cancelLabel }}
+      </component>
+      <component
+        :is="widgets?.button ?? 'button'"
+        v-bind="confirmProps"
+        :disabled="invalidPicker"
+        @click="confirm"
+      >
+        {{ okLabel }}
+      </component>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
+import { computed, useId, type Component } from 'vue';
 import { durationQuantity, type DurationUnit } from '../util/duration';
 import type { useDurationInput } from '../util/useDurationInput';
 
-const { editor } = defineProps<{ editor: ReturnType<typeof useDurationInput> }>();
+interface DurationWidgets {
+  input: Component;
+  inputModel?: 'value' | 'modelValue';
+  inputProps?: Record<string, unknown>;
+  button: Component;
+  cancelProps?: Record<string, unknown>;
+  confirmProps?: Record<string, unknown>;
+}
+
+const { editor, widgets } = defineProps<{
+  editor: ReturnType<typeof useDurationInput>;
+  widgets?: DurationWidgets;
+}>();
+defineSlots<{ mode(props: typeof mode.value): unknown }>();
 const translate = useTranslator();
+const modeId = useId();
+const modeLabelId = `${modeId}-label`;
+const modeLabel = computed(() => translate.value('duration.mode', 'Duration units'));
+const mode = computed(() => ({
+  id: modeId,
+  labelId: modeLabelId,
+  value: weeksOnly.value ? 'weeks' : 'components',
+  options: [
+    { value: 'components', label: translate.value('duration.components', 'Date and time') },
+    { value: 'weeks', label: translate.value('duration.weeksOnly', 'Weeks only') },
+  ],
+  change: changeMode,
+}));
+const nativeAction = { type: 'button', class: 'duration-native-control duration-native-action' };
+const cancelProps = computed(() =>
+  widgets ? { type: 'button', ...widgets.cancelProps } : nativeAction,
+);
+const confirmProps = computed(() =>
+  widgets ? { type: 'button', ...widgets.confirmProps } : nativeAction,
+);
 const {
   activeUnits,
   cancelLabel,
@@ -60,8 +105,36 @@ const unitLabels: Record<DurationUnit, string> = {
   seconds: 'Seconds',
   weeks: 'Weeks',
 };
-function changeMode(event: Event) {
-  setWeeks((event.target as HTMLSelectElement).value === 'weeks');
+function changeMode(value: unknown) {
+  if (value === 'components' || value === 'weeks') setWeeks(value === 'weeks');
+}
+
+function fieldId(unit: DurationUnit) {
+  return `${modeId}-${unit}`;
+}
+
+function quantityProps(unit: DurationUnit) {
+  const common = {
+    id: fieldId(unit),
+    type: 'text',
+    inputmode: 'numeric',
+    'aria-invalid': durationQuantity(fields.value[unit]) === undefined,
+  };
+  if (!widgets) {
+    return {
+      ...common,
+      class: 'duration-native-control duration-native-quantity',
+      value: fields.value[unit],
+      onInput: (event: Event) => updateField(unit, (event.target as HTMLInputElement).value),
+    };
+  }
+  const model = widgets.inputModel ?? 'modelValue';
+  return {
+    ...widgets.inputProps,
+    ...common,
+    [model]: fields.value[unit],
+    [`onUpdate:${model}`]: (value: string) => updateField(unit, value),
+  };
 }
 </script>
 
@@ -75,9 +148,10 @@ function changeMode(event: Event) {
   font: inherit;
 }
 .duration-mode,
-.duration-grid label {
+.duration-unit {
   display: grid;
   gap: 0.25rem;
+  min-inline-size: 0;
 }
 .duration-grid {
   display: grid;
@@ -85,20 +159,21 @@ function changeMode(event: Event) {
   gap: 0.55rem;
   margin-block-start: 0.6rem;
 }
-.duration-picker :is(input, select, button) {
+.duration-native-control {
   font: inherit;
   color: inherit;
   background: transparent;
   border: 1px solid currentColor;
-  border-radius: 0.35rem;
+  border-radius: var(--ant-border-radius, 0.35rem);
   padding: 0.3rem 0.5rem;
 }
-.duration-picker input {
+.duration-native-quantity {
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
 }
-.duration-picker :is(input[aria-invalid='true'], .duration-error) {
+.duration-native-quantity[aria-invalid='true'],
+.duration-error {
   color: var(--jsonforms-duration-error, #b42318);
 }
 .duration-actions {
@@ -107,7 +182,7 @@ function changeMode(event: Event) {
   gap: 0.5rem;
   margin-block-start: 0.75rem;
 }
-.duration-actions button:disabled {
+.duration-native-action:disabled {
   opacity: 0.5;
 }
 </style>

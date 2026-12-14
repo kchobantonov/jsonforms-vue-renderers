@@ -98,8 +98,7 @@ spec leaves the expected behavior unclear.
   components, and group regions take its disclosure button.
 - For remaining shared templates, move interactive presentation into the
   renderer family or accept it through an explicit slot. Audit row-detail
-  dialogs, calendar and duration controls, and tuple editors
-  in that order.
+  dialogs and tuple editors in that order.
   Keep CSS for behavior such as resizing and intrinsic spacer dimensions.
   Plain HTML renderers and library-independent structural components can
   use semantic markup.
@@ -1449,7 +1448,8 @@ Staged dialogs and row moves between otherwise identical values still need
 coverage.
 
 All three renderer families use one duration draft and picker model for
-controls and cells. Chromium runs `duration-unchanged` and verifies Cancel,
+controls and cells. Each provides its own select, quantity fields, and
+confirmation buttons. Chromium runs `duration-unchanged` and verifies Cancel,
 leading zeros, minute and hour quantities above clock bounds, unsafe numbers,
 read-only controls, validation of externally supplied data, and an unresolved
 draft blocking a Button action. Vuetify AG Grid also exercises immediate
@@ -1522,6 +1522,7 @@ minute-only editing, second-only editing, and ordinary clock fallback for a
 date-only view list. All three families open the finest requested calendar
 view. Chromium checks a year-only picker saving a full date and a staged
 month change that preserves the date-time clock, including hidden seconds.
+Month and year grids use each library's buttons for paging and selection.
 The date-time scenario covers fields, tables, and Vuetify AG Grid. The three
 direct demos also render the published year-and-month example. Vuetify's
 coarse calendar intersects the native `allowedDates` filter with schema

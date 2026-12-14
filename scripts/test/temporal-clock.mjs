@@ -436,7 +436,20 @@ async function testDateTimeCalendarViews(page, tag, table) {
   await openClock(form, field, tag, 'Choose date and time');
   const calendar = form.getByRole('region', { name: 'Choose month' });
   assert.ok(await calendar.getByRole('button', { name: 'May', exact: true }).isDisabled());
+  const libraryButton = {
+    'jsonforms-vue-antdv': '.ant-btn',
+    'jsonforms-vue-shadcn': '[data-slot="button"]',
+    'jsonforms-vue-vuetify': '.v-btn',
+  }[tag];
+  await calendar
+    .getByRole('button', { name: 'Next period', exact: true })
+    .and(calendar.locator(libraryButton))
+    .press('Enter');
+  await calendar.getByText('2027', { exact: true }).waitFor();
+  await calendar.getByRole('button', { name: 'Previous period', exact: true }).press('Enter');
+  await calendar.getByText('2026', { exact: true }).waitFor();
   const july = calendar.getByRole('button', { name: 'Jul', exact: true });
+  await july.and(calendar.locator(libraryButton)).waitFor();
   await july.click();
   const apply = applyButton(form, tag.endsWith('antdv') ? /^ok$/i : 'Apply appointment');
   assert.equal(await field.inputValue(), '2026-06-16 09:45');
