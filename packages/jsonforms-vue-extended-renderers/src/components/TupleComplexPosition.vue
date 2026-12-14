@@ -148,18 +148,21 @@ const cancelLabel = computed(() => {
   return key ? t.value(key, key) : t.value('composite.cancel', 'Cancel');
 });
 const canClear = computed(
-  () =>
-    editable.value &&
-    !applying.value &&
+  () => editable.value && !applying.value && permitsEmpty(editor.value?.value()),
+);
+
+function permitsEmpty(previous: unknown) {
+  return (
     !options.value.disableRemove &&
     canEmptyCompositeValue(
-      editor.value?.value(),
+      previous,
       props.schema,
       props.rootSchema,
       form.core?.ajv,
       options.value.restrict !== false,
-    ),
-);
+    )
+  );
+}
 
 function open() {
   if (!props.enabled || editorSession.value) return;
@@ -189,17 +192,27 @@ async function finishClose() {
 }
 
 function clear() {
-  if (canClear.value) editor.value?.replace(Array.isArray(editor.value.value()) ? [] : {});
+  if (!canClear.value) return;
+  const previous = editor.value?.value();
+  editor.value?.replace(Array.isArray(previous) ? [] : {}, () => permitsEmpty(previous));
+}
+
+function isCurrent(target: DetailSession) {
+  return (
+    editable.value &&
+    session.value === target &&
+    target.path === props.path &&
+    Object.is(target.value, props.value)
+  );
 }
 
 async function apply() {
   const target = session.value;
   const draft = editor.value;
-  if (!target || !draft || !editable.value || applying.value) return;
+  if (!target || !draft || applying.value || !isCurrent(target)) return;
   applying.value = true;
   try {
-    if (!(await draft.resolve()) || session.value !== target || !editable.value) return;
-    if (target.path !== props.path || !Object.is(target.value, props.value)) return;
+    if (!(await draft.resolve()) || !isCurrent(target) || !draft.canCommit()) return;
     const next = draft.value();
     if (!draft.changed() || isEqual(target.value, next) || props.commit(next)) close();
   } finally {

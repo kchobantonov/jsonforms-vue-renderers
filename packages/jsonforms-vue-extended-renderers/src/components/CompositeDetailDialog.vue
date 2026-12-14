@@ -142,14 +142,14 @@ const canMutate = computed(
     !options.value.disableRemove,
 );
 const showClear = computed(() => !props.rowBoundLabel && options.value.showEmptyButton === true);
-const canClear = computed(
+const canClear = computed(() => canMutate.value && permitsEmpty(value.value));
+const permitsUnset = computed(
   () =>
-    canMutate.value &&
-    canEmptyCompositeValue(
-      value.value,
-      props.schema,
+    options.value.clearable !== false &&
+    canUnsetCompositeProperty(
+      parent.core?.data,
       root.value,
-      parent.core?.ajv,
+      targetPath,
       options.value.restrict !== false,
     ),
 );
@@ -157,14 +157,8 @@ const showRemove = computed(
   () =>
     !props.rowBoundLabel &&
     options.value.showRemoveButton === true &&
-    options.value.clearable !== false &&
     value.value !== undefined &&
-    canUnsetCompositeProperty(
-      parent.core?.data,
-      root.value,
-      targetPath,
-      options.value.restrict !== false,
-    ),
+    permitsUnset.value,
 );
 watch(canMutate, (enabled) => {
   if (!enabled) confirmation.value = undefined;
@@ -196,9 +190,25 @@ function canDiscard(action: DiscardAction) {
   );
 }
 
+function permitsEmpty(previous: unknown) {
+  return canEmptyCompositeValue(
+    previous,
+    props.schema,
+    root.value,
+    parent.core?.ajv,
+    options.value.restrict !== false,
+  );
+}
+
 function replace(action: DiscardAction, previous: unknown) {
   if (!canDiscard(action) || !isEqual(value.value, previous)) return;
-  draft.value?.replace(action === 'remove' ? undefined : Array.isArray(previous) ? [] : {});
+  const next = action === 'remove' ? undefined : Array.isArray(previous) ? [] : {};
+  draft.value?.replace(
+    next,
+    () =>
+      !options.value.disableRemove &&
+      (action === 'remove' ? permitsUnset.value : permitsEmpty(previous)),
+  );
 }
 
 function discard(action: DiscardAction) {
@@ -241,7 +251,7 @@ async function apply() {
   if (!editor || applying.value || !canApply()) return;
   applying.value = true;
   try {
-    if (!(await editor.resolve()) || !canApply()) return;
+    if (!(await editor.resolve()) || !canApply() || !editor.canCommit()) return;
     const next = editor.value();
     if (!isEqual(snapshot, next)) dispatch(update(targetPath, () => cloneDeep(next)));
     close();

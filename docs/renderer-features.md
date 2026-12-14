@@ -382,6 +382,9 @@ in place. With restriction enabled, the button checks the edited container's
 own structural bounds, including matching minimums in array schemas. Draft 7
 requires a match even if the schema includes `minContains: 0`. Draft 2020-12
 honors the zero minimum.
+Apply also checks the current restrictions for a staged Clear or Remove.
+If the host tightens those restrictions, the dialog keeps the draft open
+for editing or cancellation.
 
 ## Mixed values and additional properties
 

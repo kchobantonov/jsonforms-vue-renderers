@@ -7,6 +7,14 @@
     :renderers="form.renderers"
     :cells="form.cells"
   />
+  <p v-if="discardBlocked" role="status">
+    {{
+      t(
+        'composite.discardRestricted',
+        'The form settings no longer allow this change. Edit the draft or cancel.',
+      )
+    }}
+  </p>
 </template>
 
 <script setup lang="ts">
@@ -20,8 +28,9 @@ import {
   type JsonSchema,
   type UISchemaElement,
 } from '@jsonforms/core';
-import { useJsonForms } from '@jsonforms/vue';
+import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import cloneDeep from 'lodash/cloneDeep';
+import isEqual from 'lodash/isEqual';
 import { computed, inject, provide, reactive, ref, shallowRef, toRefs } from 'vue';
 import { FormContextKey } from '../core/types';
 import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -33,6 +42,7 @@ const props = defineProps<{
   readonly: boolean;
 }>();
 const parent = useJsonForms();
+const t = useTranslator();
 const context = inject(FormContextKey, undefined);
 const original = parent.core;
 if (!original) throw new Error('Tuple detail requires a JSON Forms state');
@@ -64,6 +74,19 @@ if (context) {
 }
 
 const pending = usePendingEdits(form);
+const value = computed(() => resolveData(core.value.data, props.path));
+const originalValue = cloneDeep(value.value);
+const discard = shallowRef<{ value: unknown; allowed: () => boolean }>();
+const discardBlocked = computed(() => {
+  const staged = discard.value;
+  // Recheck an explicit discard while its result is still the intended change.
+  return (
+    !!staged &&
+    !staged.allowed() &&
+    isEqual(staged.value, value.value) &&
+    !isEqual(originalValue, value.value)
+  );
+});
 let changed = false;
 
 function dispatch(action: CoreActions) {
@@ -74,16 +97,18 @@ function dispatch(action: CoreActions) {
   changed = true;
 }
 
-function replace(value: unknown) {
+function replace(next: unknown, allowed: () => boolean) {
   pending.cancel();
-  dispatch(update(props.path, () => value));
+  dispatch(update(props.path, () => next));
+  discard.value = { value: cloneDeep(value.value), allowed };
 }
 
 defineExpose({
   resolve: pending.resolve,
   cancel: pending.cancel,
   replace,
+  canCommit: () => !discardBlocked.value,
   changed: () => changed,
-  value: () => resolveData(core.value.data, props.path),
+  value: () => value.value,
 });
 </script>
