@@ -1,6 +1,7 @@
 import { oneOfDropdownRendererEntry } from './OneOfDropdownRenderer.entry';
 import { choiceCardsRendererEntry } from './ChoiceCardsRenderer.entry';
 import {
+  allOfRendererEntry,
   isBase64FileControl,
   isColorControl,
   isConditionalObjectControl,
@@ -81,6 +82,7 @@ export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
   { tester: rankWith(4, isBooleanControl), renderer: PrimitiveControlRenderer },
   oneOfDropdownRendererEntry,
   scalarCompositionRendererEntry,
+  allOfRendererEntry,
   { tester: rankWith(4, isAnyOfControl), renderer: AnyOfRenderer },
   {
     tester: rankWith(

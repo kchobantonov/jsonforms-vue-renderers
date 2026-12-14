@@ -23,6 +23,7 @@ async function assertDocument(page, form, expectedData, valid = true) {
 
 export async function testBranchFeedback(page, tag) {
   await testAbsentAnyOf(page, tag);
+  await testAllOfLayout(page, tag);
   const scalarUI = (validateActiveBranch) => ({
     type: 'Control',
     scope: '#',
@@ -149,6 +150,110 @@ export async function testBranchFeedback(page, tag) {
   } finally {
     await fixture.evaluate((el) => el.remove());
   }
+}
+
+async function testAllOfLayout(page, tag) {
+  const control = { type: 'Control', scope: '#/properties/contact' };
+  const initial = { contact: { name: 'Ada', email: 'a@example.com', city: 'Rome' } };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      definitions: {
+        address: {
+          type: 'object',
+          properties: { city: { type: 'string', title: 'City' } },
+          required: ['city'],
+        },
+      },
+      properties: {
+        contact: {
+          type: 'object',
+          properties: { name: { type: 'string', title: 'Name' } },
+          allOf: [
+            {
+              type: 'object',
+              properties: { email: { type: 'string', title: 'Email', pattern: '@' } },
+              required: ['email'],
+            },
+            { $ref: '#/definitions/address' },
+          ],
+        },
+      },
+    },
+    uischema: control,
+    data: initial,
+  });
+  try {
+    const fields = form.getByRole('textbox');
+    const values = () => fields.evaluateAll((inputs) => inputs.map(({ value }) => value));
+    const email = form.getByRole('textbox', { name: 'Email', exact: true });
+    await form.getByRole('textbox', { name: 'City' }).waitFor();
+    assert.deepEqual(await values(), Object.values(initial.contact));
+    assert.equal(await form.getByRole('tab').count(), 0);
+    await assertDocument(page, form, initial);
+
+    await email.fill('invalid');
+    await email.press('Tab');
+    await form.getByText(/pattern/i).waitFor();
+    assert.equal(await form.evaluate((element) => element.latestValidity.valid), false);
+    await email.fill(initial.contact.email);
+    await email.press('Tab');
+    await assertDocument(page, form, initial);
+
+    await showRegisteredAllOf(page, form, control, initial);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function showRegisteredAllOf(page, form, control, initial) {
+  await form.evaluate((el) => {
+    const layout = (label, fields) => ({
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Label', text: label },
+        ...fields.map((field) => ({ type: 'Control', scope: '#/properties/' + field })),
+      ],
+    });
+    el.uischemas = [
+      { tester: () => 1, uischema: layout('Lower rank', ['name']) },
+      {
+        tester: (schema, scope, path) =>
+          schema.allOf && scope === '#/properties/contact' && path === 'contact' ? 2 : -1,
+        uischema: layout('Combined contact', ['city', 'email', 'name']),
+      },
+    ];
+  });
+  await form.getByText('Combined contact', { exact: true }).waitFor();
+  const fields = form.getByRole('textbox');
+  const values = () => fields.evaluateAll((inputs) => inputs.map(({ value }) => value));
+  assert.deepEqual(await values(), Object.values(initial.contact).reverse());
+  assert.equal(await form.getByText('Lower rank', { exact: true }).count(), 0);
+  await assertDocument(page, form, initial);
+
+  const inline = {
+    type: 'VerticalLayout',
+    elements: [
+      { type: 'Label', text: 'Inline contact' },
+      { type: 'Control', scope: '#/properties/city' },
+    ],
+  };
+  await form.evaluate(
+    (el, ui) => {
+      el.uischema = ui;
+      el.readonly = true;
+    },
+    { ...control, options: { detail: inline } },
+  );
+  await form.getByText('Inline contact', { exact: true }).waitFor();
+  assert.deepEqual(await values(), [initial.contact.city]);
+  assert.equal(await form.getByRole('textbox', { name: 'City' }).isEditable(), false);
+
+  await form.evaluate((el, control) => {
+    el.uischema = { ...control, options: { detail: 'GENERATE' } };
+  }, control);
+  await form.getByText('Inline contact', { exact: true }).waitFor({ state: 'hidden' });
+  assert.deepEqual(await values(), Object.values(initial.contact));
 }
 
 async function testAbsentAnyOf(page, tag) {

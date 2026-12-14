@@ -1,5 +1,5 @@
 import { oneOfDropdownRendererEntry } from './OneOfDropdownRenderer.entry';
-export { default as AllOfRenderer } from './AllOfRenderer.vue';
+export { AllOfRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 export { default as AnyOfRenderer } from './AnyOfRenderer.vue';
 export { default as ArrayControlRenderer } from './ArrayControlRenderer.vue';
 export { default as MixedRenderer } from './MixedRenderer.vue';

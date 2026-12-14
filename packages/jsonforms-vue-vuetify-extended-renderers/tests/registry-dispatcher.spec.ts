@@ -1,11 +1,13 @@
 import { sliderContractTests } from '../../jsonforms-vue-extended-renderers/tests/support/sliderContract';
 import { oneOfDropdownRendererEntry } from '../src/overrides/OneOfDropdownRenderer.entry';
 import { choiceCardsRendererEntry } from '../src/overrides/ChoiceCardsRenderer.entry';
-import { scalarCompositionRendererEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  allOfRendererEntry,
+  scalarCompositionRendererEntry,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement, JsonSchema7, Layout, UISchemaElement } from '@jsonforms/core';
 import { JsonForms } from '@jsonforms/vue';
 import {
-  AllOfRenderer,
   extendedVuetifyRenderers,
   LabelRenderer,
   mixedRendererEntry,
@@ -124,10 +126,10 @@ const cases: RoutingCase[] = [
     Numeric,
   ],
   [
-    'ordinary object conjunction keeps upstream AllOf',
+    'ordinary object conjunction uses shared AllOf',
     { allOf: [{ type: 'object', properties: { name: text } }] },
     control(),
-    AllOfRenderer,
+    allOfRendererEntry.renderer,
   ],
   ['ordinary text uses the local field', text, control(), Text],
   ['color stays ahead of ordinary text', color, control(), Color],
