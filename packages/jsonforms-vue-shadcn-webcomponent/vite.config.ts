@@ -1,10 +1,13 @@
 import vue from '@vitejs/plugin-vue';
+import { workspaceSourceMaps } from '../../scripts/workspace-source-maps';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 
 export default defineConfig({
+  base: './',
   plugins: [
+    workspaceSourceMaps(),
     vue({ customElement: true }),
     nodePolyfills({
       include: ['path', 'querystring'],
@@ -17,17 +20,20 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    minify: 'esbuild',
+    minify: true,
     sourcemap: true,
     lib: {
-      entry: resolve(__dirname, 'src/web-component.ts'),
+      entry: {
+        'jsonforms-vue-shadcn': resolve(__dirname, 'src/web-component.ts'),
+        define: resolve(__dirname, 'src/index.ts'),
+      },
       name: 'JsonFormsVueShadcnWebComponent',
       formats: ['es'],
-      fileName: () => 'jsonforms-vue-shadcn.js',
+      fileName: (_format, entry) => `${entry}.js`,
     },
     rollupOptions: {
       output: {
-        entryFileNames: 'jsonforms-vue-shadcn.js',
+        entryFileNames: '[name].js',
         chunkFileNames: 'chunks/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
       },

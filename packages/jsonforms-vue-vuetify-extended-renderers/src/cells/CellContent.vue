@@ -32,6 +32,9 @@ const hasErrors = computed(() => !!props.errors?.trim());
   min-width: 0;
   flex: 1;
 }
+.jsonforms-vuetify-cell-control :deep(.jsonforms-file-attachments) {
+  flex-wrap: wrap;
+}
 .jsonforms-vuetify-cell-invalid :deep(.v-field) {
   --v-field-border-opacity: 1;
   color: rgb(var(--v-theme-error));

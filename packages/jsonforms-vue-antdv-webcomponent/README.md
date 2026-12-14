@@ -18,3 +18,8 @@ Self-registering Ant Design Vue web component for JSON Forms.
 
 Object-valued inputs can also be assigned as JavaScript properties. The element
 emits composed `change` and `handle-action` custom events.
+
+Listen for `validity-change` before mounting the element to receive its initial
+and subsequent validation states. Read `current`, `pending`, `valid`,
+`errors`, and `additionalErrors` from the `JsonFormsValidityEvent` in
+`event.detail[0]`.

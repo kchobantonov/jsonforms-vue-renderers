@@ -1,21 +1,19 @@
 <template>
+  <SharedSplitLayoutRenderer v-if="layout.uischema.type !== 'SplitLayout'" v-bind="$props" />
   <v-splitpanes
-    :horizontal="
-      layout.uischema.type === 'SplitLayout'
-        ? !appliedOptions.horizontal
-        : layout.uischema.type === 'VerticalLayout'
-    "
+    v-else-if="layout.visible && slots.length > 0"
+    :horizontal="!appliedOptions.horizontal"
     :style="{
       height: splitCssSize(appliedOptions.height),
       minHeight: splitCssSize(appliedOptions.minHeight),
     }"
-    v-if="layout.visible && (layout.uischema as Layout).elements.length > 0"
     v-bind="vuetifyProps('v-splitpanes')"
   >
     <v-pane
-      v-for="(element, index) in (layout.uischema as Layout).elements"
-      :key="`${layout.path}-${(layout.uischema as Layout).elements.length}-${index}`"
+      v-for="{ element, index, part } in slots"
+      :key="`${layout.path}-${index}`"
       v-bind="vuetifyProps(`v-pane[${index}]`)"
+      :data-part="part"
     >
       <v-sheet v-bind="vuetifyProps(`v-sheet[${index}]`)">
         <dispatch-renderer
@@ -23,6 +21,7 @@
           :uischema="element"
           :path="layout.path"
           :enabled="layout.enabled"
+          :readonly="layout.readonly"
           :renderers="layout.renderers"
           :cells="layout.cells"
         />
@@ -41,7 +40,11 @@ import {
 } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
 import { defineComponent } from 'vue';
-import { splitCssSize } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  SharedSplitLayoutRenderer,
+  splitCssSize,
+  useLayoutSlots,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { VSheet } from 'vuetify/components';
 import VPane from '../components/VPane.vue';
 import VSplitpanes from '../components/VSplitpanes.vue';
@@ -49,6 +52,7 @@ import VSplitpanes from '../components/VSplitpanes.vue';
 const splitLayoutRenderer = defineComponent({
   name: 'split-layout-renderer',
   components: {
+    SharedSplitLayoutRenderer,
     DispatchRenderer,
     VSplitpanes,
     VPane,
@@ -58,9 +62,11 @@ const splitLayoutRenderer = defineComponent({
     ...rendererProps<Layout>(),
   },
   setup(props: RendererProps<Layout>) {
+    const binding = useVuetifyLayout(useJsonFormsLayout(props));
     return {
       splitCssSize,
-      ...useVuetifyLayout(useJsonFormsLayout(props)),
+      slots: useLayoutSlots(binding.layout),
+      ...binding,
     };
   },
 });

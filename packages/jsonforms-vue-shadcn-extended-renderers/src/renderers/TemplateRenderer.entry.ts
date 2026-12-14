@@ -1,5 +1,5 @@
 import { rankWith, uiTypeIs } from '@jsonforms/core';
-import TemplateRenderer from './TemplateRenderer.vue';
+import { SharedTemplateRenderer as TemplateRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 
 export const entry = {
   renderer: TemplateRenderer,

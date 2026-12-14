@@ -19,11 +19,8 @@
     :centerAffix="rows === 1 && !isPlainOrUnderlined"
     :focused="isFocused"
   >
-    <template
-      #default="{ id, isDisabled, isDirty, isReadonly, isValid, hasDetails }"
-    >
+    <template #default="{ id, isDisabled, isDirty, isReadonly, isValid, hasDetails }">
       <VField
-        ref="vFieldRef"
         :style="{ '--v-monaco-editor-control-height': controlHeight }"
         @click="onControlClick"
         @mousedown="onControlMousedown"
@@ -49,22 +46,16 @@
             ref="containerRef"
             :class="[fieldClass]"
             v-intersect.once="onIntersect"
-            role="textbox"
-            aria-multiline="true"
-            :aria-label="props.label || 'Code editor'"
             v-bind="{ ...slotProps, ...inputAttrs }"
           ></div>
+          <p v-if="operationFailed" role="alert">{{ messages.runtimeError }}</p>
 
           <template v-if="props.suffix">
             <span class="v-text-field__suffix">{{ props.suffix }}</span>
           </template>
         </template>
 
-        <template
-          v-for="name in fieldSlotNames"
-          :key="name"
-          v-slot:[name]="slotProps"
-        >
+        <template v-for="name in fieldSlotNames" :key="name" v-slot:[name]="slotProps">
           <slot :name="name" v-bind="slotProps" />
         </template>
       </VField>
@@ -89,11 +80,7 @@
     </template>
 
     <!-- Forward all slots except `default` and `details` -->
-    <template
-      v-for="name in inputSlotNames"
-      :key="name"
-      v-slot:[name]="slotProps"
-    >
+    <template v-for="name in inputSlotNames" :key="name" v-slot:[name]="slotProps">
       <slot :name="name" v-bind="slotProps" />
     </template>
   </VInput>
@@ -101,10 +88,21 @@
 
 <script setup lang="ts">
 import * as monaco from 'monaco-editor';
+// @ts-ignore -- Monaco does not publish declarations for its ESM token registry.
+import { TokenizationRegistry } from 'monaco-editor/esm/vs/editor/common/languages.js';
+import {
+  createMonacoPalette,
+  monacoBaseColors,
+  observeMonacoRowMetrics,
+  resolveMonacoRowCount,
+  runMonacoInitActions,
+  useMonacoJsonSchema,
+  useMonacoFormDiagnostics,
+  useMonacoMessages,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   computed,
   nextTick,
-  onActivated,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -112,20 +110,16 @@ import {
   useAttrs,
   useSlots,
   watch,
-  watchEffect,
   type Slots,
 } from 'vue';
 import { useTheme } from 'vuetify';
 import { VField, VInput, VCounter } from 'vuetify/components';
 
+import '../../util/monaco-setup';
 import { callEvent } from '../common';
 import type { MonacoEditorProps } from './types';
-import('../../util/monaco-setup');
 
-function onIntersect(
-  isIntersecting: boolean,
-  _entries: IntersectionObserverEntry[],
-) {
+function onIntersect(isIntersecting: boolean, _entries: IntersectionObserverEntry[]) {
   if (!props.autofocus || !isIntersecting) return;
   onFocus();
 }
@@ -150,25 +144,28 @@ const fieldSlotNames = computed<string[]>(() =>
   Object.keys(slots).filter((name: string) => name !== 'default'),
 );
 const inputSlotNames = computed<string[]>(() =>
-  Object.keys(slots).filter(
-    (name: string) => name !== 'default' && name !== 'details',
-  ),
+  Object.keys(slots).filter((name: string) => name !== 'default' && name !== 'details'),
 );
 
 function isMonacoModel(val: any): val is monaco.editor.ITextModel {
-  return (
-    val &&
-    typeof val.getValue === 'function' &&
-    typeof val.setValue === 'function'
-  );
+  return val && typeof val.getValue === 'function' && typeof val.setValue === 'function';
 }
 
 const model = useProxiedModel(props, 'modelValue');
+const messages = useMonacoMessages(() => props.label);
+const operationFailed = ref(false);
+let syncingModel = false;
+let modelSubscription: monaco.IDisposable | undefined;
+let palette: ReturnType<typeof createMonacoPalette> | undefined;
+const modelUri = ref<string>();
+useMonacoJsonSchema(
+  () => monaco.languages.json?.jsonDefaults,
+  modelUri,
+  () => (props.language === 'json' ? props.jsonSchema : undefined),
+);
 const counterValue = computed(() => {
   return typeof props.counterValue === 'function'
-    ? props.counterValue(
-        isMonacoModel(model.value) ? model.value.getValue() : model.value,
-      )
+    ? props.counterValue(isMonacoModel(model.value) ? model.value.getValue() : model.value)
     : isMonacoModel(model.value)
       ? model.value.getValueLength()
       : (model.value || '').toString().length;
@@ -176,18 +173,13 @@ const counterValue = computed(() => {
 const max = computed(() => {
   if (attrs.maxlength) return attrs.maxlength as string | number;
 
-  if (
-    !props.counter ||
-    (typeof props.counter !== 'number' && typeof props.counter !== 'string')
-  )
+  if (!props.counter || (typeof props.counter !== 'number' && typeof props.counter !== 'string'))
     return undefined;
 
   return props.counter;
 });
 
-const hasCounter = computed(
-  () => !!(slots.counter || props.counter || props.counterValue),
-);
+const hasCounter = computed(() => !!(slots.counter || props.counter || props.counterValue));
 const hasDetails = computed(() => !!(hasCounter.value || slots.details));
 const filteredAttrs = computed(() => filterInputAttrs(attrs));
 const rootAttrs = computed(() => filteredAttrs.value[0]);
@@ -199,12 +191,14 @@ const inputProps = computed(() => {
 const fieldProps = computed(() => ({ ...VField.filterProps(props) }));
 
 const editor = shallowRef<monaco.editor.IStandaloneCodeEditor | undefined>();
-const vFieldRef = ref<InstanceType<typeof VField> | null>(null);
-const controlHeight = shallowRef('');
-const containerRef = ref<HTMLElement | null>(null);
-const isActive = computed(
-  () => props.persistentPlaceholder || isFocused.value || props.active,
+useMonacoFormDiagnostics(
+  () => props.diagnosticsTarget,
+  () => monaco,
+  () => editor.value,
 );
+defineExpose({ editor });
+const containerRef = ref<HTMLElement | null>(null);
+const isActive = computed(() => props.persistentPlaceholder || isFocused.value || props.active);
 
 function onFocus() {
   if (editor.value) {
@@ -239,82 +233,48 @@ function onClear(e: MouseEvent) {
 }
 
 const isFocused = ref(false);
-const rows = ref(Number(props.rows));
-
-const isPlainOrUnderlined = computed(() =>
-  ['plain', 'underlined'].includes(props.variant),
+const contentRows = ref(1);
+const rowMetrics = ref({ lineHeight: 20, verticalPadding: 0 });
+const rows = computed(() =>
+  resolveMonacoRowCount(
+    {
+      rows: Number(props.rows),
+      autoGrow: props.autoGrow,
+      minRows: props.minRows ?? Number(props.rows),
+      maxRows: Number(props.maxRows ?? Number.MAX_SAFE_INTEGER),
+    },
+    contentRows.value,
+  ),
 );
-watchEffect(() => {
-  if (!props.autoGrow) rows.value = Number(props.rows);
+const controlHeight = computed(() => {
+  const { lineHeight, verticalPadding } = rowMetrics.value;
+  const height = rows.value * lineHeight + verticalPadding;
+  return `calc(${height}px + var(--v-field-input-padding-top) + var(--v-field-input-padding-bottom))`;
 });
 
-function calculateInputHeight(force = false) {
-  if (!containerRef.value || (!props.autoGrow && !force)) return;
-
-  nextTick(() => {
-    if (!containerRef.value || !editor.value || !vFieldRef.value) return;
-
-    const style = getComputedStyle(containerRef.value!);
-
-    const padding =
-      parseFloat(style.getPropertyValue('--v-field-padding-top')) +
-      parseFloat(style.getPropertyValue('--v-input-padding-top')) +
-      parseFloat(style.getPropertyValue('--v-field-padding-bottom'));
-
-    const lineHeight =
-      editor.value!.getOption(monaco.editor.EditorOption.lineHeight) || 20;
-
-    let newHeight: number;
-
-    const fieldStyle = getComputedStyle(vFieldRef.value.$el);
-    const fieldHeight = parseFloat(fieldStyle.getPropertyValue('height'));
-
-    if (props.autoGrow) {
-      const lineCount = editor.value?.getModel()?.getLineCount() || 1;
-      const minHeight = Math.max(
-        parseFloat(props.rows as any) * lineHeight + padding,
-        parseFloat(fieldStyle.getPropertyValue('--v-input-control-height')),
-      );
-      const maxHeight = props.maxRows
-        ? parseFloat(props.maxRows as any) * lineHeight + padding
-        : Infinity;
-      const contentHeight = lineCount * lineHeight + padding;
-
-      newHeight = clamp(contentHeight, minHeight, maxHeight);
-      rows.value = Math.floor((newHeight - padding) / lineHeight);
-    } else {
-      newHeight = parseFloat(String(rows.value)) * lineHeight + padding;
-    }
-
-    if (newHeight < fieldHeight) {
-      newHeight = fieldHeight;
-    }
-
-    controlHeight.value = convertToUnit(newHeight);
-    if (editor.value) {
-      const { height, width } = editor.value?.getLayoutInfo();
-      if (newHeight - padding !== height) {
-        editor.value.layout({ height: newHeight - padding, width });
-      }
-    }
-  });
-}
+const isPlainOrUnderlined = computed(() => ['plain', 'underlined'].includes(props.variant));
 
 const vuetifyTheme = useTheme();
 
 const selectedTheme = computed(() => {
   const themes = vuetifyTheme.computedThemes.value;
-  const activeTheme = vuetifyTheme.current.value;
+  // A host can remove the current palette before the enclosing provider renders its replacement.
+  const activeName =
+    [vuetifyTheme.name.value, vuetifyTheme.global.name.value, 'light'].find(
+      (name) => themes[name] !== undefined,
+    ) ?? 'light';
+  const activeTheme = themes[activeName];
   if (props.theme && themes[props.theme]) {
     const name = getLightDarkTheme(
       activeTheme.dark,
       props.theme,
       (name: string) => themes[name] !== undefined,
+      (name) => themes[name].dark,
     );
     return { name, dark: themes[name].dark };
   }
 
-  return { name: vuetifyTheme.name.value, dark: activeTheme.dark };
+  return { name: activeName, dark: activeTheme.dark };
 });
 
 const getParentStyle = () =>
@@ -322,9 +282,11 @@ const getParentStyle = () =>
     ? getComputedStyle(containerRef.value.parentElement)
     : undefined;
 
-watch(model, () => {
-  if (props.autoGrow) calculateInputHeight();
-});
+function cssNumber(value: string | undefined): number | undefined {
+  const parsed = parseFloat(value ?? '');
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
 watch(
   () => model.externalValue,
   (newValue) => {
@@ -335,211 +297,137 @@ watch(
     } else {
       const stringValue = newValue ?? '';
       if (stringValue !== editor.value?.getValue()) {
-        editor.value?.setValue(stringValue);
+        syncingModel = true;
+        try {
+          editor.value?.setValue(stringValue);
+        } finally {
+          syncingModel = false;
+        }
       }
     }
   },
-);
-watch(
-  () => props.rows,
-  () => calculateInputHeight(true),
-);
-watch(
-  () => props.maxRows,
-  () => calculateInputHeight(),
-);
-watch(
-  () => props.density,
-  () => calculateInputHeight(),
 );
 watch(rows, (val) => {
   emit('update:rows', val);
 });
 
 onBeforeUnmount(() => {
-  if (!isMonacoModel(model.externalValue)) {
-    // dispose the model only if it was created by this instance
-    editor.value?.getModel()?.dispose();
-  }
+  modelSubscription?.dispose();
+  palette?.dispose();
+  const ownedModel = isMonacoModel(model.externalValue) ? undefined : editor.value?.getModel();
   editor.value?.dispose();
+  editor.value = undefined;
+  ownedModel?.dispose();
 });
 
-// Monaco setup
-onMounted(() => {
-  if (!containerRef.value) return;
-
-  setupVuetifyMonacoThemes(containerRef.value.getRootNode());
-
-  if (props.autofocus) {
-    nextTick(() => onFocus());
-  }
-
+function createEditor(container: HTMLElement) {
   const updateOptions = props.options ?? {};
   const parentStyle = getParentStyle();
-  editor.value = monaco.editor.create(containerRef.value, {
-    // default props
-    fontFamily: updateOptions.fontFamily ?? parentStyle?.fontFamily,
-    fontSize:
-      (updateOptions.fontSize ??
-      (parentStyle?.fontSize && !isNaN(parseFloat(parentStyle.fontSize))))
-        ? parseFloat(parentStyle!.fontSize)
-        : undefined,
-    lineHeight: updateOptions.lineHeight ?? parentStyle?.lineHeight,
-    letterSpacing: updateOptions.letterSpacing ?? parentStyle?.letterSpacing,
+  const value = model.value;
+  return monaco.editor.create(container, {
+    fontFamily: parentStyle?.fontFamily,
+    fontSize: cssNumber(parentStyle?.fontSize),
+    lineHeight: cssNumber(parentStyle?.lineHeight),
+    letterSpacing: cssNumber(parentStyle?.letterSpacing),
     minimap: { enabled: false },
     scrollbar: { vertical: 'auto', horizontal: 'auto' },
+    // Monaco 0.52 can reject an outstanding occurrence lookup when its model is removed.
+    occurrencesHighlight: 'off',
     ...updateOptions,
+    ariaLabel: updateOptions.ariaLabel || messages.value.label,
     // props that should not be updated by options
     useShadowDOM: true,
-    value: !isMonacoModel(model.value) ? (model.value ?? undefined) : undefined,
-    model: isMonacoModel(model.value) ? model.value : undefined,
+    ...(isMonacoModel(value)
+      ? { model: value, value: undefined }
+      : { model: undefined, value: value ?? undefined }),
     language: props.language,
     readOnly: props.disabled || props.readonly || undefined,
     automaticLayout: true,
     fixedOverflowWidgets: false,
-    theme: props.useGlobalTheme
-      ? selectedTheme.value.name
-      : selectedTheme.value.dark
-        ? 'vs-dark'
-        : 'vs',
+    theme: undefined,
+    autoDetectHighContrast: undefined,
     extraEditorClassName: `v-monaco-theme-${selectedTheme.value.name}`,
   });
+}
 
-  // need to use a resize observer and watch for changes in the container size
-  // this helps with calculating the height under webcomponent that does not call onMounted each time when the element is inserted into the DOM
-  let observer: ResizeObserver | undefined;
-  watch(
-    containerRef,
-    (val) => {
-      observer?.disconnect();
-      if (val) {
-        observer = new ResizeObserver(() => {
-          controlHeight.value = getComputedStyle(containerRef.value!).height;
-        });
-        observer.observe(containerRef.value!);
-      } else {
-        observer?.disconnect();
-      }
-    },
-    { immediate: true },
-  );
-  onBeforeUnmount(() => {
-    observer?.disconnect();
+function observeEditor(instance: monaco.editor.IStandaloneCodeEditor) {
+  observeMonacoRowMetrics(instance, monaco.editor.EditorOption, (metrics) => {
+    rowMetrics.value = metrics;
   });
 
-  calculateInputHeight(true);
+  setupValidationListener(instance);
 
-  setupValidationListener(editor.value);
+  const updateModel = () => {
+    const current = instance.getModel();
+    modelUri.value = current?.uri.toString();
+    contentRows.value = current?.getLineCount() ?? 1;
+  };
+  updateModel();
+  modelSubscription = instance.onDidChangeModel(updateModel);
 
-  editor.value.onDidChangeModelContent(() => {
+  instance.onDidChangeModelContent(() => {
+    contentRows.value = instance.getModel()?.getLineCount() ?? 1;
+    if (syncingModel) return;
     if (isMonacoModel(model.value)) {
-      model.value = editor.value!.getModel();
+      model.value = instance.getModel();
     } else {
-      model.value = editor.value!.getValue();
+      model.value = instance.getValue();
     }
   });
 
-  editor.value.onDidFocusEditorWidget(() => {
+  instance.onDidFocusEditorWidget(() => {
     isFocused.value = true;
     emit('focus');
   });
 
-  editor.value.onDidBlurEditorWidget(() => {
+  instance.onDidBlurEditorWidget(() => {
     isFocused.value = false;
     emit('blur');
   });
+}
 
-  if (props.initActions?.length) {
-    nextTick(() => {
-      if (props.initActions) {
-        for (const action of props.initActions) {
-          editor.value?.getAction(action)?.run();
-        }
-      }
-    });
+onMounted(() => {
+  if (!containerRef.value) return;
+  if (props.autofocus) void nextTick(onFocus);
+
+  editor.value = createEditor(containerRef.value);
+  syncPalette();
+  observeEditor(editor.value);
+
+  if (props.initActions?.length) void nextTick(initializeActions);
+});
+
+async function initializeActions() {
+  const instance = editor.value;
+  if (!instance || !props.initActions) return;
+  try {
+    await runMonacoInitActions(instance, props.initActions, () => editor.value !== instance);
+  } catch (error) {
+    if (!editor.value) return;
+    operationFailed.value = true;
+    console.warn('Monaco editor initialization failed', error);
   }
-});
+}
 
-onActivated(() => {
-  calculateInputHeight(true);
-});
-
-function setupVuetifyMonacoThemes(rootNode: Node) {
-  const createStyleElement = () => {
-    const shadowRoot = rootNode instanceof ShadowRoot ? rootNode : null;
-    const styleId = 'v-monaco-editor-colors';
-
-    let styleEl: HTMLStyleElement | null = null;
-
-    if (shadowRoot) {
-      styleEl = shadowRoot.querySelector<HTMLStyleElement>(`#${styleId}`);
-    } else {
-      styleEl = document.querySelector<HTMLStyleElement>(`#${styleId}`);
-    }
-
-    if (!(styleEl instanceof HTMLStyleElement)) {
-      styleEl = document.createElement('style');
-      styleEl.type = 'text/css';
-      styleEl.id = styleId;
-
-      if (shadowRoot) {
-        shadowRoot.appendChild(styleEl);
-      } else {
-        document.head.appendChild(styleEl);
-      }
-    }
-
-    return styleEl;
-  };
-
-  const defineAllThemes = () => {
-    const themes: Record<string, monaco.editor.IStandaloneThemeData> = {};
-
-    Object.entries(vuetifyTheme.computedThemes.value).forEach(
-      ([themeName, themeObj]) => {
-        const monacoTheme = createMonacoThemeFromVuetify(
-          themeObj.colors,
-          themeObj.dark,
-        );
-        themes[themeName] = monacoTheme;
-      },
-    );
-
-    if (props.useGlobalTheme) {
-      // https://github.com/Microsoft/monaco-editor/issues/338 - themes are global and will affect all editor instances on the page
-      // Global theme approach - works with Shadow DOM
-      Object.entries(themes).forEach(([themeName, monacoTheme]) =>
-        monaco.editor.defineTheme(themeName, monacoTheme),
-      );
-    } else {
-      // CSS variables approach - need to inject into shadow DOM if it exists
-      const styleEl: HTMLStyleElement = createStyleElement();
-      let css = '';
-
-      Object.entries(themes).forEach(([themeName, monacoTheme]) => {
-        if (themeName === 'light' || themeName === 'dark') {
-          // Skip base themes
-          return;
-        }
-        const cssVars = monacoThemeToCssVars(monacoTheme);
-
-        css += `
-        .monaco-editor.v-monaco-theme-${themeName},
-        .monaco-diff-editor.v-monaco-theme-${themeName},
-        .monaco-component.v-monaco-theme-${themeName} {
-          ${Object.entries(cssVars)
-            .map(([key, value]) => `${key}: ${value};`)
-            .join('\n')}
-        }
-        `;
-      });
-
-      styleEl.innerHTML = css;
-    }
-  };
-
-  defineAllThemes();
-  watch(vuetifyTheme.computedThemes, defineAllThemes);
+function syncPalette() {
+  const instance = editor.value;
+  const surface = instance?.getDomNode();
+  if (!instance || !surface) return;
+  const { name, dark } = selectedTheme.value;
+  const colors = vuetifyTheme.computedThemes.value[name]?.colors;
+  const theme = colors && createMonacoThemeFromVuetify(colors, dark);
+  instance.updateOptions({ extraEditorClassName: `v-monaco-theme-${name}` });
+  if (props.useGlobalTheme && theme) {
+    palette?.dispose();
+    palette = undefined;
+    monaco.editor.defineTheme(name, theme);
+    monaco.editor.setTheme(name);
+    return;
+  }
+  palette ??= createMonacoPalette(surface, TokenizationRegistry);
+  const base = monacoBaseColors(dark);
+  const custom = name !== 'light' && name !== 'dark' ? theme?.colors : undefined;
+  palette.update({ ...base, ...custom }, dark);
 }
 
 /**
@@ -625,16 +513,6 @@ function createMonacoThemeFromVuetify(
   };
 }
 
-function monacoThemeToCssVars(theme: monaco.editor.IStandaloneThemeData) {
-  const cssVars: Record<string, string> = {};
-  Object.entries(theme.colors ?? {}).forEach(([key, value]) => {
-    if (!value) return;
-    const cssVar = `--vscode-${key.replace(/\./g, '-')}`;
-    cssVars[cssVar] = value!;
-  });
-  return cssVars;
-}
-
 // Watch for language changes
 watch(
   () => props.language,
@@ -649,7 +527,7 @@ watch(
 );
 
 watch(
-  () => props.readonly ?? props.disabled,
+  () => props.readonly || props.disabled,
   (ro) => {
     if (editor.value) {
       editor.value.updateOptions({ readOnly: !!ro });
@@ -657,25 +535,12 @@ watch(
   },
 );
 
-watch(
-  () => selectedTheme.value.name,
-  () => {
-    const theme = props.useGlobalTheme
-      ? selectedTheme.value.name
-      : selectedTheme.value.dark
-        ? 'vs-dark'
-        : 'vs';
-    editor.value?.updateOptions({
-      theme: theme,
-      extraEditorClassName: `v-monaco-theme-${selectedTheme.value.name}`,
-    });
-  },
-);
+watch([selectedTheme, vuetifyTheme.computedThemes, () => props.useGlobalTheme], syncPalette);
 
 watch(
-  () => props.options,
-  (options) => {
-    if (!editor.value || !options) return;
+  () => [props.options, messages.value.label] as const,
+  ([options, label]) => {
+    if (!editor.value) return;
 
     const {
       value,
@@ -688,10 +553,8 @@ watch(
       useShadowDOM,
       extraEditorClassName,
       ...updatedOptions
-    } = options;
-    if (Object.keys(updatedOptions).length) {
-      editor.value.updateOptions({ ...updatedOptions });
-    }
+    } = options ?? {};
+    editor.value.updateOptions({ ...updatedOptions, ariaLabel: options?.ariaLabel || label });
   },
   { deep: true },
 );
@@ -729,11 +592,7 @@ import { Intersect } from 'vuetify/directives';
 import { useProxiedModel } from 'vuetify/lib/composables/proxiedModel.mjs';
 import type { Colors } from 'vuetify/lib/composables/theme.mjs';
 import { parseColor, RGBtoHex } from 'vuetify/lib/util/colorUtils.mjs';
-import {
-  clamp,
-  convertToUnit,
-  filterInputAttrs,
-} from 'vuetify/lib/util/helpers.mjs';
+import { filterInputAttrs } from 'vuetify/lib/util/helpers.mjs';
 import './VMonacoEditor.sass';
 
 export default { directives: { intersect: Intersect } };

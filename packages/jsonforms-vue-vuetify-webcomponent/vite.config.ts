@@ -2,10 +2,8 @@ import { fileURLToPath, URL } from 'node:url';
 
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { workspaceSourceMaps } from '../../scripts/workspace-source-maps';
 import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify';
-import vueJsx from '@vitejs/plugin-vue-jsx';
-//import VueDevTools from 'vite-plugin-vue-devtools';
-// needed for json-refs
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { resolve } from 'node:path';
 import { visualizer } from 'rollup-plugin-visualizer';
@@ -18,14 +16,12 @@ export default defineConfig({
     exclude: ['vuetify'],
   },
   plugins: [
+    workspaceSourceMaps(),
     visualizer({ filename: 'dist/stats.html' }),
     vue({
       template: { transformAssetUrls },
     }),
     vuetify(),
-    vueJsx(),
-    //VueDevTools(),
-    // needed for json-refs
     nodePolyfills({
       include: ['path', 'querystring'],
       globals: {
@@ -39,9 +35,13 @@ export default defineConfig({
     minify: true,
     sourcemap: true, // generates sourcemap files
     rollupOptions: {
-      input: resolve(__dirname, 'src/web-component.ts'), // Specify the entry point here
+      preserveEntrySignatures: 'exports-only',
+      input: {
+        'jsonforms-vue-vuetify': resolve(__dirname, 'src/web-component.ts'),
+        define: resolve(__dirname, 'src/index.ts'),
+      },
       output: {
-        entryFileNames: 'vuetify-json-forms.js', // Set the output file name
+        entryFileNames: '[name].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
         manualChunks(id) {
           // Check if the module is inside node_modules

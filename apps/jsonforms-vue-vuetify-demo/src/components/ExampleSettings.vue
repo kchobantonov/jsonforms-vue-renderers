@@ -66,8 +66,7 @@ const layouts = appstoreLayouts.map((value: AppstoreLayouts) => ({
 }));
 
 const darkModeValue = computed({
-  get: () =>
-    appStore.dark === undefined ? 'system' : appStore.dark ? 'dark' : 'light',
+  get: () => (appStore.dark === undefined ? 'system' : appStore.dark ? 'dark' : 'light'),
   set: (value) => {
     appStore.dark = value === 'system' ? undefined : value === 'dark';
   },
@@ -314,8 +313,8 @@ const darkModeValue = computed({
                 v-bind="props"
               ></v-switch>
             </template>
-            Whether to restrict the number of characters to maxLength, if
-            specified in the JSON schema
+            Whether to restrict the number of characters to maxLength, if specified in the JSON
+            schema
           </v-tooltip>
         </v-col>
       </v-row>
@@ -394,9 +393,7 @@ const darkModeValue = computed({
           <v-tooltip location="bottom">
             <template v-slot:activator="{ props }">
               <v-switch
-                v-model="
-                  appStore.jsonforms.config.enableFilterErrorsBeforeTouch
-                "
+                v-model="appStore.jsonforms.config.enableFilterErrorsBeforeTouch"
                 label="Enable Filter Errors Before Touch"
                 v-bind="props"
               ></v-switch>
@@ -410,9 +407,7 @@ const darkModeValue = computed({
           <v-tooltip location="bottom">
             <template v-slot:activator="{ props }">
               <v-combobox
-                v-model="
-                  appStore.jsonforms.config.filterErrorKeywordsBeforeTouch
-                "
+                v-model="appStore.jsonforms.config.filterErrorKeywordsBeforeTouch"
                 label="Filter Error Keywords Before Touch"
                 placeholder="e.g., required, minLength, pattern"
                 chips
@@ -422,8 +417,8 @@ const darkModeValue = computed({
                 v-bind="props"
               ></v-combobox>
             </template>
-            Hide specific AJV error keywords until the control is touched.
-            Requires "Enable Filter Errors Before Touch".
+            Hide specific AJV error keywords until the control is touched. Requires "Enable Filter
+            Errors Before Touch".
           </v-tooltip>
         </v-col>
       </v-row>
@@ -432,15 +427,13 @@ const darkModeValue = computed({
           <v-tooltip location="bottom">
             <template v-slot:activator="{ props }">
               <v-switch
-                v-model="
-                  appStore.jsonforms.config.allowAdditionalPropertiesIfMissing
-                "
+                v-model="appStore.jsonforms.config.allowAdditionalPropertiesIfMissing"
                 label="Allow Additional Properties By Default"
                 v-bind="props"
               ></v-switch>
             </template>
-            Allow adding additional properties when the schema does not specify
-            explicitly the addtionalProperties
+            Allow adding additional properties when the schema does not specify explicitly the
+            addtionalProperties
           </v-tooltip>
         </v-col>
       </v-row>

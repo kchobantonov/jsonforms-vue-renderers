@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
+import { mountTemplateForm } from './template-composition.mjs';
+
+const alias = behavior.find(({ id }) => id === 'core-readonly-compatibility-alias');
+const permission = behavior.find(({ id }) => id === 'queued-edit-permission-change');
+const validity = behavior.find(({ id }) => id === 'pending-validity-without-data-change');
+const control = { type: 'Control', scope: '#/properties/note' };
+const schema = { type: 'object', properties: { note: { type: 'string' } } };
+
+async function testReadonlySources(page, tag, multi) {
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    uischema: control,
+    data: { note: 'a' },
+  });
+  const input = form.getByRole('textbox', { name: 'Note' });
+  const cases = [
+    ...alias.input.cases,
+    { config: {}, options: {}, schemaReadonly: true, readonly: true },
+    { config: {}, options: { readonly: false }, schemaReadonly: true, readonly: false },
+    { config: {}, options: { readonly: false }, formReadonly: true, readonly: true },
+  ];
+  for (const item of cases) {
+    await form.evaluate(
+      (el, { config, options, schemaReadonly, formReadonly, schema, control, multi }) => {
+        el.config = { ...config, separateReadonlyFromDisabled: true };
+        if (schemaReadonly !== undefined)
+          el.schema = {
+            ...schema,
+            properties: { note: { ...schema.properties.note, readOnly: schemaReadonly } },
+          };
+        el.readonly = formReadonly ?? false;
+        el.uischema = { ...control, options: { ...options, multi } };
+      },
+      { ...item, schema, control, multi },
+    );
+    assert.equal(await input.evaluate((el) => el.readOnly), item.readonly);
+    assert.equal(await input.isEnabled(), true);
+  }
+  await form.evaluate((el) => el.remove());
+}
+
+async function testQueuedPermission(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    config: { separateReadonlyFromDisabled: permission.input.separateReadonlyFromDisabled },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        control,
+        { type: 'Button', action: 'readNote', label: 'Read note', options: { readonly: false } },
+      ],
+    },
+    data: { note: 'initial' },
+  });
+  const input = form.getByRole('textbox', { name: 'Note' });
+  const button = form.getByRole('button', { name: 'Read note' });
+  await form.evaluate((el) => {
+    el.actions = [];
+    el.addEventListener('handle-action', ({ detail }) => {
+      el.actions.push((Array.isArray(detail) ? detail[0] : detail).context.data);
+    });
+  });
+  await input.fill('committed');
+  await button.evaluate((el) => el.click());
+  await form.evaluate((el) => {
+    if (el.actions.at(-1)?.note !== 'committed') throw new Error('Command did not flush the note');
+  });
+
+  await input.evaluate(async (input, tag) => {
+    const form = input.getRootNode().host;
+    if (form.localName !== tag) throw new Error('Expected a Vue form host');
+    const pending = new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error('Pending validity was not published')),
+        1200,
+      );
+      form.addEventListener('validity-change', function onValidity({ detail }) {
+        if (!(Array.isArray(detail) ? detail[0] : detail).pending) return;
+        clearTimeout(timeout);
+        form.removeEventListener('validity-change', onValidity);
+        resolve();
+      });
+    });
+    input.value = 'discard this draft';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await pending;
+    form.config = { ...form.config, readOnly: true };
+  }, tag);
+  assert.equal(await input.isEditable(), false);
+  assert.equal(await input.isEnabled(), true);
+  assert.equal(await input.inputValue(), 'committed');
+  await input.press('End');
+  await input.press('X');
+  await button.evaluate((el) => el.click());
+  assert.deepEqual(
+    await form.evaluate((el) => ({
+      data: el.latestData,
+      actions: el.actions,
+      pending: el.latestValidity.pending,
+    })),
+    {
+      data: { note: 'committed' },
+      actions: [{ note: 'committed' }, { note: 'committed' }],
+      pending: !permission.expected.pendingStateCleared,
+    },
+  );
+  await form.evaluate((el) => el.remove());
+}
+
+async function testValidityWithoutDataChange(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { note: { type: 'string', format: 'duration' } } },
+    uischema: control,
+    data: { note: 'PT1H' },
+  });
+  const input = form.getByPlaceholder('P1Y2M3DT4H5M6S');
+  await input.waitFor();
+  assert.equal(await form.evaluate((el) => el.latestValidity.valid), true);
+  await input.fill('PT90');
+  assert.deepEqual(
+    await form.evaluate((el) => ({
+      pending: el.latestValidity.pending,
+      valid: el.latestValidity.valid,
+      data: el.latestData,
+    })),
+    {
+      pending: validity.expected.hostNotifiedWithoutDataEdit,
+      valid: false,
+      data: { note: 'PT1H' },
+    },
+  );
+
+  await input.fill('PT1H');
+  const hostError = {
+    instancePath: '/note',
+    schemaPath: '',
+    keyword: 'server',
+    params: {},
+    message: 'Host error',
+  };
+  await form.evaluate((el, error) => {
+    el.additionalErrors = [error];
+  }, hostError);
+  assert.deepEqual(await form.evaluate((el) => el.latestValidity), {
+    current: true,
+    pending: false,
+    valid: false,
+    errors: [],
+    additionalErrors: [hostError],
+  });
+  await form.evaluate((el) => {
+    el.additionalErrors = [];
+    el.validationMode = 'NoValidation';
+  });
+  assert.deepEqual(await form.evaluate((el) => el.latestValidity), {
+    current: false,
+    pending: false,
+    valid: false,
+    errors: [],
+    additionalErrors: [],
+  });
+  await form.evaluate((el) => el.remove());
+}
+
+export async function testReadonlyValidity(page, tag) {
+  await testReadonlySources(page, tag, false);
+  await testReadonlySources(page, tag, true);
+  await testQueuedPermission(page, tag);
+  await testValidityWithoutDataChange(page, tag);
+}

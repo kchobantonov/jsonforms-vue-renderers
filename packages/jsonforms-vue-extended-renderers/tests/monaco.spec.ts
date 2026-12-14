@@ -1,26 +1,34 @@
-import { describe, expect, it } from 'vitest';
+import type { JsonSchema } from '@jsonforms/core';
+import type { editor, languages } from 'monaco-editor';
+import { effectScope, nextTick, ref } from 'vue';
+import { useMonacoJsonSchema } from '../src/util/monacoJsonSchema';
+import { describe, expect, it, vi } from 'vitest';
 import {
   fromMonacoEditorValue,
+  monacoControlTester,
   resolveMonacoLanguage,
   resolveMonacoOptions,
+  resolveMonacoRowCount,
+  runMonacoInitActions,
   toMonacoEditorValue,
 } from '../src/renderers/monaco';
 
 describe('Monaco renderer helpers', () => {
-  it('resolves fixed and data-driven languages', () => {
+  it('prefers a usable data-driven language, then a fixed language, then plaintext', () => {
     expect(resolveMonacoLanguage({ language: 'typescript' }, {})).toBe('typescript');
-    expect(
-      resolveMonacoLanguage(
-        { ':language': 'editor.language' },
-        {
-          editor: { language: 'json' },
-        },
-      ),
-    ).toBe('json');
+    const options = { language: 'typescript', ':language': 'editor.language' };
+    expect(resolveMonacoLanguage(options, { editor: { language: 'json' } })).toBe('json');
+    expect(resolveMonacoLanguage(options, { editor: { language: 2 } })).toBe('typescript');
+    expect(resolveMonacoLanguage(options, { editor: { language: ' ' } })).toBe('typescript');
+    expect(resolveMonacoLanguage({ ':language': 'editor.language' }, {})).toBe('plaintext');
+    expect(resolveMonacoLanguage(undefined, {})).toBe('plaintext');
   });
 
   it('converts JSON without committing invalid content', () => {
     expect(toMonacoEditorValue({ enabled: true }, 'json', true)).toBe('{\n  "enabled": true\n}');
+    expect(toMonacoEditorValue(null, 'json', true)).toBe('null');
+    expect(toMonacoEditorValue(undefined, 'json', true)).toBe('');
+    expect(fromMonacoEditorValue('null', 'json', true)).toEqual({ valid: true, value: null });
     expect(fromMonacoEditorValue('{"enabled":false}', 'json', true)).toEqual({
       valid: true,
       value: { enabled: false },
@@ -35,4 +43,110 @@ describe('Monaco renderer helpers', () => {
     });
     expect(resolveMonacoOptions(undefined)).toEqual({});
   });
+
+  it('measures fixed height independently and clamps auto-grow to positive whole rows', () => {
+    expect(resolveMonacoRowCount({ rows: 2, minRows: 4, maxRows: 5 }, 20)).toBe(2);
+    const options = { autoGrow: true, minRows: 2, maxRows: 5 };
+    expect(resolveMonacoRowCount(options, 1)).toBe(2);
+    expect(resolveMonacoRowCount(options, 4)).toBe(4);
+    expect(resolveMonacoRowCount(options, 8)).toBe(5);
+    expect(resolveMonacoRowCount({ ...options, minRows: 1.5, maxRows: 0 }, 1)).toBe(3);
+    expect(resolveMonacoRowCount({ ...options, minRows: 6 }, 8)).toBe(6);
+  });
+
+  it('abandons a pending initialization action if the user edits before its provider is ready', async () => {
+    vi.useFakeTimers();
+    try {
+      let version = 1;
+      let ready = false;
+      const model = { getVersionId: () => version, getLanguageId: () => 'json' };
+      const run = vi.fn();
+      const instance = {
+        getModel: () => model,
+        getAction: () => ({ isSupported: () => ready, run }),
+      } as unknown as editor.IStandaloneCodeEditor;
+
+      const pending = runMonacoInitActions(instance, ['editor.action.formatDocument'], () => false);
+      version += 1;
+      ready = true;
+      await vi.advanceTimersByTimeAsync(25);
+      await pending;
+
+      expect(run).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it('dispatches explicit code profiles for strings without a language', () => {
+  const scope = { type: 'Control', scope: '#', options: { format: 'code' } };
+  const schema: JsonSchema = { type: 'string', format: 'email' };
+  const context = { rootSchema: schema, config: {} };
+  expect(monacoControlTester(scope, schema, context)).toBe(3);
+  expect(monacoControlTester({ ...scope, options: {} }, schema, context)).toBe(-1);
+  expect(monacoControlTester(scope, { type: 'number' }, context)).toBe(-1);
+});
+
+it('selects whole-value editing only for mixed controls with effective code layout', () => {
+  const scope = { type: 'Control', scope: '#/properties/value' };
+  const schema: JsonSchema = {
+    type: 'object',
+    properties: { value: { type: ['object', 'null'] } },
+  };
+  const context = {
+    rootSchema: schema,
+    config: { jsonformsExtended: { mixed: { structuredLayout: 'code' } } },
+  };
+  expect(monacoControlTester(scope, schema, context)).toBeGreaterThan(21);
+  expect(
+    monacoControlTester({ ...scope, options: { structuredLayout: 'tree' } }, schema, context),
+  ).toBe(-1);
+  expect(monacoControlTester({ ...scope, scope: '#' }, { type: 'string' }, context)).toBe(-1);
+});
+
+it('updates and disposes each Monaco schema association independently', async () => {
+  const host = { uri: 'host://schema', schema: { type: 'number' } };
+  const defaults = {
+    diagnosticsOptions: { validate: true, schemas: [host] } as languages.json.DiagnosticsOptions,
+    setDiagnosticsOptions(options: languages.json.DiagnosticsOptions) {
+      this.diagnosticsOptions = options;
+    },
+  };
+  const first = effectScope();
+  const second = effectScope();
+  const firstSchema = ref<JsonSchema>({ type: 'string' });
+  first.run(() =>
+    useMonacoJsonSchema(
+      () => defaults,
+      ref('inmemory://first.json'),
+      () => firstSchema.value,
+    ),
+  );
+  second.run(() =>
+    useMonacoJsonSchema(
+      () => defaults,
+      ref('inmemory://second.json'),
+      () => ({ type: 'boolean' }),
+    ),
+  );
+  expect(defaults.diagnosticsOptions.schemas?.map(({ uri }) => uri)).toEqual([
+    host.uri,
+    'inmemory://first.json.form-schema.json',
+    'inmemory://second.json.form-schema.json',
+  ]);
+  firstSchema.value = { type: 'object' };
+  await nextTick();
+  expect(
+    defaults.diagnosticsOptions.schemas?.find(
+      ({ fileMatch }) => fileMatch?.[0] === 'inmemory://first.json',
+    )?.schema,
+  ).toEqual({ type: 'object' });
+  first.stop();
+  expect(defaults.diagnosticsOptions.schemas?.map(({ uri }) => uri)).toEqual([
+    host.uri,
+    'inmemory://second.json.form-schema.json',
+  ]);
+  second.stop();
+  expect(defaults.diagnosticsOptions.schemas).toEqual([host]);
 });

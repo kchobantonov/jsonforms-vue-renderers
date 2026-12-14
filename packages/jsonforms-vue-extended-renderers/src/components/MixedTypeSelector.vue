@@ -1,10 +1,6 @@
 <template>
   <div :class="fieldClass">
-    <label
-      :class="labelClass"
-      :data-required="required"
-      :for="id"
-    >
+    <label :class="labelClass" :data-required="required" :for="id">
       {{ label }}
     </label>
     <div
@@ -17,16 +13,12 @@
         :disabled="disabled"
         :aria-invalid="invalid ? 'true' : undefined"
         :value="value"
-        @change="$emit('change', ($event.target as HTMLSelectElement).value)"
+        @change="requestChange"
         @focus="$emit('focus')"
         @blur="$emit('blur')"
       >
-        <option v-if="clearable" value=""></option>
-        <option
-          v-for="item in items"
-          :key="item.value"
-          :value="item.value"
-        >
+        <option v-if="value === ''" value="" disabled></option>
+        <option v-for="item in items" :key="item.value" :value="item.value">
           {{ item.label }}
         </option>
       </select>
@@ -49,7 +41,7 @@
 <script setup lang="ts">
 import MixedTreeIcon from './MixedTreeIcon.vue';
 
-defineProps<{
+const props = defineProps<{
   id: string;
   label: string;
   value: string;
@@ -63,11 +55,17 @@ defineProps<{
   invalid?: boolean;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   change: [value: string];
   focus: [];
   blur: [];
 }>();
+function requestChange(event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const requestedValue = select.value;
+  select.value = props.value;
+  emit('change', requestedValue);
+}
 </script>
 
 <style scoped>
@@ -101,7 +99,10 @@ defineEmits<{
   color: currentColor;
   cursor: pointer;
   opacity: 0;
-  transition: opacity 120ms ease, border-color 120ms ease, background 120ms ease;
+  transition:
+    opacity 120ms ease,
+    border-color 120ms ease,
+    background 120ms ease;
 }
 
 .jsonforms-mixed-type-selector-control:hover .jsonforms-mixed-type-selector-clear,

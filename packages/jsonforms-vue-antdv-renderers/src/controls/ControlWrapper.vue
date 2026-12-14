@@ -34,12 +34,10 @@ const props = defineProps<{
 }>();
 
 const FormItem = Form.Item;
-const help = computed(() =>
-  props.errors || (props.persistentHint && props.description) || undefined,
+const help = computed(
+  () => props.errors || (props.persistentHint && props.description) || undefined,
 );
-const displayLabel = computed(() =>
-  props.label ?? props.computedLabel?.replace(/ \*$/, '') ?? '',
-);
+const displayLabel = computed(() => props.label ?? props.computedLabel?.replace(/ \*$/, '') ?? '');
 const showRequiredMarker = computed(
   () => !!props.required && !props.appliedOptions?.hideRequiredAsterisk,
 );
@@ -48,6 +46,10 @@ const showRequiredMarker = computed(
 <style scoped>
 .jsonforms-antdv-control-item {
   margin-bottom: 0.75rem;
+}
+
+:global(.jsonforms-portable-layout-item > .jsonforms-antdv-control-item) {
+  margin-block-end: 0;
 }
 
 .jsonforms-antdv-control-item :deep(.ant-form-item-row) {

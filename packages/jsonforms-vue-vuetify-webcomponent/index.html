@@ -115,7 +115,7 @@
     </style>
   </head>
   <body>
-    <vuetify-json-forms>
+    <jsonforms-vue-vuetify>
       <style id="input-style" slot="styles"></style>
       <style slot="styles"></style>
       <div class="example-selector" slot="form-footer">
@@ -128,7 +128,7 @@
           <!-- Examples will be populated here -->
         </div>
       </div>
-    </vuetify-json-forms>
+    </jsonforms-vue-vuetify>
 
     <script type="module">
       import { examples } from './src/examples/index.js';
@@ -137,7 +137,7 @@
       let currentHandleChange = null;
       let currentHandleAction = null;
 
-      const form = document.querySelector('vuetify-json-forms');
+      const form = document.querySelector('jsonforms-vue-vuetify');
       const exampleIcon = document.getElementById('exampleIcon');
       const exampleList = document.getElementById('exampleList');
 
@@ -173,8 +173,7 @@
           form.uischemas = input.uischemas;
           form.config = input.config;
 
-          document.getElementById('input-style').textContent =
-            input.style || '';
+          document.getElementById('input-style').textContent = input.style || '';
           // the old form form.customStyle that could be deprecated in favor of style slots
           //form.customStyle = input.style;
 
@@ -242,10 +241,7 @@
 
       // Close example list when clicking outside
       document.addEventListener('click', (e) => {
-        if (
-          !exampleList.contains(e.target) &&
-          !exampleIcon.contains(e.target)
-        ) {
+        if (!exampleList.contains(e.target) && !exampleIcon.contains(e.target)) {
           exampleList.classList.remove('show');
         }
       });

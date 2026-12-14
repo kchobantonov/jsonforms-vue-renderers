@@ -10,7 +10,10 @@ import CategorizationStepperRenderer from './CategorizationStepperRenderer.vue';
 
 export const categorizationStepperRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: CategorizationStepperRenderer,
-  tester: rankWith(3, and(isCategorization, categorizationHasCategory, optionIs('variant', 'stepper'))),
+  tester: rankWith(
+    3,
+    and(isCategorization, categorizationHasCategory, optionIs('variant', 'stepper')),
+  ),
 };
 
 export { categorizationStepperRendererEntry as entry };

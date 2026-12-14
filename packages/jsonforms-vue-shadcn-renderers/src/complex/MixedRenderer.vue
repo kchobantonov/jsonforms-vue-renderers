@@ -14,7 +14,7 @@
         :value="selectValue"
         :items="mixedTypeOptions"
         :required="control.required && !appliedOptions.hideRequiredAsterisk"
-        :clearable="clearable"
+        :clearable="canClear"
         :disabled="!control.enabled || control.readonly"
         :invalid="!!control.errors"
         @change="handleSelectChange"
@@ -27,13 +27,39 @@
         class="jsonforms-shadcn-mixed-content jsonforms-shadcn-mixed-inline-content"
         :schema="schema"
         :uischema="uischema"
-        :path="path"
+        :path="selected?.path ?? props.path"
         :renderers="control.renderers"
         :cells="control.cells"
         :enabled="control.enabled"
         :readonly="control.readonly"
       />
     </div>
+
+    <MixedTypeConfirmation
+      v-if="needsConfirmation"
+      :id="`${control.id}-type-confirmation`"
+      @confirm="confirmTypeChange"
+      @cancel="cancelTypeChange"
+    />
+
+    <Dialog :open="needsDeleteConfirmation" @update:open="!$event && cancelDelete()">
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{{ t('confirm.delete.title', 'Delete value?') }}</DialogTitle>
+          <DialogDescription>{{
+            t('confirm.delete.message', 'Delete the selected value?')
+          }}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="outline" @click="cancelDelete">
+            {{ t('confirm.decline', 'Cancel') }}
+          </Button>
+          <Button type="button" variant="destructive" @click="confirmDelete">
+            {{ t('confirm.accept', 'Confirm') }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 
     <div v-if="control.errors" class="jsonforms-shadcn-control-error">
       {{ control.errors }}
@@ -42,9 +68,9 @@
     <Accordion
       v-if="showTreeView"
       type="single"
-      collapsible
-      :model-value="treePanelOpen ? 'mixed-tree' : undefined"
-      @update:model-value="treePanelOpen = $event === 'mixed-tree'"
+      :collapsible="collapsible"
+      :model-value="expanded ? 'mixed-tree' : undefined"
+      @update:model-value="expanded = $event === 'mixed-tree'"
     >
       <AccordionItem
         value="mixed-tree"
@@ -60,7 +86,7 @@
             :value="selectValue"
             :items="mixedTypeOptions"
             :required="control.required && !appliedOptions.hideRequiredAsterisk"
-            :clearable="clearable"
+            :clearable="canClear"
             :disabled="!control.enabled || control.readonly"
             :invalid="!!control.errors"
             @click.stop
@@ -69,8 +95,9 @@
             @blur="handleBlur"
           />
           <AccordionTrigger
+            v-if="collapsible"
             class="jsonforms-shadcn-mixed-tree-panel-trigger"
-            :aria-label="treePanelOpen ? 'Collapse editor' : 'Expand editor'"
+            :aria-label="expanded ? 'Collapse editor' : 'Expand editor'"
           />
         </div>
         <AccordionContent>
@@ -87,6 +114,18 @@
                   class="jsonforms-shadcn-input jsonforms-shadcn-mixed-tree-search"
                   placeholder="Search tree..."
                 />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  class="jsonforms-shadcn-mixed-tree-action"
+                  :aria-label="primitiveToggleLabel"
+                  :aria-pressed="showPrimitivesInTree"
+                  :title="primitiveToggleLabel"
+                  @click.stop="toggleShowPrimitives"
+                >
+                  <MixedTreeIcon :name="showPrimitivesInTree ? 'eye' : 'eye-off'" :size="12" />
+                </Button>
               </div>
               <div
                 v-for="row in treeRows"
@@ -100,16 +139,21 @@
                   variant="ghost"
                   size="icon-xs"
                   class="jsonforms-shadcn-mixed-tree-expander"
-                  :disabled="!row.node.children?.length"
+                  :disabled="!row.node.children?.length || !!treeSearch.trim()"
+                  :aria-label="`${openedNodeIds.includes(row.node.nodeId) ? 'Collapse' : 'Expand'} ${row.node.title}`"
+                  :aria-expanded="
+                    row.node.children?.length
+                      ? !!treeSearch.trim() || openedNodeIds.includes(row.node.nodeId)
+                      : undefined
+                  "
                   @click="toggleNodeOpen(row.node)"
                 >
                   <MixedTreeIcon
                     v-if="row.node.children?.length"
                     name="chevron-right"
                     :class="{
-                      'jsonforms-shadcn-mixed-tree-expander-open': openedNodeIds.includes(
-                        row.node.nodeId,
-                      ),
+                      'jsonforms-shadcn-mixed-tree-expander-open':
+                        !!treeSearch.trim() || openedNodeIds.includes(row.node.nodeId),
                     }"
                   />
                 </Button>
@@ -118,13 +162,13 @@
                   type="button"
                   variant="ghost"
                   class="jsonforms-shadcn-mixed-tree-label"
-                  @click="activeNodeId = row.node.nodeId"
+                  @click="selectSegments(row.node.segments)"
                 >
                   <JsonTypeIcon
                     class="jsonforms-shadcn-mixed-tree-type"
                     :type="row.node.jsonType"
                   />
-                  <span>{{ row.node.title }}</span>
+                  <span class="jsonforms-shadcn-mixed-tree-label-text">{{ row.node.title }}</span>
                 </Button>
                 <Input
                   v-else
@@ -136,19 +180,6 @@
                   @blur="commitRename(row.node)"
                 />
                 <div class="jsonforms-shadcn-mixed-tree-actions">
-                  <Button
-                    v-if="row.node.control.path === control.path"
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    class="jsonforms-shadcn-mixed-tree-action"
-                    :aria-label="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
-                    :aria-pressed="showPrimitivesInTree"
-                    :title="showPrimitivesInTree ? 'Hide primitives' : 'Show primitives'"
-                    @click.stop="toggleShowPrimitives"
-                  >
-                    <MixedTreeIcon :name="showPrimitivesInTree ? 'eye' : 'eye-off'" :size="12" />
-                  </Button>
                   <Button
                     v-if="row.node.canRename"
                     type="button"
@@ -181,16 +212,19 @@
             </ResizablePanel>
             <ResizableHandle class="jsonforms-shadcn-mixed-splitter" />
             <ResizablePanel class="jsonforms-shadcn-mixed-detail-pane">
-              <DispatchRenderer
-                v-if="selectedNode"
-                class="jsonforms-shadcn-mixed-content"
-                :schema="selectedNode.control.schema"
-                :uischema="selectedNode.control.uischema"
-                :path="selectedNode.control.path"
+              <MixedTreeDetail
+                v-if="selectedNode && detail"
+                :key="selectedNode.nodeId"
+                :node="selectedNode"
+                :detail="detail"
+                :root-value="control.data"
+                :root-schema="control.rootSchema"
                 :renderers="control.renderers"
                 :cells="control.cells"
-                :enabled="selectedNode.control.enabled"
-                :readonly="selectedNode.control.readonly"
+                :update-node="updateIsolatedNode"
+                :dynamic-property-context="IsDynamicPropertyContext"
+                content-class="jsonforms-shadcn-mixed-content"
+                @navigate="selectSegments"
               />
             </ResizablePanel>
           </ResizablePanelGroup>
@@ -212,20 +246,21 @@
     <Accordion
       v-else-if="isComplexSelected && schema && uischema && !hideDispatch"
       type="single"
-      collapsible
-      :model-value="complexPanelOpen ? 'mixed-complex' : undefined"
-      @update:model-value="complexPanelOpen = $event === 'mixed-complex'"
+      :collapsible="collapsible"
+      :model-value="expanded ? 'mixed-complex' : undefined"
+      @update:model-value="expanded = $event === 'mixed-complex'"
     >
       <AccordionItem value="mixed-complex" class="jsonforms-shadcn-mixed-panel">
-        <AccordionTrigger class="jsonforms-shadcn-mixed-summary">
+        <AccordionTrigger v-if="collapsible" class="jsonforms-shadcn-mixed-summary">
           {{ computedLabel }}
         </AccordionTrigger>
+        <div v-else class="jsonforms-shadcn-mixed-summary">{{ computedLabel }}</div>
         <AccordionContent>
           <DispatchRenderer
             class="jsonforms-shadcn-mixed-content"
             :schema="schema"
             :uischema="uischema"
-            :path="path"
+            :path="selected?.path ?? props.path"
             :renderers="control.renderers"
             :cells="control.cells"
             :enabled="control.enabled"
@@ -240,7 +275,7 @@
       class="jsonforms-shadcn-mixed-content"
       :schema="schema"
       :uischema="uischema"
-      :path="path"
+      :path="selected?.path ?? props.path"
       :renderers="control.renderers"
       :cells="control.cells"
       :enabled="control.enabled"
@@ -250,7 +285,7 @@
 </template>
 
 <script setup lang="ts">
-import { createDefaultValue, type ControlElement } from '@jsonforms/core';
+import type { ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
@@ -260,16 +295,21 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import {
-  createMixedRenderInfos,
-  getJsonDataType,
   JsonTypeIcon,
+  MixedTreeDetail,
   MixedTreeIcon,
+  MixedTypeConfirmation,
   MixedTypeSelector,
-  schemaSupportsDataType,
-  useMixedTree,
-  type JsonDataType,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { computed, provide, ref, watch } from 'vue';
+import {
+  createMixedRenderInfos,
+  mixedTreeDetail,
+  toMixedTreeNodeId,
+  useMixedFrame,
+  useMixedSelection,
+  useMixedTree,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import { computed, provide } from 'vue';
 import {
   Accordion,
   AccordionContent,
@@ -277,6 +317,14 @@ import {
   AccordionTrigger,
 } from '@jsonforms-vue-shadcn-ui/accordion';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@jsonforms-vue-shadcn-ui/dialog';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import {
   ResizableHandle,
@@ -286,8 +334,6 @@ import {
 import { IsDynamicPropertyContext, useShadcnControl } from '../util';
 
 const props = defineProps(rendererProps<ControlElement>());
-const path = props.path;
-const parentSchema = props.schema;
 const input = useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 const jsonforms = useJsonForms();
 const t = useTranslator();
@@ -296,53 +342,53 @@ provide(IsDynamicPropertyContext, true);
 
 const { control, appliedOptions, clearable, computedLabel, handleBlur, handleFocus, handleChange } =
   input;
-const valueType = ref<JsonDataType | null>(getJsonDataType(control.value.data));
-const treePanelOpen = ref(true);
-const complexPanelOpen = ref(true);
+const { collapsible, expanded, openForTypeChange } = useMixedFrame(control);
 
 const mixedRenderInfos = computed(() =>
   createMixedRenderInfos(
-    parentSchema,
+    props.schema,
     control.value.schema,
     control.value.rootSchema,
     control.value.uischema,
     control.value.path,
     jsonforms.uischemas || [],
-  )
-    .filter((info) => info.uischema)
-    .map((info, index) => ({ ...info, index })),
-);
-
-const matchingSchema = computed(() =>
-  mixedRenderInfos.value.find((entry) =>
-    schemaSupportsDataType(entry.resolvedSchema.type, valueType.value),
   ),
 );
-const selectedIndex = ref<number | undefined>(matchingSchema.value?.index);
+
+const {
+  valueType,
+  selected,
+  canClear,
+  needsConfirmation,
+  selectType,
+  confirmTypeChange,
+  cancelTypeChange,
+} = useMixedSelection({
+  control,
+  branches: mixedRenderInfos,
+  clearable: () => clearable.value,
+  formData: () => jsonforms.core?.data,
+  handleChange,
+  onChange: (type) => {
+    activeNodeId.value = toMixedTreeNodeId(control.value.path);
+    if (type === 'object' || type === 'array') {
+      openForTypeChange();
+    }
+  },
+});
+
 const selectValue = computed(() =>
-  selectedIndex.value === undefined ? '' : `${selectedIndex.value}`,
+  selected.value ? String(mixedRenderInfos.value.indexOf(selected.value)) : '',
 );
 const mixedTypeOptions = computed(() =>
-  mixedRenderInfos.value.map((info) => ({
-    value: `${info.index}`,
+  mixedRenderInfos.value.map((info, index) => ({
+    value: String(index),
     label: t.value(info.label, info.label),
   })),
 );
-const schema = computed(() =>
-  selectedIndex.value === undefined
-    ? undefined
-    : mixedRenderInfos.value[selectedIndex.value]?.schema,
-);
-const resolvedSchema = computed(() =>
-  selectedIndex.value === undefined
-    ? undefined
-    : mixedRenderInfos.value[selectedIndex.value]?.resolvedSchema,
-);
-const uischema = computed(() =>
-  selectedIndex.value === undefined
-    ? undefined
-    : mixedRenderInfos.value[selectedIndex.value]?.uischema,
-);
+const schema = computed(() => selected.value?.schema);
+const resolvedSchema = computed(() => selected.value?.resolvedSchema);
+const uischema = computed(() => selected.value?.uischema);
 const isComplexSelected = computed(
   () => resolvedSchema.value?.type === 'array' || resolvedSchema.value?.type === 'object',
 );
@@ -351,9 +397,12 @@ const hideDispatch = computed(
 );
 const {
   activeNodeId,
+  cancelDelete,
   cancelRename,
   commitRename,
+  confirmDelete,
   deleteNode,
+  needsDeleteConfirmation,
   isNestedComplexType,
   navigationContext,
   openedNodeIds,
@@ -361,6 +410,7 @@ const {
   renameValue,
   renamingNodeId,
   selectedNode,
+  selectSegments,
   selectCurrentPath,
   showPrimitivesInTree,
   showTreeView,
@@ -369,13 +419,23 @@ const {
   toggleShowPrimitives,
   treeRows,
   treeSearch,
+  updateIsolatedNode,
 } = useMixedTree({
   control,
   computedLabel,
   resolvedSchema,
-  valueType: computed(() => valueType.value),
+  valueType,
   handleChange,
+  restrict: () => appliedOptions.value.restrict !== false,
+  validator: () => jsonforms.core?.ajv,
+  translate: () => t.value,
 });
+const detail = computed(() => mixedTreeDetail(selectedNode.value, selected.value));
+const primitiveToggleLabel = computed(() =>
+  showPrimitivesInTree.value
+    ? t.value('mixed.hidePrimitives', 'Hide primitive values')
+    : t.value('mixed.showPrimitives', 'Show primitive values'),
+);
 const showPrimitiveInline = computed(
   () =>
     !!schema.value &&
@@ -387,35 +447,11 @@ const showPrimitiveInline = computed(
 );
 const displayLabel = computed(() => control.value.label ?? computedLabel.value.replace(/ \*$/, ''));
 
-watch(
-  () => control.value.data,
-  (newValue, oldValue) => {
-    if (newValue !== oldValue) {
-      valueType.value = getJsonDataType(newValue);
-      selectedIndex.value = matchingSchema.value?.index;
-    }
-  },
-);
-
-const handleSelectChange = (value: string) => {
-  const nextIndex = value === '' ? undefined : Number(value);
-  const nextType =
-    nextIndex === undefined ? undefined : mixedRenderInfos.value[nextIndex]?.resolvedSchema.type;
-  const nextData =
-    nextIndex !== undefined
-      ? createDefaultValue(
-          mixedRenderInfos.value[nextIndex].resolvedSchema,
-          control.value.rootSchema,
-        )
-      : undefined;
-
-  handleChange(control.value.path, nextData);
-  selectedIndex.value = nextIndex;
-  valueType.value = getJsonDataType(nextData);
-  activeNodeId.value = `$path:${control.value.path}`;
-  if (nextType === 'object' || nextType === 'array') {
-    treePanelOpen.value = true;
-    complexPanelOpen.value = true;
+function handleSelectChange(value: string) {
+  if (value === '') selectType(null);
+  else {
+    const type = mixedRenderInfos.value[Number(value)]?.label;
+    if (type) selectType(type);
   }
-};
+}
 </script>

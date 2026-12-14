@@ -1,30 +1,47 @@
 <template>
   <CellContent :errors="cell.errors"
-    ><v-select
+    ><ClearableField
+      :editor="searchable ? VAutocomplete : VSelect"
       :id="inputId(cell)"
       :disabled="isInputDisabled(cell)"
-      :model-value="cell.data"
-      :items="options"
+      :model-value="choice.selected.value"
+      :items="choice.indexed.value"
       item-title="label"
       item-value="value"
       :placeholder="appliedOptions.placeholder"
       :clearable="clearable"
+      :can-clear="choice.canClear.value"
       :autofocus="appliedOptions.focus"
       density="compact"
       hide-details
-      v-bind="vuetifyProps('v-select')"
-      @update:model-value="onChange"
+      v-bind="selectProps"
+      @update:model-value="choice.select"
   /></CellContent>
 </template>
 <script setup lang="ts">
+import ClearableField from '../components/ClearableField.vue';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsEnumCell, type RendererProps } from '@jsonforms/vue';
-import { VSelect } from 'vuetify/components';
+import { computed } from 'vue';
+import { VAutocomplete, VSelect } from 'vuetify/components';
+import { useVuetifyChoiceSearch } from '../util/choiceSearch';
 import CellContent from './CellContent.vue';
-import { inputId, isInputDisabled, useVuetifyExtendedCell } from './common';
+import {
+  inputId,
+  isInputDisabled,
+  useVuetifyChoiceCellOptions,
+  useVuetifyExtendedCell,
+} from './common';
 const props = defineProps(rendererProps<ControlElement>());
-const { cell, appliedOptions, clearable, options, onChange, vuetifyProps } = useVuetifyExtendedCell(
+const { cell, appliedOptions, clearable, onChange, vuetifyProps } = useVuetifyExtendedCell(
   useJsonFormsEnumCell(props as RendererProps<ControlElement>),
-  (v) => v ?? '',
+);
+const choice = useVuetifyChoiceCellOptions(cell, onChange);
+const search = useVuetifyChoiceSearch();
+const searchable = computed(() => appliedOptions.value.autocomplete === true);
+const selectProps = computed(() =>
+  searchable.value
+    ? { ...search.value, ...vuetifyProps('v-autocomplete') }
+    : vuetifyProps('v-select'),
 );
 </script>

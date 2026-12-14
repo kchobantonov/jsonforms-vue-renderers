@@ -17,6 +17,7 @@ import {
   createAjv,
   type FormContext,
   type JsonFormsProps,
+  type JsonFormsValidityEvent,
   useResolvedJsonForms,
   type VuetifyConfig,
 } from '../core';
@@ -27,7 +28,11 @@ const props = defineProps<{
   vuetifyConfig: VuetifyConfig;
 }>();
 
-const emits = defineEmits(['change', 'handle-action']);
+const emits = defineEmits({
+  change: null,
+  'handle-action': null,
+  'validity-change': (_event: JsonFormsValidityEvent) => true,
+});
 
 const themeInstance = useTheme();
 const vuetifyConfigToUse = reactive({
@@ -37,10 +42,7 @@ const vuetifyConfigToUse = reactive({
 
 // Vuetify-specific: auto-generated VerticalLayouts get container layout options
 // so the form lays out nicely without a hand-authored uischema.
-const customizeGeneratedUiSchema = (
-  uischema: UISchemaElement,
-  _schema: JsonSchema | undefined,
-) => {
+const customizeGeneratedUiSchema = (uischema: UISchemaElement, _schema: JsonSchema | undefined) => {
   if (uischema.type === 'VerticalLayout') {
     (uischema as any).options = {
       vuetify: {
@@ -55,21 +57,24 @@ const customizeGeneratedUiSchema = (
   }
 };
 
-const { properties, resolvedSchema, resolvingSchemaMessage, errorTitle, onChange } =
+const { formInstance, properties, resolvedSchema, resolvingSchemaMessage, errorTitle, onChange } =
   useResolvedJsonForms<FormContext>({
     state: () => props.state,
-    emit: (event, payload) => emits(event as 'change' | 'handle-action', payload),
-    createAjv: (i18n) => createAjv(i18n),
+    emit: (event, payload) => {
+      if (event === 'change') emits('change', payload);
+      else emits('handle-action', payload);
+    },
+    onValidityChange: (event) => emits('validity-change', event),
+    createAjv,
     customizeGeneratedUiSchema,
     extraContext: () => ({ vuetify: vuetifyConfigToUse }),
   });
 
 watch(
-  () => props.vuetifyConfig,
-  (vuetifyConfig) => {
+  () => [props.vuetifyConfig, themeInstance.themes.value[props.vuetifyConfig.theme]?.dark] as const,
+  ([vuetifyConfig, dark]) => {
     Object.assign(vuetifyConfigToUse, vuetifyConfig);
-    vuetifyConfigToUse.dark =
-      themeInstance.themes.value[vuetifyConfigToUse.theme]?.dark ?? false;
+    vuetifyConfigToUse.dark = dark ?? false;
   },
   { deep: true },
 );
@@ -82,6 +87,7 @@ watch(
         dark,
         vuetifyConfigToUse.theme,
         (theme) => themeInstance.themes.value[theme] !== undefined,
+        (theme) => themeInstance.themes.value[theme].dark ?? false,
       );
     }
   },
@@ -89,14 +95,12 @@ watch(
 </script>
 
 <template>
-  <v-locale-provider
-    :rtl="vuetifyConfigToUse.rtl"
-    :locale="properties.i18n?.locale"
-  >
+  <v-locale-provider :rtl="vuetifyConfigToUse.rtl" :locale="properties.i18n?.locale">
     <v-theme-provider :theme="vuetifyConfigToUse.theme">
       <v-defaults-provider :defaults="vuetifyConfigToUse.defaults">
         <json-forms
           v-if="resolvedSchema.resolved && resolvedSchema.error === undefined"
+          ref="formInstance"
           v-bind="properties"
           @change="onChange"
         >
@@ -112,11 +116,7 @@ watch(
               {{ resolvingSchemaMessage }}
             </v-col>
             <v-col cols="6">
-              <v-progress-linear
-                indeterminate
-                rounded
-                height="6"
-              ></v-progress-linear>
+              <v-progress-linear indeterminate rounded height="6"></v-progress-linear>
             </v-col>
           </v-row>
           <v-row
@@ -126,12 +126,7 @@ watch(
             justify="center"
           >
             <v-col class="text-subtitle-1 text-center" cols="12">
-              <v-alert
-                :title="errorTitle"
-                :text="resolvedSchema.error"
-                type="error"
-              >
-              </v-alert>
+              <v-alert :title="errorTitle" :text="resolvedSchema.error" type="error"> </v-alert>
             </v-col>
           </v-row>
         </v-container>

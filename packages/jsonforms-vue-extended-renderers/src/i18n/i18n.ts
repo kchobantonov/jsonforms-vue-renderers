@@ -1,57 +1,51 @@
-import { type Translator } from '@jsonforms/core';
-import get from 'lodash/get';
-import memoize from 'lodash/memoize';
-import template from 'lodash/template';
+import { createTranslator as coreTranslator, type Translator } from '@jsonforms/core';
+
+function ownValue(source: unknown, key: string): unknown {
+  if (
+    source !== null &&
+    typeof source === 'object' &&
+    Object.prototype.hasOwnProperty.call(source, key)
+  ) {
+    return (source as Record<string, unknown>)[key];
+  }
+}
+
+function catalogMessage(catalog: unknown, key: string): string | undefined {
+  const exact = ownValue(catalog, key);
+  if (typeof exact === 'string') return exact;
+  const nested = key.split('.').reduce<unknown>(ownValue, catalog);
+  return typeof nested === 'string' ? nested : undefined;
+}
+
+function formatMessage(message: string, values: unknown): string {
+  const errorParams = ownValue(ownValue(values, 'error'), 'params');
+  return message.replace(
+    /\$?\{\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\}/g,
+    (placeholder, path: string) => {
+      const keys = path.split('.');
+      const value =
+        keys.reduce<unknown>(ownValue, values) ?? keys.reduce<unknown>(ownValue, errorParams);
+      return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+        ? String(value)
+        : placeholder;
+    },
+  );
+}
 
 export const createTranslator = (
   locale: string,
-  translations?: Record<string, any>,
+  translations?: Record<string, unknown>,
+  fallbackCatalog?: Readonly<Record<string, string>>,
 ): Translator => {
-  let localeTranslations = translations ? translations[locale] : undefined;
-
-  if (!localeTranslations && translations) {
-    const dashIndex = locale.indexOf('-');
-    localeTranslations =
-      dashIndex > 0 ? translations[locale.substring(0, dashIndex)] : undefined;
-  }
-
-  if (!localeTranslations) {
-    // default to en if the locale is not supported
-    localeTranslations = translations ? translations['en'] : undefined;
-  }
-
-  const translate = (
-    id: string,
-    defaultMessage: string | undefined,
-    values?: any,
-  ): string | undefined => {
-    const message = localeTranslations
-      ? get(localeTranslations, id)
-      : defaultMessage;
-
-    if (message && values) {
-      return translateWithParams(message, values) ?? defaultMessage;
+  const normalized = locale.replace(/_/g, '-').toLowerCase();
+  const locales = [...new Set([locale, normalized, normalized.split('-')[0], 'en'])];
+  const catalogs = locales.map((language) => ownValue(translations, language));
+  return coreTranslator((key, fallback, values) => {
+    for (const catalog of catalogs) {
+      const message = catalogMessage(catalog, key);
+      if (message !== undefined) return formatMessage(message, values);
     }
-    return message ?? defaultMessage;
-  };
-
-  return translate as Translator;
-};
-
-const translateWithParams = memoize(templateToMessage);
-
-function templateToMessage(
-  templateMessage: string,
-  params: Record<string, string | number> = {},
-): string {
-  const compiled = template(templateMessage, {
-    interpolate: /\${([\s\S]+?)}/g, // ${myVar}
+    const localizedFallback = catalogMessage(fallbackCatalog, key);
+    return localizedFallback === undefined ? fallback : formatMessage(localizedFallback, values);
   });
-
-  try {
-    return compiled(params);
-  } catch (e) {
-    console.log(`Unable to generate message from template: ${templateMessage}`);
-    return templateMessage;
-  }
-}
+};

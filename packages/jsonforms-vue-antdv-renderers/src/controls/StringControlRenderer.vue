@@ -1,53 +1,66 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <AutoComplete
-      v-if="suggestions"
-      :id="inputId(control)"
-      :class="styles.control.input"
-      :disabled="isInputDisabled(control)"
-      :readonly="control.readonly"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder"
-      :status="control.errors ? 'error' : undefined"
-      :value="control.data ?? ''"
-      :maxlength="appliedOptions.restrict ? control.schema.maxLength : undefined"
-      :options="options"
-      :allow-clear="clearable"
-      v-bind="antdvProps('AutoComplete')"
-      @update:value="onChange"
-      @focus="focusAutoComplete"
-      @blur="handleBlur"
-      @search="updateOptions"
-    />
-    <Input
-      v-else
-      :id="inputId(control)"
-      :class="styles.control.input"
-      :disabled="isInputDisabled(control)"
-      :readonly="control.readonly"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder"
-      :status="control.errors ? 'error' : undefined"
-      :value="control.data ?? ''"
-      :maxlength="appliedOptions.restrict ? control.schema.maxLength : undefined"
-      :allow-clear="clearable"
-      v-bind="antdvProps('Input')"
-      @update:value="onChange"
-      @focus="handleFocus"
-      @blur="handleBlur"
-    />
+    <InputAdornmentFrame family="antdv" :options="appliedOptions" :invalid="!!control.errors">
+      <ClearableTextField :show="clearable && !control.readonly && !!value" @clear="clearText">
+        <AutoComplete
+          v-if="suggestions && !maskFormat"
+          :id="inputId(control)"
+          :class="styles.control.input"
+          :disabled="isInputDisabled(control)"
+          :readonly="control.readonly"
+          :autofocus="appliedOptions.focus"
+          :placeholder="appliedOptions.placeholder"
+          :status="control.errors ? 'error' : undefined"
+          :value="value"
+          :options="options"
+          v-bind="mergeProps(textInput, antdvProps('AutoComplete'))"
+          :allow-clear="false"
+          @update:value="commitSuggestion"
+          @focus="focusAutoComplete"
+          @blur="handleBlur"
+          @search="updateOptions"
+        />
+        <Input
+          v-else
+          :id="inputId(control)"
+          :class="styles.control.input"
+          :disabled="isInputDisabled(control)"
+          :readonly="control.readonly"
+          :autofocus="appliedOptions.focus"
+          :placeholder="appliedOptions.placeholder ?? maskFormat?.placeholder"
+          :status="control.errors ? 'error' : undefined"
+          :value="value"
+          v-bind="mergeProps(textInput, antdvProps('Input'))"
+          :allow-clear="false"
+          @update:value="updateText"
+          @focus="handleFocus"
+          @blur="handleBlur"
+        />
+      </ClearableTextField>
+    </InputAdornmentFrame>
+    <p v-if="maskFormat?.invalid" role="alert">
+      {{ t('mask.invalidToken', 'Invalid mask token pattern.') }}
+    </p>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
+import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { createMaskFormat, useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
-import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
+import {
+  rendererProps,
+  useJsonFormsControl,
+  useTranslator,
+  type RendererProps,
+} from '@jsonforms/vue';
 import { AutoComplete, Input } from 'ant-design-vue';
 import every from 'lodash/every';
 import isArray from 'lodash/isArray';
 import isString from 'lodash/isString';
-import { computed, ref } from 'vue';
+import { computed, mergeProps, nextTick, onBeforeUnmount, ref } from 'vue';
 import { determineClearValue, useAntdvControl } from '../util';
+import ClearableTextField from './ClearableTextField.vue';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isInputDisabled } from './common';
 
@@ -60,6 +73,8 @@ const {
   clearable,
   controlWrapper,
   handleBlur,
+  flushTextChange,
+  pendingTextValue,
   handleFocus,
   onChange,
   styles,
@@ -88,4 +103,35 @@ const focusAutoComplete = (event: FocusEvent) => {
     onFocus(event);
   }
 };
+const t = useTranslator();
+const maskFormat = computed(() => createMaskFormat(appliedOptions.value));
+const {
+  value,
+  events: textInput,
+  commitText,
+  clearText,
+} = useTextInput(control, appliedOptions, flushTextChange, onChange, maskFormat, pendingTextValue);
+let unmounting = false;
+onBeforeUnmount(() => {
+  unmounting = true;
+});
+
+function updateText(value: string) {
+  if (value) {
+    commitText(value);
+    return;
+  }
+  // Let the controlled Ant Design input finish its event before clearing can remove the editor.
+  const { path, data } = control.value;
+  void nextTick(() => {
+    if (!unmounting && control.value.path === path && Object.is(control.value.data, data)) {
+      commitText(value);
+    }
+  });
+}
+
+function commitSuggestion(value: unknown) {
+  if (typeof value === 'string') commitText(value);
+  else onChange(value);
+}
 </script>

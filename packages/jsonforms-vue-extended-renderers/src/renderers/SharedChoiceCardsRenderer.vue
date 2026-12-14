@@ -1,0 +1,92 @@
+<template>
+  <section v-if="control.visible" class="jsonforms-card-field" :style="theme">
+    <ChoiceCardsGroup
+      ref="group"
+      :cards="cards"
+      :name="groupId"
+      :label="control.label"
+      :description="control.description"
+      :description-id="descriptionId"
+      :described-by="describedBy"
+      :config="control.config"
+      :invalid="!!control.errors"
+      :required="control.required"
+      :can-clear="canClear"
+      :pending="!!pending"
+      :appearance="appearance"
+      @select="select"
+    />
+    <p v-if="invalidValue" class="jsonforms-card-error">{{ invalidValue }}</p>
+    <p v-if="control.errors" :id="errorId" class="jsonforms-card-error" role="alert">
+      {{ control.errors }}
+    </p>
+    <DispatchRenderer
+      v-if="enclosingLayout"
+      :schema="enclosingSchema"
+      :uischema="enclosingLayout"
+      v-bind="dispatchProps"
+    />
+    <CombinatorBranch
+      v-if="detail"
+      :key="selected"
+      :schema="detail.schema"
+      :validation-schema="validationSchema"
+      :validate-active-branch="control.uischema.options?.validateActiveBranch"
+      :uischema="withoutEnclosingFields(detail.uischema)"
+      v-bind="dispatchProps"
+    />
+    <MixedTypeConfirmation
+      v-if="pending"
+      :id="groupId"
+      operation="branchChange"
+      :button="appearance?.button"
+      :cancel-props="appearance?.cancelProps"
+      :confirm-props="appearance?.confirmProps"
+      @confirm="confirm"
+      @cancel="close"
+    />
+  </section>
+</template>
+
+<script setup lang="ts">
+import { useChoiceCards } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { ControlElement } from '@jsonforms/core';
+import { DispatchRenderer, rendererProps, type RendererProps } from '@jsonforms/vue';
+import { nextTick, useTemplateRef, type CSSProperties, type PropType } from 'vue';
+import type { ChoiceCardsAppearance } from '../components/choiceCardsAppearance';
+import CombinatorBranch from '../components/CombinatorBranch.vue';
+import ChoiceCardsGroup from '../components/ChoiceCardsGroup.vue';
+import MixedTypeConfirmation from '../components/MixedTypeConfirmation.vue';
+
+const props = defineProps({
+  ...rendererProps<ControlElement>(),
+  theme: Object as PropType<CSSProperties>,
+  appearance: Object as PropType<ChoiceCardsAppearance>,
+});
+const group = useTemplateRef('group');
+const {
+  control,
+  groupId,
+  cards,
+  descriptionId,
+  describedBy,
+  canClear,
+  pending,
+  select,
+  invalidValue,
+  errorId,
+  enclosingLayout,
+  enclosingSchema,
+  dispatchProps,
+  detail,
+  selected,
+  validationSchema,
+  withoutEnclosingFields,
+  confirm,
+  close,
+} = useChoiceCards(props as RendererProps<ControlElement>, () => {
+  void nextTick(() => group.value?.focus());
+});
+</script>
+
+<style src="./choiceCards.css"></style>

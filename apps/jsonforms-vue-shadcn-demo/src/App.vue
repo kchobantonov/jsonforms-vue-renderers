@@ -15,6 +15,17 @@
         <strong>JSON Forms Shadcn Vue</strong>
       </button>
       <div class="topbar-actions">
+        <Button variant="ghost" size="sm" @click="formDocumentInput?.click()">Import form</Button>
+        <Button v-if="currentExample" variant="ghost" size="sm" @click="exportForm"
+          >Export form</Button
+        >
+        <input
+          ref="formDocumentInput"
+          type="file"
+          accept=".form.json,application/json"
+          hidden
+          @change="importForm"
+        />
         <button
           v-if="!home && currentExample"
           class="icon-button"
@@ -86,6 +97,7 @@
       </div>
     </header>
 
+    <p v-if="formDocumentError" role="alert">{{ formDocumentError }}</p>
     <aside v-if="!formOnly && sidebarOpen" class="sidebar">
       <input v-model="search" class="search" placeholder="Search examples" />
       <nav>
@@ -172,9 +184,11 @@
               </Pane>
               <Pane class="demo-splitter-data" :size="28" :min-size="20">
                 <EditorPanel
-                  v-model="models.data"
+                  :model-value="readModel('data')"
+                  @update:model-value="updateModel('data', $event)"
                   title="Data"
                   :dark="dark"
+                  :error="editorErrors.data"
                   @reload="reloadModel('data')"
                   @apply="applyModel('data')"
                 />
@@ -189,9 +203,11 @@
             v-for="tab in visibleEditorTabs"
             v-show="activeTab === tab.key"
             :key="tab.key"
-            v-model="models[tab.key]"
+            :model-value="readModel(tab.key)"
+            @update:model-value="updateModel(tab.key, $event)"
             :title="tab.label"
             :dark="dark"
+            :error="editorErrors[tab.key]"
             @reload="reloadModel(tab.key)"
             @apply="applyModel(tab.key)"
           />
@@ -299,9 +315,16 @@ import {
   MonacoEditor,
   cloneDemoValue,
   createDemoExamples,
+  downloadEmbeddedFormDocument,
+  parseEmbeddedFormDocument,
   createTranslator,
   formatValidationErrors,
+  demoFormElementInputs,
+  parseDemoEditorValue,
+  type DemoEditorKind as EditorKey,
   type DemoExample,
+  useHistoryHash,
+  useHistoryHashQuery,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import {
   FormContextKey,
@@ -311,12 +334,24 @@ import {
   type FormContext,
 } from '@chobantonov/jsonforms-vue-shadcn-extended-renderers';
 import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 import type { JsonFormsUISchemaRegistryEntry, ValidationMode } from '@jsonforms/core';
 import { NOT_APPLICABLE } from '@jsonforms/core';
+import {
+  createAjv,
+  provideAdditionalErrors,
+  schemaDialect,
+  withConditionalFields,
+  schemaResourceView,
+  schemaPresentationRenderers,
+  withValidatorPolicy,
+  useInferredJsonSchema,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
 import {
   computed,
+  toRaw,
   defineComponent,
   h,
   markRaw,
@@ -332,15 +367,14 @@ import { Pane, Splitpanes } from 'splitpanes';
 import 'splitpanes/dist/splitpanes.css';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import ShadcnVueLogo from './assets/ShadcnVueLogo.vue';
-import { useHistoryHash, useHistoryHashQuery, useLocalStorage } from './store/urlState';
-
-type EditorKey = 'schema' | 'uischema' | 'uischemas' | 'i18n' | 'config' | 'data';
+import { useLocalStorage } from './store/urlState';
 
 const EditorPanel = defineComponent({
   props: {
     title: { type: String, required: true },
     modelValue: { type: String, required: true },
     dark: Boolean,
+    error: String,
   },
   emits: ['update:modelValue', 'reload', 'apply'],
   setup(props, { emit }) {
@@ -361,6 +395,7 @@ const EditorPanel = defineComponent({
             ),
           ]),
         ]),
+        props.error ? h('p', { role: 'alert' }, props.error) : null,
         h(MonacoEditor, {
           modelValue: props.modelValue,
           dark: props.dark,
@@ -443,7 +478,19 @@ const errors = ref<any[]>([]);
 const validationMessages = computed(() => formatValidationErrors(errors.value));
 let mediaQuery: MediaQueryList | undefined;
 
-const examples = computed(() => createDemoExamples('shadcn', () => locale.value));
+const formDocumentInput = ref<HTMLInputElement>();
+const formDocumentError = ref('');
+const importedExample = ref<DemoExample>();
+const examples = computed(() => [
+  ...(importedExample.value ? [importedExample.value] : []),
+  ...createDemoExamples(
+    'shadcn',
+    () => locale.value,
+    (next) => {
+      locale.value = next;
+    },
+  ),
+]);
 const currentExample = computed(() =>
   examples.value.find((item) => item.name === exampleName.value),
 );
@@ -495,11 +542,11 @@ const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
     tester:
       typeof entry.tester === 'string'
         ? Function('NOT_APPLICABLE', `return (${entry.tester})`)(NOT_APPLICABLE)
-        : entry.tester,
+        : (entry.tester ?? (() => NOT_APPLICABLE)),
   }));
 };
 const translations = computed(() => (state.i18n?.translations ?? {}) as Record<string, unknown>);
-const renderers = markRaw([...shadcnRenderers, ...shadcnExtendedRenderers]);
+const renderers = markRaw(withConditionalFields([...shadcnRenderers, ...shadcnExtendedRenderers]));
 const cells = markRaw([...shadcnExtendedCells, ...shadcnCells]);
 const webComponentCustomStyle = `
   .jsonforms-shadcn-webcomponent {
@@ -589,13 +636,35 @@ provide(FormContextKey, formContext);
 
 const JsonFormsHost = defineComponent({
   setup() {
+    const i18n = computed(() => state.i18n);
+    const dialect = computed(() => schemaDialect(state.schema));
+    const ajv = computed(() => createAjv(i18n, undefined, dialect.value));
+    const { additionalErrors, wrapMiddleware, withAdditionalErrors } = provideAdditionalErrors(
+      () => jsonFormsProps.value.additionalErrors,
+    );
+    const middleware = wrapMiddleware(withValidatorPolicy(() => jsonFormsProps.value.config));
+    const { inferred, formData, recordFormData } = useInferredJsonSchema(
+      () => state.schema,
+      () => state.data,
+    );
+    const effectiveSchema = computed(() => jsonFormsProps.value.schema ?? inferred.value);
+    const schemaView = computed(() => {
+      const source = effectiveSchema.value;
+      return source === undefined ? undefined : schemaResourceView(toRaw(source), ajv.value);
+    });
+    const resourceRenderers = computed(() => {
+      const source = effectiveSchema.value;
+      const view = schemaView.value;
+      return source === undefined || !view
+        ? renderers
+        : schemaPresentationRenderers(renderers, source, view);
+    });
     return () =>
       useWebComponent.value
         ? h(
             'jsonforms-vue-shadcn',
             {
-              data: jsonFormsProps.value.data,
-              schema: jsonFormsProps.value.schema,
+              ...demoFormElementInputs(jsonFormsProps.value.data, jsonFormsProps.value.schema),
               uischema: jsonFormsProps.value.uischema,
               uischemas: jsonFormsProps.value.uischemas,
               config: jsonFormsProps.value.config,
@@ -617,10 +686,25 @@ const JsonFormsHost = defineComponent({
               ]),
             ],
           )
-        : h(JsonForms, {
-            ...jsonFormsProps.value,
-            onChange: handleChange,
-          });
+        : schemaView.value?.unresolved.length
+          ? h(
+              'div',
+              { role: 'alert' },
+              `Schema references must be supplied by the host: ${schemaView.value.unresolved.join(', ')}`,
+            )
+          : h(JsonForms, {
+              ...jsonFormsProps.value,
+              renderers: resourceRenderers.value,
+              data: formData.value,
+              schema: effectiveSchema.value,
+              ajv: ajv.value,
+              additionalErrors: additionalErrors.value,
+              middleware,
+              onChange: (event: JsonFormsChangeEvent) => {
+                recordFormData(event.data);
+                handleChange(withAdditionalErrors(event));
+              },
+            });
   },
 });
 
@@ -670,6 +754,7 @@ const loadExample = (example: DemoExample) => {
     data: example.data,
   };
   for (const key of Object.keys(source) as EditorKey[]) {
+    delete editorErrors[key];
     models[key] = stringify(source[key]);
     originals[key] = models[key];
   }
@@ -679,12 +764,43 @@ const openExample = (name: string) => {
   activeTab.value = 'demo';
   exampleName.value = name;
 };
+const importForm = async (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  formDocumentError.value = '';
+  try {
+    const { i18n, ...parts } = parseEmbeddedFormDocument(await file.text());
+    importedExample.value = {
+      ...parts,
+      name: 'imported-form',
+      label: file.name,
+      i18n: { translations: i18n },
+    } as DemoExample;
+    formOnly.value = false;
+    openExample('imported-form');
+  } catch (error) {
+    formDocumentError.value = String(error);
+  }
+};
+
+const exportForm = () => {
+  if (!currentExample.value) return;
+  formDocumentError.value = '';
+  try {
+    downloadEmbeddedFormDocument(currentExample.value.name, (part) => models[part]);
+  } catch (error) {
+    formDocumentError.value = String(error);
+  }
+};
+
 const handleChange = (event: JsonFormsChangeEvent) => {
   state.data = event.data;
   errors.value = event.errors ?? [];
   models.data = stringify(event.data);
 };
-const unwrapCustomElementDetail = <T,>(detail: T | T[]): T =>
+const unwrapCustomElementDetail = <T>(detail: T | T[]): T =>
   Array.isArray(detail) ? detail[0] : detail;
 const handleElementChange = (event: CustomEvent<JsonFormsChangeEvent | JsonFormsChangeEvent[]>) => {
   handleChange(unwrapCustomElementDetail(event.detail));
@@ -694,14 +810,28 @@ const handleElementAction = async (event: CustomEvent<ActionEvent | ActionEvent[
   actionEvent.context.appStore = appStore;
   await currentExample.value?.onHandleAction?.(actionEvent as any);
 };
+const editorErrors = reactive<Partial<Record<EditorKey, string>>>({});
 const reloadModel = (key: EditorKey) => {
+  delete editorErrors[key];
   models[key] = originals[key];
 };
+const readModel = (key: EditorKey) => models[key];
+
+const updateModel = (key: EditorKey, value: string) => {
+  delete editorErrors[key];
+  models[key] = value;
+};
+
 const applyModel = (key: EditorKey) => {
-  const value = models[key] ? JSON.parse(models[key]) : undefined;
-  if (key === 'uischemas') state.uischemas = parseRegistry(value);
-  else if (key === 'i18n') state.i18n = { translations: value };
-  else state[key] = value;
+  try {
+    const value = parseDemoEditorValue(key, models[key]);
+    if (key === 'uischemas') state.uischemas = parseRegistry(value);
+    else if (key === 'i18n') state.i18n = { translations: value };
+    else state[key] = value;
+    delete editorErrors[key];
+  } catch (error) {
+    editorErrors[key] = `Unable to apply ${key}. ${String(error)}`;
+  }
 };
 const applyExampleAction = (action: any) => {
   const next = action.apply(state);

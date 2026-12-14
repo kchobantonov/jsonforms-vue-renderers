@@ -24,11 +24,10 @@
     "uischema",
     "layout"
   ],
-  "main": "lib/jsonforms-vue-antdv.cjs.js",
+  "main": "lib/jsonforms-vue-antdv.cjs",
   "module": "lib/jsonforms-vue-antdv.esm.js",
   "jsdelivr": "lib/jsonforms-vue-antdv.umd.js",
   "unpkg": "lib/jsonforms-vue-antdv.umd.js",
-  "typings": "src/index.ts",
   "type": "module",
   "files": [
     "lib",
@@ -38,7 +37,7 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./lib/jsonforms-vue-antdv.esm.js",
-      "require": "./lib/jsonforms-vue-antdv.cjs.js"
+      "require": "./lib/jsonforms-vue-antdv.cjs"
     },
     "./lib/jsonforms-vue-antdv-renderers.css": "./lib/jsonforms-vue-antdv-renderers.css"
   },
@@ -48,14 +47,14 @@
     "directory": "packages/jsonforms-vue-antdv-renderers"
   },
   "scripts": {
-    "build": "pnpm type-check && pnpm build-only",
+    "build": "pnpm type-check && pnpm build-only && node ../../scripts/build-declarations.mjs lib tsconfig.check.json",
     "clean": "rimraf lib",
-    "lint": "eslint .",
-    "lint:fix": "eslint --fix .",
-    "test": "vitest run",
+    "lint": "vp lint .",
+    "lint:fix": "vp lint --fix .",
+    "test": "vp test run",
     "doc": "typedoc --name 'JSON Forms Vue Ant Design Vue Renderers' --out docs --entryPoints 'src/**/*.ts'",
-    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
-    "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build --watch",
+    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vp build",
+    "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vp build --watch",
     "type-check": "vue-tsc --noEmit -p tsconfig.check.json"
   },
   "peerDependencies": {
@@ -68,6 +67,7 @@
     "vue": "catalog:peers"
   },
   "dependencies": {
+    "@chobantonov/jsonforms-vue-renderer-common": "workspace:*",
     "@ant-design/icons-vue": "catalog:",
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*"
   },
@@ -85,5 +85,18 @@
   },
   "bugs": {
     "url": "https://github.com/kchobantonov/jsonforms-vue-renderers/issues"
-  }
+  },
+  "publishConfig": {
+    "access": "public",
+    "types": "lib/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "import": "./lib/jsonforms-vue-antdv.esm.js",
+        "require": "./lib/jsonforms-vue-antdv.cjs"
+      },
+      "./lib/jsonforms-vue-antdv-renderers.css": "./lib/jsonforms-vue-antdv-renderers.css"
+    }
+  },
+  "types": "src/index.ts"
 }

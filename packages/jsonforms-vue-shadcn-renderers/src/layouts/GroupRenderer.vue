@@ -1,6 +1,29 @@
 <template>
+  <div
+    v-if="input.layout.value.visible && hasGroupRegions(input.layout.value.uischema)"
+    :class="[input.styles.group.root, 'bg-card text-card-foreground rounded-xl border shadow-sm']"
+    v-bind="input.shadcnProps('Group')"
+  >
+    <GroupRegions :layout="input.layout.value" :group="group" :item-class="input.styles.group.item">
+      <template #disclosure="{ label, controls, expanded, toggle }">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          class="jsonforms-group-disclosure"
+          :aria-label="label"
+          :aria-controls="controls"
+          :aria-expanded="expanded"
+          @click="toggle"
+          ><ChevronDownIcon v-if="expanded" aria-hidden="true" /><ChevronRightIcon
+            v-else
+            aria-hidden="true"
+        /></Button>
+      </template>
+    </GroupRegions>
+  </div>
   <FieldSet
-    v-if="input.layout.value.visible"
+    v-else-if="input.layout.value.visible"
     :class="[
       input.styles.group.root,
       input.appliedOptions.value.bare === true ? input.styles.group.bare : undefined,
@@ -13,9 +36,11 @@
       :class="input.styles.group.label"
     >
       {{ input.layout.value.label }}
-      <span v-if="group.hasData.value" role="img" aria-label="Contains data" data-group-indicator
-        >●</span
-      >
+      <SectionDataIndicator v-if="group.hasData.value" />
+      <ContainerValidationIndicator
+        :element="input.layout.value.uischema"
+        :path="input.layout.value.path"
+      />
       <Button
         v-if="group.collapsible.value"
         type="button"
@@ -30,9 +55,10 @@
     </FieldLegend>
     <div :id="group.contentId" :hidden="group.collapsed.value">
       <div
-        v-for="(element, index) in elements"
+        v-for="{ element, index, part } in slots"
         :key="input.layout.value.path + '-' + index"
         :class="input.styles.group.item"
+        :data-part="part"
       >
         <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
       </div>
@@ -48,15 +74,22 @@ import {
   useJsonFormsLayout,
   type RendererProps,
 } from '@jsonforms/vue';
-import { computed } from 'vue';
+import { ChevronDownIcon, ChevronRightIcon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
-import { useGroupState } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ContainerValidationIndicator,
+  GroupRegions,
+  SectionDataIndicator,
+  useGroupState,
+  useLayoutSlots,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { FieldLegend, FieldSet } from '@jsonforms-vue-shadcn-ui/field';
 import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Layout>());
 const input = useShadcnLayout(useJsonFormsLayout(props as RendererProps<Layout>));
-const elements = computed(() => (input.layout.value.uischema as Layout).elements ?? []);
+const slots = useLayoutSlots(input.layout);
 const group = useGroupState(input.layout, input.appliedOptions);
 </script>

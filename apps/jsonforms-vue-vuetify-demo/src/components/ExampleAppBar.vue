@@ -6,7 +6,13 @@ import WebComponentLogo from '../assets/WebComponentLogo.vue';
 import ThemeSwitcher from './ThemeSwitcher.vue';
 import { useDisplay } from 'vuetify';
 
+defineProps<{ canExport: boolean }>();
+const emit = defineEmits<{ importForm: []; exportForm: [] }>();
+
 const appStore = useAppStore();
+const toggleSettings = () => {
+  appStore.settings = !appStore.settings;
+};
 const { smAndUp } = useDisplay();
 </script>
 
@@ -37,6 +43,8 @@ const { smAndUp } = useDisplay();
         </v-row>
       </v-container>
     </v-toolbar-title>
+    <v-btn variant="text" @click="emit('importForm')">Import form</v-btn>
+    <v-btn v-if="canExport" variant="text" @click="emit('exportForm')">Export form</v-btn>
     <v-toolbar-items>
       <v-container fill-height fluid justify-end class="pa-0"
         ><v-row align="center" no-gutters class="fill-height">
@@ -56,9 +64,7 @@ const { smAndUp } = useDisplay();
                     @click="appStore.formOnly = !appStore.formOnly"
                   >
                     <v-icon size="24" color="primary">{{
-                      appStore.formOnly
-                        ? '$iconFormWrapperShow'
-                        : '$iconFormWrapperHide'
+                      appStore.formOnly ? '$iconFormWrapperShow' : '$iconFormWrapperHide'
                     }}</v-icon>
                   </v-btn>
                 </v-btn-toggle>
@@ -79,46 +85,30 @@ const { smAndUp } = useDisplay();
                     variant="text"
                     rounded="circle"
                     size="48"
-                    @click="
-                      appStore.useWebComponentView =
-                        !appStore.useWebComponentView
-                    "
+                    @click="appStore.useWebComponentView = !appStore.useWebComponentView"
                   >
                     <WebComponentLogo height="24" width="24"></WebComponentLogo>
                   </v-btn>
                 </v-btn-toggle>
               </template>
-              {{
-                appStore.useWebComponentView
-                  ? `Use Vue renderer`
-                  : `Use web component`
-              }}
+              {{ appStore.useWebComponentView ? `Use Vue renderer` : `Use web component` }}
             </v-tooltip>
           </v-col>
-          <v-divider
-            vertical
-            class="mx-2 my-auto"
-            style="height: 16px"
-            v-if="smAndUp"
-          ></v-divider>
+          <v-divider vertical class="mx-2 my-auto" style="height: 16px" v-if="smAndUp"></v-divider>
           <v-col class="d-flex justify-center align-center">
-            <v-tooltip location="bottom">
-              <template v-slot:activator="{ props }">
-                <v-btn
-                  icon
-                  variant="text"
-                  rounded="circle"
-                  size="48"
-                  href="https://github.com/kchobantonov/jsonforms-vue-renderers"
-                  rel="noopener"
-                  target="_blank"
-                  v-bind="props"
-                >
-                  <v-icon color="primary">$github</v-icon>
-                </v-btn>
-              </template>
-              GitHub
-            </v-tooltip>
+            <v-btn
+              icon
+              variant="text"
+              rounded="circle"
+              size="48"
+              href="https://github.com/kchobantonov/jsonforms-vue-renderers"
+              rel="noopener"
+              target="_blank"
+              aria-label="GitHub"
+            >
+              <v-icon color="primary">$github</v-icon>
+              <v-tooltip activator="parent" location="bottom">GitHub</v-tooltip>
+            </v-btn>
           </v-col>
           <v-col class="d-flex justify-center align-center">
             <theme-switcher></theme-switcher>
@@ -132,7 +122,7 @@ const { smAndUp } = useDisplay();
                   rounded="circle"
                   size="48"
                   v-bind="props"
-                  @click="appStore.settings = !appStore.settings"
+                  @click="toggleSettings"
                 >
                   <v-icon color="primary">$settings</v-icon>
                 </v-btn>

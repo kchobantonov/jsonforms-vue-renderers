@@ -1,30 +1,11 @@
 <template>
-  <CellContent :errors="cell.errors">
-  <Switch
-    :id="inputId(cell)"
-    :checked="!!cell.data"
-    :disabled="isInputDisabled(cell)"
-    v-bind="antdvProps('Switch')"
-    @update:checked="onChange"
-    @focus="handleFocus"
-    @blur="handleBlur"
-  />
-  </CellContent>
+  <BooleanCellRenderer v-bind="$props" toggle />
 </template>
 
 <script setup lang="ts">
-import { type ControlElement } from '@jsonforms/core';
-import {
-  rendererProps,
-  useJsonFormsCell,
-  type RendererProps,
-} from '@jsonforms/vue';
-import { Switch } from 'ant-design-vue';
-import CellContent from './CellContent.vue';
-import { inputId, isInputDisabled, useAntdvCell } from './common';
+import type { ControlElement } from '@jsonforms/core';
+import { rendererProps } from '@jsonforms/vue';
+import BooleanCellRenderer from './BooleanCellRenderer.vue';
 
-const props = defineProps(rendererProps<ControlElement>());
-const { cell, antdvProps, handleBlur, handleFocus, onChange } = useAntdvCell(
-  useJsonFormsCell(props as RendererProps<ControlElement>),
-);
+defineProps(rendererProps<ControlElement>());
 </script>

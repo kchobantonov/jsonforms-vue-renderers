@@ -9,6 +9,13 @@ import {
   type JsonFormsSubStates,
 } from '@jsonforms/core';
 import { computed, inject, ref, watch, useId, type Ref } from 'vue';
+import {
+  conditionalChildIndex,
+  conditionalFieldActive,
+  useCollapsedOption,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+
+import { useCurrentConditionalProjection } from './useConditionalFields';
 
 export const hasGroupValue = (value: unknown): boolean => {
   if (value === undefined || value === null) return false;
@@ -17,7 +24,13 @@ export const hasGroupValue = (value: unknown): boolean => {
   if (typeof value === 'object') return Object.values(value).some(hasGroupValue);
   return true;
 };
-export const groupHasData = (element: UISchemaElement, data: unknown, path = ''): boolean => {
+export const groupHasData = (
+  element: UISchemaElement,
+  data: unknown,
+  path = '',
+  active: (element: UISchemaElement) => boolean = () => true,
+): boolean => {
+  if (!active(element)) return false;
   const node = element as UISchemaElement & { scope?: string; elements?: UISchemaElement[] };
   if (node.type === 'Control' && typeof node.scope === 'string') {
     const value = toDataPathSegments(node.scope).reduce<unknown>(
@@ -29,16 +42,22 @@ export const groupHasData = (element: UISchemaElement, data: unknown, path = '')
     );
     if (hasGroupValue(value)) return true;
   }
-  return node.elements?.some((child) => groupHasData(child, data, path)) ?? false;
+  return node.elements?.some((child) => groupHasData(child, data, path, active)) ?? false;
 };
 export const useGroupState = (
-  layout: Ref<{ uischema: UISchemaElement; path: string }>,
+  layout: Ref<{ uischema: UISchemaElement; path: string; config?: unknown }>,
   options: Ref<Record<string, any>>,
 ) => {
   const jsonforms = inject<JsonFormsSubStates>('jsonforms');
+  const projection = useCurrentConditionalProjection(() => layout.value.path);
   const collapsed = ref(false);
+  const initial = useCollapsedOption(
+    () => layout.value.uischema.options?.collapsed,
+    () => layout.value.config,
+    'group',
+  );
   watch(
-    () => options.value.collapsed === true,
+    () => initial.value === true,
     (value) => {
       collapsed.value = value;
     },
@@ -51,7 +70,9 @@ export const useGroupState = (
     hasData: computed(
       () =>
         options.value.showDataIndicator === true &&
-        groupHasData(layout.value.uischema, jsonforms?.core?.data, layout.value.path),
+        groupHasData(layout.value.uischema, jsonforms?.core?.data, layout.value.path, (element) =>
+          conditionalFieldActive(element, projection.value),
+        ),
     ),
     toggle: () => {
       collapsed.value = !collapsed.value;
@@ -100,12 +121,33 @@ export const horizontalLayoutWidths = (values: readonly unknown[], gap = '1rem')
     });
   });
 };
-export const useHorizontalLayout = (layout: Ref<{ uischema: Layout; path: string }>) => {
+export function normalizeLayoutPart(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const names = new Set(
+    value.split(/\s+/).filter((token) => /^[A-Za-z][A-Za-z0-9_-]*$/.test(token)),
+  );
+  return names.size ? [...names].join(' ') : undefined;
+}
+
+export function hasLayoutParts(layout: UISchemaElement): boolean {
+  const elements = (layout as Partial<Layout>).elements;
+  return (
+    Array.isArray(elements) &&
+    elements.some((element) => normalizeLayoutPart(element.options?.part) !== undefined)
+  );
+}
+
+export const useLayoutSlots = (layout: Ref<{ uischema: Layout; path: string }>) => {
   const jsonforms = inject<JsonFormsSubStates>('jsonforms');
   return computed(() => {
-    const state = { jsonforms: jsonforms! };
-    const elements = (layout.value.uischema.elements ?? [])
-      .map((element, index) => ({ element, index }))
+    const state = { jsonforms: jsonforms ?? {} };
+    const elements = layout.value.uischema.elements ?? [];
+    return elements
+      .map((element, index) => ({
+        element,
+        index: conditionalChildIndex(elements, index),
+        part: normalizeLayoutPart(element.options?.part),
+      }))
       .filter(
         ({ element }) =>
           !jsonforms ||
@@ -117,12 +159,18 @@ export const useHorizontalLayout = (layout: Ref<{ uischema: Layout; path: string
             getConfig(state),
           ),
       );
+  });
+};
+export const useHorizontalLayout = (layout: Ref<{ uischema: Layout; path: string }>) => {
+  const slots = useLayoutSlots(layout);
+  return computed(() => {
+    const elements = slots.value;
     const widths = horizontalLayoutWidths(elements.map(({ element }) => element.options?.columns));
     return elements.map((item, index) => ({ ...item, ...widths[index] }));
   });
 };
 export const splitCssSize = (value: unknown): string | undefined =>
-  typeof value === 'number' && Number.isFinite(value) && value > 0
+  typeof value === 'number' && Number.isFinite(value) && value >= 0
     ? `${value}px`
     : typeof value === 'string' && value.trim()
       ? value.trim()

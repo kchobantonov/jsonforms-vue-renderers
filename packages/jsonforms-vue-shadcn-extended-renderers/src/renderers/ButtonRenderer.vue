@@ -5,6 +5,7 @@
       type="button"
       class="jsonforms-shadcn-extended-button"
       :class="colorClass"
+      :style="{ inlineSize: button.fullWidth ? '100%' : undefined }"
       :disabled="!button.enabled || loading"
       :aria-busy="loading || undefined"
       @click="click"
@@ -18,17 +19,19 @@
 </template>
 
 <script setup lang="ts">
+import { usePendingEdits } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { computed, ref } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { useFormContext, useJsonFormsButton } from '../util';
-import { AsyncFunction, type ActionEvent, type ButtonElement } from './types';
+import { type ActionEvent, type ButtonElement } from './types';
 import { mapButtonColorToShadcnClass } from './buttonColors';
 
 const props = defineProps(rendererProps<ButtonElement>());
-const { button } = useJsonFormsButton(props as RendererProps<ButtonElement>);
+const { button, runScript } = useJsonFormsButton(props as RendererProps<ButtonElement>);
 const context = useFormContext();
 const loading = ref(false);
+const { resolve: resolvePendingEdits } = usePendingEdits();
 const colorClass = computed(() => mapButtonColorToShadcnClass(button.value.color));
 const componentProps = computed(() => {
   const configured = button.value.uischema.options?.button;
@@ -37,10 +40,11 @@ const componentProps = computed(() => {
 
 const click = async (event: MouseEvent) => {
   if (loading.value || !button.value.enabled || !context) return;
+  const element = event.currentTarget as Element;
   loading.value = true;
   try {
-    const element = event.currentTarget as Element;
-    if (button.value.action) {
+    if (!(await resolvePendingEdits()) || !button.value.enabled || !button.value.visible) return;
+    if (button.value.action !== undefined) {
       await context.value.fireActionEvent?.(
         button.value.action,
         button.value.params,
@@ -55,7 +59,7 @@ const click = async (event: MouseEvent) => {
         $el: element,
         element: button.value.uischema,
       };
-      await new AsyncFunction(button.value.script).call(actionEvent);
+      await runScript(actionEvent);
     }
   } finally {
     loading.value = false;

@@ -14,6 +14,7 @@ export const createButtonExample = (getLocale: () => string): DemoExample =>
       data,
       schema: schema as JsonSchema,
       uischema: uischema as UISchemaElement,
+      config: { jsonformsExtended: { security: { allowScriptEvaluation: true } } },
       onHandleAction,
     },
     i18n as Record<string, unknown>,

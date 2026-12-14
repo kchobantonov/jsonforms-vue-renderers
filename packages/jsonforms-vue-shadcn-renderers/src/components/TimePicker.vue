@@ -34,7 +34,7 @@
       <span>{{ part.label }}</span>
     </div>
 
-    <div v-if="ampm" class="jsonforms-shadcn-time-picker-period" aria-label="AM or PM">
+    <div v-if="showPeriod" class="jsonforms-shadcn-time-picker-period" aria-label="AM or PM">
       <Button
         type="button"
         :variant="period === 'AM' ? 'default' : 'outline'"
@@ -58,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ClockView } from '@chobantonov/jsonforms-vue-renderer-common';
 import { ChevronDownIcon, ChevronUpIcon } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
@@ -65,7 +66,7 @@ import { Input } from '@jsonforms-vue-shadcn-ui/input';
 
 defineOptions({ inheritAttrs: false });
 
-type TimePart = 'hours' | 'minutes' | 'seconds';
+type TimePart = ClockView;
 
 const props = withDefaults(
   defineProps<{
@@ -73,8 +74,10 @@ const props = withDefaults(
     min?: string;
     max?: string;
     useSeconds?: boolean;
+    views?: ClockView[];
     ampm?: boolean;
     disabled?: boolean;
+    trackDraft?: boolean;
   }>(),
   {
     useSeconds: false,
@@ -85,6 +88,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'update:modelValue': [value: string];
+  draft: [value: string | undefined];
 }>();
 
 const values = reactive<Record<TimePart, number | undefined>>({
@@ -94,41 +98,43 @@ const values = reactive<Record<TimePart, number | undefined>>({
 });
 const period = ref<'AM' | 'PM'>('AM');
 
-const visibleParts = computed<Array<{ key: TimePart; label: string; min: number; max: number }>>(
-  () => [
-    {
-      key: 'hours',
-      label: 'Hours',
-      min: props.ampm ? 1 : 0,
-      max: props.ampm ? 12 : 23,
-    },
-    { key: 'minutes', label: 'Minutes', min: 0, max: 59 },
-    ...(props.useSeconds ? [{ key: 'seconds' as const, label: 'Seconds', min: 0, max: 59 }] : []),
-  ],
+const parts = computed<Array<{ key: TimePart; label: string; min: number; max: number }>>(() => [
+  {
+    key: 'hours',
+    label: 'Hours',
+    min: props.ampm ? 1 : 0,
+    max: props.ampm ? 12 : 23,
+  },
+  { key: 'minutes', label: 'Minutes', min: 0, max: 59 },
+  ...(props.useSeconds ? [{ key: 'seconds' as const, label: 'Seconds', min: 0, max: 59 }] : []),
+]);
+
+const visibleParts = computed(() =>
+  parts.value.filter(({ key }) => !props.views || props.views.includes(key)),
 );
+const hidden = (part: TimePart) => props.views && !props.views.includes(part);
+const showPeriod = computed(() => props.ampm && !hidden('hours'));
+
+function resetClock() {
+  values.hours = hidden('hours') ? (props.ampm ? 12 : 0) : undefined;
+  values.minutes = hidden('minutes') ? 0 : undefined;
+  values.seconds = hidden('seconds') ? 0 : undefined;
+  period.value = 'AM';
+}
 
 watch(
-  () => [props.modelValue, props.ampm, props.useSeconds] as const,
+  () => [props.modelValue, props.ampm, props.useSeconds, props.views] as const,
   ([value]) => {
-    const [rawHours, rawMinutes, rawSeconds] = String(value ?? '')
+    const [rawHours, rawMinutes, rawSeconds] = (value ?? '')
       .split(':')
-      .map((part) => Number(part));
+      .map((part) => (part ? Number(part) : NaN));
     if (!Number.isFinite(rawHours) || !Number.isFinite(rawMinutes)) {
-      values.hours = undefined;
-      values.minutes = undefined;
-      values.seconds = undefined;
-      period.value = 'AM';
+      resetClock();
       return;
     }
 
     period.value = rawHours >= 12 ? 'PM' : 'AM';
-    values.hours = props.ampm
-      ? rawHours === 0
-        ? 12
-        : rawHours > 12
-          ? rawHours - 12
-          : rawHours
-      : rawHours;
+    values.hours = props.ampm ? rawHours % 12 || 12 : rawHours;
     values.minutes = rawMinutes;
     values.seconds = Number.isFinite(rawSeconds) ? rawSeconds : 0;
   },
@@ -146,6 +152,7 @@ const to24Hour = () => {
 const formatted = () => {
   const hours = to24Hour();
   if (hours === undefined || values.minutes === undefined) return undefined;
+  if (props.trackDraft && props.useSeconds && values.seconds === undefined) return undefined;
   const result = `${String(hours).padStart(2, '0')}:${String(values.minutes).padStart(2, '0')}`;
   return props.useSeconds ? `${result}:${String(values.seconds ?? 0).padStart(2, '0')}` : result;
 };
@@ -161,12 +168,24 @@ const isValid = (value: string) => {
 
 const commit = () => {
   const value = formatted();
+  if (props.trackDraft) {
+    emit('draft', value);
+    return;
+  }
   if (value && isValid(value)) emit('update:modelValue', value);
 };
 
 const setPart = (part: TimePart, value: string) => {
   const config = visibleParts.value.find((candidate) => candidate.key === part);
   const parsed = Number.parseInt(value, 10);
+  if (props.trackDraft) {
+    values[part] =
+      config && /^\d+$/.test(value) && parsed >= config.min && parsed <= config.max
+        ? parsed
+        : undefined;
+    commit();
+    return;
+  }
   values[part] =
     config && Number.isFinite(parsed)
       ? Math.min(config.max, Math.max(config.min, parsed))

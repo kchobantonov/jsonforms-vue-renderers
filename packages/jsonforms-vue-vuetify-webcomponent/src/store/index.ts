@@ -1,5 +1,5 @@
 import { defaultVuetifyOptions, type VuetifyOptions } from '../plugins/options';
-import { reactive } from 'vue';
+import { shallowReactive } from 'vue';
 
 export interface AppStore {
   rtl: boolean;
@@ -17,15 +17,5 @@ const defaultAppStore: AppStore = {
   vuetifyOptions: defaultVuetifyOptions,
 };
 
-let appstore: any = null;
-
-export const useAppStore = (overrides?: Partial<AppStore>): AppStore => {
-  if (!appstore) {
-    // Initialize with defaults merged with any overrides
-    appstore = reactive({
-      ...defaultAppStore,
-      ...(overrides || {}),
-    });
-  }
-  return appstore;
-};
+export const createAppStore = (overrides?: Partial<AppStore>): AppStore =>
+  shallowReactive({ ...defaultAppStore, ...overrides });

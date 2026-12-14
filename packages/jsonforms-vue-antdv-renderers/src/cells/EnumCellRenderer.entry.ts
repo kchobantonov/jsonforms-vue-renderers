@@ -1,8 +1,4 @@
-import {
-  isEnumControl,
-  rankWith,
-  type JsonFormsCellRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isEnumControl, rankWith, type JsonFormsCellRendererRegistryEntry } from '@jsonforms/core';
 import EnumCellRenderer from './EnumCellRenderer.vue';
 
 export const enumCellRendererEntry: JsonFormsCellRendererRegistryEntry = {

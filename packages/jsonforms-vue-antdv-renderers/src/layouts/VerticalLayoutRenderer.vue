@@ -1,27 +1,20 @@
 <template>
-  <div
-    v-if="input.layout.value.visible && elements.length > 0"
+  <PortableLayout
+    :layout-component="Row"
+    :item-component="Col"
     :class="input.styles.verticalLayout.root"
-    v-bind="input.antdvProps('VerticalLayout')"
-  >
-    <div
-      v-for="(element, index) in elements"
-      :key="input.layout.value.path + '-' + index"
-      :class="input.styles.verticalLayout.item"
-    >
-      <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
-    </div>
-  </div>
+    :item-class="input.styles.verticalLayout.item"
+    v-bind="{ ...$props, ...input.antdvProps('VerticalLayout') }"
+  />
 </template>
 
 <script setup lang="ts">
-import { type Layout } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
-import { computed } from 'vue';
+import { Row, Col } from 'ant-design-vue';
+import { PortableLayout } from '@chobantonov/jsonforms-vue-extended-renderers';
+import type { Layout } from '@jsonforms/core';
+import { rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
 import { useAntdvLayout } from '../util';
-import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Layout>());
-const input = useAntdvLayout(useJsonFormsLayout(props as RendererProps<Layout>));
-const elements = computed(() => (input.layout.value.uischema as Layout).elements ?? []);
+const input = useAntdvLayout(useJsonFormsLayout(props));
 </script>

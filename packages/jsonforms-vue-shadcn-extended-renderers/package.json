@@ -5,9 +5,8 @@
   "author": "Krasimir Chobantonov",
   "license": "MIT",
   "type": "module",
-  "main": "lib/jsonforms-vue-shadcn-extended.cjs.js",
+  "main": "lib/jsonforms-vue-shadcn-extended.cjs",
   "module": "lib/jsonforms-vue-shadcn-extended.esm.js",
-  "typings": "src/index.ts",
   "files": [
     "lib",
     "src"
@@ -16,17 +15,26 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./lib/jsonforms-vue-shadcn-extended.esm.js",
-      "require": "./lib/jsonforms-vue-shadcn-extended.cjs.js"
+      "require": "./lib/jsonforms-vue-shadcn-extended.cjs"
     },
     "./lib/jsonforms-vue-shadcn-extended-renderers.css": "./lib/jsonforms-vue-shadcn-extended-renderers.css"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "types": "lib/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "import": "./lib/jsonforms-vue-shadcn-extended.esm.js",
+        "require": "./lib/jsonforms-vue-shadcn-extended.cjs"
+      },
+      "./lib/jsonforms-vue-shadcn-extended-renderers.css": "./lib/jsonforms-vue-shadcn-extended-renderers.css"
+    }
   },
   "scripts": {
-    "build": "pnpm type-check && pnpm build-only",
-    "build-only": "vite build",
-    "watch": "vite build --watch",
+    "build": "pnpm type-check && pnpm build-only && node ../../scripts/build-declarations.mjs lib",
+    "build-only": "vp build",
+    "watch": "vp build --watch",
     "clean": "rimraf lib",
     "type-check": "vue-tsc --noEmit -p tsconfig.json"
   },
@@ -52,5 +60,6 @@
     "ractive": "catalog:",
     "reka-ui": "catalog:",
     "vue": "catalog:"
-  }
+  },
+  "types": "src/index.ts"
 }

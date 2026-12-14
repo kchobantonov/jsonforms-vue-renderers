@@ -51,8 +51,7 @@ const controlRenderer = defineComponent({
   computed: {
     once(): boolean {
       return (
-        this.uischema?.options?.['v-once'] === true ||
-        this.uischema?.options?.['v-once'] === 'true'
+        this.uischema?.options?.['v-once'] === true || this.uischema?.options?.['v-once'] === 'true'
       );
     },
     data(): any {
@@ -64,10 +63,7 @@ const controlRenderer = defineComponent({
     template(): string | undefined {
       if (this.uischema.options?.i18n) {
         // try to use i18n template if the template changes based on the language
-        return this.t(
-          this.uischema.options.i18n,
-          (this.uischema as LabelElement).text,
-        );
+        return this.t(this.uischema.options.i18n, (this.uischema as LabelElement).text);
       }
       return (this.uischema as LabelElement).text;
     },
@@ -85,10 +81,7 @@ const controlRenderer = defineComponent({
     },
   },
   methods: {
-    translate(
-      key: string,
-      defaultMessage: string | undefined,
-    ): string | undefined {
+    translate(key: string, defaultMessage: string | undefined): string | undefined {
       return this.t(key, defaultMessage ?? '');
     },
   },

@@ -45,12 +45,8 @@ describe('TemporalPicker', () => {
           mode,
           modelValue,
           displayFormat,
-          saveFormat:
-            mode === 'time' ? 'HH:mm:ss' : 'YYYY-MM-DDTHH:mm:ss',
-          formats:
-            mode === 'time'
-              ? ['HH:mm:ss', 'HH:mm']
-              : ['YYYY-MM-DDTHH:mm:ss'],
+          saveFormat: mode === 'time' ? 'HH:mm:ss' : 'YYYY-MM-DDTHH:mm:ss',
+          formats: mode === 'time' ? ['HH:mm:ss', 'HH:mm'] : ['YYYY-MM-DDTHH:mm:ss'],
           useSeconds: true,
         },
         attachTo: document.body,

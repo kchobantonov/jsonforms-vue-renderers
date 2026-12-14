@@ -1,0 +1,939 @@
+import assert from 'node:assert/strict';
+import { createReadStream } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, resolve, sep } from 'node:path';
+import groupConfig from '@chobantonov/jsonforms-extended-spec/examples/group-layout/config.json' with { type: 'json' };
+import interpolationData from '@chobantonov/jsonforms-extended-spec/examples/label-interpolation/data.json' with { type: 'json' };
+import { branchLengthMessage } from './branch-feedback.mjs';
+import { activateClear } from './clear-button.mjs';
+import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
+import { selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
+import { replaceJson } from './mixed-json.mjs';
+import { testFormDocument } from './form-document.mjs';
+import { waitForMonacoSurface } from './monaco-themes.mjs';
+
+const types = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+};
+
+function serveDemo(root) {
+  const server = createServer((request, response) => {
+    const pathname = new URL(request.url, 'http://localhost').pathname;
+    const file = resolve(root, pathname === '/' ? 'index.html' : '.' + pathname);
+    if (!file.startsWith(root + sep)) {
+      response.writeHead(404).end();
+      return;
+    }
+    createReadStream(file)
+      .once('open', () =>
+        response.setHeader('content-type', types[extname(file)] ?? 'application/octet-stream'),
+      )
+      .once('error', () => response.writeHead(404).end())
+      .pipe(response);
+  });
+  return new Promise((resolve, reject) =>
+    server.listen(0, '127.0.0.1', () => resolve(server)).once('error', reject),
+  );
+}
+
+async function testInferenceExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}#/examples/spec-json-inference?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const tab = (name) =>
+    page.getByRole('tab', { name }).or(page.getByRole('button', { name })).first();
+  const panel = tag.endsWith('-vuetify') ? page.locator('.v-window-item--active') : page;
+  const editor = panel.locator('.monaco-editor:visible');
+  const lines = editor.locator('.view-lines');
+  const apply = (name) =>
+    panel.getByRole('button', { name: new RegExp(`^Apply(?: ${name})?$`, 'i') });
+  const applyWhitespace = async (name) => {
+    await replaceJson(page, editor, '   ');
+    const view = await lines.elementHandle();
+    try {
+      await page.waitForFunction((el) => el.textContent.replace(/\u00a0/g, ' ') === '   ', view);
+    } finally {
+      await view.dispose();
+    }
+    await apply(name).click();
+  };
+  const demo = tab(/^Demo(?:\s|$)/);
+  const name = page.getByRole('textbox', { name: 'Name', exact: true });
+  const badge = demo.locator(
+    tag.endsWith('-vuetify') ? '.v-badge [aria-describedby]' : '.demo-tab-validation',
+  );
+  const expectValidation = async (message) => {
+    await badge.waitFor();
+    if (tag.endsWith('-vuetify')) await badge.hover();
+    await page.getByText(message).filter({ visible: true }).first().waitFor();
+  };
+
+  await tab('Data').click();
+  await lines.waitFor();
+  assert.equal((await lines.textContent()).trim(), '');
+  await replaceJson(page, editor, '{"name":"Before"}');
+  await apply('Data').click();
+  await demo.click();
+  await name.waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  assert.equal(await name.inputValue(), 'Before');
+  await name.fill('');
+  await name.press('Tab');
+  await expectValidation(/required property|is required/i);
+  await name.fill('Edited');
+  await name.press('Tab');
+  await badge.waitFor({ state: 'hidden' });
+
+  await tab('Data').click();
+  await lines.filter({ hasText: /Edited/ }).waitFor();
+  await replaceJson(page, editor, '{"name":');
+  await apply('Data').click();
+  await page
+    .getByText(/(?:SyntaxError|Unable to apply data)/)
+    .first()
+    .waitFor();
+  await demo.click();
+  assert.equal(await name.inputValue(), 'Edited');
+
+  await tab('Schema').click();
+  await lines.waitFor();
+  assert.equal((await lines.textContent()).trim(), '');
+  const constrained = { type: 'object', properties: { name: { type: 'string', minLength: 4 } } };
+  await replaceJson(page, editor, JSON.stringify(constrained));
+  await apply('Schema').click();
+  await demo.click();
+  await name.fill('x');
+  await name.press('Tab');
+  await expectValidation(/4 characters/i);
+  await name.fill('Repaired');
+  await name.press('Tab');
+  await badge.waitFor({ state: 'hidden' });
+
+  await tab('Schema').click();
+  await applyWhitespace('Schema');
+  await tab('Data').click();
+  await lines.filter({ hasText: /Repaired/ }).waitFor();
+  await replaceJson(page, editor, 'false');
+  await apply('Data').click();
+  await demo.click();
+  const flag = page.getByRole('checkbox', { name: 'JSON value' });
+  await flag.waitFor();
+  assert.equal(await flag.isChecked(), false);
+  await tab('Data').click();
+  await applyWhitespace('Data');
+  await demo.click();
+  await flag.waitFor({ state: 'hidden' });
+  await page.locator('[id$="-input-selector"], [id$="-type"]').waitFor();
+
+  await tab('Data').click();
+  await replaceJson(page, editor, '"false"');
+  await apply('Data').click();
+  await demo.click();
+  const text = page.getByRole('textbox', { name: 'JSON value', exact: true });
+  await text.waitFor();
+  assert.equal(await text.inputValue(), 'false');
+}
+
+async function testMonacoExample(page, url, tag, webcomponent) {
+  const vuetify = tag.endsWith('-vuetify');
+  await page.emulateMedia({ colorScheme: 'light' });
+  if (vuetify) {
+    await page.addInitScript(() => localStorage.setItem('vuetify-example-theme', 'shrine'));
+  }
+  const worker = vuetify ? 'html' : 'ts';
+  const filename = new RegExp(`/${worker}\\.worker-[^/]+\\.js$`);
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) => {
+      const asset = new URL(candidate.url());
+      return asset.origin === new URL(url).origin && filename.test(asset.pathname);
+    }),
+    page.goto(`${url}?fixture=monaco#monaco-editor?drawer=false&use-webcomponent=${webcomponent}`),
+  ]);
+  assert.ok(response.ok(), `${worker} worker returned ${response.status()}`);
+
+  const input = page.getByRole('textbox', {
+    name: vuetify ? 'HTML' : 'Dynamic language editor',
+    exact: true,
+  });
+  const editor = page.locator('.monaco-editor').filter({ has: input });
+  const light = vuetify ? 'rgb(255, 251, 247)' : 'rgb(255, 255, 255)';
+  const dark = vuetify ? 'rgb(62, 39, 35)' : 'rgb(30, 30, 30)';
+  await waitForMonacoSurface(editor, light);
+  if (vuetify) {
+    const basicJavaScript = page.getByRole('textbox', {
+      name: 'JavaScript (default theme, auto-grow)',
+      exact: true,
+    });
+    await waitForMonacoSurface(
+      page.locator('.monaco-editor').filter({ has: basicJavaScript }),
+      'rgb(255, 255, 255)',
+    );
+  }
+  const model = await editor.getAttribute('data-uri');
+  const lines = editor.locator('.view-lines');
+  const original = await lines.textContent();
+  assert.ok(model && original?.trim());
+  await input.focus();
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await waitForMonacoSurface(editor, dark);
+  assert.equal(await editor.getAttribute('data-uri'), model);
+  assert.equal(await lines.textContent(), original);
+  assert.equal(await input.evaluate((el) => el.getRootNode().activeElement === el), true);
+}
+
+async function testTableDetailExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=details#/examples/spec-table-row-details?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const editContact = page.getByRole('button', { name: 'Edit Contact', exact: true }).first();
+  await editContact.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await dialog.and(page.locator(':focus')).waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  assert.ok(Math.abs((await dialog.boundingBox()).width - 720) < 2);
+  const city = dialog.getByRole('textbox', { name: 'City', exact: true });
+  await city.fill('Retained draft');
+  const beforeMove = await dialog.boundingBox();
+  await dialog.getByRole('heading').press('ArrowRight');
+  assert.ok(Math.abs((await dialog.boundingBox()).x - beforeMove.x - 16) < 1);
+  assert.equal(await city.inputValue(), 'Retained draft');
+  await page.setViewportSize({ width: 390, height: 600 });
+  await dialog.getByRole('button', { name: 'Maximize', exact: true }).click();
+  const bounds = await dialog.boundingBox();
+  assert.ok(bounds.x >= 11 && bounds.x + bounds.width <= 379);
+  assert.ok(bounds.y >= 11 && bounds.y + bounds.height <= 589);
+  assert.equal(await city.inputValue(), 'Retained draft');
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await editContact.and(page.locator(':focus')).waitFor();
+  await editContact.press('Enter');
+  assert.equal(await city.inputValue(), 'Boston');
+  await city.press('Tab');
+  const clear = dialog.getByRole('button', { name: 'Clear value', exact: true });
+  await clear.and(page.locator(':focus')).press('Enter');
+  await city.and(page.locator(':focus')).waitFor();
+  assert.equal(await city.inputValue(), '');
+  await city.fill('Updated from the demo');
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page
+    .getByText(/Updated from the demo ·/)
+    .first()
+    .waitFor();
+
+  const row = page.locator('[data-array-table-row]').first();
+  const inline = row.getByRole('textbox').first();
+  assert.ok(await inline.inputValue());
+  await inline.press('Tab');
+  await row
+    .getByRole('button', { name: 'Clear value', exact: true })
+    .and(page.locator(':focus'))
+    .press('Enter');
+  await inline.and(page.locator(':focus')).waitFor();
+  assert.equal(await inline.inputValue(), '');
+}
+
+async function testOneOfExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=oneof#/examples/spec-combinators?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const selector = page.getByRole('combobox', { name: 'Who to contact', exact: true });
+  await waitForOneOfLabel(
+    page.locator('[data-oneof-field]').filter({ has: selector }),
+    'Email contact',
+  );
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  const email = page.getByRole('textbox', { name: 'Email address', exact: true });
+  const name = page.getByRole('textbox', { name: 'Contact name', exact: true });
+  assert.equal(await email.inputValue(), 'alex.moreau@example.com');
+  await selectOneOf(page, selector, 'Phone contact');
+  const confirmation = page.getByRole('dialog', { name: 'Change the contact method?' });
+  await confirmation.getByRole('button', { name: 'No', exact: true }).click();
+  await waitForOneOfLabel(
+    page.locator('[data-oneof-field]').filter({ has: selector }),
+    'Email contact',
+  );
+  await selector.press('Tab');
+  await page
+    .getByRole('button', { name: 'Clear value', exact: true })
+    .and(page.locator(':focus'))
+    .press('Enter');
+  await confirmation.getByRole('button', { name: 'Yes', exact: true }).click();
+  await selector.and(page.locator(':focus')).waitFor();
+  await email.waitFor({ state: 'hidden' });
+  assert.equal(await name.inputValue(), 'Alex Moreau');
+
+  const scalarTab = page.getByRole('tab', { name: 'One input, several alternatives' });
+  await scalarTab.click();
+  const attendance = page.locator('input[id*="/properties/attendees"][id$="-input"]');
+  await attendance.fill('30');
+  await attendance.press('Tab');
+  await page.getByText('Enter up to 12 attendees, or 50 and over.', { exact: true }).waitFor();
+  await attendance.fill('55');
+  await attendance.press('Tab');
+  await page
+    .getByText('Enter up to 12 attendees, or 50 and over.', { exact: true })
+    .waitFor({ state: 'hidden' });
+}
+
+async function testBranchFeedbackExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}#/examples/spec-mixed-control?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  await page.getByRole('tab', { name: 'Branch feedback', exact: true }).click();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  const short = page.getByRole('tab', { name: 'Short text', exact: true });
+  const long = page.getByRole('tab', { name: 'Long text', exact: true });
+  await short.nth(0).click();
+  await short.nth(1).click();
+  const error = page.getByText(branchLengthMessage);
+  await error.waitFor();
+  assert.equal(await error.count(), 1);
+  const feedbackValues = await page
+    .locator('input[id*="/properties/text"]:visible')
+    .evaluateAll((inputs) => inputs.map((input) => input.value));
+  assert.deepEqual(feedbackValues, ['Longer text', 'Longer text']);
+  await long.nth(0).click();
+  await error.waitFor({ state: 'hidden' });
+}
+
+async function testMixedTreeFilterExample(page, tag) {
+  const family = tag.split('-').at(-1);
+  const viewport = page.viewportSize();
+  try {
+    await page.setViewportSize({ ...viewport, width: 420 });
+    await page.getByRole('tab', { name: 'Structured values', exact: true }).press('Enter');
+    const tree = page.locator(`.jsonforms-${family}-mixed-tree-pane:visible`);
+    const rows = tree.locator(
+      `.jsonforms-${family}-mixed-tree-${family === 'antdv' ? 'title' : 'row'}`,
+    );
+    const search = tree.getByPlaceholder('Search tree...');
+    await rows.first().waitFor();
+    await search.fill('supplier');
+    await rows.first().waitFor({ state: 'hidden' });
+    await tree.getByRole('button', { name: 'Show primitive values' }).press('Space');
+    await rows.getByText('supplier', { exact: true }).click();
+    const detail = page
+      .locator(`.jsonforms-${family}-mixed-detail-pane:visible`)
+      .getByRole('textbox');
+    assert.equal(await detail.inputValue(), 'Cascade Supplies');
+  } finally {
+    await page.setViewportSize(viewport);
+  }
+}
+
+async function testRecursiveTreeExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=recursive-tree#/examples/spec-recursive-tree?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  await page.getByRole('tab', { name: 'Tree editor', exact: true }).click();
+  const tree = page.locator('[data-recursive-tree]:visible');
+  const nav = tree.getByRole('navigation');
+  const editor = tree.locator('.jsonforms-recursive-detail');
+  const name = editor.getByRole('textbox', { name: 'Name', exact: true });
+  await nav.getByRole('button', { name: 'Archive', exact: true }).click();
+  assert.equal(await name.inputValue(), 'Archive');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await editor.getByRole('button', { name: 'notes.txt', exact: true }).click();
+  assert.equal(await name.inputValue(), 'notes.txt');
+  assert.equal(await editor.getByRole('textbox', { name: 'Content' }).inputValue(), 'Saved notes');
+  const box = await tree.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width + 1);
+}
+
+async function testRecursiveObjectExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=recursive-object#recursive-object?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const fields = page.getByRole('textbox', { name: 'Name', exact: true });
+  await fields.nth(1).waitFor();
+  assert.deepEqual(await fields.evaluateAll((inputs) => inputs.map((input) => input.value)), [
+    'Root',
+    'Leaf',
+  ]);
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await page.getByRole('button', { name: 'Create object', exact: true }).click();
+  await fields.nth(2).fill('Created in the demo');
+  await fields.nth(2).press('Tab');
+  assert.equal(await fields.count(), 3);
+  assert.equal(await fields.nth(2).inputValue(), 'Created in the demo');
+}
+
+async function testSchemaResourcesExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=schema-resources&webcomponent=${webcomponent}#schema-resources?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const fields = page.getByRole('textbox', { name: 'Node label', exact: true });
+  const leaf = fields.nth(1);
+  await leaf.waitFor();
+  assert.deepEqual(await fields.evaluateAll((inputs) => inputs.map((input) => input.value)), [
+    'Root',
+    'Leaf',
+  ]);
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await leaf.fill('x');
+  await leaf.press('Tab');
+  const feedback = page.getByText('must NOT be shorter than 2 characters', { exact: true }).first();
+  await feedback.waitFor();
+  await leaf.fill('Renamed');
+  await leaf.press('Tab');
+  await feedback.waitFor({ state: 'hidden' });
+  assert.equal(await fields.first().inputValue(), 'Root');
+  assert.equal(await leaf.inputValue(), 'Renamed');
+}
+
+async function testTemporalClearingExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=temporal-clear&webcomponent=${webcomponent}#/examples/spec-temporal-controls?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const field = page.getByRole('textbox', { name: 'Appointment date', exact: true });
+  await field.waitFor();
+  assert.ok(await field.inputValue());
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await field.focus();
+  const clear = page
+    .getByRole('button', { name: 'Clear value', exact: true })
+    .and(page.locator(':focus'));
+  for (let steps = 0; steps < 3 && (await clear.count()) === 0; steps++) {
+    await page.keyboard.press('Tab');
+  }
+  await clear.press('Enter', { timeout: 4000 });
+  await field.and(page.locator(':focus')).waitFor();
+  assert.equal(await field.inputValue(), '');
+
+  const duration = page.locator(
+    'input[id*="/properties/schemaBased/properties/duration"][id$="-input"]',
+  );
+  await duration.waitFor();
+  assert.ok(await duration.inputValue());
+  await duration.focus();
+  await activateClear(page, page.getByRole('button', { name: 'Clear duration', exact: true }));
+  await duration.and(page.locator(':focus')).waitFor();
+  assert.equal(await duration.inputValue(), '');
+}
+
+async function testSuggestionClearingExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=suggestion-clear&webcomponent=${webcomponent}#anyOf_simple?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const field = page.locator('[id*="/properties/foo"][id$="-input"]').last();
+  await field.waitFor();
+  assert.equal(await field.inputValue(), 'foo');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await field.focus();
+  await activateClear(page, page.getByRole('button', { name: 'Clear value', exact: true }));
+  await field.and(page.locator(':focus')).waitFor();
+  assert.equal(await field.inputValue(), '');
+}
+
+async function testChoiceClearingExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=choice-clear&webcomponent=${webcomponent}#/examples/spec-choice-controls?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const field = page.getByRole('radio', { name: 'Express', exact: true });
+  await field.waitFor();
+  assert.ok(await field.isChecked());
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await field.focus();
+  const clear = page.getByRole('button', { name: 'Clear value', exact: true });
+  await activateClear(page, clear);
+  await field.and(page.locator(':focus')).waitFor();
+  assert.equal(await field.isChecked(), false);
+  await clear.waitFor({ state: 'hidden' });
+}
+
+async function testChoiceCardsClearingExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=choice-card-clear&webcomponent=${webcomponent}#/examples/spec-choice-controls?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  await page.getByRole('tab', { name: 'Choice cards', exact: true }).press('Enter');
+  const card = page.getByRole('radio', { name: 'Approve', exact: true });
+  const cardGroup = page.locator('.jsonforms-card-field').filter({ has: card });
+  const clearCard = cardGroup.getByRole('button', { name: 'Clear value', exact: true });
+  const [surface, button] = tag.endsWith('-antdv')
+    ? ['.ant-card', '.ant-btn']
+    : tag.endsWith('-vuetify')
+      ? ['.v-card', '.v-btn']
+      : ['[data-slot="field"]', '[data-slot="button"]'];
+  assert.ok(await cardGroup.locator(`.jsonforms-card-surface${surface}`).count());
+  assert.ok(await clearCard.evaluate((element, selector) => element.matches(selector), button));
+  assert.ok(await card.isChecked());
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await card.scrollIntoViewIfNeeded();
+  await card.focus();
+  const action = await clearCard.boundingBox();
+  assert.ok(action && action.x >= 0 && action.x + action.width <= page.viewportSize().width);
+  await activateClear(page, clearCard);
+  await card.and(page.locator(':focus')).waitFor();
+  assert.equal(await cardGroup.getByRole('radio', { checked: true }).count(), 0);
+  await clearCard.waitFor({ state: 'detached' });
+}
+
+async function testCategorizationExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=categorization&webcomponent=${webcomponent}#/examples/spec-categorization?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  await page.getByRole('tab', { name: /^Accordion/ }).press('Enter');
+  const planning = page.getByRole('button', { name: /^Planning/ });
+  const contact = page.getByRole('button', { name: /^Contact/ });
+  const city = page.getByRole('textbox', { name: 'Office city', exact: true });
+  await city.waitFor();
+  assert.equal(await city.inputValue(), 'Manchester');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  assert.equal(await planning.getAttribute('aria-expanded'), 'true');
+  await planning.press('Enter');
+  await city.waitFor({ state: 'hidden' });
+  assert.equal(await planning.getAttribute('aria-expanded'), 'false');
+  assert.equal(await contact.getAttribute('aria-expanded'), 'false');
+  await contact.press('Enter');
+  await page.getByRole('textbox', { name: 'Contact name', exact: true }).waitFor();
+  assert.equal(await contact.getAttribute('aria-expanded'), 'true');
+}
+
+async function testGroupDefaultsExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=group-defaults#/examples/spec-group-layout?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const section = page.getByRole('tab', { name: 'Contact group', exact: true });
+  const mainTab = (name) =>
+    page.getByRole('tab', { name }).or(page.getByRole('button', { name })).first();
+  const field = page.getByRole('textbox', { name: /^contact name$/i });
+  const toggle = page
+    .getByRole('button', {
+      name: tag.endsWith('-vuetify') ? /^Contact$/i : /\bContact\b/i,
+    })
+    .and(page.locator('[aria-expanded]'));
+  await section.press('Enter');
+  await field.waitFor();
+  const original = await field.inputValue();
+
+  await mainTab(/^Config$/).press('Enter');
+  const panel = tag.endsWith('-vuetify') ? page.locator('.v-window-item--active') : page;
+  await replaceJson(
+    page,
+    panel.locator('.monaco-editor:visible'),
+    JSON.stringify({
+      ...groupConfig,
+      jsonformsExtended: { ...groupConfig.jsonformsExtended, group: { collapsed: true } },
+    }),
+  );
+  await panel.getByRole('button', { name: /^Apply(?: Config)?$/i }).click();
+  await mainTab(/^Demo(?:\s|$)/).press('Enter');
+  await section.press('Enter');
+  await toggle.and(page.locator('[aria-expanded="false"]')).waitFor();
+  await field.waitFor({ state: 'hidden' });
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await toggle.press('Space');
+  await field.waitFor();
+  assert.equal(await field.inputValue(), original);
+}
+
+async function testArrayChoiceClearingExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=array-choice-clear&webcomponent=${webcomponent}#/examples/spec-array-choices?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const field = page
+    .getByRole('combobox', { name: 'Alert channels', exact: true })
+    .or(page.locator('[id*="/properties/alerts"][id$="-input"]'))
+    .last();
+  await field.waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await field.focus();
+  const clear = page.getByRole('button', { name: 'Clear value', exact: true });
+  const focused = clear.and(page.locator(':focus'));
+  await field.press('Tab');
+  const button = await focused.elementHandle();
+  try {
+    await focused.press('Enter');
+    await field.and(page.locator(':focus')).waitFor();
+    await page.waitForFunction((action) => !action.isConnected, button);
+  } finally {
+    await button.dispose();
+  }
+}
+
+async function testInputAdornmentsExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}#/examples/spec-input-adornments?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const field = page.locator('input[id$="weight-input"]:visible');
+  const help = page.getByRole('img', { name: 'About weight', exact: true }).first();
+  await help.focus();
+  await page.getByText('Enter unpackaged weight.', { exact: true }).first().waitFor();
+  assert.equal(await field.inputValue(), '2.4');
+  await page.getByRole('img', { name: 'About date-time', exact: true }).first().waitFor();
+  await page.getByRole('img', { name: 'About time', exact: true }).first().waitFor();
+  await page.getByRole('img', { name: 'About duration', exact: true }).first().focus();
+  await page.getByText('Enter an ISO 8601 duration.', { exact: true }).first().waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+async function testCronExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=cron#/examples/spec-cron-control?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const stock = page.locator('input[id$="stockSync-input"]:visible');
+  await stock.waitFor();
+  const trigger = page.getByRole('button', { name: 'Choose a schedule', exact: true }).first();
+  await trigger.click();
+  const picker = page.getByRole('group', { name: 'Choose a schedule', exact: true });
+  await picker.waitFor();
+  assert.equal(await picker.getByRole('combobox', { name: 'Repeats' }).inputValue(), 'hour');
+  await picker.getByRole('button', { name: 'Apply', exact: true }).click();
+  assert.equal(await stock.inputValue(), '0 0/15 * * * *');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+async function testPrimitiveExamples(page, url, tag, webcomponent) {
+  const mode = `?drawer=false&use-webcomponent=${webcomponent}`;
+  await page.goto(`${url}?fixture=boolean#/examples/spec-boolean-controls${mode}`);
+  const newsletter = page.locator('[id$="newsletter-input"]:visible');
+  await newsletter.waitFor();
+  assert.equal(
+    await newsletter.evaluate(
+      (el) =>
+        el.indeterminate ||
+        el.getAttribute('aria-checked') === 'mixed' ||
+        el.dataset.state === 'indeterminate',
+    ),
+    true,
+  );
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+
+  await page.goto(`${url}?fixture=null#/examples/spec-null-control${mode}`);
+  const surcharge = page.locator('[id$="noSurcharge-input"]:visible');
+  await surcharge.waitFor();
+  const nullState = page.locator('.jsonforms-primitive-presence:has([id$="noSurcharge-input"])');
+  await nullState.getByText('Set to null', { exact: true }).waitFor();
+  await surcharge.press('Space');
+  await nullState.getByText('Not set', { exact: true }).waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+async function testHorizontalSizingExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=horizontal-sizing#horizontal-sizing?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const labelSlot = page
+    .locator('.jsonforms-portable-horizontal-item')
+    .filter({ hasText: 'Quarter-width label' });
+  await labelSlot.waitFor();
+  const { label, row, gap } = await labelSlot.evaluate((el) => ({
+    label: el.getBoundingClientRect().width,
+    row: el.parentElement.getBoundingClientRect().width,
+    gap: Number.parseFloat(getComputedStyle(el.parentElement).columnGap),
+  }));
+  assert.equal(gap, 16);
+  assert.ok(Math.abs(label - (row / 4 - 12)) < 0.1);
+  if (tag.endsWith('-antdv')) {
+    const margins = await page
+      .locator('.jsonforms-portable-layout-item > .jsonforms-antdv-control-item')
+      .evaluateAll((fields) => fields.map((field) => getComputedStyle(field).marginBlockEnd));
+    assert.ok(margins.length > 0);
+    assert.ok(margins.every((margin) => margin === '0px'));
+  }
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+async function testSpecLayoutSizingExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=spec-layout-sizing#/examples/spec-layout-sizing?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const reference = page.locator('input[id$="reference-input"]:visible');
+  await reference.waitFor();
+  assert.equal(await reference.inputValue(), 'CN-88213');
+  const sizes = await reference.evaluate((el) => {
+    const slot = el.closest('.jsonforms-portable-horizontal-item');
+    const row = slot.parentElement;
+    const outer = row.closest('.jsonforms-portable-layout[style*="1.5rem"]');
+    return {
+      slot: slot.getBoundingClientRect().width,
+      row: row.getBoundingClientRect().width,
+      gap: getComputedStyle(row).columnGap,
+      outerGap: getComputedStyle(outer).rowGap,
+    };
+  });
+  assert.ok(Math.abs(sizes.slot - (sizes.row / 4 - 12)) < 0.1);
+  assert.equal(sizes.gap, '16px');
+  assert.equal(sizes.outerGap, '24px');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+async function testSplitLayoutExample(page, url, tag, webcomponent) {
+  await page.setViewportSize({ width: 1280, height: 880 });
+  await page.goto(
+    `${url}?fixture=split-layout#split-layout?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const row = page.locator('[data-split-layout="row"]');
+  const column = page.locator('[data-split-layout="column"]');
+  const first = row.locator('[data-split-pane="0"]');
+  await first.getByRole('textbox', { name: /First Name/ }).waitFor();
+  assert.equal((await first.boundingBox()).width, 220);
+  const divider = row.getByRole('separator').first();
+  await divider.press('ArrowRight');
+  assert.ok((await first.boundingBox()).width > 220);
+  await column.getByRole('separator').first().waitFor();
+  assert.equal((await column.locator('[data-split-pane="0"]').boundingBox()).height, 96);
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+async function testConditionalFieldsExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=conditional-fields#/examples/spec-conditional-fields?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const active = tag.endsWith('-vuetify')
+    ? ':not(.v-window-item:not(.v-window-item--active) *)'
+    : '';
+  const visible = (selector) => page.locator(`${selector}${active}:visible`);
+  const field = (name) => visible(`input[id^="#/properties/${name}"][id$="-input"]`);
+  const choose = async (customerType) => {
+    const trigger = visible('[id^="#/properties/customerType"][id$="-input"]');
+    if (await trigger.evaluate((el) => el.tagName === 'SELECT')) {
+      await trigger.selectOption(customerType.toLowerCase());
+      return;
+    }
+    await trigger.press('ArrowDown');
+    const label = new RegExp(`^${customerType}$`, 'i');
+    const option = tag.endsWith('-antdv')
+      ? page.locator('.ant-select-item-option').getByText(label)
+      : page.getByRole('option', { name: label });
+    await option.click();
+  };
+  const vat = field('vatNumber');
+  const nickname = field('nickname');
+  await page.getByRole('tab', { name: 'Generated fields', exact: true }).waitFor();
+  await vat.waitFor();
+  assert.equal(await vat.inputValue(), 'VAT123');
+  await choose('Personal');
+  await nickname.waitFor();
+  await vat.waitFor({ state: 'hidden' });
+  for (const section of ['Direct layout', 'Authored placement']) {
+    await page.getByRole('tab', { name: section, exact: true }).click();
+    await nickname.waitFor();
+    assert.equal(await field('name').inputValue(), 'Ada');
+  }
+  await choose('Business');
+  await vat.waitFor();
+  await nickname.waitFor({ state: 'hidden' });
+  assert.equal(await vat.inputValue(), 'VAT123');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+async function testLabelInterpolationExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}#/examples/spec-label-interpolation?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  await page.getByRole('tab', { name: 'Both together', exact: true }).click();
+  const profile = page.getByRole('link', { name: 'Northwind Books', exact: true });
+  const id = page.locator('input[id^="#/properties/accountId"]:visible');
+  await profile.waitFor();
+  const prefix = '#/users/';
+  assert.equal(
+    decodeURIComponent((await profile.getAttribute('href')).slice(prefix.length)),
+    await id.inputValue(),
+  );
+  const changedId = "A/)B('";
+  await id.fill(changedId);
+  await id.press('Tab');
+  const link = await profile.elementHandle();
+  try {
+    await page.waitForFunction(
+      ([link, prefix, id]) => {
+        const href = link.getAttribute('href');
+        return href?.startsWith(prefix) && decodeURIComponent(href.slice(prefix.length)) === id;
+      },
+      [link, prefix, changedId],
+    );
+  } finally {
+    await link.dispose();
+  }
+  await page.getByRole('tab', { name: 'Locale and translation', exact: true }).click();
+  const meeting = page.locator('input[id^="#/properties/meetingAt"]:visible');
+  await meeting.waitFor();
+  const formatted = await page.evaluate(
+    (value) =>
+      new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(value),
+      ),
+    interpolationData.meetingAt,
+  );
+  await page.getByText(`Meeting: ${formatted}.`, { exact: true }).waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+async function testButtonExample(page, url, tag, webcomponent) {
+  await page.goto(`${url}#/examples/button?drawer=false&use-webcomponent=${webcomponent}`);
+  const vuetify = tag.endsWith('-vuetify');
+  const field = vuetify
+    ? page.getByRole('textbox', { name: /^Username\b/i })
+    : page.getByRole('textbox', { name: 'Status', exact: true });
+  await field.waitFor();
+  const expected = vuetify ? '' : 'Updated from inline script';
+  if (vuetify) assert.equal(await field.inputValue(), 'john.doe@email.com');
+  const input = await field.elementHandle();
+  try {
+    await page.getByRole('button', { name: vuetify ? 'Clear' : 'Run Script', exact: true }).click();
+    await page.waitForFunction(([input, expected]) => input.value === expected, [input, expected]);
+    assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  } finally {
+    await input.dispose();
+  }
+}
+
+export async function testDemoHosts(browser, hits) {
+  for (const family of ['antdv', 'shadcn', 'vuetify']) {
+    const tag = `jsonforms-vue-${family}`;
+    const root = resolve('apps', `${tag}-demo`, 'dist');
+    const server = await serveDemo(root);
+    const origin = `http://127.0.0.1:${server.address().port}/`;
+    try {
+      for (const webcomponent of [false, true]) {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 880 } });
+        page.setDefaultTimeout(10000);
+        const errors = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        try {
+          // Third-party font and image hosts are unnecessary for form interactions.
+          await page.route(/^https:/, (route) => route.abort());
+          if (hits) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+          await testInferenceExample(page, origin, tag, webcomponent);
+          await testMonacoExample(page, origin, tag, webcomponent);
+          if (hits) {
+            // Collect Monaco's lazy chunk before leaving the editor demo.
+            const demoHits = await collectBrowserLineHits(page, root, origin);
+            assert.ok(
+              [...demoHits].some(
+                ([file, lines]) =>
+                  file.startsWith('packages/jsonforms-vue-demo-common/src/') && lines.size > 0,
+              ),
+              `No shared demo source coverage from ${tag}`,
+            );
+            if (!webcomponent) {
+              const editorSource =
+                family === 'vuetify'
+                  ? 'packages/jsonforms-vue-vuetify-extended-renderers/src/components/VMonacoEditor/VMonacoEditor.vue'
+                  : 'packages/jsonforms-vue-extended-renderers/src/components/MonacoEditor.vue';
+              assert.ok(
+                demoHits.get(editorSource)?.size,
+                `No direct Monaco source coverage from ${tag}`,
+              );
+            }
+            mergeLineHits(hits, demoHits);
+            await page.coverage.startJSCoverage({ resetOnNavigation: false });
+          }
+          await testTableDetailExample(page, origin, tag, webcomponent);
+          if (hits) {
+            const tableHits = await collectBrowserLineHits(page, root, origin);
+            if (!webcomponent) {
+              const dialogSource =
+                'packages/jsonforms-vue-renderer-common/src/interaction/detailDialogGeometry.ts';
+              assert.ok(tableHits.get(dialogSource)?.size, `No direct dialog coverage from ${tag}`);
+            }
+            mergeLineHits(hits, tableHits);
+            await page.coverage.startJSCoverage();
+          }
+          await testOneOfExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testBranchFeedbackExample(page, origin, tag, webcomponent);
+          await testMixedTreeFilterExample(page, tag);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testRecursiveTreeExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testRecursiveObjectExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testSchemaResourcesExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testTemporalClearingExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testSuggestionClearingExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testChoiceClearingExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testChoiceCardsClearingExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testCategorizationExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testGroupDefaultsExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testArrayChoiceClearingExample(page, origin, tag, webcomponent);
+          await testInputAdornmentsExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage();
+          }
+          await testCronExample(page, origin, tag, webcomponent);
+          if (hits) {
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage({ resetOnNavigation: false });
+          }
+          await testPrimitiveExamples(page, origin, tag, webcomponent);
+          await testHorizontalSizingExample(page, origin, tag, webcomponent);
+          await testSpecLayoutSizingExample(page, origin, tag, webcomponent);
+          await testSplitLayoutExample(page, origin, tag, webcomponent);
+          await testConditionalFieldsExample(page, origin, tag, webcomponent);
+          await testLabelInterpolationExample(page, origin, tag, webcomponent);
+          await testButtonExample(page, origin, tag, webcomponent);
+          await testFormDocument(page, origin, webcomponent);
+          assert.deepEqual(errors, []);
+          if (hits) mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+          console.log(
+            `Verified ${tag} JSON Inference, Monaco, Table Row Details, Combinators, Mixed Control, Recursive tree, Recursive object, Nested schema resources, Temporal Controls, AnyOf Simple, Choice Controls, Categorization, Group Layout, Array Choices, Input Adornments, Cron Control, Boolean Controls, Null Control, Horizontal Layout Sizing, Spec Layout Sizing, Split Layout, Conditional Fields, and Label Interpolation demos (${webcomponent ? 'web component' : 'Vue'})`,
+          );
+        } catch (error) {
+          const visibleEditor = await page
+            .locator('.monaco-editor:visible .view-lines')
+            .allTextContents();
+          const pageText = await page.locator('body').innerText();
+          throw new Error(
+            `${tag} (${webcomponent ? 'web component' : 'Vue'}) at ${page.url()}\n${errors.join('\n')}\n${visibleEditor.join('\n').slice(0, 500)}\n${pageText.slice(-1000)}`,
+            { cause: error },
+          );
+        } finally {
+          await page.close();
+        }
+      }
+    } finally {
+      server.close();
+    }
+  }
+}

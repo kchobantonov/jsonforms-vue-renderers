@@ -1,7 +1,4 @@
-import {
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import { isDataProviderSelectControl } from '@chobantonov/jsonforms-vue-extended-renderers';
 import DataProviderSelectRenderer from './DataProviderSelectRenderer.vue';
 

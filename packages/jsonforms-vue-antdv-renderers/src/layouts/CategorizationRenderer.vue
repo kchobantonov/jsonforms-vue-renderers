@@ -1,62 +1,45 @@
 <template>
   <div v-if="input.layout.value.visible" :class="input.styles.categorization.root">
-    <Tabs v-model:active-key="activeKey" v-bind="input.antdvProps('Tabs')">
+    <Tabs
+      :active-key="activeKey ?? ''"
+      :tab-position="input.appliedOptions.value.vertical === true ? 'left' : 'top'"
+      v-bind="input.antdvProps('Tabs')"
+      @update:active-key="select(String($event))"
+    >
       <TabPane
-        v-for="entry in visibleCategoriesWithIndex"
-        :key="String(entry.originalIndex)"
-        :tab="entry.category.value.label"
+        v-for="entry in entries"
+        :key="entry.key"
+        :tab="withIndicator(entry.category)"
         v-bind="input.antdvProps('TabPane[' + entry.originalIndex + ']')"
       />
     </Tabs>
     <!-- Keep potentially large renderer trees outside AntDV's measured tab navigation. -->
     <DispatchRenderer
-      v-if="activeCategory"
-      v-bind="
-        dispatchProps(
-          input.layout,
-          activeCategory.category.value.uischema,
-          activeCategory.originalIndex,
-        )
-      "
+      v-if="activeEntry"
+      v-bind="dispatchProps(input.layout, activeEntry.category.uischema, activeEntry.originalIndex)"
+      :key="activeEntry.key"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { type Categorization } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsCategorization,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
+import { type Categorization, type UISchemaElement } from '@jsonforms/core';
+import { DispatchRenderer, rendererProps, type RendererProps } from '@jsonforms/vue';
 import { TabPane, Tabs } from 'ant-design-vue';
-import { computed, ref, watch } from 'vue';
+import { h } from 'vue';
 import { useAntdvLayout } from '../util';
 import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Categorization>());
-const input = useAntdvLayout(useJsonFormsCategorization(props as RendererProps<Categorization>));
-const activeKey = ref('0');
-const visibleCategoriesWithIndex = computed(() =>
-  input.categories
-    .map((category, originalIndex) => ({ category, originalIndex }))
-    .filter((entry) => entry.category.value.visible),
-);
-const activeCategory = computed(() =>
-  visibleCategoriesWithIndex.value.find((entry) => String(entry.originalIndex) === activeKey.value),
-);
-
-watch(
-  visibleCategoriesWithIndex,
-  (visibleCategories) => {
-    if (
-      visibleCategories.length > 0 &&
-      !visibleCategories.some((entry) => String(entry.originalIndex) === activeKey.value)
-    ) {
-      activeKey.value = String(visibleCategories[0].originalIndex);
-    }
-  },
-  { immediate: true },
-);
+const selection = useCategorySelection(props as RendererProps<Categorization>);
+const input = useAntdvLayout(selection);
+const { entries, activeKey, select, activeEntry } = selection;
+function withIndicator(category: { label?: string; uischema: UISchemaElement }) {
+  return h('span', [
+    category.label,
+    h(ContainerValidationIndicator, { element: category.uischema, path: input.layout.value.path }),
+  ]);
+}
 </script>

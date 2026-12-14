@@ -2,53 +2,52 @@
   <Stepper
     v-if="input.layout.value.visible"
     v-model="current"
+    :linear="false"
+    :orientation="input.appliedOptions.value.vertical === true ? 'vertical' : 'horizontal'"
     :class="input.styles.categorization.root"
   >
     <div class="jsonforms-shadcn-stepper-list">
-      <StepperItem
-        v-for="entry in visibleCategoriesWithIndex"
-        :key="'step-' + entry.originalIndex"
-        :step="entry.originalIndex + 1"
-      >
+      <StepperItem v-for="(entry, index) in entries" :key="entry.key" :step="index + 1">
         <StepperTrigger class="jsonforms-shadcn-step-trigger">
-          <StepperTitle>{{ entry.category.value.label }}</StepperTitle>
+          <StepperTitle>
+            {{ entry.category.label }}
+            <ContainerValidationIndicator
+              :element="entry.category.uischema"
+              :path="input.layout.value.path"
+            />
+          </StepperTitle>
         </StepperTrigger>
       </StepperItem>
     </div>
     <DispatchRenderer
       v-if="activeEntry"
-      v-bind="
-        dispatchProps(input.layout, activeEntry.category.value.uischema, activeEntry.originalIndex)
-      "
+      v-bind="dispatchProps(input.layout, activeEntry.category.uischema, activeEntry.originalIndex)"
+      :key="activeEntry.key"
     />
     <div
       v-if="input.appliedOptions.value.showNavButtons"
       class="jsonforms-shadcn-categorization-actions"
     >
+      <Button type="button" variant="outline" :disabled="position <= 0" @click="position--">
+        {{ navigationLabels.previous }}
+      </Button>
       <Button
         type="button"
-        variant="outline"
-        :disabled="isFirstVisible"
-        @click="selectRelativeCategory(-1)"
+        :disabled="position < 0 || position >= entries.length - 1"
+        @click="position++"
       >
-        Previous
-      </Button>
-      <Button type="button" :disabled="isLastVisible" @click="selectRelativeCategory(1)">
-        Next
+        {{ navigationLabels.next }}
       </Button>
     </div>
   </Stepper>
 </template>
 
 <script setup lang="ts">
+import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type Categorization } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsCategorization,
-  type RendererProps,
-} from '@jsonforms/vue';
-import { computed, ref, watch } from 'vue';
+import { DispatchRenderer, rendererProps, type RendererProps } from '@jsonforms/vue';
+import { computed } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Stepper,
@@ -60,43 +59,13 @@ import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Categorization>());
-const input = useShadcnLayout(useJsonFormsCategorization(props as RendererProps<Categorization>));
-const current = ref(1);
-const visibleCategoriesWithIndex = computed(() =>
-  input.categories
-    .map((category, originalIndex) => ({ category, originalIndex }))
-    .filter((entry) => entry.category.value.visible),
-);
-const activeEntry = computed(() =>
-  visibleCategoriesWithIndex.value.find((entry) => entry.originalIndex + 1 === current.value),
-);
-const activePosition = computed(() =>
-  visibleCategoriesWithIndex.value.findIndex((entry) => entry.originalIndex + 1 === current.value),
-);
-const isFirstVisible = computed(() => activePosition.value <= 0);
-const isLastVisible = computed(
-  () =>
-    activePosition.value === -1 ||
-    activePosition.value >= visibleCategoriesWithIndex.value.length - 1,
-);
-
-const selectRelativeCategory = (offset: number) => {
-  const entry = visibleCategoriesWithIndex.value[activePosition.value + offset];
-  if (entry) {
-    current.value = entry.originalIndex + 1;
-  }
-};
-
-watch(
-  visibleCategoriesWithIndex,
-  (visibleCategories) => {
-    if (
-      visibleCategories.length > 0 &&
-      !visibleCategories.some((entry) => entry.originalIndex + 1 === current.value)
-    ) {
-      current.value = visibleCategories[0].originalIndex + 1;
-    }
+const selection = useCategorySelection(props as RendererProps<Categorization>);
+const input = useShadcnLayout(selection);
+const { entries, activeEntry, position, navigationLabels } = selection;
+const current = computed({
+  get: () => position.value + 1,
+  set: (step: number) => {
+    position.value = step - 1;
   },
-  { immediate: true },
-);
+});
 </script>

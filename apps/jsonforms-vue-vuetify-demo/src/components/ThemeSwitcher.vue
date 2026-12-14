@@ -83,11 +83,7 @@ function switchTheme(themeName: string) {
       <v-card-text>
         <div class="mb-4">
           <v-label class="text-caption mb-2">{{ 'Theme Mode' }}</v-label>
-          <v-btn-toggle
-            v-model="darkModeValue"
-            density="compact"
-            class="d-flex"
-          >
+          <v-btn-toggle v-model="darkModeValue" density="compact" class="d-flex">
             <v-btn :value="'light'" size="small">
               <v-icon>$light</v-icon>
               <span class="ml-1 d-none d-sm-inline">{{ 'Light' }}</span>
@@ -129,11 +125,7 @@ function switchTheme(themeName: string) {
               </v-list-item-title>
 
               <template v-slot:append>
-                <v-icon
-                  v-if="appStore.theme === theme.name"
-                  size="small"
-                  color="primary"
-                >
+                <v-icon v-if="appStore.theme === theme.name" size="small" color="primary">
                   mdi-check-circle
                 </v-icon>
               </template>

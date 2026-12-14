@@ -1,39 +1,24 @@
 <template>
-  <Tabs
-    v-if="input.control.value.visible"
-    :active-key="selected"
-    v-bind="input.antdvProps('Tabs')"
-    @update:active-key="selected = String($event)"
-  >
-    <TabPane
-      v-for="(info, index) in infos"
-      :key="String(index)"
-      :tab="info.label"
-    >
-      <DispatchRenderer
-        v-if="selected === String(index)"
-        v-bind="dispatchProps(
-          input.control,
-          info.schema,
-          info.uischema,
-          input.control.value.path,
-          input.control.value.path + '-anyOf-' + index,
-        )"
-      />
-    </TabPane>
-  </Tabs>
+  <div v-if="control.visible">
+    <DispatchRenderer v-if="enclosing" v-bind="enclosing" />
+    <CombinatorBranch v-if="branches.length === 1" v-bind="branches[0].props" />
+    <Tabs v-else v-model:active-key="selected" v-bind="antdvProps('Tabs')">
+      <TabPane v-for="(branch, index) in branches" :key="String(index)" :tab="branch.label">
+        <CombinatorBranch v-if="selected === String(index)" v-bind="branch.props" />
+      </TabPane>
+    </Tabs>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { CombinatorBranch, useAnyOfBranches } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { type ControlElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsAnyOfControl, type RendererProps } from '@jsonforms/vue';
+import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
 import { TabPane, Tabs } from 'ant-design-vue';
-import { computed, ref } from 'vue';
 import { useAntdvControl } from '../util';
-import { dispatchProps, renderInfos } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const input = useAntdvControl(useJsonFormsAnyOfControl(props as RendererProps<ControlElement>));
-const selected = ref(String(input.control.value.indexOfFittingSchema ?? 0));
-const infos = computed(() => renderInfos(input.control, 'anyOf'));
+const binding = useAnyOfBranches(props);
+const { control, branches, selected, enclosing } = binding;
+const { antdvProps } = useAntdvControl(binding);
 </script>

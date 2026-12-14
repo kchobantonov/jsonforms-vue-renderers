@@ -1,2 +1,6 @@
 export { arrayControlRendererEntry } from '../complex/ArrayControlRenderer.entry';
-export const arrayRenderers = [];
+import { createTupleRendererEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
+
+import TupleDetailDialog from './TupleDetailDialog.vue';
+
+export const arrayRenderers = [createTupleRendererEntry(TupleDetailDialog)];

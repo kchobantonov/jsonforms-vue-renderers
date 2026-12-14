@@ -14,17 +14,13 @@ const filteredExamples = computed(() => {
   const query = search.value.trim().toLowerCase();
   return appStore.examples.filter(
     (example) =>
-      example.name.toLowerCase().includes(query) ||
-      example.label.toLowerCase().includes(query),
+      example.name.toLowerCase().includes(query) || example.label.toLowerCase().includes(query),
   );
 });
 </script>
 
 <template>
-  <v-navigation-drawer
-    v-model="appStore.drawer"
-    :location="appStore.rtl ? 'right' : 'left'"
-  >
+  <v-navigation-drawer v-model="appStore.drawer" :location="appStore.rtl ? 'right' : 'left'">
     <v-list-item>
       <template v-slot:prepend>
         <VuetifyLogo width="40" height="40" />

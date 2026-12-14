@@ -1,3 +1,4 @@
+import { tableCellOptions, type TableColumn } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
   composePaths,
   createCombinatorRenderInfos,
@@ -33,10 +34,10 @@ export const arrayItemUiSchema = (schema: any, propName?: string): ControlElemen
 
 export const arrayDispatchProps = (
   control: ComputedRef<any>,
-  propName: string,
+  column: TableColumn,
   index: number,
 ) => {
-  const { cells, ...arrayOptions } = control.value.uischema.options ?? {};
+  const propName = column.scope === '#' ? '' : column.field;
   return dispatchProps(
     control,
     propName
@@ -48,10 +49,7 @@ export const arrayDispatchProps = (
       : control.value.schema,
     {
       ...arrayItemUiSchema(control.value.schema, propName),
-      options: {
-        ...arrayOptions,
-        ...(cells?.[propName] ?? {}),
-      },
+      options: tableCellOptions(control.value.uischema.options, column.field),
     } as ControlElement,
     composePaths(composePaths(control.value.path, String(index)), propName),
     control.value.path + '-' + index + '-' + propName + '-dispatch',

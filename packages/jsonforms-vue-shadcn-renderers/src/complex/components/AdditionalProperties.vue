@@ -12,13 +12,13 @@
           class="jsonforms-shadcn-control-label"
           :for="`${control.id}-additional-property-name`"
         >
-          Property name
+          {{ t('additionalProperties.namePlaceholder', 'Property name') }}
         </FieldLabel>
         <Input
           :id="`${control.id}-additional-property-name`"
           v-model="newPropertyName"
           class="jsonforms-shadcn-input"
-          :disabled="!isControlEditable(control)"
+          :disabled="!enabled"
           :aria-invalid="newPropertyError ? 'true' : undefined"
           @keydown.enter.prevent="addProperty"
         />
@@ -30,7 +30,7 @@
         type="button"
         class="jsonforms-shadcn-button jsonforms-shadcn-button-primary jsonforms-shadcn-additional-properties-add"
         :disabled="addPropertyDisabled"
-        aria-label="Add property"
+        :aria-label="t('additionalProperties.add', 'Add property')"
         title="Add property"
         @click="addProperty"
       >
@@ -40,39 +40,38 @@
 
     <div class="jsonforms-shadcn-additional-properties-items">
       <div
-        v-for="element in additionalPropertyItems"
-        :key="element.propertyName"
+        v-for="element in items"
+        :key="element.name"
+        :ref="(el) => setRow(element.name, el)"
+        tabindex="-1"
         class="jsonforms-shadcn-additional-properties-item-row"
       >
         <div class="jsonforms-shadcn-additional-properties-item-content">
-          <DispatchRenderer
-            v-if="element.schema && element.uischema"
-            :schema="element.schema"
-            :uischema="element.uischema"
-            :path="element.path"
+          <AdditionalPropertyValue
+            :item="element"
+            :root-schema="control.rootSchema"
             :enabled="control.enabled"
-            :readonly="control.readonly"
-            :renderers="control.renderers"
-            :cells="control.cells"
+            :update-literal-value="updateLiteralValue"
           />
         </div>
         <div v-if="control.enabled" class="jsonforms-shadcn-additional-properties-actions">
           <Button
             type="button"
             class="jsonforms-shadcn-button jsonforms-shadcn-button-ghost jsonforms-shadcn-button-icon jsonforms-shadcn-button-icon-xs"
-            aria-label="Rename property"
+            :aria-label="t('additionalProperties.rename', 'Rename property')"
+            :disabled="!canRename(element.name)"
             title="Rename property"
-            @click="openRenameDialog(element.propertyName)"
+            @click="openRename(element.name)"
           >
             <PencilIcon aria-hidden="true" />
           </Button>
           <Button
             type="button"
             class="jsonforms-shadcn-button jsonforms-shadcn-button-danger jsonforms-shadcn-button-icon jsonforms-shadcn-button-icon-xs"
-            :disabled="removePropertyDisabled"
-            aria-label="Remove property"
+            :disabled="!canDelete(element.name)"
+            :aria-label="t('additionalProperties.delete', 'Remove property')"
             title="Remove property"
-            @click="removeProperty(element.propertyName)"
+            @click="requestDelete(element.name)"
           >
             <Trash2Icon aria-hidden="true" />
           </Button>
@@ -80,14 +79,35 @@
       </div>
     </div>
 
-    <Dialog :open="!!renamingPropertyName" @update:open="!$event && closeRenameDialog()">
-      <DialogContent class="jsonforms-shadcn-rename-dialog-content">
-        <form class="jsonforms-shadcn-rename-dialog-form" @submit.prevent="commitRename">
-          <DialogHeader><DialogTitle>Rename property</DialogTitle></DialogHeader>
+    <AdditionalPropertiesPager
+      class="jsonforms-property-pager"
+      :page="page"
+      :page-count="pageCount"
+      :page-size="pageSize"
+      :page-sizes="pageSizes"
+      :total="total"
+      :issues="issues"
+      @issue="revealIssue"
+      @page="goToPage"
+      @size="changePageSize"
+    />
+    <Dialog :open="renameOpen" @update:open="!$event && cancelRename()">
+      <DialogContent
+        class="jsonforms-shadcn-rename-dialog-content"
+        @close-auto-focus="restoreRenameFocus"
+      >
+        <form class="jsonforms-shadcn-rename-dialog-form" @submit.prevent="confirmRename">
+          <DialogHeader
+            ><DialogTitle>{{
+              t('additionalProperties.renameTitle', 'Rename property')
+            }}</DialogTitle></DialogHeader
+          >
           <Field :data-invalid="!!renameError || undefined">
-            <FieldLabel for="jsonforms-shadcn-rename-property">Property name</FieldLabel>
+            <FieldLabel :for="`${control.id}-rename-property`">{{
+              t('additionalProperties.namePlaceholder', 'Property name')
+            }}</FieldLabel>
             <Input
-              id="jsonforms-shadcn-rename-property"
+              :id="`${control.id}-rename-property`"
               v-model="renameValue"
               class="jsonforms-shadcn-input"
               autofocus
@@ -98,369 +118,96 @@
             </FieldError>
           </Field>
           <DialogFooter>
-            <Button type="button" variant="outline" @click="closeRenameDialog"> Cancel </Button>
-            <Button type="submit" :disabled="!!renameError || !renameValue"> Rename </Button>
+            <Button type="button" variant="outline" @click="cancelRename">{{
+              t('confirm.decline', 'Cancel')
+            }}</Button>
+            <Button type="submit" :disabled="renameDisabled">{{
+              t('additionalProperties.renameConfirm', 'Rename')
+            }}</Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+    <Dialog :open="deleteOpen" @update:open="!$event && cancelDelete()">
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{{ t('confirm.delete.title', 'Delete property?') }}</DialogTitle>
+          <DialogDescription>{{
+            t('confirm.delete.message', 'Delete the selected property?')
+          }}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="outline" @click="cancelDelete">{{
+            t('confirm.decline', 'Cancel')
+          }}</Button>
+          <Button type="button" variant="destructive" @click="confirmDelete">{{
+            t('confirm.accept', 'Confirm')
+          }}</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   </section>
 </template>
 
 <script setup lang="ts">
+import { useTranslator } from '@jsonforms/vue';
+import { computed, provide } from 'vue';
 import {
-  Generate,
-  Resolve,
-  composePaths,
-  createControlElement,
-  createDefaultValue,
-  type GroupLayout,
-  type JsonSchema,
-  type JsonSchema7,
-  type UISchemaElement,
-} from '@jsonforms/core';
-import { DispatchRenderer, useAjv } from '@jsonforms/vue';
+  AdditionalPropertiesPager,
+  AdditionalPropertyValue,
+  useAdditionalProperties,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { PencilIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
-import omit from 'lodash/omit';
-import startCase from 'lodash/startCase';
-import { computed, provide, ref, watch } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@jsonforms-vue-shadcn-ui/dialog';
 import { Field, FieldError, FieldLabel } from '@jsonforms-vue-shadcn-ui/field';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
-import { IsDynamicPropertyContext, isControlEditable, useControlAppliedOptions } from '../../util';
+import { IsDynamicPropertyContext } from '../../util';
 
-interface AdditionalProperty {
-  propertyName: string;
-  path: string;
-  schema: JsonSchema | undefined;
-  uischema: UISchemaElement | undefined;
-}
+const props = defineProps<{ input: any }>();
 
-const props = defineProps<{
-  input: any;
-}>();
-
+const t = useTranslator();
 provide(IsDynamicPropertyContext, true);
-
 const control = computed(() => props.input.control.value);
-const appliedOptions = useControlAppliedOptions(props.input);
-const ajv = useAjv(true);
-
-const reservedPropertyNames = computed(() => Object.keys(control.value.schema.properties || {}));
-
-const additionalKeys = computed(() =>
-  Object.keys(control.value.data || {}).filter((key) => !reservedPropertyNames.value.includes(key)),
-);
-
-const additionalPropertiesTitle = computed(() => {
-  const schema = control.value.schema.additionalProperties as JsonSchema7;
-  return typeof schema === 'object' ? schema.title : undefined;
-});
-
-const toAdditionalProperty = (
-  propertyName: string,
-  parentSchema: JsonSchema,
-  rootSchema: JsonSchema,
-): AdditionalProperty => {
-  let propertySchema: JsonSchema | undefined;
-  let propertyUiSchema: UISchemaElement | undefined;
-
-  if (parentSchema.patternProperties) {
-    const matchedPattern = Object.keys(parentSchema.patternProperties).find((pattern) =>
-      new RegExp(pattern).test(propertyName),
-    );
-    if (matchedPattern) {
-      propertySchema = parentSchema.patternProperties[matchedPattern];
-    }
-  }
-
-  if (
-    (!propertySchema && typeof parentSchema.additionalProperties === 'object') ||
-    parentSchema.additionalProperties === true
-  ) {
-    propertySchema =
-      parentSchema.additionalProperties === true
-        ? { additionalProperties: true }
-        : parentSchema.additionalProperties;
-  }
-
-  if (!propertySchema && parentSchema.additionalProperties === undefined) {
-    propertySchema = { additionalProperties: true };
-  }
-
-  if (typeof propertySchema?.$ref === 'string') {
-    propertySchema = Resolve.schema(rootSchema, propertySchema.$ref, rootSchema);
-  }
-
-  propertySchema = propertySchema ?? {};
-
-  if (propertySchema.type === undefined) {
-    propertySchema = {
-      ...propertySchema,
-      type: ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'],
-    };
-  }
-
-  if (propertySchema.type === 'array') {
-    propertyUiSchema = Generate.uiSchema(propertySchema, 'Group', undefined, rootSchema);
-    (propertyUiSchema as GroupLayout).label = propertySchema.title ?? startCase(propertyName);
-  } else {
-    propertyUiSchema = createControlElement('#');
-  }
-
-  propertySchema = {
-    ...propertySchema,
-    title: propertyName,
-  };
-
-  if (propertySchema.type === 'object') {
-    propertySchema.additionalProperties =
-      propertySchema.additionalProperties !== false
-        ? (propertySchema.additionalProperties ?? true)
-        : false;
-  } else if (propertySchema.type === 'array') {
-    propertySchema.items = propertySchema.items ?? {};
-  }
-
-  return {
-    propertyName,
-    path: composePaths(control.value.path, propertyName),
-    schema: propertySchema,
-    uischema: propertyUiSchema,
-  };
-};
-
-const additionalPropertyItems = ref<AdditionalProperty[]>(
-  additionalKeys.value.map((propertyName) =>
-    toAdditionalProperty(propertyName, control.value.schema, control.value.rootSchema),
-  ),
-);
-
-const newPropertyName = ref('');
-const renamingPropertyName = ref<string | null>(null);
-const renameValue = ref('');
-
-const propertyNameSchema = computed<JsonSchema7>(() => {
-  let schema: JsonSchema7 = {
-    type: 'string',
-  };
-
-  if (typeof (control.value.schema as any).propertyNames === 'object') {
-    let propertyNames = (control.value.schema as any).propertyNames;
-    if (typeof propertyNames.$ref === 'string') {
-      propertyNames =
-        Resolve.schema(control.value.rootSchema, propertyNames.$ref, control.value.rootSchema) ??
-        propertyNames;
-    }
-    schema = {
-      ...propertyNames,
-      ...schema,
-    };
-  } else if (
-    (control.value.schema as any).additionalProperties === false &&
-    typeof (control.value.schema as any).patternProperties === 'object'
-  ) {
-    const patterns = Object.keys((control.value.schema as any).patternProperties);
-    if (patterns.length > 0) {
-      schema = {
-        pattern: patterns.join('|'),
-        ...schema,
-      };
-    }
-  }
-
-  return schema;
-});
-
-const propertyNameSchemaError = computed(() => {
-  if (!newPropertyName.value || !ajv) {
-    return '';
-  }
-
-  const validator = ajv;
-  if (!validator) return '';
-  const validate = validator.compile(propertyNameSchema.value);
-  if (validate(newPropertyName.value)) {
-    return '';
-  }
-
-  return validate.errors?.[0]?.message ?? 'Property name is invalid';
-});
-
-const propertyNameMatchesPatternProperties = computed(() => {
-  const schema = control.value.schema as JsonSchema7;
-  if (
-    schema.additionalProperties !== false ||
-    !schema.patternProperties ||
-    !newPropertyName.value
-  ) {
-    return true;
-  }
-
-  return Object.keys(schema.patternProperties).some((pattern) =>
-    new RegExp(pattern).test(newPropertyName.value),
-  );
-});
-
-const newPropertyError = computed(() => {
-  const propertyName = newPropertyName.value;
-  const data = control.value.data;
-
-  if (!propertyName) {
-    return '';
-  }
-
-  if (
-    typeof data === 'object' &&
-    data &&
-    Object.prototype.hasOwnProperty.call(data, propertyName)
-  ) {
-    return `Property "${propertyName}" is already defined`;
-  }
-
-  if (propertyName.includes('[') || propertyName.includes(']') || propertyName.includes('.')) {
-    return 'Property names cannot contain ".", "[" or "]"';
-  }
-
-  if (propertyNameSchemaError.value) {
-    return propertyNameSchemaError.value;
-  }
-
-  if (!propertyNameMatchesPatternProperties.value) {
-    return 'Property name does not match the allowed patterns';
-  }
-
-  return '';
-});
-
-const renameError = computed(() => {
-  const propertyName = renameValue.value.trim();
-  if (!propertyName || propertyName === renamingPropertyName.value) return '';
-  if (Object.prototype.hasOwnProperty.call(control.value.data ?? {}, propertyName)) {
-    return `Property "${propertyName}" is already defined`;
-  }
-  if (propertyName.includes('[') || propertyName.includes(']') || propertyName.includes('.')) {
-    return 'Property names cannot contain ".", "[" or "]"';
-  }
-  const renameValidator = ajv;
-  if (!renameValidator) return '';
-  const validate = renameValidator.compile(propertyNameSchema.value);
-  return validate(propertyName)
-    ? ''
-    : (validate.errors?.[0]?.message ?? 'Property name is invalid');
-});
-
-const maxPropertiesReached = computed(
-  () =>
-    control.value.schema.maxProperties !== undefined &&
-    control.value.data &&
-    Object.keys(control.value.data).length >= control.value.schema.maxProperties,
-);
-
-const minPropertiesReached = computed(
-  () =>
-    control.value.schema.minProperties !== undefined &&
-    control.value.data &&
-    Object.keys(control.value.data).length <= control.value.schema.minProperties,
-);
-
-const addPropertyDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict && maxPropertiesReached.value) ||
-    !!newPropertyError.value ||
-    !newPropertyName.value,
-);
-
-const removePropertyDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict && minPropertiesReached.value),
-);
-
-const addProperty = () => {
-  if (addPropertyDisabled.value) {
-    return;
-  }
-
-  const additionalProperty = toAdditionalProperty(
-    newPropertyName.value,
-    control.value.schema,
-    control.value.rootSchema,
-  );
-
-  additionalPropertyItems.value = [...additionalPropertyItems.value, additionalProperty];
-
-  if (additionalProperty.schema) {
-    const currentData =
-      typeof control.value.data === 'object' && control.value.data ? control.value.data : {};
-
-    props.input.handleChange(control.value.path, {
-      ...currentData,
-      [newPropertyName.value]: createDefaultValue(
-        additionalProperty.schema,
-        control.value.rootSchema,
-      ),
-    });
-  }
-
-  newPropertyName.value = '';
-};
-
-const removeProperty = (propertyName: string) => {
-  additionalPropertyItems.value = additionalPropertyItems.value.filter(
-    (item) => item.propertyName !== propertyName,
-  );
-
-  const currentData =
-    typeof control.value.data === 'object' && control.value.data ? control.value.data : {};
-  const updatedData = { ...currentData };
-  delete updatedData[propertyName];
-  props.input.handleChange(control.value.path, updatedData);
-};
-
-const openRenameDialog = (propertyName: string) => {
-  renamingPropertyName.value = propertyName;
-  renameValue.value = propertyName;
-};
-const closeRenameDialog = () => {
-  renamingPropertyName.value = null;
-  renameValue.value = '';
-};
-const commitRename = () => {
-  const from = renamingPropertyName.value;
-  const to = renameValue.value.trim();
-  if (!from || !to || renameError.value) return;
-  if (from === to) return closeRenameDialog();
-  const updatedData = Object.fromEntries(
-    Object.entries(control.value.data ?? {}).map(([key, value]) => [
-      key === from ? to : key,
-      value,
-    ]),
-  );
-  props.input.handleChange(control.value.path, updatedData);
-  closeRenameDialog();
-};
-
-watch(
-  () => control.value.data,
-  (newData, oldData) => {
-    const withoutReservedNewData = omit(newData, reservedPropertyNames.value);
-    const withoutReservedOldData = omit(oldData, reservedPropertyNames.value);
-
-    if (JSON.stringify(withoutReservedNewData) !== JSON.stringify(withoutReservedOldData)) {
-      additionalPropertyItems.value = additionalKeys.value.map((propertyName) =>
-        toAdditionalProperty(propertyName, control.value.schema, control.value.rootSchema),
-      );
-    }
-  },
-  { deep: true },
-);
+const additionalPropertiesTitle = computed(() => control.value.schema.additionalProperties?.title);
+const {
+  items,
+  enabled,
+  total,
+  page,
+  pageCount,
+  pageSize,
+  pageSizes,
+  goToPage,
+  changePageSize,
+  issues,
+  revealIssue,
+  setRow,
+  restoreRenameFocus,
+  newPropertyName,
+  newPropertyError,
+  addPropertyDisabled,
+  addProperty,
+  renameValue,
+  renameOpen,
+  renameError,
+  renameDisabled,
+  canRename,
+  openRename,
+  cancelRename,
+  confirmRename,
+  deleteOpen,
+  canDelete,
+  requestDelete,
+  cancelDelete,
+  confirmDelete,
+  updateLiteralValue,
+} = useAdditionalProperties(control, (path, data) => props.input.handleChange(path, data));
 </script>

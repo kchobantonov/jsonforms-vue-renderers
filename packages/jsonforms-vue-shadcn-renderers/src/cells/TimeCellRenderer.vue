@@ -5,6 +5,7 @@
       :model-value="cell.data"
       :schema="cell.schema"
       :id="inputId(cell)"
+      :path="cell.path"
       :input-props="shadcnProps('Input')"
       :display-format="displayFormat"
       :save-format="saveFormat"
@@ -15,9 +16,10 @@
       :clearable="clearable"
       :invalid="!!cell.errors"
       :ampm="ampm"
-      :use-seconds="useSeconds"
+      :views="appliedOptions.views"
       :autofocus="appliedOptions.focus"
       :show-actions="appliedOptions.showActions === true"
+      :restrict="appliedOptions.restrict"
       :cancel-label="cancelLabel"
       :ok-label="okLabel"
       @update:model-value="onChange"
@@ -51,7 +53,6 @@ const ampm = computed(
     displayFormat.value.includes('A') ||
     displayFormat.value.includes('a'),
 );
-const useSeconds = computed(() => displayFormat.value.includes('s'));
 const cancelLabel = computed(() => {
   const label = appliedOptions.value.cancelLabel ?? 'Cancel';
   return t.value(label, label);

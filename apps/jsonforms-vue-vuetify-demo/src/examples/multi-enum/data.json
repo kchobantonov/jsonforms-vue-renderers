@@ -1,8 +1,4 @@
 {
-  "oneOfMultiEnum": [
-    "foo"
-  ],
-  "multiEnum": [
-    "bar"
-  ]
+  "oneOfMultiEnum": ["foo"],
+  "multiEnum": ["bar"]
 }

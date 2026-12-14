@@ -19,6 +19,7 @@
       part="json-forms"
       :state="state"
       @change="onChange"
+      @validity-change="$emit('validity-change', $event)"
       @handle-action="onHandleAction"
     />
 
@@ -29,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import bundledFonts from '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline';
 import {
   DynamicElement,
   FormContextKey,
@@ -37,6 +39,7 @@ import {
   parseMode,
   toBoolean,
   useWebComponentChrome,
+  type JsonFormsProps,
   useWebComponentForm,
   type JsonInput,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
@@ -64,6 +67,7 @@ const props = withDefaults(
     schema?: JsonInput;
     uischema?: JsonInput;
     schemaUrl?: string;
+    ajv?: JsonFormsProps['ajv'];
     uischemas?: JsonInput;
     config?: JsonInput;
     readonly?: boolean | string;
@@ -75,6 +79,7 @@ const props = withDefaults(
     mode?: boolean | string;
     rtl?: boolean | string;
     translations?: JsonInput;
+    interpolationContext?: JsonInput;
     additionalErrors?: JsonInput;
     uidata?: JsonInput;
     customStyle?: string;
@@ -82,6 +87,7 @@ const props = withDefaults(
   {
     validationMode: 'ValidateAndShow',
     locale: 'en',
+    dark: undefined,
     mode: 'system',
     rtl: 'false',
     readonly: false,
@@ -89,7 +95,7 @@ const props = withDefaults(
   },
 );
 
-const emit = defineEmits(['change', 'handle-action']);
+const emit = defineEmits(['change', 'handle-action', 'ui-diagnostic', 'validity-change']);
 
 const root = ref<HTMLElement>();
 const prefersDark = ref(false);
@@ -104,6 +110,7 @@ const { state, context } = useWebComponentForm({
   renderers,
   cells,
   locale,
+  onUIDiagnostic: (diagnostic) => emit('ui-diagnostic', diagnostic),
 });
 
 provide(HandleActionEmitterKey, emit as SetupContext['emit']);
@@ -120,8 +127,8 @@ const effectiveDark = computed(() => {
 
 useWebComponentChrome({
   customStyle: () => props.customStyle,
-  fontStyleId: 'jsonforms-shadcn-fonts',
-  customFontStyleId: 'jsonforms-shadcn-fonts-custom',
+  fontNamespace: 'jsonforms-vue-shadcn',
+  bundledFonts,
 });
 
 const onChange = (event: unknown) => emit('change', event);

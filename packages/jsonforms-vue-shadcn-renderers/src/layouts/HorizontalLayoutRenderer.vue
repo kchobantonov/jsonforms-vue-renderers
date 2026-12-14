@@ -1,7 +1,12 @@
 <template>
-  <HorizontalColumnsRenderer v-if="useColumns" v-bind="$props" />
+  <PortableLayout
+    :layout-component="FieldGroup"
+    :item-component="Field"
+    v-if="usePortableLayout"
+    v-bind="$props"
+  />
   <div
-    v-else-if="input.layout.value.visible && elements.length > 0"
+    v-else-if="input.layout.value.visible && slots.length > 0"
     :class="[
       input.styles.horizontalLayout.root,
       { 'jsonforms-shadcn-horizontal-layout-break': input.appliedOptions.value.breakHorizontal },
@@ -9,9 +14,10 @@
     v-bind="input.shadcnProps('HorizontalLayout')"
   >
     <div
-      v-for="(element, index) in elements"
+      v-for="{ element, index, part } in slots"
       :key="input.layout.value.path + '-' + index"
       :class="input.styles.horizontalLayout.item"
+      :data-part="part"
     >
       <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
     </div>
@@ -19,7 +25,9 @@
 </template>
 
 <script setup lang="ts">
-import { HorizontalColumnsRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { FieldGroup, Field } from '@jsonforms-vue-shadcn-ui/field';
+import { PortableLayout, useLayoutSlots } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { hasPortableLayoutOptions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type Layout } from '@jsonforms/core';
 import {
   DispatchRenderer,
@@ -33,10 +41,10 @@ import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Layout>());
 const input = useShadcnLayout(useJsonFormsLayout(props as RendererProps<Layout>));
-const elements = computed(() => (input.layout.value.uischema as Layout).elements ?? []);
-const useColumns = computed(
+const slots = useLayoutSlots(input.layout);
+const usePortableLayout = computed(
   () =>
-    elements.value.some((element) => element.options?.columns !== undefined) ||
+    hasPortableLayoutOptions(input.layout.value.uischema, input.layout.value.config) ||
     (!input.appliedOptions.value.breakHorizontal && !input.appliedOptions.value.cols),
 );
 </script>

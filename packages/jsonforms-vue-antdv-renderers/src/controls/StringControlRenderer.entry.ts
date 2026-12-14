@@ -1,12 +1,5 @@
-import {
-  isStringControl,
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isStringControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import StringControlRenderer from './StringControlRenderer.vue';
-
-
-
 
 export const stringControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: StringControlRenderer,

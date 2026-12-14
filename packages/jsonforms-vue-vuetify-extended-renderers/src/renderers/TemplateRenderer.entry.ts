@@ -1,12 +1,7 @@
-import {
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
-import { isTemplateWithName } from '@chobantonov/jsonforms-vue-extended-renderers';
-
-import templateRenderer from './TemplateRenderer.vue';
+import { rankWith, uiTypeIs, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
+import { SharedTemplateRenderer as templateRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 
 export const entry: JsonFormsRendererRegistryEntry = {
   renderer: templateRenderer,
-  tester: rankWith(2, isTemplateWithName),
+  tester: rankWith(2, uiTypeIs('Template')),
 };

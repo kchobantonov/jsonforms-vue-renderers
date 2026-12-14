@@ -1,0 +1,259 @@
+<template>
+  <section
+    v-if="definition.tail !== false || tailKeys.length"
+    class="jsonforms-tuple-tail"
+    :aria-label="tailLabel"
+    ref="tailRegion"
+  >
+    <header>
+      <strong>{{ tailLabel }}</strong>
+      <button
+        v-if="definition.tail !== false && !options.disableAdd"
+        type="button"
+        :disabled="!canAdd"
+        :aria-label="t('tuple.add', 'Add item')"
+        @click="addItem"
+      >
+        ＋
+      </button>
+    </header>
+    <p v-if="addError" role="alert" class="jsonforms-tuple-error">{{ addError }}</p>
+    <div
+      v-for="key in visibleKeys"
+      :key="key"
+      class="jsonforms-tuple-tail-row"
+      :data-tuple-index="key"
+      tabindex="-1"
+    >
+      <TuplePosition v-bind="positionProps" :index="Number(key)" :schema="definition.tail" />
+      <button
+        v-if="!options.disableRemove"
+        type="button"
+        :disabled="!canDelete"
+        :aria-label="deleteLabel(Number(key))"
+        @click="requestDelete(Number(key))"
+      >
+        {{ t('confirm.delete', 'Delete') }}
+      </button>
+    </div>
+    <CollectionPager
+      :page="page"
+      :page-size="pageSize"
+      :page-count="pageCount"
+      :page-sizes="pageSizes"
+      :total="tailKeys.length"
+      :issues="issues"
+      @issue="revealIssue"
+      @page="goToPage"
+      @size="changePageSize"
+    />
+    <dialog
+      ref="confirmation"
+      :aria-label="t('confirm.delete.title', 'Delete item?')"
+      @cancel.prevent="cancelDelete"
+    >
+      <p>{{ t('confirm.delete.title', 'Delete item?') }}</p>
+      <div class="jsonforms-tuple-dialog-actions">
+        <button type="button" autofocus @click="cancelDelete">
+          {{ t('confirm.decline', 'Cancel') }}
+        </button>
+        <button type="button" @click="confirmDelete">{{ t('confirm.accept', 'Confirm') }}</button>
+      </div>
+    </dialog>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
+import { computed, ref, shallowRef, watch } from 'vue';
+import CollectionPager from './CollectionPager.vue';
+import TuplePosition from './TuplePosition.vue';
+import type { TuplePositionBinding } from '../util/tupleLayout';
+import {
+  useCollectionPages,
+  needsDestructiveConfirmation,
+  usePendingEdits,
+  fillTuplePrefix,
+  type tupleDefinition,
+  tupleInitialValue,
+  tuplePositionLabel,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+
+const props = defineProps<{
+  control: ReturnType<typeof useJsonFormsControl>['control']['value'];
+  definition: NonNullable<ReturnType<typeof tupleDefinition>>;
+  positionProps: TuplePositionBinding;
+}>();
+const control = computed(() => props.control);
+const definition = computed(() => props.definition);
+const t = useTranslator();
+const pending = usePendingEdits();
+const local = computed(() => control.value.uischema.options);
+const extended = computed(() => control.value.config?.jsonformsExtended);
+const options = computed(() => ({ ...control.value.config, ...local.value }));
+const data = computed<unknown[]>(() =>
+  Array.isArray(control.value.data) ? control.value.data : [],
+);
+const editable = computed(
+  () => control.value.enabled && !control.value.readonly && control.value.visible,
+);
+const prefixLength = computed(() => definition.value.prefix.length);
+const tailKeys = computed(() =>
+  data.value.slice(prefixLength.value).map((_, index) => String(index + prefixLength.value)),
+);
+const restrict = computed(() => options.value.restrict !== false);
+const canAdd = computed(
+  () =>
+    editable.value &&
+    definition.value.tail !== false &&
+    !options.value.disableAdd &&
+    (!restrict.value ||
+      Math.max(prefixLength.value, data.value.length) <
+        (control.value.schema.maxItems ?? Infinity)),
+);
+const canDelete = computed(
+  () =>
+    editable.value &&
+    !options.value.disableRemove &&
+    (!restrict.value || data.value.length > (control.value.schema.minItems ?? 0)),
+);
+const addError = ref('');
+const tailRegion = ref<HTMLElement>();
+const confirmation = ref<HTMLDialogElement>();
+const deleteRequest = shallowRef<{ index: number; source: unknown; path: string }>();
+const path = computed(() => control.value.path);
+const pagination = computed(
+  () =>
+    local.value?.additionalItems?.pagination ?? extended.value?.additionalItems?.pagination ?? true,
+);
+const {
+  page,
+  pageSize,
+  pageCount,
+  pageSizes,
+  visibleKeys,
+  issues,
+  goToPage,
+  changePageSize,
+  revealIssue,
+  revealIndex,
+} = useCollectionPages(tailKeys, pagination, path, pending.resolve, (name) =>
+  tailRegion.value?.querySelector<HTMLElement>(`[data-tuple-index="${Number(name)}"]`)?.focus(),
+);
+const tailLabel = computed(() => t.value('tuple.additionalItems', 'Additional items'));
+
+function write(next: unknown[]) {
+  props.positionProps.write(next);
+}
+
+function deleteLabel(index: number) {
+  const label = tuplePositionLabel(index, t.value);
+  return t.value('tuple.delete', `Delete ${label}`, { label }).replace('{label}', label);
+}
+
+async function addItem() {
+  const sourcePath = path.value;
+  if (!(await pending.resolve()) || sourcePath !== path.value || !canAdd.value) return;
+  const { prefix, tail } = definition.value;
+  const filled = fillTuplePrefix(data.value, prefix.length, prefix, control.value.rootSchema);
+  if (!filled.next) {
+    addError.value = t.value('tuple.missingPosition', `Enter Item ${filled.missing} first.`, {
+      position: filled.missing,
+    });
+    return;
+  }
+  const initial = tupleInitialValue(tail, control.value.rootSchema);
+  if (
+    initial === undefined &&
+    tail !== true &&
+    (typeof tail !== 'object' || Object.keys(tail).length)
+  ) {
+    addError.value = t.value(
+      'tuple.initialType',
+      'The additional item needs an explicit default or type.',
+    );
+    return;
+  }
+  addError.value = '';
+  filled.next.push(initial === undefined ? '' : initial);
+  write(filled.next);
+  revealIndex(filled.next.length - prefix.length - 1);
+}
+
+function remove(index: number) {
+  if (!canDelete.value || index < prefixLength.value || index >= data.value.length) return;
+  const next = data.value.slice();
+  next.splice(index, 1);
+  write(next);
+}
+
+async function requestDelete(index: number) {
+  const source = control.value.data;
+  const sourcePath = path.value;
+  if (
+    !(await pending.resolve()) ||
+    sourcePath !== path.value ||
+    source !== control.value.data ||
+    !canDelete.value
+  )
+    return;
+  if (index < prefixLength.value || index >= data.value.length) return;
+  const { config } = control.value;
+  if (
+    needsDestructiveConfirmation(
+      data.value[index],
+      'delete',
+      'additionalItems',
+      local.value,
+      config,
+    )
+  ) {
+    deleteRequest.value = { index, source, path: sourcePath };
+    confirmation.value?.showModal();
+  } else remove(index);
+}
+
+function cancelDelete() {
+  deleteRequest.value = undefined;
+  if (confirmation.value?.open) confirmation.value.close();
+}
+
+function confirmDelete() {
+  const target = deleteRequest.value;
+  cancelDelete();
+  if (target?.path === path.value && target.source === control.value.data) remove(target.index);
+}
+
+watch([path, () => control.value.data], () => {
+  addError.value = '';
+  cancelDelete();
+});
+</script>
+
+<style scoped>
+.jsonforms-tuple-tail {
+  margin-block-start: 0.75rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.jsonforms-tuple-tail header,
+.jsonforms-tuple-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.jsonforms-tuple-tail-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.jsonforms-tuple-tail-row > :first-child {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+.jsonforms-tuple-error {
+  color: var(--jsonforms-error-color, #b42318);
+}
+</style>

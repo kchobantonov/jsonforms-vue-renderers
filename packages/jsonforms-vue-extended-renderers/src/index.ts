@@ -8,4 +8,98 @@ export * from './webcomponent';
 export * from './util/layoutState';
 export * from './renderers/presentation';
 
+export { default as TemplateLayoutGate } from './renderers/TemplateLayoutGate.vue';
+export { unsupportedTemplateLayoutEntry } from './renderers/UnsupportedTemplateLayout.entry';
+export { default as SharedVueTemplateLayout } from './renderers/SharedVueTemplateLayout.vue';
+export { default as SharedRactiveTemplateLayout } from './renderers/SharedRactiveTemplateLayout.vue';
+export { default as SharedTemplateRenderer } from './renderers/SharedTemplateRenderer.vue';
+export { default as SharedSlotRenderer } from './renderers/SharedSlotRenderer.vue';
 export { default as SharedSplitLayoutRenderer } from './renderers/SharedSplitLayoutRenderer.vue';
+export { default as SharedDataProviderRenderer } from './renderers/SharedDataProviderRenderer.vue';
+export { default as SharedColorPicker } from './components/SharedColorPicker.vue';
+export { default as CombinatorBranch } from './components/CombinatorBranch.vue';
+export { useAnyOfBranches } from './util/useAnyOfBranches';
+export { scalarCompositionRendererEntry } from './renderers/ScalarCompositionRenderer.entry';
+
+export {
+  createTupleRendererEntry,
+  tupleRendererEntry,
+} from './renderers/SharedTupleRenderer.entry';
+
+export type { TupleDialogProps } from './util/tupleDialog';
+
+export { default as ChipsField } from './components/ChipsField.vue';
+
+export { default as ArrayChoiceFeedback } from './components/ArrayChoiceFeedback.vue';
+export { useArrayChoiceFeedback } from '@chobantonov/jsonforms-vue-renderer-common';
+
+export {
+  choiceCardsRendererEntry,
+  createChoiceCardsRendererEntry,
+} from './renderers/SharedChoiceCardsRenderer.entry';
+
+export {
+  createMarkupLabelRendererEntry,
+  markupLabelRendererEntry,
+} from './renderers/MarkupLabelRenderer.entry';
+export { LabelInterpolationContextKey } from '@chobantonov/jsonforms-vue-renderer-common';
+export { UIDiagnosticKey, type UIDiagnostic } from '@chobantonov/jsonforms-vue-renderer-common';
+export { createMonacoPalette, monacoBaseColors } from './util/monacoPalette';
+export { useMonacoMessages } from './util/monacoMessages';
+export { withValidatorPolicy } from './core/validatorPolicy';
+
+export { default as CompositeCellContent } from './components/CompositeCellContent.vue';
+export { default as TableLabelSummary } from './components/TableLabelSummary.vue';
+export {
+  labelCellSummary,
+  labelSummaryText,
+  tableColumns,
+  tableCellOptions,
+  useCompositeCellSummary,
+  type TableColumn,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+export { useLabelEvaluator, resolveLabelContent } from '@chobantonov/jsonforms-vue-renderer-common';
+export { useArrayTablePages } from '@chobantonov/jsonforms-vue-renderer-common';
+export {
+  collectionPageIssues,
+  resolveArrayPagination,
+  resolvePageChoices,
+  resolvePageSize,
+  type CollectionPagerProps,
+  type CollectionPageIssue,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+export { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
+export { useTableColumnWidths } from '@chobantonov/jsonforms-vue-renderer-common';
+export { default as ArrayTableHeader } from './components/ArrayTableHeader.vue';
+export { useRowDetails, type RowDetailState } from '@chobantonov/jsonforms-vue-renderer-common';
+export { needsDestructiveConfirmation } from '@chobantonov/jsonforms-vue-renderer-common';
+export { default as RowDetailActions } from './components/RowDetailActions.vue';
+export { default as RowDetailFrame } from './components/RowDetailFrame.vue';
+export { default as CompositeDetailDialog } from './components/CompositeDetailDialog.vue';
+export { default as ContainerValidationIndicator } from './components/ContainerValidationIndicator.vue';
+export { default as SectionDataIndicator } from './components/SectionDataIndicator.vue';
+export {
+  useArrayPanelState,
+  type ArrayPanelState,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+export { default as CollectionFeedback } from './components/CollectionFeedback.vue';
+export { default as ArrayPanelBody } from './components/ArrayPanelBody.vue';
+
+export { withConditionalFields } from './util/conditionalRenderers';
+export { isConditionalObjectControl } from './util/useConditionalFields';
+export { useObjectDetail } from './util/useObjectDetail';
+export { useInferredJsonSchema } from '@chobantonov/jsonforms-vue-renderer-common';
+export {
+  arrayItemEditorSchema,
+  findArrayItemDetail,
+  isUnrestrictedArray,
+} from './util/arrayItemDetail';
+export { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
+export { default as GroupRegions } from './components/GroupRegions.vue';
+
+export { createRecursiveTreeRendererEntry } from './renderers/RecursiveTreeRenderer.entry';
+
+export { withRecursiveObject } from './util/recursiveObject';
+
+export { schemaResourceView } from './util/schemaResources';
+export { schemaPresentationRenderers } from './util/schemaPresentation';

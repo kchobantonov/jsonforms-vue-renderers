@@ -4,9 +4,12 @@
       mode="date"
       :model-value="cell.data"
       :schema="cell.schema"
+      :calendar-bounds="calendarBounds"
       :id="inputId(cell)"
+      :path="cell.path"
       :input-props="shadcnProps('Input')"
       :display-format="displayFormat"
+      :views="appliedOptions.views"
       :save-format="saveFormat"
       :formats="dateFormats"
       :placeholder="appliedOptions.placeholder"
@@ -35,6 +38,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { computed } from 'vue';
+import { useDatePickerBounds } from '@chobantonov/jsonforms-vue-renderer-common';
 import TemporalPicker from '../components/TemporalPicker.vue';
 import { determineClearValue, expandLocaleFormat } from '../util';
 import { dateFormats } from '../controls/common';
@@ -49,6 +53,7 @@ const { cell, appliedOptions, clearable, handleBlur, handleFocus, onChange, shad
     useJsonFormsCell(props as RendererProps<ControlElement>),
     (value) => value || clearValue,
   );
+const calendarBounds = useDatePickerBounds(cell, appliedOptions);
 const saveFormat = computed(() => appliedOptions.value.dateSaveFormat ?? 'YYYY-MM-DD');
 const displayFormat = computed(() => expandLocaleFormat(appliedOptions.value.dateFormat ?? 'L'));
 const locale = computed(() => jsonforms.i18n?.locale ?? 'en-US');

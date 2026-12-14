@@ -1,0 +1,726 @@
+import assert from 'node:assert/strict';
+import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
+import { mountTemplateForm } from './template-composition.mjs';
+
+const literalTree = behavior.find(({ id }) => id === 'literal-tree-selected-editor').input;
+
+function expandMixedTreeRow(tree, page, family, title) {
+  const row = tree
+    .locator(family === 'antdv' ? '.ant-tree-treenode' : `.jsonforms-${family}-mixed-tree-row`)
+    .filter({ has: page.getByText(title, { exact: true }) });
+  const expand =
+    family === 'antdv'
+      ? row.locator('.ant-tree-switcher')
+      : row.getByRole('button', { name: /^Expand/ });
+  return expand.click();
+}
+
+export async function testMixedTree(page, tag) {
+  await testFilterRecovery(page, tag);
+  await testMixedTreeConjunctiveProperties(page, tag);
+  await testSelectedValueClearing(page, tag);
+  const isAntdv = tag.endsWith('antdv');
+  const family = tag.split('-').at(-1);
+  const form = await mountTree(page, tag);
+  const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
+  const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
+  const search = tree.getByPlaceholder('Search tree...');
+  const row = (name) =>
+    tree
+      .locator(`.jsonforms-${family}-mixed-tree-${isAntdv ? 'title' : 'row'}`)
+      .filter({ has: page.getByText(name, { exact: true }) });
+  const selectRow = (name) => row(name).getByText(name, { exact: true }).click();
+
+  await search.fill('customer');
+  await selectRow('customer');
+  await row('customer').getByRole('button', { name: 'Rename', exact: true }).click();
+  const renameClass = `.jsonforms-${family}-mixed-rename-input`;
+  const renameEditor = tree.locator(`input${renameClass}, ${renameClass} input`);
+  await renameEditor.fill('client');
+  await renameEditor.press('Enter');
+  await row('customer').waitFor({ state: 'hidden' });
+  assert.equal(await search.inputValue(), 'customer');
+  assert.equal(await form.evaluate((element) => element.treeData.payload.client.flag), true);
+
+  await search.fill('a.b');
+  await tree.getByRole('button', { name: 'Show primitive values' }).click();
+  await selectRow('a.b');
+  const literal = detail.getByRole('textbox');
+  assert.equal(await literal.inputValue(), 'literal value');
+
+  await tree.getByRole('button', { name: 'Hide primitive values' }).click();
+  await row('a.b').waitFor({ state: 'hidden' });
+  await literal.fill('edited literal');
+  await literal.press('Tab');
+  await page.waitForFunction(
+    (tag) =>
+      document.querySelectorAll(tag)[document.querySelectorAll(tag).length - 1].treeData.payload[
+        'a.b'
+      ] === 'edited literal',
+    tag,
+  );
+  assert.equal(await form.evaluate((element) => element.treeData.payload.a.b), 'nested value');
+
+  await search.fill('client');
+  const deleteButton = row('client').getByRole('button', { name: 'Delete', exact: true });
+  await deleteButton.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Delete value?', exact: true });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await form.evaluate((element) => element.treeData.payload.client.flag), true);
+  await deleteButton.click();
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await row('client').waitFor({ state: 'hidden' });
+  assert.equal(
+    await form.evaluate((element) => Object.hasOwn(element.treeData.payload, 'client')),
+    false,
+  );
+  await form.evaluate((element) => element.remove());
+  for (const key of ['name', literalTree.keys[0]]) await testReplacement(page, tag, key);
+}
+
+async function testFilterRecovery(page, tag) {
+  const family = tag.split('-').at(-1);
+  const data = { payload: { 'a.b': 'Original', a: { b: 'Neighbor' } } };
+  const form = await mountTemplateForm(page, tag, {
+    data,
+    schema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      $id: 'https://example.test/mixed-tree.schema.json',
+      type: 'object',
+      $defs: {
+        payload: {
+          $id: 'payload.schema.json',
+          $anchor: 'payload',
+          type: ['object', 'string'],
+          properties: {
+            'a.b': { $ref: '#text' },
+            a: { type: 'object', properties: { b: { type: 'string' } } },
+          },
+          $defs: { text: { $anchor: 'text', type: 'string', minLength: 4 } },
+        },
+      },
+      properties: { payload: { $ref: 'payload.schema.json#payload' } },
+    },
+    uischema: { type: 'Control', scope: '#/properties/payload' },
+  });
+  const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
+  const rows = tree.locator(
+    `.jsonforms-${family}-mixed-tree-${family === 'antdv' ? 'title' : 'row'}`,
+  );
+  const search = tree.getByPlaceholder('Search tree...');
+  const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
+  const field = detail.getByRole('textbox');
+  const viewport = page.viewportSize();
+  try {
+    await rows.first().waitFor();
+    await search.fill('a.b');
+    await rows.first().waitFor({ state: 'hidden' });
+    await tree.getByRole('button', { name: 'Show primitive values' }).press('Space');
+    const match = rows.getByText('a.b', { exact: true });
+    await match.waitFor();
+    assert.equal(await search.inputValue(), 'a.b');
+    const hide = tree.getByRole('button', { name: 'Hide primitive values' });
+    assert.equal(
+      await hide.evaluate((element) => element === element.getRootNode().activeElement),
+      true,
+    );
+    await match.click();
+    assert.equal(await field.inputValue(), 'Original');
+    await field.evaluate((input) => (input.dataset.selectionProbe = 'retained'));
+
+    await hide.press('Space');
+    await match.waitFor({ state: 'hidden' });
+    await field.fill('bad');
+    await field.press('Tab');
+    await page.waitForFunction(
+      (tag) =>
+        [...document.querySelectorAll(tag)]
+          .at(-1)
+          ?.latestErrors?.some(
+            (error) => error.keyword === 'minLength' && error.instancePath === '/payload/a.b',
+          ),
+      tag,
+    );
+    await field.fill('Restored');
+    await field.press('Tab');
+    await page.waitForFunction(
+      (tag) =>
+        [...document.querySelectorAll(tag)].at(-1)?.latestData?.payload['a.b'] === 'Restored',
+      tag,
+    );
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      payload: { 'a.b': 'Restored', a: { b: 'Neighbor' } },
+    });
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
+    await tree.getByRole('button', { name: 'Show primitive values' }).press('Space');
+    await match.waitFor();
+    await search.fill('');
+    await expandMixedTreeRow(tree, page, family, 'a');
+    const nested = rows.getByText('b', { exact: true });
+    await nested.waitFor();
+    await search.fill('no matching tree nodes');
+    await rows.first().waitFor({ state: 'hidden' });
+    await search.fill('');
+    await nested.waitFor();
+    assert.equal(await field.getAttribute('data-selection-probe'), 'retained');
+    assert.equal(await field.inputValue(), 'Restored');
+    if (family === 'shadcn') {
+      const splitter = form.locator('.jsonforms-shadcn-mixed-splitter');
+      await splitter.waitFor();
+      const desktopTree = await tree.boundingBox();
+      assert.ok((await detail.boundingBox()).x >= desktopTree.x + desktopTree.width - 1);
+      await splitter.press('ArrowRight');
+      const desktopPane = await tree.elementHandle();
+      try {
+        await page.waitForFunction(
+          ({ pane, width }) => pane.getBoundingClientRect().width > width + 1,
+          { pane: desktopPane, width: desktopTree.width },
+        );
+      } finally {
+        await desktopPane.dispose();
+      }
+      const resizedWidth = (await tree.boundingBox()).width;
+      await page.setViewportSize({ ...viewport, width: 420 });
+      await splitter.waitFor({ state: 'hidden' });
+      const treeBox = await tree.boundingBox();
+      assert.ok((await detail.boundingBox()).y >= treeBox.y + treeBox.height);
+      assert.equal(await field.getAttribute('data-selection-probe'), 'retained');
+      await page.setViewportSize(viewport);
+      await splitter.waitFor();
+      assert.ok(Math.abs((await tree.boundingBox()).width - resizedWidth) <= 1);
+      assert.equal(await field.getAttribute('data-selection-probe'), 'retained');
+    }
+  } finally {
+    await form.evaluate((el) => el.remove());
+    if (family === 'shadcn') await page.setViewportSize(viewport);
+  }
+}
+
+async function testReplacement(page, tag, key) {
+  const family = tag.split('-').at(-1);
+  const data = {
+    note: 'Original note',
+    payload: [
+      { id: 'first', [key]: 'Shared label' },
+      { id: 'second', [key]: 'Shared label' },
+    ],
+  };
+  const form = await mountTemplateForm(page, tag, {
+    data,
+    schema: {
+      type: 'object',
+      properties: {
+        note: { type: 'string', title: 'Independent note' },
+        payload: {
+          type: ['array', 'string'],
+          items: {
+            type: 'object',
+            properties: { id: { type: 'string' }, [key]: { type: 'string' } },
+          },
+        },
+      },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Control', scope: '#/properties/note' },
+        { type: 'Control', scope: '#/properties/payload' },
+      ],
+    },
+  });
+  const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
+  const field = form.locator(`.jsonforms-${family}-mixed-detail-pane`).getByRole('textbox');
+  const note = form.getByRole('textbox', { name: 'Independent note' });
+  try {
+    await tree.getByRole('button', { name: 'Show primitive values' }).click();
+    await expandMixedTreeRow(tree, page, family, 'Item 0');
+    await tree.getByText(key, { exact: true }).first().click();
+    await field.waitFor();
+    const replacement = { ...data, payload: data.payload.toReversed() };
+    const noteInput = await note.elementHandle();
+    await field.evaluate(
+      (input, { next, noteInput }) => {
+        const form = input.getRootNode().host;
+        input.focus();
+        input.value = 'Stale draft';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        noteInput.value = 'Independent draft';
+        noteInput.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        form.data = next;
+      },
+      { next: replacement, noteInput },
+    );
+    await noteInput.dispose();
+    await page.waitForFunction(
+      (tag) => [...document.querySelectorAll(tag)].at(-1).latestData?.payload[0]?.id === 'second',
+      tag,
+    );
+    await field.press('Tab');
+    await page.waitForFunction(
+      (tag) => [...document.querySelectorAll(tag)].at(-1).latestData?.note === 'Independent draft',
+      tag,
+    );
+    assert.deepEqual(
+      await form.evaluate((el) => el.latestData.payload),
+      replacement.payload,
+      `${tag} ${key}`,
+    );
+    assert.equal(await field.inputValue(), 'Shared label');
+
+    await field.fill('Current edit');
+    await field.press('Tab');
+    await page.waitForFunction(
+      ({ tag, key }) =>
+        [...document.querySelectorAll(tag)].at(-1).latestData?.payload[0]?.[key] === 'Current edit',
+      { tag, key },
+    );
+    assert.deepEqual(await form.evaluate((el) => el.latestData.payload[1]), data.payload[0]);
+
+    await field.evaluate((input, key) => {
+      const form = input.getRootNode().host;
+      input.focus();
+      input.value = 'Draft for retained row';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      const current = form.latestData;
+      form.data = {
+        ...current,
+        payload: [...current.payload, { id: 'third', [key]: 'New row' }],
+      };
+    }, key);
+    await page.waitForFunction(
+      (tag) => [...document.querySelectorAll(tag)].at(-1).latestData?.payload.length === 3,
+      tag,
+    );
+    await field.press('Tab');
+    await page.waitForFunction(
+      ({ tag, key }) =>
+        [...document.querySelectorAll(tag)].at(-1).latestData?.payload[0]?.[key] ===
+        'Draft for retained row',
+      { tag, key },
+    );
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+export async function testMixedLayout(page, tag, localLayout) {
+  const family = tag.split('-').at(-1);
+  const form = await mountTree(page, tag, { presentation: true, localLayout });
+  const input = form.getByRole('textbox', { name: 'Custom object title' });
+  await input.waitFor();
+  const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
+  assert.equal(await tree.count(), localLayout === 'tree' ? 1 : 0);
+  assert.equal(await input.inputValue(), 'authored title');
+  if (family === 'vuetify' && localLayout === 'tree') await testResponsiveSplit(page, form, input);
+  await input.fill('edited title');
+  await input.press('Tab');
+  await page.waitForFunction(
+    (tag) => [...document.querySelectorAll(tag)].at(-1).treeData?.payload.title === 'edited title',
+    tag,
+  );
+  assert.equal(await form.evaluate((element) => element.treeData.payload.a.b), 'nested value');
+
+  await form.evaluate((element) => {
+    element.config = {
+      jsonformsExtended: { mixed: { structuredLayout: 'nested', collapsed: true } },
+    };
+  });
+  await input.waitFor({ state: 'hidden' });
+  await form.evaluate((element) => {
+    element.addEventListener('ui-diagnostic', ({ detail }) => {
+      element.collapseDiagnostic = (Array.isArray(detail) ? detail[0] : detail).code;
+    });
+    element.uischema = {
+      ...element.uischema,
+      options: { ...element.uischema.options, collapsed: 'false' },
+    };
+  });
+  await page.waitForFunction(
+    (tag) =>
+      [...document.querySelectorAll(tag)].at(-1)?.collapseDiagnostic === 'section.invalidCollapsed',
+    tag,
+  );
+  await input.waitFor({ state: 'hidden' });
+  await form.evaluate((element) => {
+    element.uischema = {
+      ...element.uischema,
+      options: { ...element.uischema.options, collapsible: false },
+    };
+  });
+  await input.waitFor();
+  assert.equal(await input.inputValue(), 'edited title');
+  await form.evaluate((element) => element.remove());
+}
+
+async function testResponsiveSplit(page, form, input) {
+  const divider = form.getByRole('separator', { name: 'Resize tree pane' });
+  assert.equal(await divider.getAttribute('aria-valuenow'), '28');
+  await divider.press('ArrowRight');
+  assert.equal(await divider.getAttribute('aria-valuenow'), '33');
+
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ ...viewport, width: 560 });
+  try {
+    await divider.waitFor({ state: 'hidden' });
+    assert.equal(await input.isVisible(), true);
+  } finally {
+    await page.setViewportSize(viewport);
+  }
+}
+
+async function mountTree(page, tag, { presentation = false, localLayout } = {}) {
+  await page.evaluate(
+    ({ tag, presentation, localLayout }) => {
+      const form = document.createElement(tag);
+      form.schema = {
+        type: 'object',
+        definitions: {
+          literal: {
+            type: 'string',
+            not: { $ref: '#/definitions/shortLowercase' },
+          },
+          shortLowercase: { type: 'string', maxLength: 4, pattern: '^[a-z]' },
+        },
+        properties: {
+          payload: {
+            type: ['object', 'string'],
+            properties: {
+              'a.b': { $ref: '#/definitions/literal' },
+              title: { type: 'string' },
+              a: { type: 'object', properties: { b: { type: 'string' } } },
+            },
+          },
+        },
+      };
+      form.uischema = { type: 'Control', scope: '#/properties/payload' };
+      form.data = {
+        payload: {
+          customer: { flag: true },
+          'a.b': 'literal value',
+          title: 'authored title',
+          a: { b: 'nested value' },
+        },
+      };
+      if (presentation) {
+        // The literal-key case has a read-only aggregate form. Keep this fixture's aggregate editable.
+        delete form.schema.properties.payload.properties['a.b'];
+        delete form.data.payload['a.b'];
+        form.config = { jsonformsExtended: { mixed: { structuredLayout: 'nested' } } };
+        form.uischema.options = {
+          structuredLayout: localLayout,
+          'object-detail': {
+            type: 'VerticalLayout',
+            elements: [
+              { type: 'Control', scope: '#/properties/title', label: 'Custom object title' },
+            ],
+          },
+        };
+      }
+      form.addEventListener('change', ({ detail }) => {
+        const [change] = Array.isArray(detail) ? detail : [detail];
+        form.treeData = change.data;
+      });
+      document.body.append(form);
+    },
+    { tag, presentation, localLayout },
+  );
+  return page.locator(tag).last();
+}
+
+export async function testMixedTreePropertyNames(page, tag) {
+  await page.evaluate((tag) => {
+    const form = document.createElement(tag);
+    form.schema = {
+      type: ['object', 'null'],
+      definitions: { name: { pattern: '^[^!]*$' } },
+      properties: {
+        reserved: { type: 'string' },
+        nested: { type: 'object', properties: { key: { type: 'string' } } },
+      },
+      propertyNames: { $ref: '#/definitions/name' },
+      patternProperties: {
+        '^metric_': { type: 'number', minimum: 0 },
+        _total$: { maximum: 10 },
+      },
+      additionalProperties: { type: 'string' },
+    };
+    form.uischema = { type: 'Control', scope: '#', options: { allowEmptyPropertyNames: false } };
+    form.config = { allowEmptyPropertyNames: true };
+    form.data = { draft: 'five', nested: { key: 'keep' }, 'nested.key': 'literal' };
+    form.addEventListener('change', ({ detail }) => {
+      const [change] = Array.isArray(detail) ? detail : [detail];
+      form.treeData = change.data;
+    });
+    document.body.append(form);
+  }, tag);
+
+  const family = tag.split('-').at(-1);
+  const form = page.locator(tag).last();
+  const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
+  const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
+  const rowClass = family === 'antdv' ? 'title' : 'row';
+  const row = (name) =>
+    tree
+      .locator(`.jsonforms-${family}-mixed-tree-${rowClass}`)
+      .filter({ has: page.getByText(name, { exact: true }) });
+  const rename = (name) => row(name).getByRole('button', { name: 'Rename', exact: true }).click();
+  const renameClass = `.jsonforms-${family}-mixed-rename-input`;
+  const editor = tree.locator(`input${renameClass}, ${renameClass} input`);
+  const enterName = async (name) => {
+    await editor.fill(name);
+    await editor.press('Enter');
+  };
+
+  await tree.getByRole('button', { name: 'Show primitive values' }).click();
+  await rename('draft');
+  await enterName('');
+  await tree.getByText('Enter a property name.', { exact: true }).waitFor();
+  await enterName('reserved');
+  await tree.getByText('This property name is already defined.', { exact: true }).waitFor();
+  await enterName('not!allowed');
+  await tree.getByText(/must match pattern/).waitFor();
+  await enterName('metric_total');
+  await waitForTreeValue(page, tag, 'metric_total', 'five');
+  const numeric = detail.getByLabel('metric_total', { exact: true });
+  await numeric.fill('11');
+  await detail.getByText('Enter a value no greater than 10.', { exact: true }).waitFor();
+  assert.equal(await form.evaluate((element) => element.treeData.metric_total), 'five');
+  await numeric.fill('7');
+  await waitForTreeValue(page, tag, 'metric_total', 7);
+
+  await form.evaluate((element) => {
+    element.uischema = { ...element.uischema, options: {} };
+  });
+  await rename('nested.key');
+  await enterName('');
+  await waitForTreeValue(page, tag, '', 'literal');
+  const literal = detail.getByRole('textbox');
+  await literal.fill('edited');
+  await literal.press('Tab');
+  await waitForTreeValue(page, tag, '', 'edited');
+  assert.deepEqual(await form.evaluate((element) => element.treeData), {
+    '': 'edited',
+    metric_total: 7,
+    nested: { key: 'keep' },
+  });
+  await rename('""');
+  await enterName(literalTree.keys[2]);
+  await waitForTreeValue(page, tag, literalTree.keys[2], 'edited');
+  assert.deepEqual(await form.evaluate((element) => element.treeData), {
+    [literalTree.keys[2]]: 'edited',
+    metric_total: 7,
+    nested: { key: 'keep' },
+  });
+  await form.evaluate((element) => element.remove());
+}
+
+async function testMixedTreeConjunctiveProperties(page, tag) {
+  const data = { account: { 'metric.total': 5, 'metric.locked': 7, note: 'Original' } };
+  const form = await mountTemplateForm(page, tag, {
+    data,
+    uischema: { type: 'Control', scope: '#' },
+    schema: {
+      type: ['object', 'null'],
+      properties: {
+        account: {
+          type: 'object',
+          allOf: [{ $ref: '#/definitions/fields' }, { $ref: '#/definitions/limits' }],
+        },
+      },
+      definitions: {
+        fields: {
+          properties: {
+            'metric.total': { type: 'number', minimum: 2 },
+            'metric.locked': { type: 'number' },
+          },
+          required: ['metric.total'],
+        },
+        limits: {
+          propertyNames: { pattern: '^[^!]*$' },
+          patternProperties: { '^metric': { maximum: 10 }, locked$: { readOnly: true } },
+          minProperties: 3,
+        },
+      },
+    },
+  });
+  const family = tag.split('-').at(-1);
+  const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
+  const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
+  const rowClass = family === 'antdv' ? 'title' : 'row';
+  const row = (name) =>
+    tree
+      .locator(`.jsonforms-${family}-mixed-tree-${rowClass}`)
+      .filter({ has: page.getByText(name, { exact: true }) });
+  const select = (name) => row(name).getByText(name, { exact: true }).click();
+  const current = () => form.evaluate((el) => el.latestData);
+  try {
+    await tree.getByRole('button', { name: 'Show primitive values' }).click();
+    await expandMixedTreeRow(tree, page, family, 'account');
+    await select('metric.total');
+    assert.equal(await row('metric.total').getByRole('button', { name: 'Rename' }).count(), 0);
+    assert.equal(await row('metric.total').getByRole('button', { name: 'Delete' }).count(), 0);
+    const total = detail.getByLabel('metric.total', { exact: true });
+    await total.fill('11');
+    await detail.getByText('Enter a value no greater than 10.', { exact: true }).waitFor();
+    await total.fill('1');
+    await detail.getByText('Enter a value of at least 2.', { exact: true }).waitFor();
+    assert.deepEqual(await current(), data);
+    await total.fill('6');
+    await page.waitForFunction(
+      (tag) =>
+        [...document.querySelectorAll(tag)].at(-1)?.latestData?.account?.['metric.total'] === 6,
+      tag,
+    );
+    await select('metric.locked');
+    const locked = detail.getByLabel('metric.locked', { exact: true });
+    assert.equal(await locked.inputValue(), '7');
+    assert.equal(await locked.evaluate((el) => el.disabled || el.readOnly), true);
+    assert.equal(await row('note').getByRole('button', { name: 'Delete' }).count(), 0);
+    await row('note').getByRole('button', { name: 'Rename', exact: true }).click();
+    const renameClass = `.jsonforms-${family}-mixed-rename-input`;
+    const editor = tree.locator(`input${renameClass}, ${renameClass} input`);
+    await editor.fill('not!allowed');
+    await editor.press('Enter');
+    await tree.getByText(/must match pattern/).waitFor();
+    assert.deepEqual(await current(), { account: { ...data.account, 'metric.total': 6 } });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function waitForTreeValue(page, tag, key, value) {
+  await page.waitForFunction(
+    ({ tag, key, value }) => [...document.querySelectorAll(tag)].at(-1)?.treeData?.[key] === value,
+    { tag, key, value },
+  );
+}
+
+async function testSelectedValueClearing(page, tag) {
+  const data = {
+    textNote: 'Note',
+    'text.literal': 'Literal',
+    qty: 5,
+    'qty.literal': 8,
+    active: true,
+    mixed: 'Mode',
+    declared: 'Ordinary',
+    list: [3],
+  };
+  const form = await mountTemplateForm(page, tag, {
+    data,
+    uischema: { type: 'Control', scope: '#' },
+    schema: {
+      type: ['object', 'null'],
+      properties: {
+        declared: { type: 'string' },
+        list: { type: 'array', items: { type: 'number' } },
+      },
+      patternProperties: {
+        '^text': { type: 'string', minLength: 1 },
+        '^qty': { type: 'number', minimum: 2 },
+        '^active$': { type: 'boolean' },
+        '^mixed$': { type: ['string', 'number'] },
+      },
+    },
+  });
+  const family = tag.split('-').at(-1);
+  const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
+  const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
+  const rowClass = family === 'antdv' ? 'title' : 'row';
+  const row = (name) =>
+    tree
+      .locator(`.jsonforms-${family}-mixed-tree-${rowClass}`)
+      .filter({ has: page.getByText(name, { exact: true }) });
+  const select = (name) => row(name).getByText(name, { exact: true }).click();
+  const current = () => form.evaluate((el) => el.latestData);
+  const waitForValue = (name, value) =>
+    page.waitForFunction(
+      ({ tag, name, value }) =>
+        [...document.querySelectorAll(tag)].at(-1)?.latestData?.[name] === value,
+      { tag, name, value },
+    );
+  try {
+    await tree.getByRole('button', { name: 'Show primitive values' }).click();
+    await select('qty');
+    const qty = detail.getByLabel('qty', { exact: true });
+    await qty.fill('');
+    await detail.getByText('Enter a complete number.', { exact: true }).waitFor();
+    assert.equal(await qty.inputValue(), '');
+    assert.deepEqual(await current(), data);
+    await qty.fill('6');
+    await waitForValue('qty', 6);
+
+    await select('textNote');
+    const note = detail.getByRole('textbox', { name: 'textNote', exact: true });
+    await note.fill('');
+    await note.press('Tab');
+    await waitForValue('textNote', '');
+    await row('textNote').getByText('textNote', { exact: true }).waitFor();
+    assert.ok(
+      (await form.evaluate((el) => el.latestErrors)).some(
+        (error) => error.keyword === 'minLength' && error.instancePath === '/textNote',
+      ),
+    );
+
+    await select('text.literal');
+    const literal = detail.getByRole('textbox', { name: 'text.literal', exact: true });
+    await literal.focus();
+    await detail.getByRole('button', { name: 'Clear value', exact: true }).click();
+    await waitForValue('text.literal', '');
+    assert.equal(await literal.inputValue(), '');
+
+    await select('qty.literal');
+    const literalNumber = detail.getByLabel('qty.literal', { exact: true });
+    await literalNumber.fill('');
+    await detail.getByText('Enter a complete number.', { exact: true }).waitFor();
+    assert.equal((await current())['qty.literal'], 8);
+    await literalNumber.fill('9');
+    await waitForValue('qty.literal', 9);
+
+    await select('active');
+    await detail.getByRole('checkbox').or(detail.getByRole('switch')).focus();
+    await detail.locator('[data-jsonforms-primitive-clear]').click();
+    await waitForValue('active', false);
+    await select('mixed');
+    const mixed = detail.getByRole('textbox');
+    await mixed.focus();
+    assert.equal(
+      await detail
+        .locator('.jsonforms-mixed-type-selector-clear, .v-select .v-field__clearable')
+        .count(),
+      0,
+    );
+    assert.equal(await detail.getByRole('button', { name: 'Clear value', exact: true }).count(), 1);
+    await detail.getByRole('button', { name: 'Clear value', exact: true }).click();
+    await waitForValue('mixed', '');
+
+    await expandMixedTreeRow(tree, page, family, 'list');
+    await select('Item 0');
+    const item = detail.locator('input:visible');
+    await item.fill('');
+    await detail.getByText('Enter a complete number.', { exact: true }).waitFor();
+    assert.deepEqual((await current()).list, [3]);
+    await item.fill('4');
+    await page.waitForFunction(
+      (tag) => [...document.querySelectorAll(tag)].at(-1)?.latestData?.list?.[0] === 4,
+      tag,
+    );
+
+    await select('declared');
+    const declared = detail.getByRole('textbox');
+    await declared.fill('');
+    await row('declared').waitFor({ state: 'hidden' });
+    assert.deepEqual(await current(), {
+      textNote: '',
+      'text.literal': '',
+      qty: 6,
+      'qty.literal': 9,
+      active: false,
+      mixed: '',
+      list: [4],
+    });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}

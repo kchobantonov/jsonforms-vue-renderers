@@ -20,20 +20,13 @@ const toggleDarkMode = (event) => {
 
 const onChange = (customEvent) => {
   let [event] = customEvent.detail;
-  console.log(
-    'Form state data:',
-    event.data !== undefined ? JSON.stringify(event.data) : '',
-  );
-  console.log(
-    'Form state errors:',
-    event.errors !== undefined ? JSON.stringify(event.errors) : '',
-  );
+  console.log('Form state data:', event.data !== undefined ? JSON.stringify(event.data) : '');
+  console.log('Form state errors:', event.errors !== undefined ? JSON.stringify(event.errors) : '');
 };
 
 const onHandleAction = (customEvent /*: ActionEvent | CustomEvent */) => {
   // if the event is sent via webcomponent then it will be of type CustomEvent otherwise it will be ActionEvent
-  const event =
-    customEvent instanceof CustomEvent ? customEvent.detail[0] : customEvent;
+  const event = customEvent instanceof CustomEvent ? customEvent.detail[0] : customEvent;
 
   if (event.action === 'changeLang') {
     event.callback = changeLang;

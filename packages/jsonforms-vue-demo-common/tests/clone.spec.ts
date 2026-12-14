@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cloneDemoValue } from '../src/clone';
+import { cloneDemoValue } from '../src/app/clone';
 
 describe('cloneDemoValue', () => {
   it('deeply clones example values while preserving rule functions', () => {

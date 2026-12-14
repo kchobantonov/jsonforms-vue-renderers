@@ -1,0 +1,37 @@
+.jsonforms-table-column-heading {
+  position: relative;
+  padding-inline-end: 1.25rem !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jsonforms-table-fixed-cell {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.jsonforms-table-column-resize {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 14px;
+  display: grid;
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+}
+.jsonforms-table-column-resize::after {
+  content: '';
+  width: 2px;
+  height: 55%;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.35;
+}
+.jsonforms-table-column-resize:hover::after,
+.jsonforms-table-column-resize:focus-visible::after,
+.jsonforms-table-column-resize[data-table-resizing]::after {
+  opacity: 1;
+}
+.jsonforms-table-column-resize:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

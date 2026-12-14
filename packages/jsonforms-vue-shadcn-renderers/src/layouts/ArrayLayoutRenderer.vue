@@ -2,18 +2,7 @@
   <section v-if="control.visible" :class="styles.arrayList.root">
     <header :class="styles.arrayList.toolbar">
       <strong :class="styles.arrayList.title">{{ computedLabel }}</strong>
-      <span
-        v-if="control.childErrors.length > 0 && !appliedOptions.hideArraySummaryValidation"
-        :class="styles.arrayList.validationIcon"
-        :title="
-          control.childErrors
-            .map((error) => error.message)
-            .filter(Boolean)
-            .join('\n')
-        "
-        aria-label="Array validation errors"
-        >!</span
-      >
+      <ArrayPanelToggle :panel="panel" :label="computedLabel" />
       <Button
         type="button"
         size="icon"
@@ -27,96 +16,99 @@
         <PlusIcon aria-hidden="true" />
       </Button>
     </header>
-
-    <Accordion
-      v-if="dataLength > 0"
-      v-model="expandedItems"
-      type="multiple"
-      :class="styles.arrayList.container"
-    >
-      <AccordionItem
-        v-for="(_item, index) in control.data"
-        :key="`${control.path}-${dataLength}-${index}`"
-        :value="`${index}`"
-        :class="styles.arrayList.item"
+    <CollectionFeedback :control="control" />
+    <ArrayPanelBody :panel="panel">
+      <Accordion
+        v-if="dataLength > 0"
+        v-model="expandedItems"
+        type="multiple"
+        :class="styles.arrayList.container"
       >
-        <div :class="styles.arrayList.itemHeader">
-          <AccordionTrigger>
-            <span class="jsonforms-shadcn-array-index">{{ index + 1 }}</span>
-            <span :class="styles.arrayList.itemLabel">{{ childLabelForIndex(index) }}</span>
-            <span
-              v-if="childErrors(index).length > 0"
-              class="jsonforms-shadcn-array-item-error"
-              aria-label="Item validation errors"
-              >!</span
-            >
-          </AccordionTrigger>
-          <div class="jsonforms-shadcn-array-item-actions">
-            <Button
-              v-if="appliedOptions.showSortButtons"
-              type="button"
-              variant="outline"
-              size="icon-xs"
-              :class="styles.arrayList.itemMoveUp"
-              :disabled="index === 0 || !isControlEditable(control)"
-              :aria-label="control.translations.upAriaLabel"
-              :title="control.translations.up"
-              @click="moveUp(index)"
-              ><ChevronUpIcon aria-hidden="true"
-            /></Button>
-            <Button
-              v-if="appliedOptions.showSortButtons"
-              type="button"
-              variant="outline"
-              size="icon-xs"
-              :class="styles.arrayList.itemMoveDown"
-              :disabled="index === dataLength - 1 || !isControlEditable(control)"
-              :aria-label="control.translations.downAriaLabel"
-              :title="control.translations.down"
-              @click="moveDown(index)"
-              ><ChevronDownIcon aria-hidden="true"
-            /></Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="icon-xs"
-              :class="styles.arrayList.itemDelete"
-              :disabled="removeDisabled"
-              :aria-label="control.translations.removeAriaLabel"
-              :title="control.translations.removeTooltip"
-              @click="remove(index)"
-              ><Trash2Icon aria-hidden="true"
-            /></Button>
+        <AccordionItem
+          v-for="(_item, index) in items"
+          :key="`${control.path}-${dataLength}-${index}`"
+          :value="`${index}`"
+          :class="styles.arrayList.item"
+        >
+          <div :class="styles.arrayList.itemHeader">
+            <AccordionTrigger :data-array-item="index">
+              <span class="jsonforms-shadcn-array-index">{{ index + 1 }}</span>
+              <span :class="styles.arrayList.itemLabel">{{ childLabelForIndex(index) }}</span>
+              <ContainerValidationIndicator
+                :element="foundUISchema"
+                :path="composePaths(control.path, String(index))"
+                kind="item"
+              />
+            </AccordionTrigger>
+            <div class="jsonforms-shadcn-array-item-actions">
+              <Button
+                v-if="appliedOptions.showSortButtons"
+                type="button"
+                variant="outline"
+                size="icon-xs"
+                :class="styles.arrayList.itemMoveUp"
+                :disabled="index === 0 || !isControlEditable(control)"
+                :aria-label="control.translations.upAriaLabel"
+                :title="control.translations.up"
+                @click="moveUp(index)"
+                ><ChevronUpIcon aria-hidden="true"
+              /></Button>
+              <Button
+                v-if="appliedOptions.showSortButtons"
+                type="button"
+                variant="outline"
+                size="icon-xs"
+                :class="styles.arrayList.itemMoveDown"
+                :disabled="index === dataLength - 1 || !isControlEditable(control)"
+                :aria-label="control.translations.downAriaLabel"
+                :title="control.translations.down"
+                @click="moveDown(index)"
+                ><ChevronDownIcon aria-hidden="true"
+              /></Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="icon-xs"
+                :class="styles.arrayList.itemDelete"
+                :disabled="removeDisabled"
+                :aria-label="control.translations.removeAriaLabel"
+                :title="control.translations.removeTooltip"
+                @click="remove(index)"
+                ><Trash2Icon aria-hidden="true"
+              /></Button>
+            </div>
           </div>
-        </div>
-        <AccordionContent>
-          <div :class="styles.arrayList.itemContent">
-            <DispatchRenderer
-              :schema="control.schema"
-              :uischema="foundUISchema"
-              :path="composePaths(control.path, `${index}`)"
-              :enabled="control.enabled"
-              :readonly="control.readonly"
-              :renderers="control.renderers"
-              :cells="control.cells"
-            />
-          </div>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
-    <div v-else :class="styles.arrayList.noData">{{ control.translations.noDataMessage }}</div>
+          <AccordionContent>
+            <div :class="styles.arrayList.itemContent">
+              <DispatchRenderer
+                :schema="itemEditorSchema"
+                :uischema="foundUISchema"
+                :path="composePaths(control.path, `${index}`)"
+                :enabled="control.enabled"
+                :readonly="control.readonly"
+                :renderers="control.renderers"
+                :cells="control.cells"
+              />
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+      <div v-else :class="styles.arrayList.noData">{{ control.translations.noDataMessage }}</div>
+    </ArrayPanelBody>
   </section>
 </template>
 
 <script setup lang="ts">
+import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
-  composePaths,
-  createDefaultValue,
-  findUISchema,
-  getControlPath,
-  type ControlElement,
-  type UISchemaElement,
-} from '@jsonforms/core';
+  arrayItemEditorSchema,
+  findArrayItemDetail,
+  ArrayPanelBody,
+  CollectionFeedback,
+  ContainerValidationIndicator,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
+import { composePaths, createDefaultValue, type ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
@@ -139,21 +131,16 @@ const input = useShadcnArrayControl(
   useJsonFormsArrayControl(props as RendererProps<ControlElement>),
 );
 const { control, appliedOptions, styles, shadcnProps, childLabelForIndex, computedLabel } = input;
-const dataLength = computed(() => control.value.data?.length ?? 0);
+const panel = useArrayPanelState(control);
+const items = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
+const dataLength = computed(() => items.value.length);
 const expandedItems = ref<string[]>(
-  appliedOptions.value.initCollapsed || dataLength.value === 0 ? [] : ['0'],
+  (panel.initial.value ?? appliedOptions.value.initCollapsed) || dataLength.value === 0
+    ? []
+    : ['0'],
 );
-const foundUISchema = computed<UISchemaElement>(() =>
-  findUISchema(
-    control.value.uischemas,
-    control.value.schema,
-    control.value.uischema.scope,
-    control.value.path,
-    undefined,
-    control.value.uischema,
-    control.value.rootSchema,
-  ),
-);
+const itemEditorSchema = computed(() => arrayItemEditorSchema(control.value.schema));
+const foundUISchema = computed(() => findArrayItemDetail(control.value));
 const addDisabled = computed(
   () =>
     !isControlEditable(control.value) ||
@@ -168,10 +155,6 @@ const removeDisabled = computed(
       control.value.arraySchema?.minItems !== undefined &&
       dataLength.value <= control.value.arraySchema.minItems),
 );
-const childErrors = (index: number) =>
-  control.value.childErrors.filter((error) =>
-    getControlPath(error).startsWith(composePaths(control.value.path, `${index}`)),
-  );
 const add = () => {
   const newIndex = dataLength.value;
   input.addItem(

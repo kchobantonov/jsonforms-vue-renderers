@@ -1,16 +1,32 @@
-import { and, isStringControl, optionIs, or, rankWith, Resolve, uiTypeIs } from '@jsonforms/core';
-import { hasStringValueOption } from '../core';
+import {
+  and,
+  isStringControl,
+  optionIs,
+  or,
+  rankWith,
+  Resolve,
+  uiTypeIs,
+  type RankedTester,
+} from '@jsonforms/core';
+import type { editor } from 'monaco-editor';
+import { isMixedControl, resolveMixedLayout } from '@chobantonov/jsonforms-vue-renderer-common';
 
-export const monacoControlTester = rankWith(
+const plainMonacoControlTester = rankWith(
   3,
   and(
     optionIs('format', 'code'),
     or(
-      and(isStringControl, or(hasStringValueOption('language'), hasStringValueOption(':language'))),
+      isStringControl,
       and(uiTypeIs('Control'), optionIs('language', 'json'), optionIs('convertJson', true)),
     ),
   ),
 );
+
+export const monacoControlTester: RankedTester = (uischema, schema, context) =>
+  resolveMixedLayout(uischema, context.config) === 'code' &&
+  isMixedControl(uischema, schema, context)
+    ? 22
+    : plainMonacoControlTester(uischema, schema, context);
 
 export interface MonacoRendererOptions {
   rows?: number;
@@ -21,16 +37,78 @@ export interface MonacoRendererOptions {
   initActions?: string[];
 }
 
+function positiveRows(value: number | undefined, fallback: number): number {
+  return value !== undefined && Number.isSafeInteger(value) && value > 0 ? value : fallback;
+}
+
+export function resolveMonacoRowCount(options: MonacoRendererOptions, lineCount: number): number {
+  if (!options.autoGrow) return positiveRows(options.rows, 8);
+  const minimum = positiveRows(options.minRows, 3);
+  const maximum = Math.max(minimum, positiveRows(options.maxRows, 20));
+  return Math.min(maximum, Math.max(minimum, lineCount));
+}
+
+export function observeMonacoRowMetrics(
+  instance: editor.IStandaloneCodeEditor,
+  { lineHeight, padding }: typeof editor.EditorOption,
+  onChange: (metrics: { lineHeight: number; verticalPadding: number }) => void,
+) {
+  const update = () => {
+    const { top, bottom } = instance.getOption(padding);
+    onChange({ lineHeight: instance.getOption(lineHeight), verticalPadding: top + bottom });
+  };
+  update();
+  return instance.onDidChangeConfiguration((event) => {
+    if (event.hasChanged(lineHeight) || event.hasChanged(padding)) update();
+  });
+}
+
+async function waitForMonacoAction(action: editor.IEditorAction, targetChanged: () => boolean) {
+  // Language services can register their providers after the editor mounts.
+  const deadline = Date.now() + 2000;
+  while (!targetChanged() && !action.isSupported() && Date.now() < deadline) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 25));
+  }
+  return !targetChanged() && action.isSupported();
+}
+
+export async function runMonacoInitActions(
+  editor: editor.IStandaloneCodeEditor,
+  actions: readonly string[],
+  disposed: () => boolean,
+): Promise<void> {
+  const model = editor.getModel();
+  if (!model) return;
+  const language = model.getLanguageId();
+  let version = model.getVersionId();
+  const targetChanged = () =>
+    disposed() ||
+    editor.getModel() !== model ||
+    model.getLanguageId() !== language ||
+    model.getVersionId() !== version;
+
+  for (const id of actions) {
+    if (targetChanged()) return;
+    const action = editor.getAction(id);
+    if (!action || !(await waitForMonacoAction(action, targetChanged)) || targetChanged()) continue;
+    await action.run();
+    if (disposed() || editor.getModel() !== model) return;
+    version = model.getVersionId();
+  }
+}
+
 export const resolveMonacoLanguage = (
-  options: Record<string, any> | undefined,
+  options: Record<string, unknown> | undefined,
   rootData: unknown,
 ): string => {
   const path = options?.[':language'];
   if (typeof path === 'string') {
     const resolved = Resolve.data(rootData, path);
-    if (typeof resolved === 'string' && resolved) return resolved;
+    if (typeof resolved === 'string' && resolved.trim()) return resolved;
   }
-  return typeof options?.language === 'string' && options.language ? options.language : 'plaintext';
+  return typeof options?.language === 'string' && options.language.trim()
+    ? options.language
+    : 'plaintext';
 };
 
 export const toMonacoEditorValue = (
@@ -39,7 +117,7 @@ export const toMonacoEditorValue = (
   convertJson: boolean,
 ): string => {
   if (language === 'json' && convertJson) {
-    return value == null ? '' : JSON.stringify(value, null, 2);
+    return value === undefined ? '' : JSON.stringify(value, null, 2);
   }
   return value == null ? '' : typeof value === 'string' ? value : String(value);
 };

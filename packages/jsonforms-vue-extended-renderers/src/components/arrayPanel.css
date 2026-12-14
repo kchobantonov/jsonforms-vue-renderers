@@ -1,0 +1,10 @@
+.jsonforms-collection-feedback {
+  margin-block: 0.25rem;
+}
+.jsonforms-collection-descendant-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  color: var(--ant-color-error, rgb(var(--v-theme-error, 189, 40, 40)));
+}

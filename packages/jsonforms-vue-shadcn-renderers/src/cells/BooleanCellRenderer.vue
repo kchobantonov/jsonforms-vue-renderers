@@ -1,23 +1,36 @@
 <template>
   <CellContent :errors="cell.errors">
-    <Checkbox
-      :id="inputId(cell)"
-      class="jsonforms-shadcn-checkbox"
-      :model-value="!!cell.data"
+    <PrimitiveField
+      :value="cell.data"
+      :path="cell.path"
       :disabled="isInputDisabled(cell)"
-      v-bind="shadcnProps('CheckboxRoot')"
-      @update:model-value="onChange"
+      :clearable="clearable"
+      :toggle="useSwitch"
+      :input-props="inputProps"
+      @change="onChange"
     />
   </CellContent>
 </template>
+
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
-import { Checkbox } from '@jsonforms-vue-shadcn-ui/checkbox';
+import { computed } from 'vue';
+import PrimitiveField from '../controls/PrimitiveField.vue';
 import CellContent from './CellContent.vue';
 import { inputId, isInputDisabled, useShadcnCell } from './common';
-const props = defineProps(rendererProps<ControlElement>());
-const { cell, onChange, shadcnProps } = useShadcnCell(
-  useJsonFormsCell(props as RendererProps<ControlElement>),
-);
+
+const props = defineProps({ ...rendererProps<ControlElement>(), toggle: Boolean });
+const { cell, appliedOptions, clearable, onChange, shadcnProps, handleFocus, handleBlur } =
+  useShadcnCell(useJsonFormsCell(props as RendererProps<ControlElement>));
+const useSwitch = computed(() => props.toggle || appliedOptions.value.toggle === true);
+const inputProps = computed(() => ({
+  ...shadcnProps(useSwitch.value ? 'SwitchRoot' : 'CheckboxRoot'),
+  id: inputId(cell.value),
+  'aria-label': cell.value.schema.title,
+  'aria-invalid': !!cell.value.errors || undefined,
+  autofocus: appliedOptions.value.focus,
+  onFocus: handleFocus,
+  onBlur: handleBlur,
+}));
 </script>

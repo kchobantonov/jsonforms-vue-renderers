@@ -8,7 +8,4 @@ import type { Ref } from 'vue';
 export { useJsonFormsButton };
 
 export const useFormContext = (optional = false): Ref<FormContext> | undefined =>
-  useExtendedFormContext(
-    optional,
-    "'formContext' could not be injected. Use ShadcnJsonForms.",
-  );
+  useExtendedFormContext(optional, "'formContext' could not be injected. Use ShadcnJsonForms.");

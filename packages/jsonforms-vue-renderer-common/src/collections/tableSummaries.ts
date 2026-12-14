@@ -1,0 +1,201 @@
+import {
+  composePaths,
+  getCombinedErrorMessage,
+  getControlPath,
+  getErrorTranslator,
+  getTranslator,
+  isControl,
+  mapStateToLabelProps,
+  type JsonFormsSubStates,
+  type JsonFormsRendererRegistryEntry,
+  Paths,
+  type ControlElement,
+  type JsonSchema,
+  type LabelElement,
+  type UISchemaElement,
+} from '@jsonforms/core';
+import { useJsonForms } from '@jsonforms/vue';
+import { computed, type Ref } from 'vue';
+import { hasExpressions, splitTemplate } from '../label/interpolate';
+import { resolveLabelContent } from '../label/labelContent';
+import { markdownPlainText } from '../label/markdownPresentation';
+import { compositeSummary } from '../composition/compositeSummary';
+
+export function labelCellSummary(value: unknown): LabelElement | undefined {
+  if (value && typeof value === 'object' && 'type' in value && value.type === 'Label') {
+    return value as LabelElement;
+  }
+}
+
+export interface TableColumn {
+  field: string;
+  scope?: string;
+  headerName?: string;
+  width?: number;
+  minWidth?: number;
+  maxWidth?: number;
+}
+
+function positiveWidth(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+export function tableColumns(
+  schema: JsonSchema,
+  authored: readonly unknown[] | undefined,
+): TableColumn[] {
+  const properties = schema.type === 'object' ? Object.keys(schema.properties ?? {}) : [''];
+  if (!Array.isArray(authored)) return properties.map((field) => ({ field }));
+  const seen = new Set<string>();
+  return authored.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object' || !('field' in entry)) return [];
+    const column = entry as TableColumn;
+    const { field, scope, headerName, width, minWidth, maxWidth } = column;
+    if (typeof field !== 'string' || seen.has(field)) return [];
+    if (!properties.includes(field) && scope !== '#') return [];
+    seen.add(field);
+    const min = positiveWidth(minWidth);
+    const max = positiveWidth(maxWidth);
+    return [
+      {
+        field,
+        ...(scope === '#' && { scope }),
+        ...(typeof headerName === 'string' && { headerName }),
+        ...(positiveWidth(width) !== undefined && { width }),
+        ...(min !== undefined && { minWidth: min }),
+        ...(max !== undefined && { maxWidth: Math.max(min ?? 0, max) }),
+      },
+    ];
+  });
+}
+
+function exposedDetailPaths(element: UISchemaElement, base: string): string[] {
+  if (isControl(element)) return [composePaths(base, Paths.fromScoped(element))];
+  const { elements } = element as UISchemaElement & { elements?: UISchemaElement[] };
+  return (elements ?? []).flatMap((child) => exposedDetailPaths(child, base));
+}
+
+export interface CompositeCell {
+  uischema: ControlElement;
+  path: string;
+  schema: JsonSchema;
+  data: unknown;
+  errors: string;
+  enabled: boolean;
+  readonly: boolean;
+  renderers?: JsonFormsRendererRegistryEntry[];
+}
+
+export function useCompositeCellSummary(cell: Ref<CompositeCell>) {
+  const form = useJsonForms();
+  const state = { jsonforms: form };
+  const translate = (key: string, message = '', params?: Record<string, unknown>) =>
+    getTranslator()(state)(key, message, params) ?? message;
+  const options = computed(() => cell.value.uischema.options);
+  const labelSummary = computed(() => labelCellSummary(options.value?.summary));
+  const explicitDetail = computed<UISchemaElement | undefined>(() => options.value?.detail);
+  const detail = computed<UISchemaElement>(
+    () => explicitDetail.value ?? { type: 'Control', scope: '#', label: false },
+  );
+  const canOpen = computed(() =>
+    labelSummary.value
+      ? !!explicitDetail.value && cell.value.enabled && !cell.value.readonly
+      : cell.value.enabled,
+  );
+  const editName = computed(() => {
+    const label = cell.value.schema.title ?? translate('composite.summary.details', 'details');
+    return translate('composite.edit', `Edit ${label}`, { label }).replace('{label}', () => label);
+  });
+  const detailErrors = computed(() => {
+    if (!labelSummary.value) return cell.value.errors;
+    if (!explicitDetail.value) return '';
+    const { core } = form;
+    if (!core) return '';
+    const paths = exposedDetailPaths(explicitDetail.value, cell.value.path);
+    const errors = [
+      ...(core.validationMode === 'ValidateAndHide' ? [] : (core.errors ?? [])),
+      ...(core.additionalErrors ?? []),
+    ].filter((error) => {
+      const actual = getControlPath(error);
+      return paths.some((path) => !path || actual === path || actual.startsWith(path + '.'));
+    });
+    return getCombinedErrorMessage(
+      errors,
+      getErrorTranslator()(state),
+      getTranslator()(state),
+      cell.value.schema,
+      cell.value.uischema,
+      cell.value.path,
+    );
+  });
+  const showTypeIndicator = computed(
+    () => (options.value?.showTypeIndicator ?? form.config?.showTypeIndicator) === true,
+  );
+  const presentation = computed(() =>
+    compositeSummary(
+      cell.value.data,
+      options.value?.summary,
+      cell.value.schema,
+      form.core?.schema ?? cell.value.schema,
+      translate,
+    ),
+  );
+  const summary = computed(() => presentation.value.text);
+  return {
+    canOpen,
+    detail,
+    detailErrors,
+    editName,
+    labelSummary,
+    presentation,
+    showTypeIndicator,
+    summary,
+    translate,
+  };
+}
+
+export function labelSummaryText(
+  form: JsonFormsSubStates,
+  label: LabelElement,
+  path: string,
+  item: unknown,
+  context: unknown,
+  evaluator: Parameters<typeof resolveLabelContent>[0]['evaluator'],
+): string {
+  const mapped = mapStateToLabelProps({ jsonforms: form }, { uischema: label, path });
+  if (!mapped.visible) return '';
+  const text = mapped.text ?? '';
+  if (label.options?.interpolate === true && !evaluator && hasExpressions(splitTemplate(text))) {
+    return '';
+  }
+  const result = resolveLabelContent({
+    text,
+    options: label.options,
+    config: mapped.config,
+    form,
+    evaluator,
+    item: () => item,
+    context: () => context,
+  });
+  const markup = mapped.config?.jsonformsExtended?.markup?.markdown;
+  if (label.options?.markup !== 'markdown' || markup?.enabled === false) return result.text;
+  return markdownPlainText(result.text, {
+    profile: markup?.profile,
+    allowImages: markup?.allowImages,
+    allowHtml: markup?.allowHtml,
+    urlPolicy: mapped.config?.jsonformsExtended?.security?.urlPolicy,
+  });
+}
+
+export function tableCellOptions(options: ControlElement['options'], field: string) {
+  const {
+    cells,
+    columnDefs: _columns,
+    pagination: _pagination,
+    rowDetail: _rowDetail,
+    agGridOptions: _grid,
+    ...defaults
+  } = options ?? {};
+  if (defaults.variant === 'ag-grid') delete defaults.variant;
+  return { ...defaults, ...cells?.[field] };
+}

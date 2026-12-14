@@ -19,6 +19,7 @@ export const input = {
     },
   })),
   data,
+  config: { jsonformsExtended: { security: { allowScriptEvaluation: true } } },
   style,
   actions,
 };

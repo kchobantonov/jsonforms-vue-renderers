@@ -16,7 +16,9 @@
               "type": "Control",
               "scope": "#/properties/firstName",
               "options": {
-                "columns": 4
+                "layout": {
+                  "span": 4
+                }
               }
             }
           ]
@@ -25,7 +27,7 @@
     },
     {
       "type": "Group",
-      "label": "Fixed plus Auto",
+      "label": "Span plus Auto",
       "elements": [
         {
           "type": "HorizontalLayout",
@@ -34,7 +36,9 @@
               "type": "Control",
               "scope": "#/properties/firstName",
               "options": {
-                "columns": 4
+                "layout": {
+                  "span": 4
+                }
               }
             },
             {
@@ -47,7 +51,7 @@
     },
     {
       "type": "Group",
-      "label": "Fixed plus two Auto",
+      "label": "Span plus two Auto",
       "elements": [
         {
           "type": "HorizontalLayout",
@@ -56,7 +60,9 @@
               "type": "Control",
               "scope": "#/properties/firstName",
               "options": {
-                "columns": 4
+                "layout": {
+                  "span": 4
+                }
               }
             },
             {
@@ -73,7 +79,7 @@
     },
     {
       "type": "Group",
-      "label": "Fixed widths leave unused space",
+      "label": "Spans leave unused space",
       "elements": [
         {
           "type": "HorizontalLayout",
@@ -82,14 +88,18 @@
               "type": "Control",
               "scope": "#/properties/firstName",
               "options": {
-                "columns": 4
+                "layout": {
+                  "span": 4
+                }
               }
             },
             {
               "type": "Control",
               "scope": "#/properties/lastName",
               "options": {
-                "columns": 4
+                "layout": {
+                  "span": 4
+                }
               }
             }
           ]
@@ -107,21 +117,29 @@
               "type": "Control",
               "scope": "#/properties/firstName",
               "options": {
-                "columns": 12
+                "layout": {
+                  "span": 12
+                }
               }
             },
             {
               "type": "Control",
               "scope": "#/properties/lastName",
               "options": {
-                "columns": 8
+                "layout": {
+                  "span": 8
+                }
               }
             },
             {
               "type": "Control",
               "scope": "#/properties/notes"
             }
-          ]
+          ],
+          "options": {
+            "wrap": true,
+            "minItemWidth": 160
+          }
         }
       ]
     },
@@ -159,14 +177,18 @@
               "type": "Label",
               "text": "Quarter-width label",
               "options": {
-                "columns": 4
+                "layout": {
+                  "span": 4
+                }
               }
             },
             {
               "type": "Group",
               "label": "Nested group",
               "options": {
-                "columns": 8
+                "layout": {
+                  "span": 8
+                }
               },
               "elements": [
                 {
@@ -190,7 +212,9 @@
               "type": "Control",
               "scope": "#/properties/firstName",
               "options": {
-                "columns": 4
+                "layout": {
+                  "span": 4
+                }
               },
               "rule": {
                 "effect": "SHOW",

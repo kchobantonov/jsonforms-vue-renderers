@@ -4,10 +4,14 @@
       mode="date"
       :model-value="control.data"
       :schema="control.schema"
+      :calendar-bounds="calendarBounds"
       :id="inputId(control)"
+      :path="control.path"
       :input-class="styles.control.input"
+      :adornments="appliedOptions"
       :input-props="shadcnProps('Input')"
       :display-format="displayFormat"
+      :views="appliedOptions.views"
       :save-format="saveFormat"
       :formats="dateFormats"
       :placeholder="appliedOptions.placeholder"
@@ -37,6 +41,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { computed } from 'vue';
+import { useDatePickerBounds } from '@chobantonov/jsonforms-vue-renderer-common';
 import TemporalPicker from '../components/TemporalPicker.vue';
 import { determineClearValue, expandLocaleFormat, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
@@ -60,10 +65,9 @@ const {
   useJsonFormsControl(props as RendererProps<ControlElement>),
   (value) => value || clearValue,
 );
+const calendarBounds = useDatePickerBounds(control, appliedOptions);
 const saveFormat = computed(() => appliedOptions.value.dateSaveFormat ?? 'YYYY-MM-DD');
-const displayFormat = computed(() =>
-  expandLocaleFormat(appliedOptions.value.dateFormat ?? 'L'),
-);
+const displayFormat = computed(() => expandLocaleFormat(appliedOptions.value.dateFormat ?? 'L'));
 const locale = computed(() => jsonforms.i18n?.locale ?? 'en-US');
 const cancelLabel = computed(() => {
   const label = appliedOptions.value.cancelLabel ?? 'Cancel';

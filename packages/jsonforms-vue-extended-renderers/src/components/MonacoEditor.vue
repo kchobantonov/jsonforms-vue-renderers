@@ -8,13 +8,20 @@
       'jsonforms-monaco-editor--maximized': maximized,
     }"
     :style="{ '--jsonforms-monaco-height': editorHeight }"
+    @keydown.capture="handleKeydown"
   >
-    <div ref="container" class="jsonforms-monaco-editor__surface" />
+    <p v-if="loadFailed" role="alert">{{ messages.loadError }}</p>
+    <div v-else ref="container" class="jsonforms-monaco-editor__surface" />
+    <p v-if="operationFailed" role="alert" class="jsonforms-monaco-editor__message">
+      {{ messages.runtimeError }}
+    </p>
     <button
+      v-if="!loadFailed"
       type="button"
       class="jsonforms-monaco-editor__maximize"
-      :aria-label="maximized ? 'Restore code editor' : 'Maximize code editor'"
-      :title="maximized ? 'Restore' : 'Maximize'"
+      :aria-label="maximized ? messages.restore : messages.maximize"
+      :title="maximized ? messages.restore : messages.maximize"
+      @mousedown.prevent
       @click="toggleMaximized"
     >
       <svg v-if="maximized" viewBox="0 0 24 24" aria-hidden="true">
@@ -30,27 +37,40 @@
 </template>
 
 <script setup lang="ts">
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
-import 'monaco-editor/esm/vs/language/css/monaco.contribution';
-import 'monaco-editor/esm/vs/language/html/monaco.contribution';
-import 'monaco-editor/esm/vs/language/json/monaco.contribution';
-import 'monaco-editor/esm/vs/language/typescript/monaco.contribution';
+import type { JsonSchema } from '@jsonforms/core';
+import type * as Monaco from 'monaco-editor';
+import {
+  observeMonacoRowMetrics,
+  resolveMonacoRowCount,
+  runMonacoInitActions,
+} from '../renderers/monaco';
+import { useMonacoJsonSchema } from '../util/monacoJsonSchema';
+import {
+  useMonacoFormDiagnostics,
+  type MonacoDiagnosticsTarget,
+} from '../util/monacoFormDiagnostics';
+import 'monaco-editor/min/vs/editor/editor.main.css';
+import { createMonacoPalette, monacoBaseColors } from '../util/monacoPalette';
+import { useMonacoMessages } from '../util/monacoMessages';
 import cssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker';
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import htmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker';
 import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
 import tsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 
 type EditorOptions = Omit<
-  monaco.editor.IStandaloneEditorConstructionOptions,
+  Monaco.editor.IStandaloneEditorConstructionOptions,
   'language' | 'model' | 'theme' | 'value'
 >;
 
 const props = withDefaults(
   defineProps<{
     id?: string;
+    label?: string;
     modelValue: string;
+    jsonSchema?: JsonSchema;
+    diagnosticsTarget?: MonacoDiagnosticsTarget;
     language?: string;
     disabled?: boolean;
     readonly?: boolean;
@@ -89,16 +109,38 @@ const emit = defineEmits<{
 const root = ref<HTMLElement>();
 const container = ref<HTMLElement>();
 const maximized = ref(false);
+const loadFailed = ref(false);
+const operationFailed = ref(false);
+const messages = useMonacoMessages(() => props.label);
 const contentRows = ref(props.rows);
-let editor: monaco.editor.IStandaloneCodeEditor | undefined;
-let changeSubscription: monaco.IDisposable | undefined;
-let focusSubscription: monaco.IDisposable | undefined;
-let blurSubscription: monaco.IDisposable | undefined;
+const rowMetrics = ref({ lineHeight: 20, verticalPadding: 0 });
+let runtime: typeof Monaco | undefined;
+let editor: Monaco.editor.IStandaloneCodeEditor | undefined;
+const diagnosticEditor = shallowRef<Monaco.editor.IStandaloneCodeEditor>();
+useMonacoFormDiagnostics(
+  () => props.diagnosticsTarget,
+  () => runtime,
+  () => diagnosticEditor.value,
+);
+let changeSubscription: Monaco.IDisposable | undefined;
+let focusSubscription: Monaco.IDisposable | undefined;
+let blurSubscription: Monaco.IDisposable | undefined;
+let configurationSubscription: Monaco.IDisposable | undefined;
 let resizeObserver: ResizeObserver | undefined;
 let themeObserver: MutationObserver | undefined;
+let palette: ReturnType<typeof createMonacoPalette> | undefined;
 let mediaQuery: MediaQueryList | undefined;
+let syncingModel = false;
+let disposed = false;
+const modelUri = ref<string>();
+useMonacoJsonSchema(
+  () => runtime?.languages.json?.jsonDefaults,
+  modelUri,
+  () => (props.language === 'json' ? props.jsonSchema : undefined),
+);
 
 const ensureWorkers = () => {
+  if (self.MonacoEnvironment?.getWorker || self.MonacoEnvironment?.getWorkerUrl) return;
   self.MonacoEnvironment = {
     ...(self.MonacoEnvironment ?? {}),
     getWorker(_moduleId: string, label: string) {
@@ -117,13 +159,10 @@ const ensureWorkers = () => {
   };
 };
 
-const normalizedRows = computed(() => {
-  const minimum = Math.max(1, props.minRows);
-  const maximum = Math.max(minimum, props.maxRows);
-  const requested = props.autoGrow ? contentRows.value : props.rows;
-  return Math.min(maximum, Math.max(minimum, requested));
+const editorHeight = computed(() => {
+  const { lineHeight, verticalPadding } = rowMetrics.value;
+  return `${resolveMonacoRowCount(props, contentRows.value) * lineHeight + verticalPadding}px`;
 });
-const editorHeight = computed(() => `${normalizedRows.value * 20 + 20}px`);
 
 const updateContentRows = () => {
   contentRows.value = editor?.getModel()?.getLineCount() ?? props.rows;
@@ -158,7 +197,8 @@ const isDark = () => {
 };
 
 const syncTheme = () => {
-  monaco.editor.setTheme(isDark() ? 'vs-dark' : 'vs');
+  const dark = isDark();
+  palette?.update(monacoBaseColors(dark), dark);
 };
 
 const observeThemeSources = () => {
@@ -184,89 +224,144 @@ const observeThemeSources = () => {
 
 const toggleMaximized = () => {
   maximized.value = !maximized.value;
-  void nextTick(() => editor?.layout());
+  void nextTick(() => {
+    editor?.layout();
+    editor?.focus();
+  });
 };
 
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && maximized.value) {
+    event.preventDefault();
+    event.stopPropagation();
     maximized.value = false;
     void nextTick(() => editor?.layout());
   }
 };
 
-onMounted(async () => {
+async function mountEditor() {
+  const [monaco, { TokenizationRegistry }] = await Promise.all([
+    // @ts-ignore -- The peer's ESM entry has no matching declaration entry.
+    import('monaco-editor/esm/vs/editor/editor.main.js') as Promise<typeof Monaco>,
+    // @ts-ignore -- Monaco does not publish declarations for its ESM token registry.
+    import('monaco-editor/esm/vs/editor/common/languages.js'),
+  ]);
+  if (disposed || !container.value) return;
+  runtime = monaco;
   ensureWorkers();
   mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
   mediaQuery.addEventListener('change', syncTheme);
   observeThemeSources();
 
   editor = monaco.editor.create(container.value!, {
-    value: props.modelValue,
-    language: props.language,
-    theme: isDark() ? 'vs-dark' : 'vs',
-    automaticLayout: true,
     minimap: { enabled: false },
     fontSize: 13,
     formatOnPaste: true,
     scrollBeyondLastLine: false,
-    readOnly: props.readonly || props.disabled,
-    domReadOnly: props.disabled,
-    ariaLabel: props.id,
+    // Monaco 0.52 may reject a pending occurrence lookup when the editor is removed.
+    occurrencesHighlight: 'off',
     placeholder: props.placeholder || undefined,
     ...props.options,
+    value: props.modelValue,
+    model: undefined,
+    language: props.language,
+    automaticLayout: true,
+    readOnly: props.readonly || props.disabled || props.options.readOnly,
+    domReadOnly: props.disabled || props.options.domReadOnly,
+    ariaLabel: props.options.ariaLabel || messages.value.label,
+    theme: undefined,
+    autoDetectHighContrast: undefined,
   });
+  const surface = editor.getDomNode();
+  if (surface) palette = createMonacoPalette(surface, TokenizationRegistry);
+  modelUri.value = editor.getModel()?.uri.toString();
+  diagnosticEditor.value = editor;
   changeSubscription = editor.onDidChangeModelContent(() => {
     updateContentRows();
-    emit('update:modelValue', editor!.getValue());
+    if (!syncingModel) emit('update:modelValue', editor!.getValue());
   });
   focusSubscription = editor.onDidFocusEditorWidget(() => emit('focus'));
   blurSubscription = editor.onDidBlurEditorWidget(() => emit('blur'));
+  configurationSubscription = observeMonacoRowMetrics(
+    editor,
+    monaco.editor.EditorOption,
+    (metrics) => {
+      rowMetrics.value = metrics;
+    },
+  );
   resizeObserver = new ResizeObserver(() => editor?.layout());
   resizeObserver.observe(root.value!);
   updateContentRows();
   syncTheme();
   await nextTick();
+  if (disposed) return;
   if (props.autofocus) editor.focus();
-  for (const actionId of props.initActions) {
-    await editor.getAction(actionId)?.run();
-  }
-  window.addEventListener('keydown', handleKeydown);
+  if (props.initActions.length)
+    await runMonacoInitActions(editor, props.initActions, () => disposed);
+}
+
+onMounted(() => {
+  void mountEditor().catch((error) => {
+    if (!disposed) {
+      if (!editor) loadFailed.value = true;
+      else operationFailed.value = true;
+      console.warn('Monaco editor initialization failed', error);
+    }
+  });
 });
 
 watch(
   () => props.modelValue,
   (value) => {
-    if (editor && editor.getValue() !== value) editor.setValue(value);
+    if (!editor || editor.getValue() === value) return;
+    syncingModel = true;
+    try {
+      editor.setValue(value);
+    } finally {
+      syncingModel = false;
+    }
   },
 );
 watch(
   () => props.language,
   (language) => {
     const model = editor?.getModel();
-    if (model) monaco.editor.setModelLanguage(model, language);
+    if (model) runtime?.editor.setModelLanguage(model, language);
   },
 );
 watch(
-  () => [props.disabled, props.readonly, props.placeholder, props.options] as const,
+  () =>
+    [
+      props.disabled,
+      props.readonly,
+      props.placeholder,
+      props.options,
+      messages.value.label,
+    ] as const,
   () =>
     editor?.updateOptions({
-      readOnly: props.readonly || props.disabled,
-      domReadOnly: props.disabled,
       placeholder: props.placeholder || undefined,
       ...props.options,
+      automaticLayout: true,
+      readOnly: props.readonly || props.disabled || props.options.readOnly,
+      domReadOnly: props.disabled || props.options.domReadOnly,
+      ariaLabel: props.options.ariaLabel || messages.value.label,
     }),
   { deep: true },
 );
 watch(editorHeight, () => void nextTick(() => editor?.layout()));
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleKeydown);
+  disposed = true;
+  diagnosticEditor.value = undefined;
   mediaQuery?.removeEventListener('change', syncTheme);
   themeObserver?.disconnect();
+  palette?.dispose();
   resizeObserver?.disconnect();
   changeSubscription?.dispose();
   focusSubscription?.dispose();
   blurSubscription?.dispose();
+  configurationSubscription?.dispose();
   editor?.dispose();
 });
 
@@ -315,6 +410,16 @@ defineExpose({
   height: 100%;
   min-height: 0;
   width: 100%;
+}
+
+.jsonforms-monaco-editor__message {
+  background: var(--jsonforms-monaco-background, Canvas);
+  border-top: 1px solid var(--jsonforms-monaco-border);
+  bottom: 0;
+  inset-inline: 0;
+  margin: 0;
+  padding: 0.5rem;
+  position: absolute;
 }
 
 .jsonforms-monaco-editor__maximize {

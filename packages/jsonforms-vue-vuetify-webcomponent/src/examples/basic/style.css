@@ -1,4 +1,4 @@
-vuetify-json-forms::part(json-forms) {
+jsonforms-vue-vuetify::part(json-forms) {
   font-family: var(--v-body-font-family);
   font-size: var(--v-font-size);
 }

@@ -1,10 +1,11 @@
 <template>
   <v-btn
     v-if="button.visible"
-    :disabled="!button.enabled"
+    :disabled="!button.enabled || loading"
     :loading="loading"
     :color="button.color"
     v-bind="vuetifyProps('v-btn')"
+    :style="{ inlineSize: button.fullWidth ? '100%' : undefined }"
     :icon="button.icon !== undefined"
     @click="click"
   >
@@ -14,16 +15,12 @@
 </template>
 
 <script lang="ts">
+import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
 import { rendererProps, useTranslator, type RendererProps } from '@jsonforms/vue';
 import { defineComponent, ref } from 'vue';
 import { VBtn, VIcon } from 'vuetify/components';
-import { AsyncFunction, type ActionEvent } from '../core';
-import {
-  useFormContext,
-  useJsonFormsButton,
-  useVuetifyButton,
-  type ButtonElement,
-} from '../util';
+import { type ActionEvent } from '../core';
+import { useFormContext, useJsonFormsButton, useVuetifyButton, type ButtonElement } from '../util';
 
 const controlRenderer = defineComponent({
   name: 'button-renderer',
@@ -46,18 +43,23 @@ const controlRenderer = defineComponent({
       t,
       formContext,
       loading,
+      resolvePendingEdits: usePendingEdits().resolve,
     };
   },
   methods: {
     async click() {
+      if (this.loading || !this.button.enabled) return;
+      const element = this.$el as Element;
       this.loading = true;
 
       try {
-        if (this.button.action) {
+        if (!(await this.resolvePendingEdits()) || !this.button.enabled || !this.button.visible)
+          return;
+        if (this.button.action !== undefined) {
           await this.formContext.fireActionEvent?.(
             this.button.action,
             this.button.params ? { ...this.button.params } : {},
-            this.$el,
+            element,
             this.button.uischema,
           );
         } else if (this.button.script) {
@@ -66,10 +68,10 @@ const controlRenderer = defineComponent({
             context: this.formContext,
             // the action parameters passes from the UI schema
             params: this.button.params ? { ...this.button.params } : {},
-            $el: this.$el,
+            $el: element,
             element: this.button.uischema,
           };
-          await new AsyncFunction(this.button.script).call(source);
+          await this.runScript(source);
         }
       } finally {
         this.loading = false;

@@ -1,29 +1,26 @@
+import { rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import {
-  and,
-  rankWith,
-  schemaMatches,
-  uiTypeIs,
-  type JsonFormsRendererRegistryEntry,
-  type JsonSchema,
-} from '@jsonforms/core';
+  isCheckboxChoiceGroup,
+  isChipsChoiceArray,
+  isMultiSelectChoiceArray,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import ChipsControlRenderer from './ChipsControlRenderer.vue';
+import CheckboxChoiceRenderer from './CheckboxChoiceRenderer.vue';
 import EnumArrayRenderer from './EnumArrayRenderer.vue';
 
-const enumArrayTester = and(
-  uiTypeIs('Control'),
-  schemaMatches(
-    (schema) =>
-      schema.type === 'array' &&
-      schema.uniqueItems === true &&
-      typeof schema.items === 'object' &&
-      !Array.isArray(schema.items) &&
-      (((schema.items as JsonSchema).enum?.length ?? 0) > 0 ||
-        ((schema.items as JsonSchema).oneOf?.length ?? 0) > 0),
-  ),
-);
-
 export const enumArrayRendererEntry: JsonFormsRendererRegistryEntry = {
+  renderer: CheckboxChoiceRenderer,
+  tester: rankWith(6, isCheckboxChoiceGroup),
+};
+
+export const multiEnumSelectRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: EnumArrayRenderer,
-  tester: rankWith(5, enumArrayTester),
+  tester: rankWith(10, isMultiSelectChoiceArray),
+};
+
+export const chipsRendererEntry: JsonFormsRendererRegistryEntry = {
+  renderer: ChipsControlRenderer,
+  tester: rankWith(11, isChipsChoiceArray),
 };
 
 export { enumArrayRendererEntry as entry };

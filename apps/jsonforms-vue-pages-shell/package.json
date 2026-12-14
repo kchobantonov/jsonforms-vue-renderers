@@ -1,0 +1,19 @@
+{
+  "name": "jsonforms-vue-pages-shell",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "vp preview --outDir dist",
+    "clean": "rimraf dist"
+  },
+  "devDependencies": {
+    "jsonforms-vue-antdv-demo": "workspace:*",
+    "jsonforms-vue-shadcn-demo": "workspace:*",
+    "jsonforms-vue-vuetify-demo": "workspace:*",
+    "rimraf": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

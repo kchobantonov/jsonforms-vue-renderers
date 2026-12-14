@@ -1,3 +1,10 @@
+import { requestedTemplateLanguage } from './templateLanguage';
+import { allowsScriptEvaluation } from './scriptSecurity';
+import {
+  presentationWarning,
+  UIDiagnosticKey,
+  watchUIDiagnostics,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import {
   and,
   formatIs,
@@ -13,6 +20,7 @@ import {
   isInherentlyEnabled,
   isVisible,
   optionIs,
+  or,
   rankWith,
   type BaseUISchemaElement,
   type JsonFormsCellRendererRegistryEntry,
@@ -71,7 +79,9 @@ export const toButtonSemanticColor = (value: unknown): ButtonSemanticColor | und
 };
 
 export interface ButtonElement extends BaseUISchemaElement, Internationalizable {
+  name?: string;
   type: 'Button';
+  options?: { fullWidth?: boolean; [key: string]: unknown };
   label?: string;
   icon?: string;
   color?: ButtonSemanticColor;
@@ -222,12 +232,14 @@ const mapStateToButtonProps = (state: JsonFormsState, ownProps: OwnPropsOfButton
   const translator = getTranslator()(state);
   const prefix = getI18nKeyPrefixBySchema(undefined, uischema);
   const key = prefix ? `${prefix}.label` : (uischema.label ?? '');
+  const script = typeof uischema.script === 'string' ? uischema.script : undefined;
 
   return {
     label: translator(key, uischema.label, { uischema }),
     icon: uischema.icon,
-    action: uischema.action,
-    script: uischema.script,
+    action: uischema.action ?? (script === undefined ? (uischema.name ?? '') : undefined),
+    script,
+    fullWidth: uischema.options?.fullWidth === true,
     params: uischema.params,
     color: uischema.color,
     visible,
@@ -240,7 +252,57 @@ const mapStateToButtonProps = (state: JsonFormsState, ownProps: OwnPropsOfButton
 
 export const useJsonFormsButton = (props: RendererProps<ButtonElement>) => {
   const { control, ...other } = useControl(props, mapStateToButtonProps);
-  return { button: control, ...other };
+  const report = inject(UIDiagnosticKey, (diagnostic) =>
+    console.warn(diagnostic.code, diagnostic.message),
+  );
+  const blocked = computed(
+    () =>
+      control.value.action === undefined &&
+      control.value.script !== undefined &&
+      !allowsScriptEvaluation(control.value.config),
+  );
+  const button = computed(() => ({
+    ...control.value,
+    enabled: control.value.enabled && !blocked.value,
+  }));
+  watchUIDiagnostics(() => {
+    const { action, script, visible } = control.value;
+    if (!visible || script === undefined) return [];
+    if (action !== undefined)
+      return [
+        presentationWarning(
+          'button.actionAndScript',
+          'Button declares both action and script. The action takes precedence.',
+        ),
+      ];
+    return blocked.value
+      ? [
+          presentationWarning(
+            'script.evaluationDisabled',
+            'Enable jsonformsExtended.security.allowScriptEvaluation to run trusted button scripts.',
+          ),
+        ]
+      : [];
+  });
+  async function runScript(event: ActionEvent) {
+    const { action, enabled, script, visible } = button.value;
+    if (action !== undefined || !enabled || !visible || script === undefined) return;
+    let execute;
+    try {
+      execute = new AsyncFunction(script);
+    } catch (error) {
+      if (!(error instanceof EvalError)) throw error;
+      report(
+        presentationWarning(
+          'script.evaluationDisabled',
+          'The platform blocked button script evaluation.',
+        ),
+      );
+      return;
+    }
+    await execute.call(event);
+  }
+  return { button, runScript, ...other };
 };
 
 export const useElementArrayControl = <I extends { control: Ref<any> }>(input: I) => {
@@ -295,17 +357,10 @@ export const langIs =
     _schema: JsonSchema,
     context: TesterContext,
   ): boolean => {
-    if (uischema.lang === expected) {
-      return true;
-    }
-    if (uischema.lang !== undefined) {
-      return false;
-    }
-
-    const defaultTemplateLang = context.config?.defaultTemplateLang;
+    const requested = requestedTemplateLanguage(uischema, context.config);
     return (
-      defaultTemplateLang === expected ||
-      (options.matchMissingDefault === true && defaultTemplateLang === undefined)
+      requested === expected ||
+      (requested === undefined && expected === 'ractive' && options.matchMissingDefault === true)
     );
   };
 
@@ -314,22 +369,28 @@ export const isArrayControl = and(uiTypeIs('Control'), schemaTypeIs('array'));
 export const isBase64FileControl = and(
   uiTypeIs('Control'),
   isStringControl,
-  schemaMatches((schema) => {
-    const stringSchema = schema as JsonSchema & {
-      contentEncoding?: string;
-      format?: string;
-    };
-
-    return (
-      stringSchema.contentEncoding === 'base64' ||
-      stringSchema.format === 'binary' ||
-      stringSchema.format === 'byte'
-    );
-  }),
+  or(
+    optionIs('format', 'file'),
+    schemaMatches((schema) => {
+      const stringSchema = schema as JsonSchema & { contentEncoding?: string; format?: string };
+      return (
+        stringSchema.contentEncoding === 'base64' ||
+        stringSchema.format === 'binary' ||
+        stringSchema.format === 'byte'
+      );
+    }),
+  ),
 );
 
-export const isDurationControl = and(isStringControl, formatIs('duration'));
+export const isDurationControl = and(
+  isStringControl,
+  or(formatIs('duration'), optionIs('format', 'duration')),
+);
 export const durationCellTester = rankWith(4, isDurationControl);
+export const cronControlTester = rankWith(
+  4,
+  and(isStringControl, or(formatIs('cron'), optionIs('format', 'cron'))),
+);
 
 export const isNullControl = and(uiTypeIs('Control'), schemaTypeIs('null'));
 

@@ -1,6 +1,6 @@
 <template>
-  <CellContent :errors="cell.errors">
-    <v-text-field
+  <CellContent :errors="error || cell.errors">
+    <ClearableField
       :id="inputId(cell)"
       :disabled="!cell.enabled"
       :readonly="cell.readonly"
@@ -8,11 +8,11 @@
       :placeholder="appliedOptions.placeholder ?? timeFormat"
       :model-value="inputModel"
       :clearable="clearable"
+      :aria-invalid="!!(error || cell.errors)"
       density="compact"
       hide-details
-      v-bind="vuetifyProps('v-text-field')"
-      @update:model-value="updateInput"
-      @click:clear="onChange('')"
+      v-bind="mergeProps(inputEvents, vuetifyProps('v-text-field'))"
+      @update:model-value="change"
       @focus="handleFocus"
       @blur="handleBlur"
     >
@@ -28,41 +28,44 @@
           <template #activator="{ props: activatorProps }">
             <v-icon v-bind="activatorProps" tabindex="-1">{{ pickerIcon }}</v-icon>
           </template>
-          <v-time-picker
+          <ClockViewPicker
             v-if="showMenu"
             :model-value="pickerValue"
-            :min="minTime"
-            :max="maxTime"
             :use-seconds="useSeconds"
+            :views="clockViews"
             :format="ampm ? 'ampm' : '24hr'"
             :ampm-in-title="ampm"
             title=""
             v-bind="vuetifyProps('v-time-picker')"
+            :min="clockWindow.min"
+            :max="clockWindow.max"
             @update:model-value="updatePicker"
             @update:minute="closeAfterSelection(false)"
             @update:second="closeAfterSelection(true)"
           />
         </v-menu>
       </template>
-    </v-text-field>
+    </ClearableField>
   </CellContent>
 </template>
 
 <script setup lang="ts">
-import type { ControlElement, JsonSchema } from '@jsonforms/core';
+import ClearableField from '../components/ClearableField.vue';
+import type { ControlElement } from '@jsonforms/core';
+import {
+  isClockSelectionAllowed,
+  useClockPickerBounds,
+  explicitClockViews,
+  useTemporalDraft,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import ClockViewPicker from '../components/ClockViewPicker.vue';
+import { vuetifyClockWindow } from '../util/clockPicker';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
 import { expandLocaleFormat, parseDateTime, useIcons } from '@jsonforms/vue-vuetify';
-import { computed, ref } from 'vue';
-import { VIcon, VMenu, VTextField, VTimePicker } from 'vuetify/components';
+import { computed, mergeProps, ref } from 'vue';
+import { VIcon, VMenu } from 'vuetify/components';
 import CellContent from './CellContent.vue';
 import { inputId, useVuetifyExtendedCell } from './common';
-
-type FormatSchema = JsonSchema & {
-  formatMinimum?: string;
-  formatExclusiveMinimum?: string;
-  formatMaximum?: string;
-  formatExclusiveMaximum?: string;
-};
 
 const props = defineProps(rendererProps<ControlElement>());
 const showMenu = ref(false);
@@ -89,48 +92,41 @@ const formats = computed(() => [
   'HH:mm:ssZ',
   'HH:mm:ss',
 ]);
-const useSeconds = computed(() => timeFormat.value.includes('s'));
+const clockViews = computed(() => explicitClockViews(appliedOptions.value.views));
+const useSeconds = computed(() => !!clockViews.value || timeFormat.value.includes('s'));
 const pickerIcon = computed(() => appliedOptions.value.pickerIcon ?? icons.current.value.clock);
 const parsedValue = computed(() => parseDateTime(cell.value.data, formats.value));
-const inputModel = computed(
-  () => parsedValue.value?.format(timeFormat.value) ?? cell.value.data ?? '',
-);
+const {
+  inputValue: inputModel,
+  inputEvents,
+  error,
+  change,
+  discard,
+} = useTemporalDraft({
+  value: () => cell.value.data,
+  displayValue: () => parsedValue.value?.format(timeFormat.value) ?? cell.value.data ?? '',
+  path: () => cell.value.path,
+  mode: () => 'time',
+  editable: () => editable.value,
+  displayFormat: () => timeFormat.value,
+  saveFormat: () => timeSaveFormat.value,
+  onChange: (value) => onChange(value ?? ''),
+});
 const pickerValue = computed(
   () => parsedValue.value?.format(useSeconds.value ? 'HH:mm:ss' : 'HH:mm') ?? null,
 );
 
-const schema = computed(() => cell.value.schema as FormatSchema);
-const boundary = (value: unknown, exclusive: boolean, minimum: boolean) => {
-  if (typeof value !== 'string') return undefined;
-  let time = parseDateTime(value, formats.value);
-  if (time && exclusive) {
-    const amount = minimum ? 1 : -1;
-    time = useSeconds.value ? time.add(amount, 'second') : time.add(amount, 'minute');
-  }
-  return time?.format(useSeconds.value ? 'HH:mm:ss' : 'HH:mm');
-};
-const minTime = computed(() =>
-  boundary(
-    schema.value.formatMinimum ?? schema.value.formatExclusiveMinimum,
-    schema.value.formatMinimum === undefined,
-    true,
-  ),
-);
-const maxTime = computed(() =>
-  boundary(
-    schema.value.formatMaximum ?? schema.value.formatExclusiveMaximum,
-    schema.value.formatMaximum === undefined,
-    false,
-  ),
+const clockBounds = useClockPickerBounds(cell, appliedOptions, 'time', useSeconds);
+const clockWindow = computed(() =>
+  vuetifyClockWindow(clockBounds.value, vuetifyProps('v-time-picker')),
 );
 
-const updateInput = (value: string | null) => {
-  const parsed = parseDateTime(value, timeFormat.value);
-  onChange(parsed ? parsed.format(timeSaveFormat.value) : (value ?? ''));
-};
 const updatePicker = (value: string | null) => {
+  if (!value || !isClockSelectionAllowed(clockBounds.value, value)) return;
   const parsed = parseDateTime(value, useSeconds.value ? 'HH:mm:ss' : 'HH:mm');
-  onChange(parsed ? parsed.format(timeSaveFormat.value) : (value ?? ''));
+  if (!parsed) return;
+  discard();
+  onChange(parsed.format(timeSaveFormat.value));
 };
 const closeAfterSelection = (seconds: boolean) => {
   if (seconds === useSeconds.value) showMenu.value = false;

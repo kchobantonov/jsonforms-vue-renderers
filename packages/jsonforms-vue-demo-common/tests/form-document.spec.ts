@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { parseEmbeddedFormDocument, serializeEmbeddedFormDocument } from '../src/app/formDocument';
+
+describe('embedded editor form files', () => {
+  it('round-trips all editor tabs, including null data and the i18n dictionary', () => {
+    const parts = {
+      schema: { type: 'object' },
+      uischema: { type: 'VerticalLayout', elements: [] },
+      uischemas: [{ uischema: { type: 'VerticalLayout', name: 'details', elements: [] } }],
+      config: { showUnfocusedDescription: false },
+      data: null,
+      i18n: { en: { title: 'Example' } },
+    };
+    const file = serializeEmbeddedFormDocument((part) => JSON.stringify(parts[part]));
+    expect(parseEmbeddedFormDocument(file)).toEqual(parts);
+    expect(parseEmbeddedFormDocument('{"data":false}')).toEqual({ data: false });
+  });
+
+  it('rejects unsupported external resources and executable import options', () => {
+    expect(() =>
+      parseEmbeddedFormDocument('{"schema":{},"resources":{"data":"other.json"}}'),
+    ).toThrow('Embed');
+    expect(() => parseEmbeddedFormDocument('{"i18n":{},"translations":{}}')).toThrow('i18n');
+    expect(() =>
+      parseEmbeddedFormDocument(
+        '{"uischemas":[{"uischema":{"type":"Control","name":"demo"},"tester":"() => 1"}]}',
+      ),
+    ).toThrow('testers');
+    expect(() =>
+      parseEmbeddedFormDocument(
+        '{"config":{"jsonformsExtended":{"security":{"allowScriptEvaluation":true}}}}',
+      ),
+    ).toThrow('script evaluation');
+  });
+
+  it('omits empty tabs and identifies tabs with invalid JSON', () => {
+    const file = serializeEmbeddedFormDocument((part) => (part === 'data' ? '0' : ''));
+    expect(parseEmbeddedFormDocument(file)).toEqual({ data: 0 });
+    expect(() => serializeEmbeddedFormDocument((part) => (part === 'data' ? '{' : ''))).toThrow(
+      'data tab',
+    );
+  });
+});

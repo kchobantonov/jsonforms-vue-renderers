@@ -87,7 +87,6 @@ describe('ArrayControlRenderer', () => {
       expect(Array.from(row.element.children).every((cell) => cell.tagName === 'TD')).toBe(true);
       expect(window.getComputedStyle(row.element).display).toBe('table-row');
       expect(row.findAll('button[aria-label="Clear value"]')).toHaveLength(8);
-      expect(row.findAll('td')[3].find('input').attributes('maxlength')).toBe('5');
     }
 
     expect(wrapper.find('tbody label').exists()).toBe(false);
@@ -95,10 +94,17 @@ describe('ArrayControlRenderer', () => {
     expect(wrapper.find('tbody [data-slot="field-error"]').exists()).toBe(false);
     expect(wrapper.find('button[aria-label^="Validation error:"]').exists()).toBe(true);
 
-    await rows[0].findAll('td')[3].find('input').setValue('abcdef');
+    const message = rows[0].findAll('td')[3].find('input');
+    await message.setValue('abcdef');
     await vi.advanceTimersByTimeAsync(300);
     await nextTick();
-    expect(changes.at(-1)?.data[0].message).toBe('abcde');
+    expect(changes.at(-1)?.data[0].message).toBe('abcdef');
+
+    await message.setValue('😀abcd');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(changes.at(-1)?.data[0].message).toBe('😀abcd');
+    await message.setValue('😀abcde');
+    expect(message.element.value).toBe('😀abcd');
 
     expect(rows[0].findAll('input[type="date"]')).toHaveLength(0);
     expect(rows[0].findAll('input[type="time"]')).toHaveLength(0);

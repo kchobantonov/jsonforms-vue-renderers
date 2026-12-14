@@ -36,12 +36,7 @@ export const localize_bg: Localize = (errors) => {
         if (n != 1) {
           out += 'та';
         }
-        out +=
-          ' ' +
-          e.params.deps +
-          ' когато полето ' +
-          e.params.property +
-          ' е налично';
+        out += ' ' + e.params.deps + ' когато полето ' + e.params.property + ' е налично';
         break;
       case 'discriminator':
         switch (e.params.error) {
@@ -49,16 +44,10 @@ export const localize_bg: Localize = (errors) => {
             out = 'полето "' + e.params.tag + '" трябва да бъде низ';
             break;
           case 'mapping':
-            out =
-              'стойноста на полето "' +
-              e.params.tag +
-              '" трябва да бъде в oneOf';
+            out = 'стойноста на полето "' + e.params.tag + '" трябва да бъде в oneOf';
             break;
           default:
-            out =
-              'трябва да премине валидацията на ключовата дума "' +
-              e.keyword +
-              '"';
+            out = 'трябва да премине валидацията на ключовата дума "' + e.keyword + '"';
         }
         break;
       case 'enum':
@@ -83,8 +72,7 @@ export const localize_bg: Localize = (errors) => {
         out += 'трябва да бъде ' + cond;
         break;
       case 'if':
-        out =
-          'трябва да съответства на схемата "' + e.params.failingKeyword + '"';
+        out = 'трябва да съответства на схемата "' + e.params.failingKeyword + '"';
         break;
       case 'maximum':
       case 'exclusiveMaximum':
@@ -159,10 +147,7 @@ export const localize_bg: Localize = (errors) => {
         out = 'трябва да съответства на шаблон "' + e.params.pattern + '"';
         break;
       case 'patternRequired':
-        out =
-          'трябва да има поле, което съответства на шаблон "' +
-          e.params.missingPattern +
-          '"';
+        out = 'трябва да има поле, което съответства на шаблон "' + e.params.missingPattern + '"';
         break;
       case 'propertyNames':
         out = 'името на полето е невалидно';
@@ -175,7 +160,7 @@ export const localize_bg: Localize = (errors) => {
         break;
       case 'unevaluatedItems':
         out = '';
-        n = e.params.len;
+        n = e.params.limit;
         out += 'не трябва да има повече от ' + n + ' елемент';
         if (n != 1) {
           out += 'а';
@@ -193,8 +178,7 @@ export const localize_bg: Localize = (errors) => {
           ' са идентични)';
         break;
       default:
-        out =
-          'трябва да премине валидацията на ключовата дума "' + e.keyword + '"';
+        out = 'трябва да премине валидацията на ключовата дума "' + e.keyword + '"';
     }
     e.message = out;
   }

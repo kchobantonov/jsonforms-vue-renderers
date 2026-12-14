@@ -1,124 +1,80 @@
 import type { JsonFormsI18nState } from '@jsonforms/core';
 import type { Ajv, ErrorObject, Plugin } from 'ajv';
 import localize from 'ajv-i18n/localize';
-import { computed, type ComputedRef, type Ref } from 'vue';
+import { computed, type Ref } from 'vue';
 import { localize_bg } from './bg';
 
-function injectAdditionalLocales() {
-  // add missing BG locale - https://github.com/ajv-validator/ajv-i18n/pull/312 until this is merged and released
-  const bg = 'bg' as keyof typeof localize;
-  if (!localize[bg]) {
-    localize[bg] = localize_bg;
-  }
-
-  // override the required message so that the missingProperty is not displayed as not translated text
-  localize[bg] = (errors) => {
-    if (!(errors && errors.length)) return;
-
-    localize_bg(errors);
-    for (const e of errors) {
-      if (e.keyword === 'required') {
-        e.message = 'полето е задължително';
-      }
-    }
-  };
-}
+type I18n = Readonly<Ref<JsonFormsI18nState | undefined>>;
+type AjvError = ErrorObject & { emUsed?: boolean };
 
 export interface I18NOptions {
-  i18n?:
-    | Ref<JsonFormsI18nState | undefined>
-    | ComputedRef<JsonFormsI18nState | undefined>;
+  i18n?: I18n;
 }
 
-export const ajvTranslations: Plugin<I18NOptions> = (
-  ajv: Ajv,
-  options?: I18NOptions,
-): Ajv => {
-  injectAdditionalLocales();
+function getLocalizer(locale: string) {
+  return Object.prototype.hasOwnProperty.call(localize, locale)
+    ? localize[locale as keyof typeof localize]
+    : undefined;
+}
 
-  const compileFunction = ajv.compile;
-  ajv.compile = Object.assign(
-    (...compileProps: Parameters<typeof compileFunction>) => {
-      const validateFunction = compileFunction.apply(ajv, compileProps);
+function localizedMessage(error: ErrorObject, locale: string | undefined) {
+  if (!locale) return error.message;
+  const normalized = locale.replace(/_/g, '-');
+  const [language = ''] = normalized.toLowerCase().split('-');
+  if (language === 'bg' && error.keyword === 'required') return 'полето е задължително';
 
-      const newValidateFunction = Object.assign(
-        (...innerProps: Parameters<typeof validateFunction>) => {
-          const validationResult = validateFunction.apply(
-            compileFunction,
-            innerProps,
-          );
+  const translator =
+    language === 'bg' ? localize_bg : (getLocalizer(normalized) ?? getLocalizer(language));
+  if (!translator) return error.message;
 
-          if (!validationResult && validateFunction.errors) {
-            const i18n = options!.i18n?.value;
+  const translated = { ...error };
+  translator([translated]);
+  return translated.message;
+}
 
-            const language: keyof typeof localize | undefined = i18n
-              ? (i18n.locale as keyof typeof localize)
-              : undefined;
-
-            const localized =
-              language &&
-              (localize[language] ||
-                localize[language.split('-')[0] as keyof typeof localize]);
-            if (localized) {
-              localized(
-                // exclude errorMessage keyword since the message itself will be comming from the schema itself and possible then translated
-                validateFunction.errors.filter(
-                  (error) => error.keyword !== 'errorMessage',
-                ),
-              );
-            }
-
-            validateFunction.errors = unwrapErrorMessageErrors(
-              validateFunction.errors,
-              options!.i18n,
-            );
-          }
-          Object.assign(newValidateFunction, validateFunction);
-          return validationResult;
-        },
-        validateFunction,
-      );
-
-      return newValidateFunction;
+function withMessage(error: AjvError, message: () => string | undefined): ErrorObject {
+  const translated = computed(message);
+  const copy = {
+    ...error,
+    get message() {
+      return translated.value;
     },
-    compileFunction,
-  );
+  };
+  delete copy.emUsed;
+  return copy;
+}
 
+export const unwrapErrorMessageErrors = (errors: AjvError[], i18n?: I18n): ErrorObject[] =>
+  errors.flatMap((error) => {
+    if (error.emUsed) return [];
+    if (error.keyword === 'errorMessage' && Array.isArray(error.params.errors)) {
+      const authored = error.message;
+      return error.params.errors.map((original: AjvError) =>
+        withMessage(original, () =>
+          authored
+            ? (i18n?.value?.translate?.(`error.errorMessage.${authored}`, authored, {
+                error: original,
+              }) ?? authored)
+            : authored,
+        ),
+      );
+    }
+    return i18n ? withMessage(error, () => localizedMessage(error, i18n.value?.locale)) : error;
+  });
+
+export const ajvTranslations: Plugin<I18NOptions> = (ajv: Ajv, options?: I18NOptions): Ajv => {
+  const compileFunction = ajv.compile;
+  ajv.compile = Object.assign((...compileProps: Parameters<typeof compileFunction>) => {
+    const validate = compileFunction.apply(ajv, compileProps);
+    const localizedValidate = Object.assign((...args: Parameters<typeof validate>) => {
+      const valid = validate.apply(compileFunction, args);
+      Object.assign(localizedValidate, validate);
+      if (!valid && validate.errors) {
+        localizedValidate.errors = unwrapErrorMessageErrors(validate.errors, options?.i18n);
+      }
+      return valid;
+    }, validate);
+    return localizedValidate;
+  }, compileFunction);
   return ajv;
-};
-
-export const unwrapErrorMessageErrors = (
-  errors: ErrorObject[],
-  i18n?:
-    | Ref<JsonFormsI18nState | undefined>
-    | ComputedRef<JsonFormsI18nState | undefined>,
-): ErrorObject[] => {
-  return (
-    errors
-      // filter out any errors that are marked as processed by ajv-errors
-      .filter((error) => (error as any)['emUsed'] !== true)
-      .map((error) => {
-        if (
-          error.keyword === 'errorMessage' &&
-          Array.isArray(error.params?.errors)
-        ) {
-          // error created by the ajv-errors, replace the error with the actual errors and change the error message
-          const result = error.params.errors.map((paramError) => ({
-            ...paramError,
-            message: computed(() =>
-              i18n?.value?.translate && error.message
-                ? i18n.value.translate(
-                    `error.errorMessage.${error.message}`,
-                    error.message,
-                  )
-                : error.message,
-            ),
-          }));
-          return result;
-        }
-        // otherwise just return the current error that is not related to ajv-errors
-        return error;
-      })
-      .flat()
-  );
 };

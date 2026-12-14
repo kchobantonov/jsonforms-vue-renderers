@@ -1,5 +1,6 @@
 import { rankWith, uiTypeIs, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import SpacerRenderer from './SpacerRenderer.vue';
+import LinkRenderer from './LinkRenderer.vue';
 import ImageViewRenderer from './ImageViewRenderer.vue';
 import SeparatorRenderer from './SeparatorRenderer.vue';
 import HorizontalColumnsRenderer from './HorizontalColumnsRenderer.vue';
@@ -19,5 +20,9 @@ export const separatorRendererEntry = {
 export const presentationRenderers: JsonFormsRendererRegistryEntry[] = [
   spacerRendererEntry,
   imageViewRendererEntry,
+  { tester: rankWith(1, uiTypeIs('Link')), renderer: LinkRenderer },
   separatorRendererEntry,
 ];
+
+export { default as PortableLayout } from './PortableLayout.vue';
+export { hasPortableLayoutOptions } from '@chobantonov/jsonforms-vue-renderer-common';

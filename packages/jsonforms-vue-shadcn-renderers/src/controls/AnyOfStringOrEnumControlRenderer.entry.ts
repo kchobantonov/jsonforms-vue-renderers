@@ -1,19 +1,16 @@
+import { stringEnumSuggestions } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
   and,
   rankWith,
   schemaMatches,
   uiTypeIs,
   type JsonFormsRendererRegistryEntry,
-  type JsonSchema,
 } from '@jsonforms/core';
 import AnyOfStringOrEnumControlRenderer from './AnyOfStringOrEnumControlRenderer.vue';
-import { hasEnumAndText } from './common';
 
 const simpleAnyOf = and(
   uiTypeIs('Control'),
-  schemaMatches(
-    (schema) => Array.isArray(schema.anyOf) && hasEnumAndText(schema.anyOf as JsonSchema[]),
-  ),
+  schemaMatches((schema) => stringEnumSuggestions(schema) !== undefined),
 );
 
 export const anyOfStringOrEnumControlRendererEntry: JsonFormsRendererRegistryEntry = {

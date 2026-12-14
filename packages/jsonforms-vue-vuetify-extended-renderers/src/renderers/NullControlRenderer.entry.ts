@@ -1,7 +1,4 @@
-import {
-  type JsonFormsRendererRegistryEntry,
-  rankWith,
-} from '@jsonforms/core';
+import { type JsonFormsRendererRegistryEntry, rankWith } from '@jsonforms/core';
 import { isNullControl } from '@chobantonov/jsonforms-vue-extended-renderers';
 import controlRenderer from './NullControlRenderer.vue';
 

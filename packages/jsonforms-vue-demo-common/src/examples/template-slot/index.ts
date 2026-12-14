@@ -10,6 +10,7 @@ export const createTemplateSlotExample = (): DemoExample =>
     name: 'template-slot',
     label: 'Template/Slot Layout',
     data,
+    config: { jsonformsExtended: { security: { allowScriptEvaluation: true } } },
     schema: schema as JsonSchema,
     uischema: uischema as UISchemaElement,
     uischemas: uischemas as unknown as DemoExample['uischemas'],

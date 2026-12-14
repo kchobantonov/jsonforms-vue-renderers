@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch, type InjectionKey, type Ref } from 'vue';
+import { computed, inject, markRaw, ref, watch, type InjectionKey, type Ref } from 'vue';
 import ExampleAppBar from './components/ExampleAppBar.vue';
 import ExampleDrawer from './components/ExampleDrawer.vue';
 import ExampleSettings from './components/ExampleSettings.vue';
@@ -11,16 +11,52 @@ import { getLightDarkTheme } from '@chobantonov/jsonforms-vue-vuetify-extended-r
 import { useMediaQuery } from '@vueuse/core';
 import { useTheme, type DefaultsInstance } from 'vuetify';
 import { useAppStore } from './store';
+import { parseEmbeddedFormDocument } from '@chobantonov/jsonforms-vue-demo-common';
 
 const appStore = useAppStore();
 
-const example = computed(() =>
-  appStore.examples.find((ex) => ex.name === appStore.exampleName),
-);
+const example = computed(() => appStore.examples.find((ex) => ex.name === appStore.exampleName));
+
+const exampleView = ref<InstanceType<typeof ExampleView>>();
+const formDocumentInput = ref<HTMLInputElement>();
+const formDocumentError = ref('');
+const showFormDocumentError = ref(false);
+
+const reportFormDocumentError = (error: unknown) => {
+  formDocumentError.value = String(error);
+  showFormDocumentError.value = true;
+};
+
+const importForm = async (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const form = parseEmbeddedFormDocument(await file.text());
+    const name = 'imported-form';
+    appStore.examples = markRaw([
+      { name, label: file.name, input: form },
+      ...appStore.examples.filter((item) => item.name !== name),
+    ]);
+    appStore.formOnly = false;
+    appStore.activeTab = 0;
+    appStore.exampleName = name;
+  } catch (error) {
+    reportFormDocumentError(error);
+  }
+};
+
+const exportForm = () => {
+  try {
+    exampleView.value?.exportForm();
+  } catch (error) {
+    reportFormDocumentError(error);
+  }
+};
 
 const appKey = ref(1);
-const DefaultsSymbol: InjectionKey<Ref<DefaultsInstance>> =
-  Symbol.for('vuetify:defaults');
+const DefaultsSymbol: InjectionKey<Ref<DefaultsInstance>> = Symbol.for('vuetify:defaults');
 
 const vuetifyDefaults = inject(DefaultsSymbol);
 
@@ -39,16 +75,17 @@ const themeInstance = useTheme();
 const isPreferredDark = useMediaQuery('(prefers-color-scheme: dark)');
 
 watch(
-  () => appStore.dark,
+  () => appStore.dark ?? isPreferredDark.value,
   (dark) => {
     const exists = (theme: string) => theme in themeInstance.themes.value;
-
     appStore.theme = getLightDarkTheme(
-      dark ?? isPreferredDark.value,
+      dark,
       appStore.theme,
       exists,
+      (name) => themeInstance.themes.value[name].dark,
     );
   },
+  { immediate: true },
 );
 </script>
 
@@ -56,12 +93,24 @@ watch(
   <v-locale-provider :rtl="appStore.rtl" :locale="appStore.jsonforms.locale">
     <v-theme-provider :theme="appStore.theme">
       <v-app :key="appKey">
-        <example-app-bar></example-app-bar>
+        <example-app-bar
+          :can-export="Boolean(example)"
+          @import-form="formDocumentInput?.click()"
+          @export-form="exportForm"
+        />
+        <input
+          ref="formDocumentInput"
+          type="file"
+          accept=".form.json,application/json"
+          hidden
+          @change="importForm"
+        />
+        <v-snackbar v-model="showFormDocumentError">{{ formDocumentError }}</v-snackbar>
         <example-drawer></example-drawer>
         <example-settings></example-settings>
         <Suspense>
           <v-main>
-            <example-view v-if="example" :example="example"></example-view>
+            <example-view v-if="example" ref="exampleView" :example="example" />
             <home-view v-else></home-view>
           </v-main>
         </Suspense>
@@ -72,5 +121,6 @@ watch(
 
 <style>
 @import '@jsonforms/vue-vuetify/lib/jsonforms-vue-vuetify.css';
+@import '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css';
 @import '@chobantonov/jsonforms-vue-vuetify-extended-renderers/lib/jsonforms-vue-vuetify-extended.css';
 </style>

@@ -10,9 +10,7 @@ const actions = [
   {
     label: 'Register Custom Renderer',
     apply: (props: StateProps) => {
-      const alreadyRegistered = props.renderers.some(
-        (r) => r === customArrayRendererEntry,
-      );
+      const alreadyRegistered = props.renderers.some((r) => r === customArrayRendererEntry);
 
       return {
         ...props,
@@ -27,9 +25,7 @@ const actions = [
     apply: (props: StateProps) => {
       return {
         ...props,
-        renderers: [
-          ...props.renderers.filter((r) => r !== customArrayRendererEntry),
-        ],
+        renderers: [...props.renderers.filter((r) => r !== customArrayRendererEntry)],
       };
     },
   },

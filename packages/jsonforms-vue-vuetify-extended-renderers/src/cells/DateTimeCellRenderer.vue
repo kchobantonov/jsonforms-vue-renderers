@@ -1,6 +1,6 @@
 <template>
-  <CellContent :errors="cell.errors">
-    <v-text-field
+  <CellContent :errors="error || cell.errors">
+    <ClearableField
       :id="inputId(cell)"
       :disabled="!cell.enabled"
       :readonly="cell.readonly"
@@ -8,11 +8,11 @@
       :placeholder="appliedOptions.placeholder ?? dateTimeFormat"
       :model-value="inputModel"
       :clearable="clearable"
+      :aria-invalid="!!(error || cell.errors)"
       density="compact"
       hide-details
-      v-bind="vuetifyProps('v-text-field')"
-      @update:model-value="updateInput"
-      @click:clear="onChange('')"
+      v-bind="mergeProps(inputEvents, vuetifyProps('v-text-field'))"
+      @update:model-value="change"
       @focus="handleFocus"
       @blur="handleBlur"
     >
@@ -33,103 +33,99 @@
             <v-tabs v-if="mobile" v-model="activeTab">
               <v-tab value="date"><v-icon>$calendar</v-icon></v-tab>
               <v-spacer />
-              <v-tab value="time"
-                ><v-icon>{{ icons.current.value.clock }}</v-icon></v-tab
-              >
+              <v-tab value="time"><v-icon>{{ icons.current.value.clock }}</v-icon></v-tab>
             </v-tabs>
 
-            <v-window v-if="mobile" v-model="activeTab">
-              <v-window-item value="date">
-                <v-date-picker
+            <component :is="mobile ? VWindow : VRow" v-bind="pickerLayout">
+              <component :is="mobile ? VWindowItem : VCol" v-bind="datePanel">
+                <CalendarViewPicker
                   :model-value="pickerDate"
-                  :min="minDate"
-                  :max="maxDate"
+                  :view="calendarView"
                   title=""
                   v-bind="vuetifyProps('v-date-picker')"
+                  :min="minDate"
+                  :max="maxDate"
                   @update:model-value="updateDate"
                 />
-              </v-window-item>
-              <v-window-item value="time">
-                <v-time-picker
+              </component>
+              <component :is="mobile ? VWindowItem : VCol" v-bind="timePanel">
+                <ClockViewPicker
                   :model-value="pickerTime"
-                  :min="minTime"
-                  :max="maxTime"
                   :use-seconds="useSeconds"
+                  :views="clockViews"
                   :format="ampm ? 'ampm' : '24hr'"
                   :ampm-in-title="ampm"
                   title=""
                   v-bind="vuetifyProps('v-time-picker')"
-                  @update:model-value="updateTime"
-                  @update:minute="closeAfterSelection(false)"
-                  @update:second="closeAfterSelection(true)"
-                />
-              </v-window-item>
-            </v-window>
-
-            <v-row v-else no-gutters>
-              <v-col min-width="290px" cols="auto">
-                <v-date-picker
-                  :model-value="pickerDate"
-                  :min="minDate"
-                  :max="maxDate"
-                  title=""
-                  v-bind="vuetifyProps('v-date-picker')"
-                  @update:model-value="updateDate"
-                />
-              </v-col>
-              <v-col :min-width="ampm && useSeconds ? '340px' : '290px'" cols="auto">
-                <v-time-picker
-                  :model-value="pickerTime"
                   :min="minTime"
                   :max="maxTime"
-                  :use-seconds="useSeconds"
-                  :format="ampm ? 'ampm' : '24hr'"
-                  :ampm-in-title="ampm"
-                  title=""
-                  v-bind="vuetifyProps('v-time-picker')"
                   @update:model-value="updateTime"
                   @update:minute="closeAfterSelection(false)"
                   @update:second="closeAfterSelection(true)"
                 />
-              </v-col>
-            </v-row>
+              </component>
+            </component>
+            <p v-if="picker.blocked.value" class="px-4 pb-2 text-error" role="status">
+              {{
+                translate('dateTime.outOfRange', 'Select a date and time within the allowed range.')
+              }}
+            </p>
+            <v-card-actions v-if="showActions" class="justify-end">
+              <v-btn @click="showMenu = false">{{
+                translate(appliedOptions.cancelLabel ?? 'Cancel')
+              }}</v-btn>
+              <v-btn :disabled="!picker.changed.value || !picker.eligible.value" @click="confirm">
+                {{ translate(appliedOptions.okLabel ?? 'OK') }}
+              </v-btn>
+            </v-card-actions>
           </v-card>
         </v-menu>
       </template>
-    </v-text-field>
+    </ClearableField>
   </CellContent>
 </template>
 
 <script setup lang="ts">
-import type { ControlElement, JsonSchema } from '@jsonforms/core';
+import ClearableField from '../components/ClearableField.vue';
+import type { ControlElement } from '@jsonforms/core';
+import { useTranslator } from '@jsonforms/vue';
+import { clockCanFinishKey } from '../util/clockViews';
+import {
+  dateTimePickerDay,
+  useDateTimePickerDraft,
+  type DateTimeSelection,
+} from '../util/dateTimePickerDraft';
+import {
+  clockCalendarBounds,
+  intersectDatePickerBounds,
+  useClockPickerBounds,
+  explicitClockViews,
+  useTemporalDraft,
+  datePickerView,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import ClockViewPicker from '../components/ClockViewPicker.vue';
+import { serializeDateTimePickerSelection, vuetifyClockWindow } from '../util/clockPicker';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
 import { expandLocaleFormat, parseDateTime, useIcons } from '@jsonforms/vue-vuetify';
-import { computed, ref, watch } from 'vue';
+import { computed, mergeProps, provide, ref, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import {
+  VBtn,
   VCard,
+  VCardActions,
   VCol,
-  VDatePicker,
   VIcon,
   VMenu,
   VRow,
   VSpacer,
   VTab,
   VTabs,
-  VTextField,
-  VTimePicker,
   VWindow,
   VWindowItem,
 } from 'vuetify/components';
+import CalendarViewPicker from '../components/CalendarViewPicker.vue';
 import CellContent from './CellContent.vue';
 import { inputId, useVuetifyExtendedCell } from './common';
-
-type FormatSchema = JsonSchema & {
-  formatMinimum?: string;
-  formatExclusiveMinimum?: string;
-  formatMaximum?: string;
-  formatExclusiveMaximum?: string;
-};
 
 const JSON_SCHEMA_DATE_TIME_FORMATS = [
   'YYYY-MM-DDTHH:mm:ss.SSSZ',
@@ -151,6 +147,24 @@ const { cell, appliedOptions, clearable, handleBlur, handleFocus, onChange, vuet
 
 const editable = computed(() => cell.value.enabled && !cell.value.readonly);
 const ampm = computed(() => appliedOptions.value.ampm === true);
+const pickerLayout = computed(() =>
+  mobile.value
+    ? {
+        modelValue: activeTab.value,
+        'onUpdate:modelValue': (value: 'date' | 'time') => {
+          activeTab.value = value;
+        },
+      }
+    : { noGutters: true },
+);
+const datePanel = computed(() =>
+  mobile.value ? { value: 'date' } : { minWidth: '290px', cols: 'auto' },
+);
+const timePanel = computed(() =>
+  mobile.value
+    ? { value: 'time' }
+    : { minWidth: ampm.value && useSeconds.value ? '340px' : '290px', cols: 'auto' },
+);
 const dateTimeFormat = computed(() =>
   typeof appliedOptions.value.dateTimeFormat === 'string'
     ? (expandLocaleFormat(appliedOptions.value.dateTimeFormat) ??
@@ -160,102 +174,102 @@ const dateTimeFormat = computed(() =>
 const dateTimeSaveFormat = computed(
   () => appliedOptions.value.dateTimeSaveFormat ?? 'YYYY-MM-DDTHH:mm:ssZ',
 );
+const calendarView = computed(() =>
+  datePickerView(appliedOptions.value.views, dateTimeFormat.value),
+);
 const formats = computed(() => [
   dateTimeSaveFormat.value,
   dateTimeFormat.value,
   ...JSON_SCHEMA_DATE_TIME_FORMATS,
 ]);
-const useSeconds = computed(() => dateTimeFormat.value.includes('s'));
+const clockViews = computed(() => explicitClockViews(appliedOptions.value.views));
+const useSeconds = computed(() => !!clockViews.value || dateTimeFormat.value.includes('s'));
 const pickerIcon = computed(
   () => appliedOptions.value.pickerIcon ?? icons.current.value.calendarClock,
 );
 const parsedValue = computed(() => parseDateTime(cell.value.data, formats.value));
-const inputModel = computed(
-  () => parsedValue.value?.format(dateTimeFormat.value) ?? cell.value.data ?? '',
+const {
+  inputValue: inputModel,
+  inputEvents,
+  error,
+  change,
+  discard,
+} = useTemporalDraft({
+  value: () => cell.value.data,
+  displayValue: () => parsedValue.value?.format(dateTimeFormat.value) ?? cell.value.data ?? '',
+  path: () => cell.value.path,
+  mode: () => 'date-time',
+  editable: () => editable.value,
+  displayFormat: () => dateTimeFormat.value,
+  saveFormat: () => dateTimeSaveFormat.value,
+  onChange: (value) => onChange(value ?? ''),
+});
+const t = useTranslator(true);
+const translate = (key: string, fallback = key) => t?.value(key, fallback) ?? fallback;
+const showActions = computed(() => appliedOptions.value.showActions === true);
+const clockFormat = computed(() => (useSeconds.value ? 'HH:mm:ss' : 'HH:mm'));
+const committed = computed<DateTimeSelection>(() => ({
+  date: parsedValue.value?.toDate() ?? null,
+  time: parsedValue.value?.format(clockFormat.value) ?? null,
+}));
+const clockBounds = useClockPickerBounds(cell, appliedOptions, 'date-time', useSeconds);
+const picker = useDateTimePickerDraft({
+  committed,
+  bounds: clockBounds,
+  active: computed(() => showMenu.value && editable.value),
+  path: () => cell.value.path,
+  staged: showActions,
+  commit: (selection) => {
+    if (!showActions.value) savePickerValue(selection);
+  },
+});
+provide(clockCanFinishKey, picker.eligible);
+const pickerDate = computed(() => picker.draft.value.date);
+const pickerTime = computed(() => picker.draft.value.time);
+const calendar = computed(() =>
+  intersectDatePickerBounds(clockCalendarBounds(clockBounds.value), vuetifyProps('v-date-picker')),
 );
-const pickerDate = computed(() => parsedValue.value?.toDate() ?? null);
-const pickerTime = computed(
-  () => parsedValue.value?.format(useSeconds.value ? 'HH:mm:ss' : 'HH:mm') ?? null,
-);
-
-const schema = computed(() => cell.value.schema as FormatSchema);
-const boundary = (value: unknown, exclusive: boolean, minimum: boolean) => {
-  if (typeof value !== 'string') return undefined;
-  let dateTime = parseDateTime(value, formats.value);
-  if (dateTime && exclusive) {
-    const amount = minimum ? 1 : -1;
-    dateTime = useSeconds.value ? dateTime.add(amount, 'second') : dateTime.add(amount, 'minute');
-  }
-  return dateTime;
-};
-const minimum = computed(() =>
-  boundary(
-    schema.value.formatMinimum ?? schema.value.formatExclusiveMinimum,
-    schema.value.formatMinimum === undefined,
-    true,
+const minDate = computed(() => calendar.value.min);
+const maxDate = computed(() => calendar.value.max);
+const clockWindow = computed(() =>
+  vuetifyClockWindow(
+    clockBounds.value,
+    vuetifyProps('v-time-picker'),
+    dateTimePickerDay(pickerDate.value),
   ),
 );
-const maximum = computed(() =>
-  boundary(
-    schema.value.formatMaximum ?? schema.value.formatExclusiveMaximum,
-    schema.value.formatMaximum === undefined,
-    false,
-  ),
-);
-const minDate = computed(
-  () =>
-    (typeof vuetifyProps('v-date-picker').min === 'string'
-      ? vuetifyProps('v-date-picker').min
-      : minimum.value?.format('YYYY-MM-DD')) as string | undefined,
-);
-const maxDate = computed(
-  () =>
-    (typeof vuetifyProps('v-date-picker').max === 'string'
-      ? vuetifyProps('v-date-picker').max
-      : maximum.value?.format('YYYY-MM-DD')) as string | undefined,
-);
-const selectedDate = computed(() => parseDateTime(pickerDate.value, undefined));
-const minTime = computed(() =>
-  selectedDate.value && minimum.value && selectedDate.value.isSame(minimum.value, 'day')
-    ? minimum.value.format(useSeconds.value ? 'HH:mm:ss' : 'HH:mm')
-    : undefined,
-);
-const maxTime = computed(() =>
-  selectedDate.value && maximum.value && selectedDate.value.isSame(maximum.value, 'day')
-    ? maximum.value.format(useSeconds.value ? 'HH:mm:ss' : 'HH:mm')
-    : undefined,
-);
+const minTime = computed(() => clockWindow.value.min);
+const maxTime = computed(() => clockWindow.value.max);
 
-const updateInput = (value: string | null) => {
-  const parsed = parseDateTime(value, dateTimeFormat.value);
-  onChange(parsed ? parsed.format(dateTimeSaveFormat.value) : (value ?? ''));
-};
-const savePickerValue = (dateValue: Date | null, timeValue: string | null) => {
-  const date = parseDateTime(dateValue, undefined);
-  const time = parseDateTime(
-    timeValue ?? (useSeconds.value ? '00:00:00' : '00:00'),
-    useSeconds.value ? 'HH:mm:ss' : 'HH:mm',
+function savePickerValue(selection: DateTimeSelection) {
+  const precision = calendarView.value !== 'day' && !useSeconds.value ? parsedValue.value : null;
+  const serialized = serializeDateTimePickerSelection(
+    selection,
+    clockFormat.value,
+    dateTimeSaveFormat.value,
+    precision,
   );
-  if (!date) return;
-  const combined = time
-    ? date
-        .hour(time.hour())
-        .minute(time.minute())
-        .second(time.second())
-        .millisecond(time.millisecond())
-    : date;
-  onChange(combined.format(dateTimeSaveFormat.value));
-};
-const updateDate = (value: unknown) => {
-  savePickerValue(value as Date | null, pickerTime.value);
+  if (serialized === undefined || serialized === cell.value.data) return;
+  discard();
+  onChange(serialized);
+}
+
+function updateDate(value: unknown) {
+  picker.draft.value.date = value as Date | null;
   if (mobile.value && value) activeTab.value = 'time';
-};
-const updateTime = (value: string | null) => {
-  savePickerValue(pickerDate.value, value);
-};
-const closeAfterSelection = (seconds: boolean) => {
-  if (seconds === useSeconds.value) showMenu.value = false;
-};
+}
+function updateTime(value: string | null) {
+  picker.draft.value.time = value;
+}
+function closeAfterSelection(seconds: boolean) {
+  if (!showActions.value && seconds === useSeconds.value && picker.eligible.value)
+    showMenu.value = false;
+}
+function confirm() {
+  if (!picker.eligible.value) return;
+  savePickerValue(picker.draft.value);
+  showMenu.value = false;
+}
 
 watch(showMenu, (show) => {
   if (!show) activeTab.value = 'date';

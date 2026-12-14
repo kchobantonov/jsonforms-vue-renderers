@@ -597,10 +597,7 @@ export interface Props<TData> {
    * @agModule `QuickFilterModule`
    */
   quickFilterMatcher?:
-    | ((
-        quickFilterParts: string[],
-        rowQuickFilterAggregateText: string,
-      ) => boolean)
+    | ((quickFilterParts: string[], rowQuickFilterAggregateText: string) => boolean)
     | undefined;
   /** When pivoting, Quick Filter is only applied on the pivoted data
    * (or aggregated data if `groupAggFiltering = true`).
@@ -669,9 +666,7 @@ export interface Props<TData> {
    * Allows for filter handler keys to be used in `colDef.filter.handler`.
    * @initial
    */
-  filterHandlers?:
-    | { [key: string]: CreateFilterHandlerFunc<TData> }
-    | undefined;
+  filterHandlers?: { [key: string]: CreateFilterHandlerFunc<TData> } | undefined;
   /** Set to `true` to Enable Charts.
    * @default false
    * @agModule `IntegratedChartsModule`
@@ -715,9 +710,7 @@ export interface Props<TData> {
   /** Callback to select which loading cell renderer to be used when data is loading via a DataSource or when a cell renderer is deferred.
    * @initial
    */
-  loadingCellRendererSelector?:
-    | LoadingCellRendererSelectorFunc<TData>
-    | undefined;
+  loadingCellRendererSelector?: LoadingCellRendererSelectorFunc<TData> | undefined;
   /** A map of key->value pairs for localising text within the grid.
    * @initial
    * @agModule `LocaleModule`
@@ -1069,9 +1062,7 @@ export interface Props<TData> {
    * @initial
    * @agModule `RowDragModule`
    */
-  rowDragText?:
-    | ((params: IRowDragItem, dragItemCount: number) => string)
-    | undefined;
+  rowDragText?: ((params: IRowDragItem, dragItemCount: number) => string) | undefined;
   /** Provide a custom drag and drop image component.
    * @initial
    * @agModule `RowDragModule`
@@ -1625,28 +1616,20 @@ export interface Props<TData> {
   getMainMenuItems?: GetMainMenuItems<TData> | undefined;
   /** Allows user to process popups after they are created. Applications can use this if they want to, for example, reposition the popup.
    */
-  postProcessPopup?:
-    | ((params: PostProcessPopupParams<TData>) => void)
-    | undefined;
+  postProcessPopup?: ((params: PostProcessPopupParams<TData>) => void) | undefined;
   /** Allows the user to process the columns being removed from the pinned section because the viewport is too small to accommodate them.
    * Returns an array of columns to be removed from the pinned areas.
    * @initial
    */
-  processUnpinnedColumns?:
-    | ((params: ProcessUnpinnedColumnsParams<TData>) => Column[])
-    | undefined;
+  processUnpinnedColumns?: ((params: ProcessUnpinnedColumnsParams<TData>) => Column[]) | undefined;
   /** Allows you to process cells for the clipboard. Handy if for example you have `Date` objects that need to have a particular format if importing into Excel.
    * @agModule `ClipboardModule`
    */
-  processCellForClipboard?:
-    | ((params: ProcessCellForExportParams<TData>) => any)
-    | undefined;
+  processCellForClipboard?: ((params: ProcessCellForExportParams<TData>) => any) | undefined;
   /** Allows you to process header values for the clipboard.
    * @agModule `ClipboardModule`
    */
-  processHeaderForClipboard?:
-    | ((params: ProcessHeaderForExportParams<TData>) => any)
-    | undefined;
+  processHeaderForClipboard?: ((params: ProcessHeaderForExportParams<TData>) => any) | undefined;
   /** Allows you to process group header values for the clipboard.
    * @agModule `ClipboardModule`
    */
@@ -1656,15 +1639,11 @@ export interface Props<TData> {
   /** Allows you to process cells from the clipboard. Handy if for example you have number fields and want to block non-numbers from getting into the grid.
    * @agModule `ClipboardModule`
    */
-  processCellFromClipboard?:
-    | ((params: ProcessCellForExportParams<TData>) => any)
-    | undefined;
+  processCellFromClipboard?: ((params: ProcessCellForExportParams<TData>) => any) | undefined;
   /** Allows you to get the data that would otherwise go to the clipboard. To be used when you want to control the 'copy to clipboard' operation yourself.
    * @agModule `ClipboardModule`
    */
-  sendToClipboard?:
-    | ((params: SendToClipboardParams<TData>) => void)
-    | undefined;
+  sendToClipboard?: ((params: SendToClipboardParams<TData>) => void) | undefined;
   /** Allows complete control of the paste operation, including cancelling the operation (so nothing happens) or replacing the data with other data.
    * @agModule `ClipboardModule`
    */
@@ -1674,9 +1653,7 @@ export interface Props<TData> {
   /** Grid calls this method to know if an external filter is present.
    * @agModule `ExternalFilterModule`
    */
-  isExternalFilterPresent?:
-    | ((params: IsExternalFilterPresentParams<TData>) => boolean)
-    | undefined;
+  isExternalFilterPresent?: ((params: IsExternalFilterPresentParams<TData>) => boolean) | undefined;
   /** Should return `true` if external filter passes, otherwise `false`.
    * @agModule `ExternalFilterModule`
    */
@@ -1694,9 +1671,7 @@ export interface Props<TData> {
   /** Allows overriding the element that will be focused when the grid receives focus from outside elements (tabbing into the grid).
    * @returns `True` if this function should override the grid's default behavior, `False` to allow the grid's default behavior.
    */
-  focusGridInnerElement?:
-    | ((params: FocusGridInnerElementParams<TData>) => boolean)
-    | undefined;
+  focusGridInnerElement?: ((params: FocusGridInnerElementParams<TData>) => boolean) | undefined;
   /** Allows overriding the default behaviour for when user hits navigation (arrow) key when a header is focused. Return the next Header position to navigate to or `null` to stay on current header.
    */
   navigateToNextHeader?:
@@ -1718,9 +1693,7 @@ export interface Props<TData> {
    * Return the next cell position to navigate to, `true` to stay on the current cell,
    * or `false` to let the browser handle the tab behaviour.
    */
-  tabToNextCell?:
-    | ((params: TabToNextCellParams<TData>) => CellPosition | boolean)
-    | undefined;
+  tabToNextCell?: ((params: TabToNextCellParams<TData>) => CellPosition | boolean) | undefined;
   /** A callback for localising text within the grid.
    * @initial
    * @agModule `LocaleModule`
@@ -1743,9 +1716,7 @@ export interface Props<TData> {
   /** (Client-side Row Model only) Allows groups to be open by default.
    * @agModule `RowGroupingModule` / `TreeDataModule`
    */
-  isGroupOpenByDefault?:
-    | ((params: IsGroupOpenByDefaultParams<TData>) => boolean)
-    | undefined;
+  isGroupOpenByDefault?: ((params: IsGroupOpenByDefaultParams<TData>) => boolean) | undefined;
   /** Controls how expand/collapse operations affect all rows and group interactions.
    * If `true`, expandAll / collapseAll applies to all rows (not just loaded ones),
    * and interacting with the group overrides the default expansion state set by `isServerSideGroupOpenByDefault`.
@@ -1765,9 +1736,7 @@ export interface Props<TData> {
   /** Callback for the mutation of the generated pivot result column group definitions
    * @agModule `PivotModule`
    */
-  processPivotResultColGroupDef?:
-    | ((colGroupDef: ColGroupDef<TData>) => void)
-    | undefined;
+  processPivotResultColGroupDef?: ((colGroupDef: ColGroupDef<TData>) => void) | undefined;
   /** Callback to be used when working with Tree Data when `treeData = true`.
    * @initial
    * @agModule `TreeDataModule`
@@ -1783,9 +1752,7 @@ export interface Props<TData> {
    * @agModule `ServerSideRowModelModule`
    */
   getServerSideGroupLevelParams?:
-    | ((
-        params: GetServerSideGroupLevelParamsParams<TData>,
-      ) => ServerSideGroupLevelParams)
+    | ((params: GetServerSideGroupLevelParamsParams<TData>) => ServerSideGroupLevelParams)
     | undefined;
   /** Allows groups to be open by default.
    * @agModule `ServerSideRowModelModule`
@@ -1796,9 +1763,7 @@ export interface Props<TData> {
   /** Allows cancelling transactions.
    * @agModule `ServerSideRowModelModule`
    */
-  isApplyServerSideTransaction?:
-    | IsApplyServerSideTransaction<TData>
-    | undefined;
+  isApplyServerSideTransaction?: IsApplyServerSideTransaction<TData> | undefined;
   /** SSRM Tree Data: Allows specifying which rows are expandable.
    * @agModule `ServerSideRowModelModule`
    */
@@ -1822,9 +1787,7 @@ export interface Props<TData> {
   resetRowDataOnUpdate?: boolean | undefined;
   /** Callback fired after the row is rendered into the DOM. Should not be used to initiate side effects.
    */
-  processRowPostCreate?:
-    | ((params: ProcessRowParams<TData>) => void)
-    | undefined;
+  processRowPostCreate?: ((params: ProcessRowParams<TData>) => void) | undefined;
   /** Callback to be used to determine which rows are selectable. By default rows are selectable, so return `false` to make a row un-selectable.
    * @deprecated v32.2 Use `rowSelection.isRowSelectable` instead
    */
@@ -1843,25 +1806,17 @@ export interface Props<TData> {
   /** Callback version of property `rowStyle` to set style for each row individually. Function should return an object of CSS values or undefined for no styles.
    * @agModule `RowStyleModule`
    */
-  getRowStyle?:
-    | ((params: RowClassParams<TData>) => RowStyle | undefined)
-    | undefined;
+  getRowStyle?: ((params: RowClassParams<TData>) => RowStyle | undefined) | undefined;
   /** Callback version of property `rowClass` to set class(es) for each row individually. Function should return either a string (class name), array of strings (array of class names) or undefined for no class.
    * @agModule `RowStyleModule`
    */
-  getRowClass?:
-    | ((params: RowClassParams<TData>) => string | string[] | undefined)
-    | undefined;
+  getRowClass?: ((params: RowClassParams<TData>) => string | string[] | undefined) | undefined;
   /** Callback version of property `rowHeight` to set height for each row individually. Function should return a positive number of pixels, or return `null`/`undefined` to use the default row height.
    */
-  getRowHeight?:
-    | ((params: RowHeightParams<TData>) => number | undefined | null)
-    | undefined;
+  getRowHeight?: ((params: RowHeightParams<TData>) => number | undefined | null) | undefined;
   /** Tells the grid if this row should be rendered as full width.
    */
-  isFullWidthRow?:
-    | ((params: IsFullWidthRowParams<TData>) => boolean)
-    | undefined;
+  isFullWidthRow?: ((params: IsFullWidthRowParams<TData>) => boolean) | undefined;
   /** Called by drag and drop when rows are dragged over another row to conditionally prevent dropping the dragged row on the hovered row.
    * The user can cancel the drop by returning `false` or customize the operation by returning a `IsRowValidDropPositionResult`.
    * @agModule `RowDragModule`
@@ -1930,9 +1885,7 @@ export interface Props<TData> {
   'onChart-range-selection-changed'?: ChartRangeSelectionChangedEvent<TData>;
   'onChart-options-changed'?: ChartOptionsChangedEvent<TData>;
   'onChart-destroyed'?: ChartDestroyedEvent<TData>;
-  'onCell-key-down'?:
-    | CellKeyDownEvent<TData>
-    | FullWidthCellKeyDownEvent<TData>;
+  'onCell-key-down'?: CellKeyDownEvent<TData> | FullWidthCellKeyDownEvent<TData>;
   'onGrid-ready'?: GridReadyEvent<TData>;
   'onGrid-pre-destroyed'?: GridPreDestroyedEvent<TData>;
   'onFirst-data-rendered'?: FirstDataRenderedEvent<TData>;
@@ -2442,11 +2395,7 @@ export const debounce = (func: () => void, delay: number) => {
 };
 
 function isInputClass(input: any) {
-  return (
-    input &&
-    input.constructor &&
-    input.constructor.toString().substring(0, 5) === 'class'
-  );
+  return input && input.constructor && input.constructor.toString().substring(0, 5) === 'class';
 }
 
 // necessary for grid change detection to work - everything in vue is proxied

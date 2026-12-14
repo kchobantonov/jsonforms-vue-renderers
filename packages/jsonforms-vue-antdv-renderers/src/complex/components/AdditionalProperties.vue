@@ -10,7 +10,7 @@
       </div>
       <FormItem
         class="jsonforms-antdv-additional-properties-input"
-        label="Property name"
+        :label="t('additionalProperties.namePlaceholder', 'Property name')"
         :colon="false"
         :html-for="`${control.id}-additional-property-name`"
         :validate-status="newPropertyError ? 'error' : undefined"
@@ -19,7 +19,7 @@
         <Input
           :id="`${control.id}-additional-property-name`"
           v-model:value="newPropertyName"
-          :disabled="!isControlEditable(control)"
+          :disabled="!enabled"
           :status="newPropertyError ? 'error' : undefined"
           :aria-invalid="newPropertyError ? 'true' : undefined"
           @press-enter="addProperty"
@@ -31,7 +31,7 @@
         shape="circle"
         class="jsonforms-antdv-additional-properties-add"
         :disabled="addPropertyDisabled"
-        aria-label="Add property"
+        :aria-label="t('additionalProperties.add', 'Add property')"
         title="Add property"
         @click="addProperty"
       >
@@ -41,346 +41,151 @@
 
     <div class="jsonforms-antdv-additional-properties-items">
       <div
-        v-for="element in additionalPropertyItems"
-        :key="element.propertyName"
+        v-for="element in items"
+        :key="element.name"
+        :ref="(el) => setRow(element.name, el)"
+        tabindex="-1"
         class="jsonforms-antdv-additional-properties-item-row"
       >
         <div class="jsonforms-antdv-additional-properties-item-content">
-          <DispatchRenderer
-            v-if="element.schema && element.uischema"
-            :schema="element.schema"
-            :uischema="element.uischema"
-            :path="element.path"
+          <AdditionalPropertyValue
+            :item="element"
+            :root-schema="control.rootSchema"
             :enabled="control.enabled"
-            :readonly="control.readonly"
-            :renderers="control.renderers"
-            :cells="control.cells"
+            :update-literal-value="updateLiteralValue"
           />
         </div>
-        <Button
-          v-if="control.enabled"
-          danger
-          html-type="button"
-          shape="circle"
-          class="jsonforms-antdv-additional-properties-remove"
-          :disabled="removePropertyDisabled"
-          aria-label="Remove property"
-          title="Remove property"
-          @click="removeProperty(element.propertyName)"
-        >
-          <DeleteOutlined />
-        </Button>
+        <div v-if="control.enabled" class="jsonforms-antdv-additional-properties-actions">
+          <Button
+            html-type="button"
+            shape="circle"
+            :aria-label="t('additionalProperties.rename', 'Rename property')"
+            :disabled="!canRename(element.name)"
+            @click="openRename(element.name)"
+          >
+            <EditOutlined />
+          </Button>
+          <Button
+            danger
+            html-type="button"
+            shape="circle"
+            class="jsonforms-antdv-additional-properties-remove"
+            :disabled="!canDelete(element.name)"
+            :aria-label="t('additionalProperties.delete', 'Remove property')"
+            title="Remove property"
+            @click="requestDelete(element.name)"
+          >
+            <DeleteOutlined />
+          </Button>
+        </div>
       </div>
     </div>
+    <AdditionalPropertiesPager
+      class="jsonforms-property-pager"
+      :page="page"
+      :page-count="pageCount"
+      :page-size="pageSize"
+      :page-sizes="pageSizes"
+      :total="total"
+      :issues="issues"
+      @issue="revealIssue"
+      @page="goToPage"
+      @size="changePageSize"
+    />
+    <Modal
+      :open="renameOpen"
+      :after-close="restoreRenameFocus"
+      :focus-trigger-after-close="false"
+      :get-container="false"
+      :title="t('additionalProperties.renameTitle', 'Rename property')"
+      :ok-text="t('additionalProperties.renameConfirm', 'Rename')"
+      :cancel-text="t('confirm.decline', 'Cancel')"
+      :ok-button-props="{ disabled: renameDisabled }"
+      @ok="confirmRename"
+      @cancel="cancelRename"
+    >
+      <FormItem
+        :label="t('additionalProperties.namePlaceholder', 'Property name')"
+        :html-for="`${control.id}-rename-property`"
+        :help="renameError || undefined"
+        :validate-status="renameError ? 'error' : undefined"
+      >
+        <Input
+          :id="`${control.id}-rename-property`"
+          v-model:value="renameValue"
+          autofocus
+          @press-enter="confirmRename"
+        />
+      </FormItem>
+    </Modal>
+    <Modal
+      v-if="deleteOpen"
+      :open="true"
+      :get-container="false"
+      :title="t('confirm.delete.title', 'Delete property?')"
+      :ok-text="t('confirm.accept', 'Confirm')"
+      :cancel-text="t('confirm.decline', 'Cancel')"
+      :ok-button-props="{ danger: true }"
+      @ok="confirmDelete"
+      @cancel="cancelDelete"
+    >
+      {{ t('confirm.delete.message', 'Delete the selected property?') }}
+    </Modal>
   </section>
 </template>
 
 <script setup lang="ts">
+import { useTranslator } from '@jsonforms/vue';
+import { computed, provide } from 'vue';
 import {
-  Generate,
-  Resolve,
-  composePaths,
-  createControlElement,
-  createDefaultValue,
-  type GroupLayout,
-  type JsonSchema,
-  type JsonSchema7,
-  type UISchemaElement,
-} from '@jsonforms/core';
-import { DispatchRenderer, useAjv } from '@jsonforms/vue';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue';
-import { Button, Form, Input, theme } from 'ant-design-vue';
-import omit from 'lodash/omit';
-import startCase from 'lodash/startCase';
-import { computed, provide, ref, watch } from 'vue';
-import { IsDynamicPropertyContext, isControlEditable, useControlAppliedOptions } from '../../util';
+  AdditionalPropertiesPager,
+  AdditionalPropertyValue,
+  useAdditionalProperties,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons-vue';
+import { Button, Form, Input, Modal, theme } from 'ant-design-vue';
+import { IsDynamicPropertyContext } from '../../util';
 
-interface AdditionalProperty {
-  propertyName: string;
-  path: string;
-  schema: JsonSchema | undefined;
-  uischema: UISchemaElement | undefined;
-}
-
-const props = defineProps<{
-  input: any;
-}>();
-
+const props = defineProps<{ input: any }>();
 const FormItem = Form.Item;
 const { token } = theme.useToken();
-
+const t = useTranslator();
 provide(IsDynamicPropertyContext, true);
-
 const control = computed(() => props.input.control.value);
-const appliedOptions = useControlAppliedOptions(props.input);
-const ajv = useAjv(true);
-
-const reservedPropertyNames = computed(() => Object.keys(control.value.schema.properties || {}));
-
-const additionalKeys = computed(() =>
-  Object.keys(control.value.data || {}).filter((key) => !reservedPropertyNames.value.includes(key)),
-);
-
-const additionalPropertiesTitle = computed(() => {
-  const schema = control.value.schema.additionalProperties as JsonSchema7;
-  return typeof schema === 'object' ? schema.title : undefined;
-});
-
-const toAdditionalProperty = (
-  propertyName: string,
-  parentSchema: JsonSchema,
-  rootSchema: JsonSchema,
-): AdditionalProperty => {
-  let propertySchema: JsonSchema | undefined;
-  let propertyUiSchema: UISchemaElement | undefined;
-
-  if (parentSchema.patternProperties) {
-    const matchedPattern = Object.keys(parentSchema.patternProperties).find((pattern) =>
-      new RegExp(pattern).test(propertyName),
-    );
-    if (matchedPattern) {
-      propertySchema = parentSchema.patternProperties[matchedPattern];
-    }
-  }
-
-  if (
-    (!propertySchema && typeof parentSchema.additionalProperties === 'object') ||
-    parentSchema.additionalProperties === true
-  ) {
-    propertySchema =
-      parentSchema.additionalProperties === true
-        ? { additionalProperties: true }
-        : parentSchema.additionalProperties;
-  }
-
-  if (!propertySchema && parentSchema.additionalProperties === undefined) {
-    propertySchema = { additionalProperties: true };
-  }
-
-  if (typeof propertySchema?.$ref === 'string') {
-    propertySchema = Resolve.schema(rootSchema, propertySchema.$ref, rootSchema);
-  }
-
-  propertySchema = propertySchema ?? {};
-
-  if (propertySchema.type === undefined) {
-    propertySchema = {
-      ...propertySchema,
-      type: ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'],
-    };
-  }
-
-  if (propertySchema.type === 'array') {
-    propertyUiSchema = Generate.uiSchema(propertySchema, 'Group', undefined, rootSchema);
-    (propertyUiSchema as GroupLayout).label = propertySchema.title ?? startCase(propertyName);
-  } else {
-    propertyUiSchema = createControlElement('#');
-  }
-
-  propertySchema = {
-    ...propertySchema,
-    title: propertyName,
-  };
-
-  if (propertySchema.type === 'object') {
-    propertySchema.additionalProperties =
-      propertySchema.additionalProperties !== false
-        ? (propertySchema.additionalProperties ?? true)
-        : false;
-  } else if (propertySchema.type === 'array') {
-    propertySchema.items = propertySchema.items ?? {};
-  }
-
-  return {
-    propertyName,
-    path: composePaths(control.value.path, propertyName),
-    schema: propertySchema,
-    uischema: propertyUiSchema,
-  };
-};
-
-const additionalPropertyItems = ref<AdditionalProperty[]>(
-  additionalKeys.value.map((propertyName) =>
-    toAdditionalProperty(propertyName, control.value.schema, control.value.rootSchema),
-  ),
-);
-
-const newPropertyName = ref('');
-
-const propertyNameSchema = computed<JsonSchema7>(() => {
-  let schema: JsonSchema7 = {
-    type: 'string',
-  };
-
-  if (typeof (control.value.schema as any).propertyNames === 'object') {
-    let propertyNames = (control.value.schema as any).propertyNames;
-    if (typeof propertyNames.$ref === 'string') {
-      propertyNames =
-        Resolve.schema(control.value.rootSchema, propertyNames.$ref, control.value.rootSchema) ??
-        propertyNames;
-    }
-    schema = {
-      ...propertyNames,
-      ...schema,
-    };
-  } else if (
-    (control.value.schema as any).additionalProperties === false &&
-    typeof (control.value.schema as any).patternProperties === 'object'
-  ) {
-    const patterns = Object.keys((control.value.schema as any).patternProperties);
-    if (patterns.length > 0) {
-      schema = {
-        pattern: patterns.join('|'),
-        ...schema,
-      };
-    }
-  }
-
-  return schema;
-});
-
-const propertyNameSchemaError = computed(() => {
-  if (!newPropertyName.value || !ajv) {
-    return '';
-  }
-
-  const validate = ajv.compile(propertyNameSchema.value);
-  if (validate(newPropertyName.value)) {
-    return '';
-  }
-
-  return validate.errors?.[0]?.message ?? 'Property name is invalid';
-});
-
-const propertyNameMatchesPatternProperties = computed(() => {
-  const schema = control.value.schema as JsonSchema7;
-  if (
-    schema.additionalProperties !== false ||
-    !schema.patternProperties ||
-    !newPropertyName.value
-  ) {
-    return true;
-  }
-
-  return Object.keys(schema.patternProperties).some((pattern) =>
-    new RegExp(pattern).test(newPropertyName.value),
-  );
-});
-
-const newPropertyError = computed(() => {
-  const propertyName = newPropertyName.value;
-  const data = control.value.data;
-
-  if (!propertyName) {
-    return '';
-  }
-
-  if (
-    typeof data === 'object' &&
-    data &&
-    Object.prototype.hasOwnProperty.call(data, propertyName)
-  ) {
-    return `Property "${propertyName}" is already defined`;
-  }
-
-  if (propertyName.includes('[') || propertyName.includes(']') || propertyName.includes('.')) {
-    return 'Property names cannot contain ".", "[" or "]"';
-  }
-
-  if (propertyNameSchemaError.value) {
-    return propertyNameSchemaError.value;
-  }
-
-  if (!propertyNameMatchesPatternProperties.value) {
-    return 'Property name does not match the allowed patterns';
-  }
-
-  return '';
-});
-
-const maxPropertiesReached = computed(
-  () =>
-    control.value.schema.maxProperties !== undefined &&
-    control.value.data &&
-    Object.keys(control.value.data).length >= control.value.schema.maxProperties,
-);
-
-const minPropertiesReached = computed(
-  () =>
-    control.value.schema.minProperties !== undefined &&
-    control.value.data &&
-    Object.keys(control.value.data).length <= control.value.schema.minProperties,
-);
-
-const addPropertyDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict && maxPropertiesReached.value) ||
-    !!newPropertyError.value ||
-    !newPropertyName.value,
-);
-
-const removePropertyDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict && minPropertiesReached.value),
-);
-
-const addProperty = () => {
-  if (addPropertyDisabled.value) {
-    return;
-  }
-
-  const additionalProperty = toAdditionalProperty(
-    newPropertyName.value,
-    control.value.schema,
-    control.value.rootSchema,
-  );
-
-  additionalPropertyItems.value = [...additionalPropertyItems.value, additionalProperty];
-
-  if (additionalProperty.schema) {
-    const currentData =
-      typeof control.value.data === 'object' && control.value.data ? control.value.data : {};
-
-    props.input.handleChange(control.value.path, {
-      ...currentData,
-      [newPropertyName.value]: createDefaultValue(
-        additionalProperty.schema,
-        control.value.rootSchema,
-      ),
-    });
-  }
-
-  newPropertyName.value = '';
-};
-
-const removeProperty = (propertyName: string) => {
-  additionalPropertyItems.value = additionalPropertyItems.value.filter(
-    (item) => item.propertyName !== propertyName,
-  );
-
-  const currentData =
-    typeof control.value.data === 'object' && control.value.data ? control.value.data : {};
-  const updatedData = { ...currentData };
-  delete updatedData[propertyName];
-  props.input.handleChange(control.value.path, updatedData);
-};
-
-watch(
-  () => control.value.data,
-  (newData, oldData) => {
-    const withoutReservedNewData = omit(newData, reservedPropertyNames.value);
-    const withoutReservedOldData = omit(oldData, reservedPropertyNames.value);
-
-    if (JSON.stringify(withoutReservedNewData) !== JSON.stringify(withoutReservedOldData)) {
-      additionalPropertyItems.value = additionalKeys.value.map((propertyName) =>
-        toAdditionalProperty(propertyName, control.value.schema, control.value.rootSchema),
-      );
-    }
-  },
-  { deep: true },
-);
+const additionalPropertiesTitle = computed(() => control.value.schema.additionalProperties?.title);
+const {
+  items,
+  enabled,
+  total,
+  page,
+  pageCount,
+  pageSize,
+  pageSizes,
+  goToPage,
+  changePageSize,
+  issues,
+  revealIssue,
+  setRow,
+  restoreRenameFocus,
+  newPropertyName,
+  newPropertyError,
+  addPropertyDisabled,
+  addProperty,
+  renameValue,
+  renameOpen,
+  renameError,
+  renameDisabled,
+  canRename,
+  openRename,
+  cancelRename,
+  confirmRename,
+  deleteOpen,
+  canDelete,
+  requestDelete,
+  cancelDelete,
+  confirmDelete,
+  updateLiteralValue,
+} = useAdditionalProperties(control, (path, data) => props.input.handleChange(path, data));
 </script>
 
 <style scoped>
@@ -447,5 +252,10 @@ watch(
 .jsonforms-antdv-additional-properties-add,
 .jsonforms-antdv-additional-properties-remove {
   flex: 0 0 auto;
+}
+.jsonforms-antdv-additional-properties-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 </style>

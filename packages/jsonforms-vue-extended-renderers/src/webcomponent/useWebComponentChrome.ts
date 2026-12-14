@@ -1,69 +1,46 @@
-/**
- * Framework-agnostic shadow-DOM "chrome" for a JSON Forms web component:
- *  - extracts `@font-face` rules from the shadow root (and any custom style) and
- *    re-injects them into the document head so fonts actually load
- *  - installs slot-security validation on the shadow root
- *
- * The custom style element itself is expected to be rendered by the calling
- * component's template (inside the shadow DOM); this composable only handles the
- * font extraction for it.
- */
-
-import {
-  getCurrentInstance,
-  onBeforeUnmount,
-  onMounted,
-  watch,
-} from 'vue';
-import { extractAndInjectFonts } from './inject-fonts';
+import { getCurrentInstance, onBeforeUnmount, onMounted, watch } from 'vue';
+import { createWebComponentFonts } from './inject-fonts';
 import { installSlotSecurity, type SlotRules } from './slots';
 
 export interface UseWebComponentChromeOptions {
-  /** Accessor for the current custom style CSS (so fonts can be extracted). */
   customStyle: () => string | undefined;
-  /** Id for the injected font-face style element extracted from the shadow root. */
+  fontNamespace?: string;
+  bundledFonts?: string;
   fontStyleId?: string;
-  /** Id for the injected font-face style element extracted from the custom style. */
   customFontStyleId?: string;
-  /** Slot-security rules (defaults to {@link defaultSlotRules} when omitted). */
   slotRules?: SlotRules;
 }
 
-export const useWebComponentChrome = (
-  options: UseWebComponentChromeOptions,
-): void => {
-  const {
-    customStyle,
-    fontStyleId = 'jsonforms-fonts',
-    customFontStyleId = 'jsonforms-fonts-custom',
-    slotRules,
-  } = options;
-
+export const useWebComponentChrome = ({
+  customStyle,
+  fontNamespace = 'jsonforms-vue',
+  bundledFonts = '',
+  fontStyleId,
+  customFontStyleId,
+  slotRules,
+}: UseWebComponentChromeOptions): void => {
+  const fonts = createWebComponentFonts(fontNamespace, fontStyleId, customFontStyleId);
+  let host: Element | undefined;
   let disposeSlots: (() => void) | undefined;
+  const updateFonts = () => {
+    if (host) fonts.update(host.ownerDocument, bundledFonts, customStyle() ?? '');
+  };
 
   onMounted(() => {
-    const vm = getCurrentInstance();
-    const root = vm?.vnode?.el?.getRootNode?.();
-
-    if (root) {
-      extractAndInjectFonts(root, fontStyleId);
-      if (root instanceof ShadowRoot) {
-        disposeSlots = installSlotSecurity(root, slotRules);
-      }
-    }
-
-    const css = customStyle();
-    if (css) {
-      extractAndInjectFonts(css, customFontStyleId);
-    }
+    const root = (getCurrentInstance()?.vnode.el as Node | undefined)?.getRootNode();
+    if (!root || !('host' in root)) return;
+    const shadowRoot = root as ShadowRoot;
+    host = shadowRoot.host;
+    host.addEventListener('jsonforms:document-change', updateFonts);
+    disposeSlots = installSlotSecurity(shadowRoot, slotRules);
+    updateFonts();
   });
 
-  onBeforeUnmount(() => disposeSlots?.());
+  onBeforeUnmount(() => {
+    host?.removeEventListener('jsonforms:document-change', updateFonts);
+    disposeSlots?.();
+    fonts.dispose();
+  });
 
-  watch(
-    () => customStyle(),
-    (css) => {
-      if (css) extractAndInjectFonts(css, customFontStyleId);
-    },
-  );
+  watch(customStyle, updateFonts);
 };

@@ -1,64 +1,64 @@
 <template>
-  <control-wrapper
-    v-bind="controlWrapper"
+  <ControlWrapper
+    v-bind="{ ...controlWrapper, errors: colorError || controlWrapper.errors }"
     :styles="styles"
-    :is-focused="isFocused"
     :applied-options="appliedOptions"
+    :is-focused="isFocused"
   >
-    <v-text-field
-      :id="`${control.id}-input`"
-      :class="styles.control.input"
-      :model-value="textValue"
-      :disabled="!control.enabled"
-      :readonly="control.readonly"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder ?? '#RRGGBB'"
-      :label="computedLabel"
-      :hint="control.description"
-      :persistent-hint="persistentHint()"
-      :required="control.required"
-      :error-messages="control.errors"
-      :clearable="clearable"
-      maxlength="9"
-      v-bind="vuetifyProps('v-text-field')"
-      @update:model-value="updateText"
-      @focus="handleFocus"
-      @blur="flushAndBlur"
-    >
-      <template #prepend-inner>
-        <span
-          class="jsonforms-color-swatch"
-          :class="{ 'jsonforms-color-swatch--empty': !hasColor }"
-        >
-          <input
-            class="jsonforms-color-picker"
-            type="color"
-            :value="pickerValue"
-            :disabled="!control.enabled || control.readonly"
-            :aria-label="`Choose ${control.label} color`"
-            @input="schedulePicker"
-            @change="schedulePicker"
-            @focus="handleFocus"
-            @blur="flushAndBlur"
-          />
-        </span>
-      </template>
-    </v-text-field>
-  </control-wrapper>
+    <div class="jsonforms-color-field">
+      <span v-if="!textEntry">{{ computedLabel }}</span>
+      <SharedColorPicker
+        v-if="!inlinePicker"
+        v-bind="pickerProps"
+        v-on="pickerEvents"
+        :id="textEntry ? undefined : `${control.id}-input`"
+      />
+      <VTextField
+        v-if="textEntry"
+        :id="`${control.id}-input`"
+        class="jsonforms-color-text"
+        :model-value="textValue"
+        :disabled="!control.enabled"
+        :readonly="control.readonly"
+        :placeholder="placeholder"
+        v-bind="vuetifyProps('v-text-field')"
+        :error-messages="colorError || control.errors"
+        :label="computedLabel"
+        :hint="control.description"
+        :persistent-hint="persistentHint()"
+        :autofocus="appliedOptions.focus"
+        :class="styles.control.input"
+        :required="control.required"
+        :clearable="clearable && editable"
+        @update:model-value="changeText($event ?? '')"
+        @focus="handleFocus"
+        @blur="flushAndBlur"
+      >
+        <template v-if="inlinePicker" #prepend-inner>
+          <InputAdornmentGroup :entries="startAdornments" edge="start" />
+          <SharedColorPicker v-bind="pickerProps" v-on="pickerEvents" />
+        </template>
+        <template v-if="endAdornments.length" #append-inner>
+          <InputAdornmentGroup :entries="endAdornments" edge="end" />
+        </template>
+      </VTextField>
+    </div>
+    <p v-if="!textEntry && colorError" role="alert">{{ colorError }}</p>
+  </ControlWrapper>
 </template>
 
 <script setup lang="ts">
 import {
-  createColorCommitter,
-  isColor,
-  sanitizeColorValue,
-  toColorInputValue,
+  InputAdornmentGroup,
+  SharedColorPicker,
+  useColorInput,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { normalizeInputAdornments } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
-import { computed, onBeforeUnmount } from 'vue';
 import { VTextField } from 'vuetify/components';
+import { computed } from 'vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
@@ -77,56 +77,37 @@ const {
   vuetifyProps,
 } = useVuetifyControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 
-const textValue = computed(() =>
-  typeof control.value.data === 'string' ? control.value.data : '',
+const {
+  changeColor,
+  changeText,
+  clear,
+  color,
+  editable,
+  error: colorError,
+  flush,
+  format,
+  placeholder,
+  text: textValue,
+  textEntry,
+} = useColorInput(control, appliedOptions, onChange, clearValue);
+const startAdornments = computed(() =>
+  normalizeInputAdornments(appliedOptions.value.startAdornment),
 );
-const hasColor = computed(() => isColor(control.value.data));
-const pickerValue = computed(() => toColorInputValue(control.value.data));
-const commitPicker = createColorCommitter((value) => onChange(value));
-const updateText = (value: string | null) =>
-  onChange(sanitizeColorValue(value ?? '') || clearValue);
-const schedulePicker = (event: Event) =>
-  commitPicker.schedule((event.target as HTMLInputElement).value);
-const flushAndBlur = () => {
-  commitPicker.flush();
+const endAdornments = computed(() => normalizeInputAdornments(appliedOptions.value.endAdornment));
+const inlinePicker = computed(
+  () => textEntry.value && (startAdornments.value.length > 0 || endAdornments.value.length > 0),
+);
+const pickerProps = computed(() => ({
+  label: control.value.label,
+  color: color.value,
+  format: format.value,
+  disabled: !editable.value,
+  clearable: clearable.value && !!textValue.value,
+  error: colorError.value,
+}));
+const pickerEvents = { change: changeColor, clear, focus: handleFocus, blur: handleBlur };
+function flushAndBlur() {
+  flush();
   handleBlur();
-};
-onBeforeUnmount(commitPicker.cancel);
+}
 </script>
-
-<style scoped>
-.jsonforms-color-swatch {
-  position: relative;
-  display: inline-flex;
-  width: 1.5rem;
-  height: 1.5rem;
-  overflow: hidden;
-  border: 1px solid currentColor;
-  border-radius: 0.25rem;
-}
-.jsonforms-color-swatch--empty {
-  background-color: #fff;
-  background-image:
-    linear-gradient(45deg, #bbb 25%, transparent 25%),
-    linear-gradient(-45deg, #bbb 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #bbb 75%),
-    linear-gradient(-45deg, transparent 75%, #bbb 75%);
-  background-position:
-    0 0,
-    0 0.25rem,
-    0.25rem -0.25rem,
-    -0.25rem 0;
-  background-size: 0.5rem 0.5rem;
-}
-.jsonforms-color-picker {
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.jsonforms-color-swatch--empty .jsonforms-color-picker {
-  opacity: 0;
-}
-</style>

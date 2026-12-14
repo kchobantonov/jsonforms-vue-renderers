@@ -21,6 +21,15 @@
           </span>
         </button>
         <div class="topbar-actions">
+          <Button type="text" @click="formDocumentInput?.click()">Import form</Button>
+          <Button v-if="currentExample" type="text" @click="exportForm">Export form</Button>
+          <input
+            ref="formDocumentInput"
+            type="file"
+            accept=".form.json,application/json"
+            hidden
+            @change="importForm"
+          />
           <Tooltip
             v-if="!home && currentExample"
             :title="formOnly ? 'Show full app' : 'Show form only'"
@@ -156,7 +165,8 @@
                 </Pane>
                 <Pane class="demo-splitter-data" :size="28" :min-size="20">
                   <EditorPanel
-                    v-model="models.data"
+                    :model-value="readModel('data')"
+                    @update:model-value="updateModel('data', $event)"
                     title="Data"
                     :dark="dark"
                     @reload="reloadModel('data')"
@@ -170,7 +180,8 @@
             </TabPane>
             <TabPane v-for="tab in visibleEditorTabs" :key="tab.key" :tab="tab.label">
               <EditorPanel
-                v-model="models[tab.key]"
+                :model-value="readModel(tab.key)"
+                @update:model-value="updateModel(tab.key, $event)"
                 :title="tab.label"
                 :dark="dark"
                 @reload="reloadModel(tab.key)"
@@ -241,9 +252,16 @@ import {
   MonacoEditor,
   cloneDemoValue,
   createDemoExamples,
+  downloadEmbeddedFormDocument,
+  parseEmbeddedFormDocument,
   createTranslator,
   formatValidationErrors,
+  demoFormElementInputs,
+  parseDemoEditorValue,
+  type DemoEditorKind as EditorKey,
   type DemoExample,
+  useHistoryHash,
+  useHistoryHashQuery,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import { antdvCells, antdvRenderers } from '@chobantonov/jsonforms-vue-antdv-renderers';
 import {
@@ -255,6 +273,16 @@ import {
 } from '@chobantonov/jsonforms-vue-antdv-extended-renderers';
 import type { JsonFormsUISchemaRegistryEntry, ValidationMode } from '@jsonforms/core';
 import { NOT_APPLICABLE } from '@jsonforms/core';
+import {
+  createAjv,
+  provideAdditionalErrors,
+  schemaDialect,
+  withConditionalFields,
+  schemaResourceView,
+  schemaPresentationRenderers,
+  withValidatorPolicy,
+  useInferredJsonSchema,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
 import {
   BgColorsOutlined,
@@ -285,6 +313,7 @@ import {
 } from 'ant-design-vue';
 import {
   computed,
+  toRaw,
   defineComponent,
   h,
   markRaw,
@@ -300,9 +329,7 @@ import { Pane, Splitpanes } from 'splitpanes';
 import 'splitpanes/dist/splitpanes.css';
 import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
-import { useHistoryHash, useHistoryHashQuery, useLocalStorage } from './store/urlState';
-
-type EditorKey = 'schema' | 'uischema' | 'uischemas' | 'i18n' | 'config' | 'data';
+import { useLocalStorage } from './store/urlState';
 
 const InputSearch = Input.Search;
 const EditorPanel = defineComponent({
@@ -359,7 +386,18 @@ const errors = ref<any[]>([]);
 const validationMessages = computed(() => formatValidationErrors(errors.value));
 let mediaQuery: MediaQueryList | undefined;
 
-const examples = computed(() => createDemoExamples('antdv', () => locale.value));
+const formDocumentInput = ref<HTMLInputElement>();
+const importedExample = ref<DemoExample>();
+const examples = computed(() => [
+  ...(importedExample.value ? [importedExample.value] : []),
+  ...createDemoExamples(
+    'antdv',
+    () => locale.value,
+    (next) => {
+      locale.value = next;
+    },
+  ),
+]);
 const currentExample = computed(() =>
   examples.value.find((item) => item.name === exampleName.value),
 );
@@ -413,11 +451,11 @@ const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
     tester:
       typeof entry.tester === 'string'
         ? Function('NOT_APPLICABLE', `return (${entry.tester})`)(NOT_APPLICABLE)
-        : entry.tester,
+        : (entry.tester ?? (() => NOT_APPLICABLE)),
   }));
 };
 const translations = computed(() => (state.i18n?.translations ?? {}) as Record<string, unknown>);
-const renderers = markRaw([...antdvRenderers, ...antdvExtendedRenderers]);
+const renderers = markRaw(withConditionalFields([...antdvRenderers, ...antdvExtendedRenderers]));
 const cells = markRaw([...antdvExtendedCells, ...antdvCells]);
 const webComponentCustomStyle = `
   .jsonforms-antdv-webcomponent {
@@ -497,13 +535,35 @@ provide(FormContextKey, formContext);
 
 const JsonFormsHost = defineComponent({
   setup() {
+    const i18n = computed(() => state.i18n);
+    const dialect = computed(() => schemaDialect(state.schema));
+    const ajv = computed(() => createAjv(i18n, undefined, dialect.value));
+    const { additionalErrors, wrapMiddleware, withAdditionalErrors } = provideAdditionalErrors(
+      () => jsonFormsProps.value.additionalErrors,
+    );
+    const middleware = wrapMiddleware(withValidatorPolicy(() => jsonFormsProps.value.config));
+    const { inferred, formData, recordFormData } = useInferredJsonSchema(
+      () => state.schema,
+      () => state.data,
+    );
+    const effectiveSchema = computed(() => jsonFormsProps.value.schema ?? inferred.value);
+    const schemaView = computed(() => {
+      const source = effectiveSchema.value;
+      return source === undefined ? undefined : schemaResourceView(toRaw(source), ajv.value);
+    });
+    const resourceRenderers = computed(() => {
+      const source = effectiveSchema.value;
+      const view = schemaView.value;
+      return source === undefined || !view
+        ? renderers
+        : schemaPresentationRenderers(renderers, source, view);
+    });
     return () =>
       useWebComponent.value
         ? h(
             'jsonforms-vue-antdv',
             {
-              data: jsonFormsProps.value.data,
-              schema: jsonFormsProps.value.schema,
+              ...demoFormElementInputs(jsonFormsProps.value.data, jsonFormsProps.value.schema),
               uischema: jsonFormsProps.value.uischema,
               uischemas: jsonFormsProps.value.uischemas,
               config: jsonFormsProps.value.config,
@@ -525,10 +585,25 @@ const JsonFormsHost = defineComponent({
               ]),
             ],
           )
-        : h(JsonForms, {
-            ...jsonFormsProps.value,
-            onChange: handleChange,
-          });
+        : schemaView.value?.unresolved.length
+          ? h(
+              'div',
+              { role: 'alert' },
+              `Schema references must be supplied by the host: ${schemaView.value.unresolved.join(', ')}`,
+            )
+          : h(JsonForms, {
+              ...jsonFormsProps.value,
+              renderers: resourceRenderers.value,
+              data: formData.value,
+              schema: effectiveSchema.value,
+              ajv: ajv.value,
+              additionalErrors: additionalErrors.value,
+              middleware,
+              onChange: (event: JsonFormsChangeEvent) => {
+                recordFormData(event.data);
+                handleChange(withAdditionalErrors(event));
+              },
+            });
   },
 });
 
@@ -583,12 +658,41 @@ const openExample = (name: string) => {
   activeTab.value = 'demo';
   exampleName.value = name;
 };
+const importForm = async (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const { i18n, ...parts } = parseEmbeddedFormDocument(await file.text());
+    importedExample.value = {
+      ...parts,
+      name: 'imported-form',
+      label: file.name,
+      i18n: { translations: i18n },
+    } as DemoExample;
+    formOnly.value = false;
+    openExample('imported-form');
+  } catch (error) {
+    void message.error(String(error));
+  }
+};
+
+const exportForm = () => {
+  if (!currentExample.value) return;
+  try {
+    downloadEmbeddedFormDocument(currentExample.value.name, (part) => models[part]);
+  } catch (error) {
+    void message.error(String(error));
+  }
+};
+
 const handleChange = (event: JsonFormsChangeEvent) => {
   state.data = event.data;
   errors.value = event.errors ?? [];
   models.data = stringify(event.data);
 };
-const unwrapCustomElementDetail = <T,>(detail: T | T[]): T =>
+const unwrapCustomElementDetail = <T>(detail: T | T[]): T =>
   Array.isArray(detail) ? detail[0] : detail;
 const handleElementChange = (event: CustomEvent<JsonFormsChangeEvent | JsonFormsChangeEvent[]>) => {
   handleChange(unwrapCustomElementDetail(event.detail));
@@ -602,9 +706,15 @@ const reloadModel = (key: EditorKey) => {
   models[key] = originals[key];
   void message.info(`Original ${key} loaded`);
 };
+const readModel = (key: EditorKey) => models[key];
+
+const updateModel = (key: EditorKey, value: string) => {
+  models[key] = value;
+};
+
 const applyModel = (key: EditorKey) => {
   try {
-    const value = models[key] ? JSON.parse(models[key]) : undefined;
+    const value = parseDemoEditorValue(key, models[key]);
     if (key === 'uischemas') state.uischemas = parseRegistry(value);
     else if (key === 'i18n') state.i18n = { translations: value };
     else state[key] = value;

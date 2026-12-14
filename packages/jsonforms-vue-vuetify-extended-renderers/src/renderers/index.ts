@@ -1,8 +1,41 @@
-import { rankWith, uiTypeIs } from '@jsonforms/core';
+import {
+  SharedTemplateRenderer as TemplateRenderer,
+  SharedSlotRenderer as SlotRenderer,
+  unsupportedTemplateLayoutEntry,
+  isUnrestrictedArray,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { categorizationAccordionTester } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  and,
+  categorizationHasCategory,
+  isCategorization,
+  isObjectArray,
+  isObjectArrayWithNesting,
+  not,
+  optionIs,
+  or,
+  rankWith,
+  uiTypeIs,
+} from '@jsonforms/core';
+import { extendedVuetifyRenderers, mixedRendererEntry } from '@jsonforms/vue-vuetify';
 import GroupRenderer from './GroupRenderer.vue';
 import VuetifyHorizontalColumnsRenderer from './HorizontalColumnsRenderer.vue';
+import NativeLayoutSlots from '../overrides/NativeLayoutSlots.vue';
+import VerticalLayoutRenderer from '../overrides/VerticalLayoutRenderer.vue';
+import CategorizationRenderer from '../overrides/CategorizationRenderer.vue';
+import CategorizationAccordionRenderer from '../overrides/CategorizationAccordionRenderer.vue';
+import ArrayLayoutValidationRenderer from '../overrides/ArrayLayoutValidationRenderer.vue';
+import ListWithDetailRenderer from '../overrides/ListWithDetailRenderer.vue';
+import CategorizationStepperRenderer from '../overrides/CategorizationStepperRenderer.vue';
 export { GroupRenderer, VuetifyHorizontalColumnsRenderer };
-import { presentationRenderers } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  presentationRenderers,
+  createMarkupLabelRendererEntry,
+  createTupleRendererEntry,
+  createRecursiveTreeRendererEntry,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import TupleDetailDialog from './TupleDetailDialog.vue';
+import { vuetifyControlOverrides } from '../overrides';
 export {
   SpacerRenderer,
   ImageViewRenderer,
@@ -16,11 +49,9 @@ import { default as DurationRenderer } from './DurationRenderer.vue';
 import { default as FileRenderer } from './FileRenderer.vue';
 import { default as MonacoRenderer } from './MonacoRenderer.vue';
 import { default as NullControlRenderer } from './NullControlRenderer.vue';
-import { default as SlotRenderer } from './SlotRenderer.vue';
 import { default as TemplateLabelRenderer } from './TemplateLabelRenderer.vue';
 import { default as VueTemplateLayoutRenderer } from './VueTemplateLayoutRenderer.vue';
 import { default as TemplateLayoutRenderer } from './TemplateLayoutRenderer.vue';
-import { default as TemplateRenderer } from './TemplateRenderer.vue';
 import { default as SplitLayoutRenderer } from './SplitLayoutRenderer.vue';
 import { default as AgGridArrayControlRenderer } from './AgGridArrayControlRenderer.vue';
 
@@ -28,6 +59,8 @@ import { entry as buttonRendererEntry } from './ButtonRenderer.entry';
 import { entry as dataProviderRendererEntry } from './DataProviderRenderer.entry';
 import { entry as dataProviderSelectRendererEntry } from './DataProviderSelectRenderer.entry';
 import { entry as colorRendererEntry } from './ColorRenderer.entry';
+import { entry as cronRendererEntry } from './CronRenderer.entry';
+import CronRenderer from './CronRenderer.vue';
 import { entry as durationRendererEntry } from './DurationRenderer.entry';
 import { entry as fileRendererEntry } from './FileRenderer.entry';
 import { entry as monacoRendererEntry } from './MonacoRenderer.entry';
@@ -40,14 +73,44 @@ import { entry as templateRendererEntry } from './TemplateRenderer.entry';
 import { entry as splitLayoutRendererEntry } from './SplitLayoutRenderer.entry';
 import { entry as agGridArrayControlRendererEntry } from './AgGridArrayControlRenderer.entry';
 
+const categorization = and(isCategorization, categorizationHasCategory);
+
 export const extraVuetifyRenderers = [
+  createRecursiveTreeRendererEntry(ArrayLayoutValidationRenderer),
+  {
+    tester: rankWith(5, and(uiTypeIs('ListWithDetail'), or(isObjectArray, isUnrestrictedArray))),
+    renderer: ListWithDetailRenderer,
+  },
+  {
+    tester: rankWith(
+      5,
+      and(
+        or(isObjectArrayWithNesting, and(uiTypeIs('Control'), isUnrestrictedArray)),
+        not(optionIs('variant', 'ag-grid')),
+      ),
+    ),
+    renderer: ArrayLayoutValidationRenderer,
+  },
+  { tester: rankWith(3, categorization), renderer: CategorizationRenderer },
+  { tester: categorizationAccordionTester, renderer: CategorizationAccordionRenderer },
+  {
+    tester: rankWith(4, and(categorization, optionIs('variant', 'stepper'))),
+    renderer: CategorizationStepperRenderer,
+  },
   { tester: rankWith(3, uiTypeIs('Group')), renderer: GroupRenderer },
   { tester: rankWith(3, uiTypeIs('HorizontalLayout')), renderer: VuetifyHorizontalColumnsRenderer },
+  // Vuetify's upstream vertical layout keys children by the current list length.
+  { tester: rankWith(3, uiTypeIs('VerticalLayout')), renderer: VerticalLayoutRenderer },
+  { tester: rankWith(3, uiTypeIs('Category')), renderer: NativeLayoutSlots },
   ...presentationRenderers,
+  createMarkupLabelRendererEntry(undefined, 'text-body-1'),
+  ...vuetifyControlOverrides,
+  createTupleRendererEntry(TupleDetailDialog),
   buttonRendererEntry,
   dataProviderRendererEntry,
   dataProviderSelectRendererEntry,
   colorRendererEntry,
+  cronRendererEntry,
   durationRendererEntry,
   fileRendererEntry,
   monacoRendererEntry,
@@ -56,18 +119,24 @@ export const extraVuetifyRenderers = [
   templateLabelRendererEntry,
   vueTemplateLayoutRendererEntry,
   templateLayoutRendererEntry,
+  unsupportedTemplateLayoutEntry,
   templateRendererEntry,
   splitLayoutRendererEntry,
   agGridArrayControlRendererEntry,
 ];
 
 export const vuetifyExtendedRenderers = extraVuetifyRenderers;
+export const vuetifyRenderersWithExtensions = [
+  ...extendedVuetifyRenderers.filter((entry) => entry !== mixedRendererEntry),
+  ...vuetifyExtendedRenderers,
+];
 
 export {
   ButtonRenderer,
   DataProviderRenderer,
   DataProviderSelectRenderer,
   ColorRenderer,
+  CronRenderer,
   DurationRenderer,
   FileRenderer,
   MonacoRenderer,

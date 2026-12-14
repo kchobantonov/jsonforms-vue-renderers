@@ -3,9 +3,9 @@ import {
   type JsonFormsUISchemaRegistryEntry,
   type UISchemaElement,
   type UISchemaTester,
-  type ValidateFunctionContext,
 } from '@jsonforms/core';
 import type { Ref } from 'vue';
+import { detachedRuleData, guardSerializedRule, serializedRuleScript } from './serializedRule';
 
 export const resolveUISchemaValidations = (
   uischema: UISchemaElement | undefined,
@@ -25,37 +25,18 @@ export const resolveUISchemaValidations = (
       'validate' in transformed.rule.condition &&
       typeof transformed.rule.condition.validate === 'string'
     ) {
-      const fnBody = transformed.rule.condition.validate;
+      const evaluate = serializedRuleScript(transformed.rule.condition.validate);
+      const guarded = guardSerializedRule(
+        transformed.rule.effect,
+        (context) => evaluate(detachedRuleData(context)),
+        ({ code, message }) => console.warn(code, message),
+      );
+      const validate: typeof guarded = (context) => guarded({ ...context, config: config.value });
 
-      const validate = (context: ValidateFunctionContext): boolean => {
-        try {
-          const enhancedContext = {
-            ...context,
-            config: config?.value,
-          };
-
-          const validateFn = new Function(
-            'context',
-            `const validateFn = ${fnBody}; return validateFn(context);`,
-          );
-
-          const result = validateFn(enhancedContext);
-
-          if (typeof result !== 'boolean') {
-            console.error(
-              `UISchema validate: expected boolean, got ${typeof result}`,
-            );
-            return false;
-          }
-
-          return result;
-        } catch (e) {
-          console.error(`UISchema validate error:`, e);
-          return false;
-        }
+      transformed.rule = {
+        ...transformed.rule,
+        condition: { ...transformed.rule.condition, validate },
       };
-
-      transformed.rule.condition.validate = validate;
     }
 
     if ('elements' in transformed && Array.isArray(transformed.elements)) {
@@ -72,12 +53,12 @@ export const parseAndTransformUISchemaRegistryEntries = (
   uischemaRegistryEntries?:
     | string
     | {
-        tester: string | Function;
+        tester?: string | Function;
         uischema: UISchemaElement;
       }[],
 ): JsonFormsUISchemaRegistryEntry[] => {
   const uischemasMap: {
-    tester: string | Function;
+    tester?: string | Function;
     uischema: UISchemaElement;
   }[] =
     typeof uischemaRegistryEntries === 'string'
@@ -115,8 +96,10 @@ export const parseAndTransformUISchemaRegistryEntries = (
           uischema: elem.uischema,
         };
       }
+      if (elem.tester == null && typeof (elem.uischema as { name?: unknown })?.name === 'string') {
+        return { tester: () => NOT_APPLICABLE, uischema: elem.uischema };
+      }
       return null;
     })
     .filter((x) => !!x) as JsonFormsUISchemaRegistryEntry[];
 };
-

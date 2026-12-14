@@ -4,6 +4,10 @@ import extendedRendererStyles from '@chobantonov/jsonforms-vue-antdv-extended-re
 import sharedExtendedRendererStyles from '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline';
 import Antd from 'ant-design-vue';
 import { defineCustomElement } from 'vue';
+import {
+  registerVueFormElement,
+  type FormElementRegistration,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import JsonFormsAntdvElementComponent from './web-components/JsonFormsAntdv.ce.vue';
 
 export const JSON_FORMS_ANTDV_TAG = 'jsonforms-vue-antdv';
@@ -28,9 +32,5 @@ export const JsonFormsAntdvElement = defineCustomElement(component, {
 
 export const registerJsonFormsAntdv = (
   tagName = JSON_FORMS_ANTDV_TAG,
-): CustomElementConstructor => {
-  const existing = customElements.get(tagName);
-  if (existing) return existing;
-  customElements.define(tagName, JsonFormsAntdvElement);
-  return JsonFormsAntdvElement;
-};
+  options?: FormElementRegistration<InstanceType<typeof component>['$props']>,
+): CustomElementConstructor => registerVueFormElement(JsonFormsAntdvElement, tagName, options);

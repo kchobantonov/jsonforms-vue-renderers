@@ -1,31 +1,34 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <AutoComplete
-      :id="inputId(control)"
-      :class="styles.control.input"
-      :disabled="isInputDisabled(control)"
-      :readonly="control.readonly"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder"
-      :status="control.errors ? 'error' : undefined"
-      :value="control.data ?? ''"
-      :maxlength="appliedOptions.restrict ? control.schema.maxLength : undefined"
-      :options="options"
-      :allow-clear="clearable"
-      v-bind="antdvProps('AutoComplete')"
-      @update:value="onChange"
-      @focus="handleFocus"
-      @blur="handleBlur"
-    />
+    <ClearableTextField :show="clearable && !control.readonly && !!value" @clear="clearText">
+      <AutoComplete
+        :id="inputId(control)"
+        :class="styles.control.input"
+        :disabled="isInputDisabled(control)"
+        :readonly="control.readonly"
+        :autofocus="appliedOptions.focus"
+        :placeholder="appliedOptions.placeholder"
+        :status="control.errors ? 'error' : undefined"
+        :value="value"
+        :options="options"
+        v-bind="mergeProps(textInput, antdvProps('AutoComplete'))"
+        :allow-clear="false"
+        @update:value="commitSuggestion"
+        @focus="handleFocus"
+        @blur="handleBlur"
+      />
+    </ClearableTextField>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
-import { type ControlElement, type JsonSchema } from '@jsonforms/core';
+import { stringEnumSuggestions, useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { AutoComplete } from 'ant-design-vue';
-import { computed } from 'vue';
+import { computed, mergeProps } from 'vue';
 import { determineClearValue, useAntdvControl } from '../util';
+import ClearableTextField from './ClearableTextField.vue';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isInputDisabled } from './common';
 
@@ -38,6 +41,8 @@ const {
   clearable,
   controlWrapper,
   handleBlur,
+  flushTextChange,
+  pendingTextValue,
   handleFocus,
   onChange,
   styles,
@@ -46,11 +51,17 @@ const {
   (value) => value || clearValue,
   300,
 );
-const options = computed(() => {
-  const schemas = control.value.schema.anyOf as JsonSchema[] | undefined;
-  return (schemas ?? [])
-    .flatMap((schema) => schema.enum ?? [])
-    .filter((value): value is string => typeof value === 'string')
-    .map((value) => ({ value }));
-});
+const options = computed(() =>
+  (stringEnumSuggestions(control.value.schema) ?? []).map((value) => ({ value })),
+);
+const {
+  value,
+  events: textInput,
+  commitText,
+  clearText,
+} = useTextInput(control, appliedOptions, flushTextChange, onChange, undefined, pendingTextValue);
+function commitSuggestion(value: unknown) {
+  if (typeof value === 'string') commitText(value);
+  else onChange(value);
+}
 </script>

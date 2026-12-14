@@ -4,32 +4,29 @@ import { defineConfig } from 'vite';
 
 import vue from '@vitejs/plugin-vue';
 import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify';
-import vueJsx from '@vitejs/plugin-vue-jsx';
-//import VueDevTools from 'vite-plugin-vue-devtools';
-// needed for json-refs
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { createHash } from 'crypto';
+import { workspaceSourceMaps } from '../../scripts/workspace-source-maps';
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  base: './',
   optimizeDeps: {
     // Exclude vuetify since it has an issue with vite dev - TypeError: makeVExpansionPanelTextProps is not a function - the makeVExpansionPanelTextProps is used before it is defined
     exclude: ['vuetify'],
   },
   plugins: [
+    workspaceSourceMaps(),
     vue({
       template: {
         transformAssetUrls,
         compilerOptions: {
-          isCustomElement: (tag) => tag === 'vuetify-json-forms',
+          isCustomElement: (tag) => tag === 'jsonforms-vue-vuetify',
         },
       },
     }),
     vuetify(),
-    vueJsx(),
-    //VueDevTools(),
-    // needed for json-refs
     nodePolyfills({
       include: ['path', 'querystring'],
       globals: {
@@ -53,10 +50,10 @@ export default defineConfig({
           dest: 'js', // Target directory
           // vite-plugin-static-copy@4 preserves each matched file's source
           // directory tree under `dest`, which would put the bundle at
-          // /js/node_modules/.../dist/vuetify-json-forms.js. Strip the 4-segment
+          // /js/node_modules/.../dist/jsonforms-vue-vuetify.js. Strip the 4-segment
           // base (node_modules/@chobantonov/<pkg>/dist) so files land at /js/...
           // while keeping the chunks/ and assets/ substructure the bundle's
-          // dynamic imports rely on (e.g. /js/vuetify-json-forms.js +
+          // dynamic imports rely on (e.g. /js/jsonforms-vue-vuetify.js +
           // /js/chunks/*.js).
           rename: { stripBase: 4 },
         },
@@ -74,10 +71,7 @@ export default defineConfig({
             ? chunkInfo.facadeModuleId.split('/').slice(-2).join('_')
             : chunkInfo.name;
           if (moduleName.endsWith('.js')) {
-            moduleName = moduleName.substring(
-              0,
-              moduleName.length - '.js'.length,
-            );
+            moduleName = moduleName.substring(0, moduleName.length - '.js'.length);
           }
           // Create an MD5 hash of the chunk content for cache-busting
           const hash = createHash('md5')

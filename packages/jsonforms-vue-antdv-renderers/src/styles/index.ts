@@ -1,4 +1,7 @@
-import { mergeRendererStyles, resolveRendererStyles } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  mergeRendererStyles,
+  resolveRendererStyles,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { inject, provide } from 'vue';
 
 import { defaultStyles } from './defaultStyles';
@@ -14,8 +17,4 @@ export const provideStyles = (styles: Partial<Styles>) => {
 };
 
 export const useStyles = (uischema?: StyleContext): Styles =>
-  resolveRendererStyles(
-    uischema,
-    defaultStyles,
-    inject<Styles>(StylesSymbol, defaultStyles),
-  );
+  resolveRendererStyles(uischema, defaultStyles, inject<Styles>(StylesSymbol, defaultStyles));

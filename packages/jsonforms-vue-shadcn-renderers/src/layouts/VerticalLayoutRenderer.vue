@@ -1,27 +1,20 @@
 <template>
-  <div
-    v-if="input.layout.value.visible && elements.length > 0"
+  <PortableLayout
+    :layout-component="FieldGroup"
+    :item-component="Field"
     :class="input.styles.verticalLayout.root"
-    v-bind="input.shadcnProps('VerticalLayout')"
-  >
-    <div
-      v-for="(element, index) in elements"
-      :key="input.layout.value.path + '-' + index"
-      :class="input.styles.verticalLayout.item"
-    >
-      <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
-    </div>
-  </div>
+    :item-class="input.styles.verticalLayout.item"
+    v-bind="{ ...$props, ...input.shadcnProps('VerticalLayout') }"
+  />
 </template>
 
 <script setup lang="ts">
-import { type Layout } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
-import { computed } from 'vue';
+import { FieldGroup, Field } from '@jsonforms-vue-shadcn-ui/field';
+import { PortableLayout } from '@chobantonov/jsonforms-vue-extended-renderers';
+import type { Layout } from '@jsonforms/core';
+import { rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
 import { useShadcnLayout } from '../util';
-import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Layout>());
-const input = useShadcnLayout(useJsonFormsLayout(props as RendererProps<Layout>));
-const elements = computed(() => (input.layout.value.uischema as Layout).elements ?? []);
+const input = useShadcnLayout(useJsonFormsLayout(props));
 </script>

@@ -28,12 +28,8 @@
           <SelectValue :placeholder="placeholder" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem
-            v-for="item in items"
-            :key="String(getItemValue(item))"
-            :value="String(getItemValue(item))"
-          >
-            {{ getItemText(item) }}
+          <SelectItem v-for="item in items" :key="item.value" :value="item.value">
+            {{ item.label }}
           </SelectItem>
         </SelectContent>
       </Select>
@@ -43,7 +39,7 @@
 
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
-import { rendererProps, useJsonFormsOneOfEnumControl, type RendererProps } from '@jsonforms/vue';
+import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import {
   ControlWrapper,
   ClearableField,
@@ -59,7 +55,7 @@ import {
 } from '@jsonforms-vue-shadcn-ui/select';
 import {
   DataProviderKey,
-  template as templateFn,
+  useDataProviderOptions,
   type DataProvider,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { computed, inject } from 'vue';
@@ -77,33 +73,15 @@ const {
   onChange,
   shadcnProps,
   styles,
-} = useShadcnControl(
-  useJsonFormsOneOfEnumControl(props as RendererProps<ControlElement>),
-  (value) => (value === null ? clearValue : value),
+} = useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>), (value) =>
+  value === null ? clearValue : value,
 );
 
-const items = computed(() => (Array.isArray(dataProvider?.data) ? dataProvider.data : []));
+const { items, providerError } = useDataProviderOptions(
+  dataProvider,
+  () => control.value.uischema.options,
+);
 const placeholder = computed(() =>
   dataProvider?.loading ? 'Loading...' : (appliedOptions.value.placeholder ?? 'Select...'),
 );
-const providerError = computed(() => (dataProvider?.error ? String(dataProvider.error) : ''));
-
-const renderTemplate = (template: unknown, item: unknown) =>
-  typeof template === 'string' && template.length > 0
-    ? templateFn(template)(item as object)
-    : undefined;
-
-const getItemValue = (item: any) =>
-  renderTemplate(control.value.uischema.options?.['item-value'], item) ??
-  item?.value ??
-  item?.id ??
-  item;
-const getItemText = (item: any) =>
-  String(
-    renderTemplate(control.value.uischema.options?.['item-text'], item) ??
-      item?.label ??
-      item?.text ??
-      item?.name ??
-      getItemValue(item),
-  );
 </script>

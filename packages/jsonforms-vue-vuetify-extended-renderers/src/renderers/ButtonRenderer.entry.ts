@@ -1,8 +1,4 @@
-import {
-  rankWith,
-  uiTypeIs,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { rankWith, uiTypeIs, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 
 import buttonRenderer from './ButtonRenderer.vue';
 export const entry: JsonFormsRendererRegistryEntry = {

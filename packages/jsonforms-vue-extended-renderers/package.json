@@ -5,9 +5,8 @@
   "author": "Krasimir Chobantonov",
   "license": "MIT",
   "type": "module",
-  "main": "lib/jsonforms-vue-extended.cjs.js",
+  "main": "lib/jsonforms-vue-extended.cjs",
   "module": "lib/jsonforms-vue-extended.esm.js",
-  "typings": "src/index.ts",
   "files": [
     "lib",
     "src"
@@ -16,20 +15,39 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./lib/jsonforms-vue-extended.esm.js",
-      "require": "./lib/jsonforms-vue-extended.cjs.js"
+      "require": "./lib/jsonforms-vue-extended.cjs"
+    },
+    "./i18n": {
+      "types": "./src/i18n/i18n.ts",
+      "import": "./lib/i18n.esm.js",
+      "require": "./lib/i18n.cjs"
     },
     "./lib/jsonforms-vue-extended-renderers.css": "./lib/jsonforms-vue-extended-renderers.css"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "types": "lib/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "import": "./lib/jsonforms-vue-extended.esm.js",
+        "require": "./lib/jsonforms-vue-extended.cjs"
+      },
+      "./i18n": {
+        "types": "./lib/i18n/i18n.d.ts",
+        "import": "./lib/i18n.esm.js",
+        "require": "./lib/i18n.cjs"
+      },
+      "./lib/jsonforms-vue-extended-renderers.css": "./lib/jsonforms-vue-extended-renderers.css"
+    }
   },
   "scripts": {
-    "build": "pnpm type-check && pnpm build-only",
-    "build-only": "vite build",
-    "watch": "vite build --watch",
+    "build": "pnpm type-check && pnpm build-only && node ../../scripts/build-declarations.mjs lib",
+    "build-only": "vp build",
+    "watch": "vp build --watch",
     "clean": "rimraf lib",
     "type-check": "vue-tsc --noEmit -p tsconfig.json",
-    "test": "vitest --run"
+    "test": "vp test run"
   },
   "peerDependencies": {
     "@jsonforms/core": "catalog:peers",
@@ -39,29 +57,31 @@
     "ajv-i18n": "catalog:",
     "ajv-keywords": "catalog:",
     "dayjs": "catalog:",
-    "json-refs": "catalog:peers",
     "lodash": "catalog:",
     "monaco-editor": "catalog:",
     "ractive": "catalog:",
-    "shady-css-parser": "catalog:",
     "vue": "catalog:peers"
   },
   "devDependencies": {
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
-    "@types/lodash": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
     "ajv": "catalog:",
     "ajv-errors": "catalog:",
     "ajv-i18n": "catalog:",
     "ajv-keywords": "catalog:",
     "dayjs": "catalog:",
-    "json-refs": "catalog:",
     "lodash": "catalog:",
     "monaco-editor": "catalog:",
     "ractive": "catalog:",
-    "shady-css-parser": "catalog:",
     "vitest": "catalog:",
     "vue": "catalog:"
+  },
+  "types": "src/index.ts",
+  "dependencies": {
+    "@chobantonov/jsonforms-vue-renderer-common": "workspace:*",
+    "@types/lodash": "catalog:",
+    "@vue/compiler-dom": "catalog:",
+    "ajv-formats": "catalog:"
   }
 }

@@ -1,16 +1,19 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
+  <ControlWrapper v-bind="editorWrapper" :styles="styles" :applied-options="appliedOptions">
     <MonacoEditor
+      v-bind="monacoOptions"
       :id="`${control.id}-input`"
+      :label="editorWrapper.computedLabel"
       class="jsonforms-shadcn-monaco"
       :model-value="editorValue"
       :language="language"
       :disabled="!control.enabled"
       :readonly="control.readonly"
-      :invalid="!!control.errors"
+      :invalid="!!editorWrapper.errors"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
-      v-bind="monacoOptions"
+      :json-schema="draftSchema"
+      :diagnostics-target="diagnosticsTarget"
       @update:model-value="updateValue"
       @focus="handleFocus"
       @blur="handleBlur"
@@ -23,8 +26,10 @@ import {
   MonacoEditor,
   fromMonacoEditorValue,
   resolveMonacoLanguage,
+  resolveMonacoDiagnosticsTarget,
   resolveMonacoOptions,
   toMonacoEditorValue,
+  useMixedJsonDraft,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import {
@@ -38,17 +43,44 @@ import { computed } from 'vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const jsonforms = useJsonForms();
-const { control, controlWrapper, styles, appliedOptions, onChange, handleFocus, handleBlur } =
-  useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>));
+const {
+  control,
+  controlWrapper,
+  styles,
+  appliedOptions,
+  onChange,
+  handleChange,
+  handleFocus,
+  handleBlur,
+} = useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>));
+const {
+  active: wholeValue,
+  text,
+  message,
+  schema: draftSchema,
+  update,
+} = useMixedJsonDraft(control, handleChange);
+const editorWrapper = computed(() => ({
+  ...controlWrapper.value,
+  errors: message.value || controlWrapper.value.errors,
+}));
 const language = computed(() =>
-  resolveMonacoLanguage(control.value.uischema.options, jsonforms.core?.data),
+  wholeValue.value
+    ? 'json'
+    : resolveMonacoLanguage(control.value.uischema.options, jsonforms.core?.data),
 );
 const convertJson = computed(() => control.value.uischema.options?.convertJson === true);
+const diagnosticsTarget = computed(() =>
+  resolveMonacoDiagnosticsTarget(control.value, convertJson.value, wholeValue.value),
+);
 const editorValue = computed(() =>
-  toMonacoEditorValue(control.value.data, language.value, convertJson.value),
+  wholeValue.value
+    ? text.value
+    : toMonacoEditorValue(control.value.data, language.value, convertJson.value),
 );
 const monacoOptions = computed(() => resolveMonacoOptions(control.value.uischema.options));
 const updateValue = (value: string) => {
+  if (wholeValue.value) return update(value);
   const next = fromMonacoEditorValue(value, language.value, convertJson.value);
   if (next.valid) onChange(next.value);
 };

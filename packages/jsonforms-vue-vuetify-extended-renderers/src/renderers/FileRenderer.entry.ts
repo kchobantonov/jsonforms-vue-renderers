@@ -1,12 +1,4 @@
-import {
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
-import { isBase64FileControl } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { fileControlTester } from '@chobantonov/jsonforms-vue-extended-renderers';
+import FileRenderer from './FileRenderer.vue';
 
-import fileRenderer from './FileRenderer.vue';
-
-export const entry: JsonFormsRendererRegistryEntry = {
-  renderer: fileRenderer,
-  tester: rankWith(2, isBase64FileControl),
-};
+export const entry = { renderer: FileRenderer, tester: fileControlTester };

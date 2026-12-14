@@ -2,7 +2,7 @@ import { createVuetify } from 'vuetify';
 
 // just make sure that the locales are loaded
 
-import { type AppStore } from '@/store';
+import { type AppStore } from '../store';
 import { watch } from 'vue';
 import { createVuetifyOptions } from './options';
 
@@ -18,6 +18,7 @@ export function buildVuetify(appStore: AppStore) {
     (locale: string) => {
       vuetify.locale.current.value = locale;
     },
+    { immediate: true },
   );
 
   return vuetify;

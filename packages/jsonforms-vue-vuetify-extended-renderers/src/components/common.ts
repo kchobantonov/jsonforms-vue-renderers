@@ -1,17 +1,10 @@
-import {
-  type ComponentPublicInstance,
-  type FunctionalComponent,
-  type StyleValue,
-} from 'vue';
+import { type ComponentPublicInstance, type FunctionalComponent, type StyleValue } from 'vue';
 
-export type JSXComponent<Props = any> =
+type JSXComponent<Props = any> =
   | { new (): ComponentPublicInstance<Props> }
   | FunctionalComponent<Props>;
 
-export type IconValue =
-  | string
-  | (string | [path: string, opacity: number])[]
-  | JSXComponent;
+type IconValue = string | (string | [path: string, opacity: number])[] | JSXComponent;
 
 export const allowedVariants = [
   'underlined',
@@ -23,41 +16,41 @@ export const allowedVariants = [
   'plain',
 ] as const;
 
-export type Variant = (typeof allowedVariants)[number];
+type Variant = (typeof allowedVariants)[number];
 
-export type Density = null | 'default' | 'comfortable' | 'compact';
+type Density = null | 'default' | 'comfortable' | 'compact';
 
-export type ValidationResult = string | boolean;
+type ValidationResult = string | boolean;
 
-export type ValidationRule =
+type ValidationRule =
   | ValidationResult
   | PromiseLike<ValidationResult>
   | ((value: any) => ValidationResult)
   | ((value: any) => PromiseLike<ValidationResult>);
 
-export type ValidateOnValue = 'blur' | 'input' | 'submit';
+type ValidateOnValue = 'blur' | 'input' | 'submit';
 
-export type EventProp<T extends any[] = any[], F = (...args: T) => void> = F;
+type EventProp<T extends any[] = any[], F = (...args: T) => void> = F;
 
-export interface RoundedProps {
+interface RoundedProps {
   rounded?: string | number | boolean | undefined;
   tile?: boolean;
 }
 
-export interface DensityProps {
+interface DensityProps {
   density?: Density;
 }
 
-export interface ThemeProps {
+interface ThemeProps {
   theme: string;
 }
 
-export interface VComponentProps {
+interface VComponentProps {
   class: any;
   style: StyleValue;
 }
 
-export interface ValidationProps {
+interface ValidationProps {
   disabled: boolean;
   error: boolean;
   errorMessages: string | readonly string[] | null;
@@ -69,19 +62,11 @@ export interface ValidationProps {
   rules: readonly ValidationRule[];
   modelValue: any;
   'onUpdate:modelValue': EventProp | undefined;
-  validateOn?:
-    | ValidateOnValue
-    | `${ValidateOnValue} lazy`
-    | `lazy ${ValidateOnValue}`
-    | 'lazy';
+  validateOn?: ValidateOnValue | `${ValidateOnValue} lazy` | `lazy ${ValidateOnValue}` | 'lazy';
   validationValue: any;
 }
 
-export interface VInputProps
-  extends VComponentProps,
-    DensityProps,
-    ThemeProps,
-    ValidationProps {
+export interface VInputProps extends VComponentProps, DensityProps, ThemeProps, ValidationProps {
   id?: string;
   appendIcon?: IconValue;
   centerAffix?: boolean;
@@ -100,15 +85,11 @@ export interface VInputProps
   width?: number | string;
 }
 
-export interface LoaderProps {
+interface LoaderProps {
   loading?: boolean | string;
 }
 
-export interface VFieldProps
-  extends VComponentProps,
-    LoaderProps,
-    RoundedProps,
-    ThemeProps {
+export interface VFieldProps extends VComponentProps, LoaderProps, RoundedProps, ThemeProps {
   appendInnerIcon?: IconValue;
   bgColor?: string;
   clearable?: boolean;
@@ -133,10 +114,7 @@ export interface VFieldProps
   'onClick:prependInner': EventProp<[MouseEvent]> | undefined;
 }
 
-export function callEvent<T extends any[]>(
-  handler: EventProp<T> | undefined,
-  ...args: T
-) {
+export function callEvent<T extends any[]>(handler: EventProp<T> | undefined, ...args: T) {
   if (Array.isArray(handler)) {
     for (const h of handler) {
       h(...args);

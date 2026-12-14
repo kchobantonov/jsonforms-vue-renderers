@@ -2,9 +2,13 @@ import { fileURLToPath, URL } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
+import { workspaceSourceMaps } from '../../scripts/workspace-source-maps';
 
 export default defineConfig({
+  base: './',
+  build: { sourcemap: true },
   plugins: [
+    workspaceSourceMaps(),
     vue({
       template: {
         compilerOptions: {
@@ -25,7 +29,10 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       'vite-plugin-node-polyfills/shims/process': fileURLToPath(
-        new URL('./node_modules/vite-plugin-node-polyfills/shims/process/dist/index.js', import.meta.url),
+        new URL(
+          './node_modules/vite-plugin-node-polyfills/shims/process/dist/index.js',
+          import.meta.url,
+        ),
       ),
     },
   },

@@ -14,6 +14,7 @@
         :key="layout.path + '-' + item.index"
         :style="item.style"
         :data-columns="item.columns"
+        :data-part="item.part"
         :data-columns-diagnostic="item.diagnostic"
       >
         <DispatchRenderer
@@ -21,6 +22,7 @@
           :uischema="item.element"
           :path="layout.path"
           :enabled="layout.enabled"
+          :readonly="layout.readonly"
           :renderers="layout.renderers"
           :cells="layout.cells"
         />

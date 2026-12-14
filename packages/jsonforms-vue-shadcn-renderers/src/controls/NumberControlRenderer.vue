@@ -1,60 +1,152 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <ClearableField
-      :show="clearable && control.data !== '' && control.data != null"
-      :disabled="isDisabled(control)"
-      @clear="onChange(clearValue)"
-    >
-      <Input
-        :id="inputId(control)"
-        type="number"
-        :class="styles.control.input"
-        :disabled="isDisabled(control)"
-        :readonly="control.readonly"
-        :autofocus="appliedOptions.focus"
-        :placeholder="appliedOptions.placeholder"
-        :aria-invalid="!!control.errors"
-        :value="control.data ?? ''"
-        :min="control.schema.minimum"
-        :max="control.schema.maximum"
-        :step="appliedOptions.step ?? 'any'"
-        v-bind="shadcnProps('NumberInput')"
-        @input="change(($event.target as HTMLInputElement).value)"
-        @focus="handleFocus"
-        @blur="handleBlur"
-      />
-    </ClearableField>
-  </ControlWrapper>
+  <component
+    :is="wrapper"
+    v-bind="wrapperProps"
+    :errors="errors"
+    :class="$attrs.class"
+    :style="$attrs.style"
+  >
+    <InputAdornmentFrame family="shadcn" :options="appliedOptions" :invalid="!!errors">
+      <ClearableField
+        class="jsonforms-shadcn-number"
+        :class="{ 'jsonforms-shadcn-number-steppable': editable }"
+        :show="editable && clearable && control.data != null"
+        @clear="clearAndFocus"
+      >
+        <Input
+          ref="input"
+          :id="inputId(control)"
+          :class="controlBinding?.styles.control.input"
+          :disabled="!control.enabled"
+          :readonly="control.readonly"
+          :autofocus="appliedOptions.focus"
+          :placeholder="appliedOptions.placeholder"
+          v-bind="shadcnProps('NumberInput')"
+          type="text"
+          role="spinbutton"
+          :inputmode="integer ? 'numeric' : 'decimal'"
+          :aria-invalid="!!errors"
+          :aria-describedby="errors && !asCell ? control.id + '-error' : undefined"
+          :aria-required="controlBinding?.controlWrapper.value.required"
+          :aria-valuenow="valueNow"
+          :aria-valuetext="error ? text : undefined"
+          :data-step-diagnostic="step.invalid ? 'invalid-step' : undefined"
+          :value="text"
+          @input="change(($event.target as HTMLInputElement).value)"
+          @keydown.up.prevent="stepBy(1)"
+          @keydown.down.prevent="stepBy(-1)"
+          @focus="handleFocus"
+          @blur="handleBlur"
+        />
+        <template #after>
+          <div v-if="editable" class="jsonforms-shadcn-steps">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Increase value"
+              @mousedown.prevent
+              @click="stepBy(1)"
+              ><ChevronUpIcon aria-hidden="true"
+            /></Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Decrease value"
+              @mousedown.prevent
+              @click="stepBy(-1)"
+              ><ChevronDownIcon aria-hidden="true"
+            /></Button>
+          </div>
+        </template>
+      </ClearableField>
+    </InputAdornmentFrame>
+  </component>
 </template>
 
 <script setup lang="ts">
+import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useNumericInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
-import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
+import {
+  rendererProps,
+  useJsonFormsCell,
+  useJsonFormsControl,
+  type RendererProps,
+} from '@jsonforms/vue';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import { ChevronDownIcon, ChevronUpIcon } from '@lucide/vue';
+import CellContent from '../cells/CellContent.vue';
+import { useShadcnCell } from '../cells/common';
+import { computed, useTemplateRef } from 'vue';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import ClearableField from './ClearableField.vue';
-import { inputId, isDisabled, numberValue } from './common';
+import { inputId } from './common';
 
-const props = defineProps(rendererProps<ControlElement>());
-const clearValue = determineClearValue(undefined);
-const {
-  control,
-  clearable,
-  appliedOptions,
-  shadcnProps,
-  controlWrapper,
-  handleBlur,
-  handleFocus,
-  onChange,
-  styles,
-} = useShadcnControl(
-  useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => numberValue(value, clearValue),
-  300,
+defineOptions({ inheritAttrs: false });
+const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
+const renderer = props as RendererProps<ControlElement>;
+const controlBinding = props.asCell ? undefined : useShadcnControl(useJsonFormsControl(renderer));
+const cellBinding = props.asCell ? useShadcnCell(useJsonFormsCell(renderer)) : undefined;
+const binding = (cellBinding ?? controlBinding)!;
+const control = (cellBinding?.cell ?? controlBinding?.control)!;
+const wrapper = props.asCell ? CellContent : ControlWrapper;
+const wrapperProps = computed(() =>
+  controlBinding
+    ? {
+        ...controlBinding.controlWrapper.value,
+        styles: controlBinding.styles,
+        appliedOptions: controlBinding.appliedOptions.value,
+      }
+    : {},
 );
+const { clearable, appliedOptions, shadcnProps, onChange, handleFocus, handleBlur } = binding;
+const input = useTemplateRef<InstanceType<typeof Input>>('input');
+const integer = computed(() => control.value.schema.type === 'integer');
+const { text, error, editable, valueNow, step, change, stepBy, clear } = useNumericInput(
+  control,
+  appliedOptions,
+  integer,
+  onChange,
+  determineClearValue(0),
+);
+const errors = computed(() => error.value || control.value.errors);
 
-const change = (value: string) => {
-  onChange(value === '' ? clearValue : Number(value));
-};
+function clearAndFocus() {
+  (input.value?.$el as HTMLInputElement | undefined)?.focus();
+  clear();
+}
 </script>
+
+<style scoped>
+.jsonforms-shadcn-number-steppable :deep(input) {
+  padding-inline-end: 3rem;
+}
+.jsonforms-shadcn-number-steppable :deep(.jsonforms-shadcn-clear-button) {
+  inset-inline-end: 1.65rem;
+}
+.jsonforms-shadcn-steps {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  opacity: 0;
+}
+.jsonforms-shadcn-steps button {
+  inline-size: 1.25rem;
+  block-size: 0.95rem;
+}
+.jsonforms-shadcn-number:hover .jsonforms-shadcn-steps,
+.jsonforms-shadcn-number:focus-within .jsonforms-shadcn-steps {
+  opacity: 1;
+}
+@media (hover: none) {
+  .jsonforms-shadcn-steps {
+    opacity: 1;
+  }
+}
+</style>

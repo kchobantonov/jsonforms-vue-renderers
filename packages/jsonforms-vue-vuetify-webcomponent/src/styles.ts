@@ -1,3 +1,4 @@
+import sharedExtendedRendererStyles from '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline';
 import jsonFormsVuetifyStyles from '@chobantonov/jsonforms-vue-vuetify-extended-renderers/lib/jsonforms-vue-vuetify-extended.css?inline';
 import jsonFormsVueVuetifyStyles from '@jsonforms/vue-vuetify/lib/jsonforms-vue-vuetify.css?inline';
 import vuetifyStyles from 'vuetify/dist/vuetify.min.css?inline';
@@ -59,16 +60,23 @@ const vuetifyResetStyles = `
   font-size: var(--v-font-size-root, '1rem');
 }`;
 
+const iconStyles = `
+  @import url(${materialDesignIconsStyles});
+  @import url(${fontAwesomeStyles});
+  @import url('${monacoEditorStylesUrl}');
+  `;
+
 export const styles = [
   vuetifyResetStyles,
   vuetifyStyles,
   vuetifyLabsStyles,
+  sharedExtendedRendererStyles,
   jsonFormsVuetifyStyles,
   jsonFormsVueVuetifyStyles,
   customVuetifyStyles,
-  `
-  @import url(${materialDesignIconsStyles});
-  @import url(${fontAwesomeStyles});
-  @import url('${monacoEditorStylesUrl}');
-  `,
+  iconStyles,
 ];
+
+export const bundledFonts = [iconStyles, sharedExtendedRendererStyles, jsonFormsVuetifyStyles].join(
+  '\n',
+);

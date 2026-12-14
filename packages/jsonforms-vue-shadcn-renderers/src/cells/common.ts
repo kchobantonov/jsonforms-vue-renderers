@@ -1,5 +1,5 @@
+import { useDeferredChange } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement, DispatchPropsOfControl } from '@jsonforms/core';
-import debounce from 'lodash/debounce';
 import { computed, ref, type ComputedRef } from 'vue';
 import {
   applyControlValueOptions,
@@ -13,9 +13,6 @@ export const inputId = (cell: { id?: string }) => (cell.id ? `${cell.id}-input` 
 export const isInputDisabled = (cell: { enabled: boolean; readonly: boolean }) =>
   !cell.enabled || cell.readonly;
 
-export const numberValue = (value: unknown, clearValue: unknown) =>
-  value === null || value === '' || value === undefined ? clearValue : Number(value);
-
 export const useShadcnCell = <
   T extends {
     uischema: ControlElement;
@@ -24,6 +21,7 @@ export const useShadcnCell = <
     schema: { maxLength?: number };
     enabled: boolean;
     readonly: boolean;
+    data?: unknown;
   },
   I extends { cell: ComputedRef<T> } & DispatchPropsOfControl,
 >(
@@ -39,25 +37,27 @@ export const useShadcnCell = <
       : isControlEditable(input.cell.value),
   );
   const isFocused = ref(false);
-  const changeEmitter =
-    typeof debounceWait === 'number' && input.handleChange
-      ? debounce(input.handleChange, debounceWait)
-      : input.handleChange;
+  const {
+    change: changeEmitter,
+    flush,
+    pendingValue,
+  } = useDeferredChange(input.cell, input.handleChange, debounceWait);
 
-  const onChange = (value: unknown) => {
+  const onChange = (value: unknown, displayedValue?: string) => {
     const nextValue = applyControlValueOptions(
       value,
       input.cell.value.schema,
       appliedOptions.value,
+      input.cell.value.data,
     );
-    changeEmitter?.(input.cell.value.path, adaptValue(nextValue));
+    changeEmitter?.(input.cell.value.path, adaptValue(nextValue), displayedValue);
   };
   const handleFocus = () => {
     isFocused.value = true;
   };
   const handleBlur = () => {
     isFocused.value = false;
-    if (changeEmitter && 'flush' in changeEmitter) (changeEmitter as any).flush();
+    flush();
   };
 
   return {
@@ -65,6 +65,8 @@ export const useShadcnCell = <
     appliedOptions,
     clearable,
     handleBlur,
+    flushTextChange: flush,
+    pendingValue,
     handleFocus,
     isFocused,
     onChange,

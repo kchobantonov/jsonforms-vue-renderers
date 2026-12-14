@@ -23,9 +23,10 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
 import { InputNumber } from 'ant-design-vue';
+import { numberValue } from '../controls/common';
 import { determineClearValue } from '../util';
 import CellContent from './CellContent.vue';
-import { inputId, isInputDisabled, numberValue, useAntdvCell } from './common';
+import { inputId, isInputDisabled, useAntdvCell } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue(undefined);

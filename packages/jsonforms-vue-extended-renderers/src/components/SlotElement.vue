@@ -13,8 +13,7 @@ const allowedSlotAttributes = new Set([
   'role',
 ]);
 
-const isDev = (): boolean =>
-  !!(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;
+const isDev = (): boolean => !!(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;
 
 export default defineComponent({
   name: 'slot-element',
@@ -37,9 +36,7 @@ export default defineComponent({
         // Only allow slot-relevant attributes
         if (!allowedSlotAttributes.has(lowerKey)) {
           if (isDev()) {
-            console.warn(
-              `[SlotElement] Irrelevant attribute "${key}" was blocked.`,
-            );
+            console.warn(`[SlotElement] Irrelevant attribute "${key}" was blocked.`);
           }
           continue;
         }
@@ -51,9 +48,7 @@ export default defineComponent({
         'slot',
         safeAttrs,
         Object.keys(slots).length
-          ? Object.fromEntries(
-              Object.entries(slots).map(([name, slotFn]) => [name, slotFn]),
-            )
+          ? Object.fromEntries(Object.entries(slots).map(([name, slotFn]) => [name, slotFn]))
           : undefined,
       );
     };

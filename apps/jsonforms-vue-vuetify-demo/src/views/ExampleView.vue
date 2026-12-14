@@ -2,6 +2,10 @@
 import type { ExampleDescription, ExampleInputDescription } from '@/core/types';
 import {
   createTranslator,
+  downloadEmbeddedFormDocument,
+  parseDemoEditorValue,
+} from '@chobantonov/jsonforms-vue-demo-common';
+import {
   FormContextKey,
   parseAndTransformUISchemaRegistryEntries,
   ResolvedJsonForms,
@@ -13,12 +17,7 @@ import {
   type VuetifyConfig,
 } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
-import {
-  defaultStyles,
-  extendedVuetifyRenderers,
-  mergeStyles,
-  ValidationIcon,
-} from '@jsonforms/vue-vuetify';
+import { defaultStyles, mergeStyles, ValidationIcon } from '@jsonforms/vue-vuetify';
 import type { ErrorObject } from 'ajv';
 import cloneDeep from 'lodash/cloneDeep';
 import find from 'lodash/find';
@@ -39,7 +38,7 @@ import {
 } from 'vue';
 import type { DefaultsInstance, VuetifyOptions } from 'vuetify';
 import MonacoEditor from '../components/MonacoEditor.vue';
-import VuetifyJsonFormsWrapper from '../components/VuetifyJsonFormsWrapper.vue';
+import JsonFormsVuetifyWrapper from '../components/JsonFormsVuetifyWrapper.vue';
 import {
   configureDataValidation,
   configureJsonSchemaValidation,
@@ -49,15 +48,13 @@ import {
 import monaco, { type MonacoApi } from '../core/monaco';
 import { useAppStore } from '../store';
 
-import { extraVuetifyRenderers, vuetifyExtendedCells } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
+import {
+  vuetifyRenderersWithExtensions,
+  vuetifyExtendedCells,
+} from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
 import WebComponentLogo from '@/assets/WebComponentLogo.vue';
 
 import { themes } from '@/plugins/themes';
-
-const vuetifyRenderers = [
-  ...extendedVuetifyRenderers,
-  ...extraVuetifyRenderers,
-];
 
 const props = defineProps<{
   example: ExampleDescription;
@@ -71,23 +68,30 @@ const myStyles = mergeStyles(defaultStyles, {
 
 provide('styles', myStyles);
 
-const errors = ref<
-  ErrorObject<string, Record<string, any>, unknown>[] | undefined
->(undefined);
+const errors = ref<ErrorObject<string, Record<string, any>, unknown>[] | undefined>(undefined);
 const snackbar = ref(false);
 const snackbarText = ref('');
 const snackbarTimeout = ref(3000);
 
 const schemaModel = shallowRef<monaco.editor.ITextModel | undefined>(undefined);
-const uischemaModel = shallowRef<monaco.editor.ITextModel | undefined>(
-  undefined,
-);
-const uischemasModel = shallowRef<monaco.editor.ITextModel | undefined>(
-  undefined,
-);
+const uischemaModel = shallowRef<monaco.editor.ITextModel | undefined>(undefined);
+const uischemasModel = shallowRef<monaco.editor.ITextModel | undefined>(undefined);
 const dataModel = shallowRef<monaco.editor.ITextModel | undefined>(undefined);
 const i18nModel = shallowRef<monaco.editor.ITextModel | undefined>(undefined);
 const configModel = shallowRef<monaco.editor.ITextModel | undefined>(undefined);
+
+const exportForm = () => {
+  const models = {
+    schema: schemaModel,
+    uischema: uischemaModel,
+    uischemas: uischemasModel,
+    data: dataModel,
+    i18n: i18nModel,
+    config: configModel,
+  };
+  downloadEmbeddedFormDocument(props.example.name, (part) => models[part].value?.getValue());
+};
+defineExpose({ exportForm });
 
 provide(TemplateComponentsKey, { MonacoEditor });
 provide(
@@ -105,18 +109,17 @@ const initialState = (exampleProp: ExampleDescription): JsonFormsProps => {
     data: example.input.data,
     schema: example.input.schema,
     uischema: example.input.uischema,
-    renderers: markRaw(vuetifyRenderers),
+    renderers: markRaw(vuetifyRenderersWithExtensions),
     cells: markRaw([...vuetifyExtendedCells]),
     config: { ...appStore.jsonforms.config, ...(example.input.config ?? {}) },
     readonly: appStore.jsonforms.readonly,
-    uischemas: example.input.uischemas,
+    uischemas: example.input.uischemas
+      ? parseAndTransformUISchemaRegistryEntries(example.input.uischemas)
+      : undefined,
     validationMode: appStore.jsonforms.validationMode,
     i18n: {
       locale: appStore.jsonforms.locale,
-      translate: createTranslator(
-        appStore.jsonforms.locale,
-        example.input.i18n,
-      ),
+      translate: createTranslator(appStore.jsonforms.locale, example.input.i18n),
       translations: example.input.i18n,
     },
     additionalErrors: undefined,
@@ -144,15 +147,12 @@ const onHandleAction = (event: ActionEvent): void => {
 };
 
 const reloadMonacoSchema = () => {
-  const example = find(
-    appStore.examples,
-    (example) => example.name === appStore.exampleName,
-  );
+  const example = find(appStore.examples, (example) => example.name === appStore.exampleName);
 
   if (example) {
     schemaModel.value = getMonacoModelForUri(
       monaco.Uri.parse(toSchemaUri(example.name)),
-      example.input.schema ? JSON.stringify(example.input.schema, null, 2) : '',
+      example.input.schema === undefined ? '' : JSON.stringify(example.input.schema, null, 2),
     );
     toast('Original example schema loaded. Apply it to take effect.');
   }
@@ -162,33 +162,28 @@ const saveMonacoSchema = () => {
   saveMonacoModel(
     schemaModel,
     (modelValue) => {
-      state.schema = modelValue ? JSON.parse(modelValue) : undefined;
+      state.schema = parseDemoEditorValue('schema', modelValue);
+      configureExampleDataValidation(props.example.name, state.schema);
     },
     'New schema applied',
   );
-
-  if (state.schema) {
-    configureDataValidation(
-      monaco,
-      `inmemory://${toSchemaUri(props.example.name)}`,
-      toDataUri(props.example.name),
-      cloneDeep(state.schema),
-    );
-  }
 };
 
-const reloadMonacoUiSchema = () => {
-  const example = find(
-    appStore.examples,
-    (example) => example.name === appStore.exampleName,
+const configureExampleDataValidation = (name: string, schema: JsonFormsProps['schema']) =>
+  configureDataValidation(
+    monaco,
+    `inmemory://${toSchemaUri(name)}`,
+    toDataUri(name),
+    cloneDeep(schema),
   );
+
+const reloadMonacoUiSchema = () => {
+  const example = find(appStore.examples, (example) => example.name === appStore.exampleName);
 
   if (example) {
     uischemaModel.value = getMonacoModelForUri(
       monaco.Uri.parse(toUiSchemaUri(example.name)),
-      example.input.uischema
-        ? JSON.stringify(example.input.uischema, null, 2)
-        : '',
+      example.input.uischema ? JSON.stringify(example.input.uischema, null, 2) : '',
     );
     toast('Original example UI schema loaded. Apply it to take effect.');
   }
@@ -198,17 +193,14 @@ const saveMonacoUiSchema = () => {
   saveMonacoModel(
     uischemaModel,
     (modelValue) => {
-      state.uischema = modelValue ? JSON.parse(modelValue) : undefined;
+      state.uischema = parseDemoEditorValue('uischema', modelValue);
     },
     'New UI schema applied',
   );
 };
 
 const reloadMonacoUiSchemas = () => {
-  const example = find(
-    appStore.examples,
-    (example) => example.name === appStore.exampleName,
-  );
+  const example = find(appStore.examples, (example) => example.name === appStore.exampleName);
 
   if (example) {
     uischemasModel.value = getMonacoModelForUri(
@@ -217,7 +209,7 @@ const reloadMonacoUiSchemas = () => {
         ? JSON.stringify(
             example.input.uischemas.map((item) => ({
               ...item,
-              tester: item.tester.toString(),
+              tester: item.tester?.toString(),
             })),
             null,
             2,
@@ -241,17 +233,12 @@ const saveMonacoUiSchemas = () => {
 };
 
 const reloadMonacoData = () => {
-  const example = find(
-    appStore.examples,
-    (example) => example.name === appStore.exampleName,
-  );
+  const example = find(appStore.examples, (example) => example.name === appStore.exampleName);
 
   if (example) {
     dataModel.value = getMonacoModelForUri(
       monaco.Uri.parse(toDataUri(example.name)),
-      example.input.data !== undefined
-        ? JSON.stringify(example.input.data, null, 2)
-        : '',
+      example.input.data !== undefined ? JSON.stringify(example.input.data, null, 2) : '',
     );
     toast('Original example data loaded. Apply it to take effect.');
   }
@@ -261,17 +248,14 @@ const saveMonacoData = () => {
   saveMonacoModel(
     dataModel,
     (modelValue) => {
-      state.data = modelValue === '' ? undefined : JSON.parse(modelValue);
+      state.data = parseDemoEditorValue('data', modelValue);
     },
     'New data applied',
   );
 };
 
 const reloadMonacoI18N = () => {
-  const example = find(
-    appStore.examples,
-    (example) => example.name === appStore.exampleName,
-  );
+  const example = find(appStore.examples, (example) => example.name === appStore.exampleName);
 
   if (example) {
     i18nModel.value = getMonacoModelForUri(
@@ -300,10 +284,7 @@ const saveMonacoI18N = () => {
 };
 
 const reloadMonacoConfig = () => {
-  const example = find(
-    appStore.examples,
-    (example) => example.name === appStore.exampleName,
-  );
+  const example = find(appStore.examples, (example) => example.name === appStore.exampleName);
 
   if (example) {
     configModel.value = getMonacoModelForUri(
@@ -345,33 +326,28 @@ const registerValidations = (editor: MonacoApi) => {
   configureJsonSchemaValidation(editor, ['*.schema.json']);
   configureUISchemaValidation(editor, ['*.uischema.json']);
   for (const example of appStore.examples) {
-    const schema = {
-      ...example.input.schema,
-      title: example.label,
-    };
-
-    if (example && example.input.schema) {
+    const schema = example.input.schema;
+    if (schema !== undefined) {
       configureDataValidation(
         editor,
         `inmemory://${toSchemaUri(example.name)}`,
         toDataUri(example.name),
-        schema,
+        typeof schema === 'object' ? { ...schema, title: example.label } : schema,
       );
     }
   }
 };
 
 const updateMonacoModels = (example: ExampleDescription) => {
+  configureExampleDataValidation(example.name, example.input.schema);
   schemaModel.value = getMonacoModelForUri(
     monaco.Uri.parse(toSchemaUri(example.name)),
-    example.input.schema ? JSON.stringify(example.input.schema, null, 2) : '',
+    example.input.schema === undefined ? '' : JSON.stringify(example.input.schema, null, 2),
   );
 
   uischemaModel.value = getMonacoModelForUri(
     monaco.Uri.parse(toUiSchemaUri(example.name)),
-    example.input.uischema
-      ? JSON.stringify(example.input.uischema, null, 2)
-      : '',
+    example.input.uischema ? JSON.stringify(example.input.uischema, null, 2) : '',
   );
 
   uischemasModel.value = getMonacoModelForUri(
@@ -380,7 +356,7 @@ const updateMonacoModels = (example: ExampleDescription) => {
       ? JSON.stringify(
           example.input.uischemas.map((item) => ({
             ...item,
-            tester: item.tester.toString(),
+            tester: item.tester?.toString(),
           })),
           null,
           2,
@@ -390,9 +366,7 @@ const updateMonacoModels = (example: ExampleDescription) => {
 
   dataModel.value = getMonacoModelForUri(
     monaco.Uri.parse(toDataUri(example.name)),
-    example.input.data !== undefined
-      ? JSON.stringify(example.input.data, null, 2)
-      : '',
+    example.input.data !== undefined ? JSON.stringify(example.input.data, null, 2) : '',
   );
 
   i18nModel.value = getMonacoModelForUri(
@@ -483,11 +457,9 @@ const handleAction = (action: Action) => {
   }
 };
 
-const DefaultsSymbol: InjectionKey<Ref<DefaultsInstance>> =
-  Symbol.for('vuetify:defaults');
+const DefaultsSymbol: InjectionKey<Ref<DefaultsInstance>> = Symbol.for('vuetify:defaults');
 
-const IconSymbol: InjectionKey<VuetifyOptions['icons']> =
-  Symbol.for('vuetify:icons');
+const IconSymbol: InjectionKey<VuetifyOptions['icons']> = Symbol.for('vuetify:icons');
 
 const vuetifyDefaults = inject(DefaultsSymbol);
 const vuetifyIcons = inject(IconSymbol);
@@ -540,10 +512,7 @@ const wrapperProps = computed(() => ({
           <v-tabs v-model="appStore.activeTab">
             <v-tab :key="0"
               >{{ appStore.layout == 'demo-and-data' ? 'Demo and Data' : 'Demo'
-              }}<validation-icon
-                v-if="errors"
-                :errors="errors"
-              ></validation-icon
+              }}<validation-icon v-if="errors" :errors="errors"></validation-icon
             ></v-tab>
             <v-spacer expand />
             <v-tab :key="1">Schema</v-tab>
@@ -551,9 +520,7 @@ const wrapperProps = computed(() => ({
             <v-tab :key="3">UI Schemas</v-tab>
             <v-tab :key="4">Internationalization</v-tab>
             <v-tab :key="5">Config</v-tab>
-            <v-tab v-if="appStore.layout !== 'demo-and-data'" :key="6"
-              >Data</v-tab
-            >
+            <v-tab v-if="appStore.layout !== 'demo-and-data'" :key="6">Data</v-tab>
           </v-tabs>
         </v-card-text>
         <v-window v-model="appStore.activeTab" style="overflow: visible">
@@ -575,10 +542,7 @@ const wrapperProps = computed(() => ({
               </v-card-title>
               <v-divider class="mx-4"></v-divider>
               <div class="json-forms">
-                <v-splitpanes
-                  :rtl="appStore.rtl"
-                  v-if="appStore.layout === 'demo-and-data'"
-                >
+                <v-splitpanes :rtl="appStore.rtl" v-if="appStore.layout === 'demo-and-data'">
                   <v-pane min-size="20" style="overflow: visible">
                     <v-card style="overflow: visible">
                       <v-card-title>
@@ -588,15 +552,11 @@ const wrapperProps = computed(() => ({
                         </v-toolbar>
                       </v-card-title>
                       <v-divider class="mx-4"></v-divider>
-                      <vuetify-json-forms-wrapper
+                      <json-forms-vuetify-wrapper
                         v-if="appStore.useWebComponentView"
                         v-bind="wrapperProps"
                       >
-                        <v-row
-                          slot="form-header"
-                          justify="end"
-                          class="pr-4 mt-1"
-                        >
+                        <v-row slot="form-header" justify="end" class="pr-4 mt-1">
                           <v-col cols="auto">
                             <v-tooltip location="bottom">
                               <template v-slot:activator="{ props }">
@@ -607,9 +567,7 @@ const wrapperProps = computed(() => ({
                                 ></WebComponentLogo>
                               </template>
                               <div class="text-center">
-                                <div class="font-weight-medium">
-                                  WebComponent View
-                                </div>
+                                <div class="font-weight-medium">WebComponent View</div>
                                 <div class="text-caption">
                                   Icon rendered via webcomponent slot<br />
                                   <em>(form-header)</em>
@@ -618,7 +576,7 @@ const wrapperProps = computed(() => ({
                             </v-tooltip>
                           </v-col>
                         </v-row>
-                      </vuetify-json-forms-wrapper>
+                      </json-forms-vuetify-wrapper>
                       <resolved-json-forms
                         v-else
                         :state="state as JsonFormsProps"
@@ -636,11 +594,7 @@ const wrapperProps = computed(() => ({
                           <v-spacer></v-spacer>
                           <v-tooltip location="bottom">
                             <template v-slot:activator="{ props }">
-                              <v-btn
-                                icon
-                                @click="reloadMonacoData"
-                                v-bind="props"
-                              >
+                              <v-btn icon @click="reloadMonacoData" v-bind="props">
                                 <v-icon>$reload</v-icon>
                               </v-btn>
                             </template>
@@ -650,6 +604,7 @@ const wrapperProps = computed(() => ({
                             <template v-slot:activator="{ props }">
                               <v-btn
                                 icon
+                                aria-label="Apply Data"
                                 @click="saveMonacoData"
                                 v-bind="props"
                               >
@@ -671,7 +626,7 @@ const wrapperProps = computed(() => ({
                   </v-pane>
                 </v-splitpanes>
                 <div v-else>
-                  <vuetify-json-forms-wrapper
+                  <json-forms-vuetify-wrapper
                     v-if="appStore.useWebComponentView"
                     v-bind="wrapperProps"
                   >
@@ -686,9 +641,7 @@ const wrapperProps = computed(() => ({
                             ></WebComponentLogo>
                           </template>
                           <div class="text-center">
-                            <div class="font-weight-medium">
-                              WebComponent View
-                            </div>
+                            <div class="font-weight-medium">WebComponent View</div>
                             <div class="text-caption">
                               Icon rendered via webcomponent slot<br />
                               <em>(form-header)</em>
@@ -696,7 +649,7 @@ const wrapperProps = computed(() => ({
                           </div>
                         </v-tooltip>
                       </v-col>
-                    </v-row></vuetify-json-forms-wrapper
+                    </v-row></json-forms-vuetify-wrapper
                   >
                   <resolved-json-forms
                     v-else
@@ -725,7 +678,12 @@ const wrapperProps = computed(() => ({
                   </v-tooltip>
                   <v-tooltip location="bottom">
                     <template v-slot:activator="{ props }">
-                      <v-btn icon @click="saveMonacoSchema" v-bind="props">
+                      <v-btn
+                        icon
+                        aria-label="Apply Schema"
+                        @click="saveMonacoSchema"
+                        v-bind="props"
+                      >
                         <v-icon>$save</v-icon>
                       </v-btn>
                     </template>
@@ -849,7 +807,12 @@ const wrapperProps = computed(() => ({
                   <v-spacer></v-spacer>
                   <v-tooltip location="bottom">
                     <template v-slot:activator="{ props }">
-                      <v-btn icon @click="reloadMonacoConfig" v-bind="props">
+                      <v-btn
+                        icon
+                        aria-label="Reload Config"
+                        @click="reloadMonacoConfig"
+                        v-bind="props"
+                      >
                         <v-icon>$reload</v-icon>
                       </v-btn>
                     </template>
@@ -857,7 +820,12 @@ const wrapperProps = computed(() => ({
                   </v-tooltip>
                   <v-tooltip location="bottom">
                     <template v-slot:activator="{ props }">
-                      <v-btn icon @click="saveMonacoConfig" v-bind="props">
+                      <v-btn
+                        icon
+                        aria-label="Apply Config"
+                        @click="saveMonacoConfig"
+                        v-bind="props"
+                      >
                         <v-icon>$save</v-icon>
                       </v-btn>
                     </template>
@@ -890,7 +858,7 @@ const wrapperProps = computed(() => ({
                   </v-tooltip>
                   <v-tooltip location="bottom">
                     <template v-slot:activator="{ props }">
-                      <v-btn icon @click="saveMonacoData" v-bind="props">
+                      <v-btn icon aria-label="Apply Data" @click="saveMonacoData" v-bind="props">
                         <v-icon>$save</v-icon>
                       </v-btn>
                     </template>
@@ -917,10 +885,10 @@ const wrapperProps = computed(() => ({
       </v-snackbar>
     </v-container>
     <div class="json-forms" v-else>
-      <vuetify-json-forms-wrapper
+      <json-forms-vuetify-wrapper
         v-if="appStore.useWebComponentView"
         v-bind="wrapperProps"
-      ></vuetify-json-forms-wrapper>
+      ></json-forms-vuetify-wrapper>
 
       <resolved-json-forms
         v-else

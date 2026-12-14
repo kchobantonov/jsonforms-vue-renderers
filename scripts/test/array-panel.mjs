@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import schema from '@chobantonov/jsonforms-extended-spec/examples/array-controls/schema.json' with { type: 'json' };
+import data from '@chobantonov/jsonforms-extended-spec/examples/array-controls/data.json' with { type: 'json' };
+import uischema from '@chobantonov/jsonforms-extended-spec/examples/array-controls/uischema.json' with { type: 'json' };
+
+function publishedControl(name) {
+  return uischema.elements
+    .find(({ type }) => type === 'Categorization')
+    .elements.flatMap(({ elements }) => elements)
+    .find(({ scope }) => scope === `#/properties/${name}`);
+}
+
+async function mount(page, tag, name, inputs = {}) {
+  const options = { ...publishedControl(name).options, ...inputs.options };
+  await page.evaluate(
+    ({ tag, schema, data, name, control, options, inputs }) => {
+      const element = Object.assign(document.createElement(tag), {
+        schema: { ...schema, properties: { ...schema.properties, ...inputs.properties } },
+        data: { ...data, ...inputs.data },
+        uischema: { ...control, options },
+        additionalErrors: inputs.errors ?? [],
+      });
+      if (options.variant === 'ag-grid') {
+        element.uischema.options.agGridOptions = {
+          ...options.agGridOptions,
+          onFirstDataRendered: ({ api }) => {
+            element.panelGrid = api;
+          },
+        };
+      }
+      document.body.append(element);
+    },
+    { tag, schema, data, name, control: publishedControl(name), options, inputs },
+  );
+  return page.locator(tag).last();
+}
+
+const toggle = (form) => form.locator('[data-array-panel-toggle]');
+const body = (form) => form.locator('[data-array-panel-body]').first();
+const cleanup = (form) => form.evaluate((el) => el.remove());
+
+async function press(form, expanded) {
+  await toggle(form).first().press('Enter');
+  await body(form).waitFor({ state: expanded ? 'visible' : 'hidden' });
+  assert.equal(await toggle(form).first().getAttribute('aria-expanded'), String(expanded));
+  assert.equal(
+    await toggle(form).first().getAttribute('aria-controls'),
+    await body(form).getAttribute('id'),
+  );
+}
+
+async function testTable(page, tag) {
+  const sessions = Array.from({ length: 6 }, (_, index) => ({
+    ...data.sessions[index % 2],
+    title: `Published session ${index + 1}`,
+  }));
+  const form = await mount(page, tag, 'sessions', {
+    options: { collapsed: true, pagination: { pageSize: 2 } },
+    properties: { sessions: { ...schema.properties.sessions, minItems: 7, maxItems: 10 } },
+    data: { sessions },
+    errors: [
+      {
+        instancePath: '/sessions/4/title',
+        keyword: 'host',
+        schemaPath: '#/title',
+        params: {},
+        message: 'Review this session',
+      },
+    ],
+  });
+  await toggle(form).waitFor();
+  assert.equal(await toggle(form).getAttribute('aria-expanded'), 'false');
+  await body(form).waitFor({ state: 'hidden' });
+  await form.getByRole('button', { name: /^Add/ }).waitFor();
+  const feedback = form.locator('.jsonforms-collection-feedback').first();
+  assert.equal(
+    await feedback.locator(':scope > :first-child').getAttribute('class'),
+    'jsonforms-container-own-errors',
+  );
+  assert.equal(
+    (await feedback.locator('[data-validation-kind="collection"]').textContent()).trim(),
+    'Some items contain errors.',
+  );
+  await feedback.getByRole('button', { name: 'Go to first error' }).click();
+
+  const row = form.locator('[data-array-table-row="4"]');
+  await row.waitFor();
+  assert.equal(await toggle(form).getAttribute('aria-expanded'), 'true');
+  assert.equal(await row.evaluate((el) => el.getRootNode().activeElement === el), true);
+  const title = row.locator('input').first();
+  assert.equal(await title.inputValue(), 'Published session 5');
+  await title.evaluate((el) => {
+    el.dataset.testRetained = 'true';
+  });
+  await press(form, false);
+  assert.equal(await title.getAttribute('data-test-retained'), 'true');
+
+  await form.evaluate((el) => {
+    el.config = { ...el.config, unrelated: true };
+  });
+  assert.equal(await toggle(form).getAttribute('aria-expanded'), 'false');
+  await form.evaluate((el) => {
+    el.data = { ...el.data, unrelated: 'host update' };
+  });
+  assert.equal(await toggle(form).getAttribute('aria-expanded'), 'false');
+  await press(form, true);
+  assert.equal(await title.getAttribute('data-test-retained'), 'true');
+  assert.equal(await title.inputValue(), 'Published session 5');
+  await press(form, false);
+  await form.getByRole('button', { name: /^Add/ }).click();
+  await form.locator('[data-array-table-row="6"]').waitFor();
+  assert.equal(await toggle(form).getAttribute('aria-expanded'), 'true');
+  await cleanup(form);
+}
+
+async function testExpandable(page, tag) {
+  const form = await mount(page, tag, 'announcements');
+  await toggle(form).waitFor();
+  await body(form).waitFor({ state: 'hidden' });
+  await press(form, true);
+  const item = form.locator('[data-array-item="0"]').first();
+  await item.waitFor();
+  const editor = form.getByRole('textbox', { name: 'Text', exact: true });
+  assert.equal(await editor.filter({ visible: true }).count(), 0);
+  await item.click();
+  await editor.filter({ visible: true }).evaluate((el) => {
+    el.dataset.testExpandedItem = 'true';
+  });
+  const retained = form.locator('[data-test-expanded-item="true"]');
+  await press(form, false);
+  assert.equal(await retained.count(), 1);
+  await press(form, true);
+  assert.equal(await retained.inputValue(), data.announcements[0].text);
+  await cleanup(form);
+}
+
+async function testList(page, tag) {
+  const form = await mount(page, tag, 'sponsors');
+  await form.getByText(data.sponsors[1].name, { exact: true }).first().click();
+  const name = form.getByRole('textbox', { name: 'Name', exact: true });
+  await name.waitFor();
+  assert.equal(await name.inputValue(), data.sponsors[1].name);
+  await name.evaluate((el) => {
+    el.dataset.testSelected = 'true';
+  });
+  await press(form, false);
+  await press(form, true);
+  assert.equal(await name.getAttribute('data-test-selected'), 'true');
+  assert.equal(await name.inputValue(), data.sponsors[1].name);
+  await cleanup(form);
+}
+
+async function testGrid(page, tag) {
+  const form = await mount(page, tag, 'tickets', { options: { collapsed: true } });
+  await toggle(form).waitFor();
+  await body(form).waitFor({ state: 'hidden' });
+  await press(form, true);
+  await page.waitForFunction((tag) => [...document.querySelectorAll(tag)].at(-1)?.panelGrid, tag);
+  await form.evaluate((el) => {
+    el.panelGrid.applyColumnState({ state: [{ colId: 'code', sort: 'desc' }] });
+    el.panelGrid.getDisplayedRowAtIndex(0).setSelected(true);
+  });
+  const first = await form.evaluate((el) => {
+    const code = el.panelGrid.getDisplayedRowAtIndex(0).data.code;
+    el.panelGrid.setGridOption('quickFilterText', code);
+    return code;
+  });
+  await press(form, false);
+  await press(form, true);
+  assert.equal(
+    await form.evaluate((el) => el.panelGrid.getDisplayedRowAtIndex(0).data.code),
+    first,
+  );
+  assert.equal(await form.evaluate((el) => el.panelGrid.getSelectedRows()[0].code), first);
+  assert.equal(await form.evaluate((el) => el.panelGrid.getGridOption('quickFilterText')), first);
+
+  const index = data.tickets.findIndex(({ code }) => code !== first);
+  assert.ok(index >= 0);
+  await form.evaluate((el, index) => {
+    el.additionalErrors = [
+      {
+        instancePath: `/tickets/${index}/code`,
+        keyword: 'host',
+        schemaPath: '#/code',
+        params: {},
+        message: 'Review the filtered ticket',
+      },
+    ];
+  }, index);
+  await press(form, false);
+  await form.getByRole('button', { name: 'Go to first error' }).click();
+  await body(form).waitFor({ state: 'visible' });
+  await page.waitForFunction(
+    ({ tag, index }) => {
+      const api = [...document.querySelectorAll(tag)].at(-1)?.panelGrid;
+      const focus = api?.getFocusedCell();
+      return focus && api.getDisplayedRowAtIndex(focus.rowIndex)?.sourceRowIndex === index;
+    },
+    { tag, index },
+  );
+  await cleanup(form);
+}
+
+export async function testArrayPanel(page, tag) {
+  await testTable(page, tag);
+  await testExpandable(page, tag);
+  await testList(page, tag);
+  if (tag === 'jsonforms-vue-vuetify') await testGrid(page, tag);
+}

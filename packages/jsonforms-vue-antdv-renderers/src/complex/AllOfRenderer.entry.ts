@@ -1,8 +1,4 @@
-import {
-  isAllOfControl,
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isAllOfControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import AllOfRenderer from './AllOfRenderer.vue';
 
 export const allOfRendererEntry: JsonFormsRendererRegistryEntry = {

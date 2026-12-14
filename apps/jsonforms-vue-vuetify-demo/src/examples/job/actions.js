@@ -18,12 +18,9 @@ const toggleDarkMode = (event) => {
   event.context.vuetify.dark = !event.context.vuetify.dark;
 };
 
-export const onHandleAction = (
-  customEvent /*: ActionEvent | CustomEvent */,
-) => {
+export const onHandleAction = (customEvent /*: ActionEvent | CustomEvent */) => {
   // if the event is sent via webcomponent then it will be of type CustomEvent otherwise it will be ActionEvent
-  const event =
-    customEvent instanceof CustomEvent ? customEvent.detail[0] : customEvent;
+  const event = customEvent instanceof CustomEvent ? customEvent.detail[0] : customEvent;
 
   if (event.action === 'changeLang') {
     event.callback = changeLang;

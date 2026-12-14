@@ -16,17 +16,13 @@ const openFirstExample = () => {
         <VuetifyLogo height="200" width="200" animate></VuetifyLogo
       ></v-col>
       <v-col cols="12" class="text-center">
-        <h1 class="text-h2 font-weight-bold mb-3">
-          JSON Forms Vuetify Renderers
-        </h1>
+        <h1 class="text-h2 font-weight-bold mb-3">JSON Forms Vuetify Renderers</h1>
         <h2 class="text-h4 font-weight-bold mb-3">More Forms. Less Code.</h2>
         <p class="text-body-1 text-medium-emphasis mx-auto mb-6 home-copy">
-          Explore the Vue 3 Vuetify renderer set, extended renderers, and the
-          equivalent web component using the examples in the navigation drawer.
+          Explore the Vue 3 Vuetify renderer set, extended renderers, and the equivalent web
+          component using the examples in the navigation drawer.
         </p>
-        <v-btn color="primary" size="large" @click="openFirstExample"
-          >Open an example</v-btn
-        >
+        <v-btn color="primary" size="large" @click="openFirstExample">Open an example</v-btn>
       </v-col>
     </v-row>
   </v-container>

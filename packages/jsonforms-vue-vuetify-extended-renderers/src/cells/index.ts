@@ -1,3 +1,6 @@
+export { default as NullCellRenderer } from './NullCellRenderer.vue';
+export { nullCellRendererEntry } from './NullCellRenderer.entry';
+import { nullCellRendererEntry } from './NullCellRenderer.entry';
 export { default as BooleanCellRenderer } from './BooleanCellRenderer.vue';
 export { default as CompositeCellRenderer } from './CompositeCellRenderer.vue';
 export { default as ColorCellRenderer } from './ColorCellRenderer.vue';
@@ -24,6 +27,7 @@ export { textCellRendererEntry } from './TextCellRenderer.entry';
 export { timeCellRendererEntry } from './TimeCellRenderer.entry';
 import { booleanCellRendererEntry } from './BooleanCellRenderer.entry';
 import { compositeCellRendererEntry } from './CompositeCellRenderer.entry';
+import { fileCellRendererEntry } from './FileCellRenderer.entry';
 import { colorCellRendererEntry } from './ColorCellRenderer.entry';
 import { dateCellRendererEntry } from './DateCellRenderer.entry';
 import { dateTimeCellRendererEntry } from './DateTimeCellRenderer.entry';
@@ -35,7 +39,9 @@ import { oneOfEnumCellRendererEntry } from './OneOfEnumCellRenderer.entry';
 import { textCellRendererEntry } from './TextCellRenderer.entry';
 import { timeCellRendererEntry } from './TimeCellRenderer.entry';
 export const vuetifyExtendedCells = [
+  fileCellRendererEntry,
   colorCellRendererEntry,
+  nullCellRendererEntry,
   durationCellRendererEntry,
   oneOfEnumCellRendererEntry,
   enumCellRendererEntry,

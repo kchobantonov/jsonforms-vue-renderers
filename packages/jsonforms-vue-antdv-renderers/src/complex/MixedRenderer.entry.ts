@@ -1,8 +1,5 @@
-import {
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
-import { isMixedControl } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
+import { isMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
 import mixedRenderer from './MixedRenderer.vue';
 
 export const mixedRendererEntry: JsonFormsRendererRegistryEntry = {

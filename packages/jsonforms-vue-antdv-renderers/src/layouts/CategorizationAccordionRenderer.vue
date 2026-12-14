@@ -1,0 +1,58 @@
+<template>
+  <Collapse
+    v-if="input.layout.value.visible && entries.length"
+    :class="input.styles.categorization.root"
+    v-bind="input.antdvProps('Collapse')"
+    :accordion="false"
+    :active-key="activeKey ? [activeKey] : []"
+    @update:active-key="
+      select(Array.isArray($event) ? $event[$event.length - 1]?.toString() : $event?.toString())
+    "
+  >
+    <template #expandIcon>
+      <RightOutlined aria-hidden="true" class="jsonforms-category-arrow" />
+    </template>
+    <CollapsePanel
+      v-for="entry in entries"
+      :key="entry.key"
+      @keydown.space="activateCollapseHeader"
+    >
+      <template #header>
+        {{ entry.category.label }}
+        <ContainerValidationIndicator
+          :element="entry.category.uischema"
+          :path="input.layout.value.path"
+        />
+      </template>
+      <DispatchRenderer
+        v-bind="dispatchProps(input.layout, entry.category.uischema, entry.originalIndex)"
+        :key="entry.key"
+      />
+    </CollapsePanel>
+  </Collapse>
+</template>
+
+<script setup lang="ts">
+import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { Layout } from '@jsonforms/core';
+import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
+import { RightOutlined } from '@ant-design/icons-vue';
+import { Collapse, CollapsePanel } from 'ant-design-vue';
+import { useAntdvLayout } from '../util';
+import { activateCollapseHeader, dispatchProps } from './common';
+
+const props = defineProps(rendererProps<Layout>());
+const selection = useCategorySelection(props, true);
+const input = useAntdvLayout(selection);
+const { entries, activeKey, select } = selection;
+</script>
+
+<style scoped>
+.jsonforms-category-arrow {
+  transition: transform 0.2s ease;
+}
+:deep([aria-expanded='true']) .jsonforms-category-arrow {
+  transform: rotate(90deg);
+}
+</style>

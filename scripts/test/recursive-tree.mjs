@@ -1,0 +1,238 @@
+import assert from 'node:assert/strict';
+import schema from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/schema.json' with { type: 'json' };
+import data from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/data.json' with { type: 'json' };
+import uischema from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/uischema.json' with { type: 'json' };
+import registry from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/uischemas.json' with { type: 'json' };
+import translations from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/translations.json' with { type: 'json' };
+import depthSchema from '@chobantonov/jsonforms-extended-spec/examples/tree-max-depth/schema.json' with { type: 'json' };
+import depthData from '@chobantonov/jsonforms-extended-spec/examples/tree-max-depth/data.json' with { type: 'json' };
+import depthUi from '@chobantonov/jsonforms-extended-spec/examples/tree-max-depth/uischema.json' with { type: 'json' };
+import depthRegistry from '@chobantonov/jsonforms-extended-spec/examples/tree-max-depth/uischemas.json' with { type: 'json' };
+import depthConfig from '@chobantonov/jsonforms-extended-spec/examples/tree-max-depth/config.json' with { type: 'json' };
+import { mountTemplateForm } from './template-composition.mjs';
+
+const branchLayouts = (registry) =>
+  registry.map(({ match, uischema }) => ({
+    tester: `(schema) => schema.properties?.kind?.const === ${JSON.stringify(match.equals)} ? ${match.rank} : -1`,
+    uischema,
+  }));
+
+const uischemas = branchLayouts(registry);
+
+async function change(page, form, matches, value) {
+  const handle = await form.elementHandle();
+  try {
+    await page.waitForFunction(matches, { el: handle, value });
+  } finally {
+    await handle.dispose();
+  }
+}
+
+export async function testRecursiveTree(page, tag) {
+  const treeUi = uischema.elements[3].elements[0];
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    data,
+    uischemas,
+    translations,
+    uischema: treeUi,
+  });
+  const tree = form.locator('[data-recursive-tree]');
+  const nav = tree.getByRole('navigation');
+  const detail = tree.locator('.jsonforms-recursive-detail');
+  const row = (label) =>
+    nav.locator('[data-recursive-node]').filter({
+      has: page.getByRole('button', { name: label, exact: true }),
+    });
+  const node = (label) => row(label).getByRole('button', { name: label, exact: true });
+  try {
+    await node('Documents').waitFor();
+    assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+    assert.equal(await nav.locator('[data-recursive-node]').count(), 4);
+    assert.equal(await detail.getByRole('textbox', { name: 'Name', exact: true }).count(), 1);
+    assert.equal(await row('Documents').getByRole('button', { name: 'Delete' }).count(), 0);
+
+    await node('Archive').click();
+    await detail.getByRole('textbox', { name: 'Name', exact: true }).waitFor();
+    assert.equal(
+      await detail.getByRole('textbox', { name: 'Name', exact: true }).inputValue(),
+      'Archive',
+    );
+    // The native inline collection opens only a navigation link for its child.
+    await detail.getByRole('button', { name: 'notes.txt', exact: true }).click();
+    assert.equal(
+      await detail.getByRole('textbox', { name: 'Content', exact: true }).inputValue(),
+      'Saved notes',
+    );
+    assert.equal(await node('notes.txt').getAttribute('aria-current'), 'true');
+
+    await row('notes.txt').getByRole('button', { name: 'Rename' }).click();
+    const rename = nav.getByRole('textbox', { name: 'Rename node' });
+    await rename.fill('');
+    await nav.getByRole('button', { name: 'Confirm' }).click();
+    await nav.getByRole('alert').getByText('Enter a valid name.').waitFor();
+    await rename.fill('rev.txt');
+    await nav.getByRole('button', { name: 'Confirm' }).click();
+    await node('rev.txt').waitFor();
+    assert.deepEqual(
+      await form.evaluate((el) => el.latestData.populated.children[0]),
+      data.populated.children[0],
+    );
+
+    await row('rev.txt').getByRole('button', { name: 'Delete' }).click();
+    const dialog = form.getByRole('dialog', { name: 'Delete this value?' });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    assert.equal(await node('rev.txt').getAttribute('aria-current'), 'true');
+    await row('rev.txt').getByRole('button', { name: 'Delete' }).click();
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await node('rev.txt').waitFor({ state: 'detached' });
+    assert.equal(await node('Archive').getAttribute('aria-current'), 'true');
+    assert.deepEqual(await form.evaluate((el) => el.latestData.populated.children[1].children), []);
+
+    const add = detail.getByRole('button', { name: /Add to Children/ });
+    await add.click();
+    await change(
+      page,
+      form,
+      ({ el }) => el.latestData?.populated.children[1].children.length === 1,
+    );
+    assert.deepEqual(await form.evaluate((el) => el.latestData.populated.children[1].children), [
+      {},
+    ]);
+    await detail.getByRole('button', { name: '1', exact: true }).click();
+    const select = detail.getByRole('combobox', { name: 'Kind' });
+    assert.equal(await select.inputValue(), '');
+    await select.selectOption({ label: 'Folder' });
+    await change(
+      page,
+      form,
+      ({ el }) => el.latestData?.populated.children[1].children[0].kind === 'folder',
+    );
+    assert.deepEqual(await form.evaluate((el) => el.latestData.populated.children[1].children[0]), {
+      kind: 'folder',
+      children: [],
+    });
+    await form.evaluate((el) => {
+      el.readonly = true;
+    });
+    await node('readme.txt').click();
+    assert.equal(
+      await detail.getByRole('textbox', { name: 'Name', exact: true }).inputValue(),
+      'readme.txt',
+    );
+    assert.equal(await nav.getByRole('button', { name: 'Rename' }).count(), 0);
+    assert.equal(await nav.getByRole('button', { name: 'Delete' }).count(), 0);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+
+  const invalid = await mountTemplateForm(page, tag, {
+    schema,
+    data,
+    uischemas,
+    translations,
+    uischema: { ...treeUi, scope: '#/properties/invalid' },
+  });
+  const invalidRoot = invalid.locator('[data-recursive-node]').first();
+  try {
+    await invalidRoot.locator('[data-container-validation]').waitFor();
+    await invalid.evaluate((el) => {
+      el.validationMode = 'ValidateAndHide';
+    });
+    await invalidRoot.locator('[data-container-validation]').waitFor({ state: 'hidden' });
+    await invalid.evaluate((el) => {
+      el.validationMode = 'ValidateAndShow';
+    });
+    await invalidRoot.locator('[data-container-validation]').waitFor();
+    await invalid.getByRole('navigation').getByRole('button', { name: '1', exact: true }).click();
+    const name = invalid.getByRole('textbox', { name: 'Name', exact: true });
+    await name.fill('review.txt');
+    await name.press('Tab');
+    await change(
+      page,
+      invalid,
+      ({ el }) => el.latestData?.invalid.children[0].name === 'review.txt',
+    );
+    await invalidRoot.locator('[data-container-validation]').waitFor({ state: 'hidden' });
+    assert.deepEqual(await invalid.evaluate((el) => el.latestErrors), []);
+  } finally {
+    await invalid.evaluate((el) => el.remove());
+  }
+
+  const guardedSchema = structuredClone(schema);
+  guardedSchema.definitions.folder.properties.children.minItems = 1;
+  const guarded = await mountTemplateForm(page, tag, {
+    schema: guardedSchema,
+    data,
+    uischemas,
+    translations,
+    uischema: treeUi,
+  });
+  const guardedRow = (label) =>
+    guarded.locator('[data-recursive-node]').filter({
+      has: page.getByRole('button', { name: label, exact: true }),
+    });
+  try {
+    await guardedRow('notes.txt').getByRole('button', { name: 'notes.txt', exact: true }).waitFor();
+    assert.equal(await guardedRow('notes.txt').getByRole('button', { name: 'Delete' }).count(), 0);
+    await guardedRow('readme.txt').getByRole('button', { name: 'Delete' }).click();
+    const dialog = guarded.getByRole('dialog', { name: 'Delete this value?' });
+    await dialog.waitFor();
+    await guarded.evaluate((el) => {
+      const replacement = JSON.parse(JSON.stringify(el.latestData));
+      replacement.populated.children[0].name = 'replacement.txt';
+      el.data = replacement;
+    });
+    await guardedRow('replacement.txt')
+      .getByRole('button', { name: 'replacement.txt', exact: true })
+      .waitFor();
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(
+      await guarded.evaluate((el) => el.latestData.populated.children[0].name),
+      'replacement.txt',
+    );
+    assert.equal(await guarded.evaluate((el) => el.latestData.populated.children.length), 2);
+  } finally {
+    await guarded.evaluate((el) => el.remove());
+  }
+  await testTreeDepth(page, tag);
+}
+
+async function testTreeDepth(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: depthSchema,
+    data: depthData,
+    config: depthConfig,
+    uischema: depthUi,
+    uischemas: branchLayouts(depthRegistry),
+  });
+  try {
+    const add = form.getByRole('button', { name: /Add to Children/ });
+    await add.nth(4).waitFor();
+    assert.equal(await add.count(), 5);
+    for (let index = 0; index < 4; index++) assert.equal(await add.nth(index).isEnabled(), true);
+    assert.equal(await add.nth(4).isDisabled(), true);
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
+
+    const overflow = structuredClone(depthData);
+    const fifth = overflow.tree.children[0].children[0].children[0].children[0];
+    fifth.children.push({ kind: 'file', name: 'Level 6' });
+    const path = '/tree/children/0/children/0/children/0/children/0/children';
+    await form.evaluate((el, value) => {
+      el.data = value;
+    }, overflow);
+    await change(
+      page,
+      form,
+      ({ el, value }) =>
+        el.latestErrors?.some(
+          (error) => error.keyword === 'maxItems' && error.instancePath === value,
+        ),
+      path,
+    );
+    assert.deepEqual(await form.evaluate((el) => el.latestData), overflow);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}

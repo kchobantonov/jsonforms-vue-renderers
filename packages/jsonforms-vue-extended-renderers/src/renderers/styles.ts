@@ -76,10 +76,8 @@ export const createEmptyStyles = (): Styles => ({
   categorization: {},
 });
 
-export const mergeRendererStyles = (
-  defaultStyles: Styles,
-  styles?: Partial<Styles>,
-): Styles => merge({}, defaultStyles, styles);
+export const mergeRendererStyles = (defaultStyles: Styles, styles?: Partial<Styles>): Styles =>
+  merge({}, defaultStyles, styles);
 
 export const resolveRendererStyles = (
   element: UISchemaElement | undefined,

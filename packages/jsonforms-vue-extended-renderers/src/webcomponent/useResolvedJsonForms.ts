@@ -2,9 +2,9 @@
  * Framework-agnostic core of a "resolved" JsonForms host.
  *
  * This composable owns the logic shared across renderer sets:
- *  - JSON schema `$ref` resolution (via json-refs) and `schemaUrl` handling
+ *  - Schema resource lookup and `schemaUrl` handling
  *  - generating a schema from data and a uischema from the schema
- *  - Ajv lifecycle and registering the "current" schema under `$id: '/'`
+ *  - Ajv lifecycle
  *  - middleware wrapping so the live JsonFormsCore can be observed
  *  - building/merging the {@link FormContext} and wiring `fireActionEvent`
  *
@@ -19,15 +19,14 @@ import {
   Generate,
   type JsonFormsCore,
   type JsonFormsI18nState,
+  type JsonFormsSubStates,
   type JsonSchema,
   type Middleware,
   type UISchemaElement,
 } from '@jsonforms/core';
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
 import type Ajv from 'ajv';
-import { normalizeId } from 'ajv/dist/compile/resolve';
-import * as JsonRefs from 'json-refs';
-import _get from 'lodash/get';
+import type { ErrorObject } from 'ajv';
 import isFunction from 'lodash/isFunction';
 import {
   computed,
@@ -35,9 +34,9 @@ import {
   getCurrentInstance,
   inject,
   markRaw,
-  onMounted,
   provide,
   reactive,
+  toRaw,
   ref,
   type Ref,
   shallowRef,
@@ -48,12 +47,32 @@ import {
 import {
   type ActionEvent,
   FormContextKey,
-  generateJsonSchema,
   HandleActionEmitterKey,
   type JsonFormsProps,
   type ResolvedSchema,
+  schemaDialect,
+  type SchemaDialect,
 } from '../core';
-import { resolveUISchemaValidations } from '../util';
+import { provideAdditionalErrors } from '../util';
+import { withConditionalFields } from '../util/conditionalRenderers';
+import {
+  isUnrestrictedSchema,
+  useInferredJsonSchema,
+  observePendingEdits,
+  UIDiagnosticKey,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+
+import { withValidatorPolicy } from '../core/validatorPolicy';
+import { schemaResourceView } from '../util/schemaResources';
+import { schemaPresentationRenderers } from '../util/schemaPresentation';
+
+export interface JsonFormsValidityEvent {
+  readonly current: boolean;
+  readonly errors: readonly ErrorObject[];
+  readonly additionalErrors: readonly ErrorObject[];
+  readonly pending: boolean;
+  readonly valid: boolean;
+}
 
 export interface UseResolvedJsonFormsOptions {
   /** Reactive accessor for the incoming JsonForms props/state. */
@@ -62,17 +81,15 @@ export interface UseResolvedJsonFormsOptions {
    * Emit handler from the host component. Used to forward the `handle-action`
    * event when no {@link HandleActionEmitterKey} emitter has been injected.
    */
-  emit: (event: string, payload: unknown) => void;
+  emit: (...message: ['change', JsonFormsChangeEvent] | ['handle-action', ActionEvent]) => void;
+  onValidityChange?: (event: JsonFormsValidityEvent) => void;
   /** Create an Ajv instance enhanced for the renderer set. */
-  createAjv: (i18n: Ref<JsonFormsI18nState | undefined>) => Ajv;
+  createAjv: (i18n: Ref<JsonFormsI18nState | undefined>, dialect: SchemaDialect) => Ajv;
   /**
    * Hook to customize a uischema that was auto-generated from the schema, e.g.
    * to inject renderer-set-specific layout options. Mutate `uischema` in place.
    */
-  customizeGeneratedUiSchema?: (
-    uischema: UISchemaElement,
-    schema: JsonSchema | undefined,
-  ) => void;
+  customizeGeneratedUiSchema?: (uischema: UISchemaElement, schema: JsonSchema | undefined) => void;
   /**
    * Extra fields merged into the provided {@link FormContext} (e.g. a theme
    * config object). Evaluated once while building the default context.
@@ -95,37 +112,31 @@ export interface UseResolvedJsonFormsReturn<TContext = any> {
   onChange: (event: JsonFormsChangeEvent) => void;
   /** The live JsonFormsCore observed through the middleware wrapper. */
   jsonformsCore: Ref<any>;
+  /** Bind to the underlying Vue JSON Forms to observe its validation and editors. */
+  formInstance: Ref<{ jsonforms: JsonFormsSubStates } | undefined>;
 }
 
 export const useResolvedJsonForms = <TContext = any>(
   options: UseResolvedJsonFormsOptions,
 ): UseResolvedJsonFormsReturn<TContext> => {
-  const { state, emit, createAjv, customizeGeneratedUiSchema, extraContext } =
+  const { state, emit, createAjv, customizeGeneratedUiSchema, extraContext, onValidityChange } =
     options;
 
   const currentInstance = getCurrentInstance();
-
-  const resolvedSchema = reactive<ResolvedSchema>({
-    schema: undefined,
-    resolved: false,
-    error: undefined,
-  });
+  const reportDiagnostic = inject(UIDiagnosticKey, undefined);
+  const { additionalErrors, pendingValidation, wrapMiddleware, withAdditionalErrors } =
+    provideAdditionalErrors(() => state().additionalErrors);
 
   const configToUse = ref(state().config);
-  const resolvedUiSchema = ref(
-    resolveUISchemaValidations(state().uischema, configToUse),
+  const { inferred, formData, recordFormData } = useInferredJsonSchema(
+    () => state().schema,
+    () => state().data,
   );
 
-  const generateUiSchema = (schema: JsonSchema | undefined): UISchemaElement => {
-    const uischema = Generate.uiSchema(
-      schema as JsonSchema,
-      undefined,
-      undefined,
-      schema as JsonSchema,
-    ) ?? {
-      type: 'VerticalLayout',
-      elements: [],
-    };
+  const generateUiSchema = (schema: JsonSchema): UISchemaElement => {
+    const uischema = isUnrestrictedSchema(schema)
+      ? { type: 'Control', scope: '#' }
+      : Generate.uiSchema(schema, undefined, undefined, schema);
     customizeGeneratedUiSchema?.(uischema, schema);
     return uischema;
   };
@@ -133,59 +144,14 @@ export const useResolvedJsonForms = <TContext = any>(
   const onChange = (event: JsonFormsChangeEvent): void => {
     // assign the current data before emitting the event
     // fixes: https://github.com/eclipsesource/jsonforms/pull/2478
-    data.value = event.data;
-    emit('change', event);
+    recordFormData(event.data);
+    emit('change', withAdditionalErrors(event));
   };
 
-  watch(
-    () => state().data,
-    (value) => {
-      data.value = value;
-
-      if (!state().schema) {
-        // if we do not update that then at the moment the core will
-        // use the previously generated schema since it doesn't update the
-        // generated schema upon data changes
-        // fixes: https://github.com/eclipsesource/jsonforms/pull/2478
-        resolvedSchema.schema = generateJsonSchema(value);
-        if (!state().uischema) {
-          resolvedUiSchema.value = generateUiSchema(resolvedSchema.schema);
-        }
-      } else if (!state().uischema) {
-        resolvedUiSchema.value = generateUiSchema(
-          resolvedSchema.schema ?? state().schema,
-        );
-      }
-    },
-  );
-  watch(
-    () => state().schema,
-    async (schema) => {
-      await resolveSchema(schema, state().schemaUrl);
-    },
-  );
-  watch(
-    () => state().schemaUrl,
-    async (schemaUrl) => {
-      await resolveSchema(state().schema, schemaUrl);
-    },
-  );
   watch(
     () => state().readonly,
     (value) => {
       readonly.value = value;
-    },
-  );
-  watch(
-    () => state().additionalErrors,
-    (value) => {
-      additionalErrors.value = value;
-    },
-  );
-  watch(
-    () => state().ajv,
-    (value) => {
-      ajv.value = value ?? createAjv(ajvI18N);
     },
   );
   watch(
@@ -207,66 +173,6 @@ export const useResolvedJsonForms = <TContext = any>(
     },
     { deep: true },
   );
-  watch(
-    () => state().uischema,
-    (uischema) => {
-      resolvedUiSchema.value = resolveUISchemaValidations(uischema, configToUse);
-    },
-    { deep: true },
-  );
-
-  const resolveSchema = async (schema?: JsonSchema, schemaUrl?: string) => {
-    resolvedSchema.schema = undefined;
-    resolvedSchema.resolved = false;
-    resolvedSchema.error = undefined;
-
-    if (schema) {
-      // have custom filter
-      // if not using resolve ref  then the case
-      //   { "$ref": "#/definitions/state" }
-      //   "definitions": {
-      //    "state": { "type": "string", "enum": ["CA", "NY", "FL"] }
-      //   }
-      // then state won't be renderer automatically - needs to have a specified control
-      //
-      // if using a resolve ref but then it points to definition with $id if we resolve those then we will get
-      // Error: reference "{ref}" resolves to more than one schema
-      const refFilter = (refDetails: any, _path: string): boolean => {
-        if (refDetails.type === 'local') {
-          let uri: string | undefined = refDetails?.uriDetails?.fragment;
-          uri = uri ? uri.replace(/\//g, '.') : uri;
-          if (uri?.startsWith('.')) {
-            uri = uri.substring(1);
-          }
-          if (uri && (_get(schema, uri) as any)?.$id) {
-            // do not resolve ref that points to def with $id
-            return false;
-          }
-        }
-        return true;
-      };
-
-      try {
-        const resolveResult = await JsonRefs.resolveRefs(schema, {
-          location: schemaUrl,
-          filter: refFilter,
-        });
-
-        resolvedSchema.schema = resolveResult.resolved;
-        resolvedSchema.resolved = true;
-      } catch (err) {
-        resolvedSchema.resolved = true;
-        resolvedSchema.error = err instanceof Error ? err.message : String(err);
-      }
-    } else {
-      // nothing to resolve
-      resolvedSchema.resolved = true;
-    }
-  };
-
-  onMounted(async () => {
-    await resolveSchema(state().schema, state().schemaUrl);
-  });
 
   const resolvingSchemaMessage = computed(() => {
     const message = 'Resolving Schema...';
@@ -279,102 +185,119 @@ export const useResolvedJsonForms = <TContext = any>(
   const errorTitle = computed(() => {
     const message = 'Error resolving schema';
     if (state().i18n?.translate) {
-      return state().i18n!.translate!(
-        'ResolvedJsonForms.resolve_schema_error_title',
-        message,
-      );
+      return state().i18n!.translate!('ResolvedJsonForms.resolve_schema_error_title', message);
     }
     return message;
   });
 
   const createMiddlewareWrapper = (wrappedFunction: Middleware): Middleware => {
-    return (jfState, action, defaultReducer) => {
-      // Delegate the call to the wrapped function
-      const core = wrappedFunction(jfState, action, defaultReducer);
+    const validate = withValidatorPolicy(
+      () => configToUse.value,
+      wrappedFunction,
+      reportDiagnostic,
+    );
+    return wrapMiddleware((jfState, action, defaultReducer) => {
+      const core = validate(jfState, action, defaultReducer);
       jsonformsCore.value = core;
       return core;
-    };
+    });
   };
 
   // Loosely typed: @jsonforms/core's JsonFormsCore embeds an Ajv whose type is
   // structurally distinct from the `ajv` package's Ajv under pnpm, which makes a
   // pinned type incompatible at the package boundary.
   const jsonformsCore = ref<any>(undefined);
+  const formInstance = shallowRef<{ jsonforms: JsonFormsSubStates }>();
+  if (onValidityChange) {
+    const core = computed(() => formInstance.value?.jsonforms.core);
+    const pendingEdits = observePendingEdits(() => formInstance.value?.jsonforms);
+    const pending = computed(() => pendingEdits.value || pendingValidation.value);
+    const current = computed(() => !!core.value && core.value.validationMode !== 'NoValidation');
+    watch(
+      [current, () => core.value?.errors, additionalErrors, pending],
+      ([current, schemaErrors, additionalErrors, pending]) => {
+        const errors = schemaErrors ?? [];
+        onValidityChange({
+          current,
+          errors,
+          additionalErrors,
+          pending,
+          valid: current && !pending && errors.length === 0 && additionalErrors.length === 0,
+        });
+      },
+      { flush: 'post' },
+    );
+  }
 
   const readonly = ref(state().readonly);
-  const data = ref(state().data);
-  const additionalErrors = ref(state().additionalErrors);
   const ajvI18N = ref(state().i18n);
-  // Typed loosely: the `ajv` package's Ajv and the one bundled by
-  // @jsonforms/core are structurally distinct, so we avoid pinning the type.
-  const ajv = shallowRef<any>(state().ajv ?? createAjv(ajvI18N));
-  const middleware = shallowRef(
-    createMiddlewareWrapper(state().middleware ?? defaultMiddleware),
-  );
+  const schemaToUse = computed(() => {
+    const schema = toRaw(state().schema ?? inferred.value);
+    const url = state().schemaUrl;
+    if (!schema || typeof schema !== 'object' || !url) return schema;
+    try {
+      const id = '$id' in schema ? schema.$id : undefined;
+      const base = new URL(id ?? '', url).href;
+      return id === base ? schema : { ...schema, $id: base };
+    } catch {
+      return schema;
+    }
+  });
+  const dialect = computed(() => schemaDialect(schemaToUse.value));
+  const defaultAjv = computed(() => createAjv(ajvI18N, dialect.value));
+  const ajv = computed(() => state().ajv ?? defaultAjv.value);
+  const schemaView = computed(() => {
+    const source = schemaToUse.value;
+    return source === undefined ? undefined : schemaResourceView(source, ajv.value);
+  });
+  const resolvedSchema = reactive<ResolvedSchema>({
+    get schema() {
+      return schemaView.value?.schema;
+    },
+    resolved: true,
+    get error() {
+      const missing = schemaView.value?.unresolved;
+      return missing?.length
+        ? `Schema references must be supplied by the host: ${missing.join(', ')}`
+        : undefined;
+    },
+  });
+  const uiSchemaToUse = computed(() => {
+    const authored = state().uischema;
+    if (authored) return authored;
+    const schema = resolvedSchema.schema;
+    if (schema !== undefined && !resolvedSchema.error) return generateUiSchema(schema);
+  });
+  const middleware = shallowRef(createMiddlewareWrapper(state().middleware ?? defaultMiddleware));
 
+  const withConditionalRenderers = computed(() =>
+    markRaw(withConditionalFields(state().renderers ?? [])),
+  );
+  const renderers = computed(() => {
+    const entries = withConditionalRenderers.value;
+    const source = schemaToUse.value;
+    const view = schemaView.value;
+    return source === undefined || !view
+      ? entries
+      : schemaPresentationRenderers(entries, source, view);
+  });
   const properties = computed<JsonFormsProps>(() => {
     const s = state();
     return {
       ...s,
       readonly: readonly.value,
-      data: data.value,
+      data: formData.value,
       additionalErrors: additionalErrors.value,
 
-      uischema: resolvedUiSchema.value,
-      config: configToUse.value,
-      schema: resolvedSchema.schema ?? s.schema,
-      renderers: s.renderers ? markRaw(s.renderers) : s.renderers,
+      uischema: uiSchemaToUse.value,
+      config: { restrict: true, ...configToUse.value },
+      schema: schemaToUse.value,
+      renderers: renderers.value,
       cells: s.cells ? markRaw(s.cells) : s.cells,
       ajv: ajv.value,
       middleware: middleware.value,
     };
   });
-
-  const registerCurrentSchema = (schema: JsonSchema | undefined, ajv: any) => {
-    // register the current schema using $id equal to '/' so that it can be used
-    // by condition schema rules
-    const currentSchemaId = '/';
-    // remove the previously current schema
-    ajv.removeSchema(currentSchemaId);
-
-    if (schema) {
-      // clear previous schemas in AJV - schema with key or id "${id}" already exists
-      const { schemaId } = ajv.opts;
-      let id = (schema as any)[schemaId];
-      if (id) {
-        id = normalizeId(id);
-        if (
-          id &&
-          !id.startsWith('#') &&
-          'http://json-schema.org/draft-07/schema' !== id
-        ) {
-          if (ajv.getSchema(id)) {
-            // schema exists and we are going to add it again so clear it before
-            // it throws schema already exists
-            ajv.removeSchema(id);
-          }
-        }
-      }
-
-      // register the current schema using $id equal to '/' so that it can be
-      // used by condition schema rules
-      const registeredSchema = { ...schema, [schemaId]: currentSchemaId };
-      ajv.addSchema(registeredSchema);
-    }
-  };
-
-  watch(
-    () => properties.value.schema,
-    (schema) => {
-      registerCurrentSchema(schema, properties.value.ajv as Ajv);
-    },
-  );
-  watch(
-    () => properties.value.ajv,
-    (ajv) => {
-      registerCurrentSchema(properties.value.schema, ajv as Ajv);
-    },
-  );
 
   const defaultContext = ref({
     schemaUrl: state().schemaUrl,
@@ -384,10 +307,10 @@ export const useResolvedJsonForms = <TContext = any>(
     readonly: readonly,
     locale: computed(() => properties.value.i18n?.locale),
     translate: computed(() => properties.value.i18n?.translate),
-    data: data,
+    data: formData,
     schema: computed(() => jsonformsCore.value?.schema),
     uischema: computed(() => jsonformsCore.value?.uischema),
-    errors: computed(() => jsonformsCore.value?.errors),
+    errors: computed(() => [...(jsonformsCore.value?.errors ?? []), ...additionalErrors.value]),
     additionalErrors: additionalErrors,
 
     ...(extraContext?.() ?? {}),
@@ -419,10 +342,7 @@ export const useResolvedJsonForms = <TContext = any>(
     },
   }) as Ref<any>;
 
-  const overrideContext = inject<Ref<any> | undefined>(
-    FormContextKey,
-    undefined,
-  );
+  const overrideContext = inject<Ref<any> | undefined>(FormContextKey, undefined);
 
   const context = (
     overrideContext
@@ -451,5 +371,6 @@ export const useResolvedJsonForms = <TContext = any>(
     context,
     onChange,
     jsonformsCore,
+    formInstance,
   };
 };

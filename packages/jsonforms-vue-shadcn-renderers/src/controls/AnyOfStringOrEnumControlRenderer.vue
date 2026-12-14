@@ -1,10 +1,6 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <ClearableField
-      :show="clearable && control.data !== '' && control.data != null"
-      :disabled="isDisabled(control)"
-      @clear="onChange(clearValue)"
-    >
+    <ClearableField :show="clearable && !!value" :disabled="isDisabled(control)" @clear="clearText">
       <Input
         :id="inputId(control)"
         :class="styles.control.input"
@@ -13,11 +9,10 @@
         :autofocus="appliedOptions.focus"
         :placeholder="appliedOptions.placeholder"
         :aria-invalid="!!control.errors"
-        :value="control.data ?? ''"
-        :maxlength="appliedOptions.restrict ? control.schema.maxLength : undefined"
+        :value="value"
         :list="control.id + '-anyof'"
-        v-bind="shadcnProps('Input')"
-        @input="onChange(($event.target as HTMLInputElement).value)"
+        v-bind="mergeProps(textInput, shadcnProps('Input'))"
+        @input="commitText(($event.target as HTMLInputElement).value)"
         @focus="handleFocus"
         @blur="handleBlur"
       />
@@ -29,9 +24,10 @@
 </template>
 
 <script setup lang="ts">
-import { type ControlElement, type JsonSchema } from '@jsonforms/core';
+import { stringEnumSuggestions, useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { computed } from 'vue';
+import { computed, mergeProps } from 'vue';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
@@ -47,6 +43,8 @@ const {
   shadcnProps,
   controlWrapper,
   handleBlur,
+  flushTextChange,
+  pendingTextValue,
   handleFocus,
   onChange,
   styles,
@@ -56,10 +54,11 @@ const {
   300,
 );
 
-const options = computed(() => {
-  const schemas = control.value.schema.anyOf as JsonSchema[] | undefined;
-  return (schemas ?? [])
-    .flatMap((schema) => schema.enum ?? [])
-    .filter((value): value is string => typeof value === 'string');
-});
+const options = computed(() => stringEnumSuggestions(control.value.schema) ?? []);
+const {
+  value,
+  events: textInput,
+  commitText,
+  clearText,
+} = useTextInput(control, appliedOptions, flushTextChange, onChange, undefined, pendingTextValue);
 </script>

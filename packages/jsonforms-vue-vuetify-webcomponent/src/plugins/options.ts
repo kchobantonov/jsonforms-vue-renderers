@@ -17,7 +17,7 @@ import dayjsFr from 'dayjs/locale/fr';
 
 import { bg, de, en, es, fr } from 'vuetify/locale';
 import { faIconAliases, mdiIconAliases } from '@jsonforms/vue-vuetify';
-import type { AppStore } from '@/store';
+import type { AppStore } from '../store';
 
 export const defaultVuetifyOptions: VuetifyOptions = {
   'color-schema': 'system',
@@ -47,10 +47,13 @@ export const defaultVuetifyOptions: VuetifyOptions = {
   },
 };
 
-export interface VuetifyOptions
-  extends Omit<VuetifyCreateOptions, 'blueprint'> {
+type DateOptions = NonNullable<VuetifyCreateOptions['date']>;
+type DateAdapter = NonNullable<DateOptions['adapter']>;
+
+export interface VuetifyOptions extends Omit<VuetifyCreateOptions, 'blueprint' | 'date'> {
   // Blueprint can be actual Blueprint object or string reference
   blueprint?: VuetifyCreateOptions['blueprint'] | 'md1' | 'md2' | 'md3';
+  date?: Omit<DateOptions, 'adapter'> & { adapter?: DateAdapter | 'dayjs' };
   'color-schema'?: 'light' | 'dark' | 'system';
 }
 
@@ -58,119 +61,77 @@ export interface Blueprint extends Omit<VuetifyCreateOptions, 'blueprint'> {}
 
 export function createVuetifyOptions(appStore: AppStore): VuetifyCreateOptions {
   const options = appStore.vuetifyOptions;
-  if (options.icons?.defaultSet) {
-    // inject icons
-    switch (options.icons.defaultSet) {
-      case 'mdi':
-        options.icons.aliases = {
-          ...aliases,
-          ...mdiIconAliases,
-          ...(options.icons.aliases ?? {}),
-        };
-        break;
-      case 'fa':
-        options.icons.aliases = {
-          ...{ ...faAliases, ...{ calendar: 'far fa-calendar' } },
-          ...faIconAliases,
-          ...(options.icons.aliases ?? {}),
-        };
-        break;
-      default:
-        if (!options.icons.sets?.[options.icons.defaultSet])
-          console.warn(`Unknown iconSet: ${options.icons.defaultSet}`);
-    }
+  const vuetifyOptions = mergeDeep(defaultVuetifyOptions, options) as VuetifyCreateOptions;
+  const icons = options.icons;
+  if (icons?.defaultSet === 'mdi' || icons?.defaultSet === 'fa') {
+    const defaults =
+      icons.defaultSet === 'mdi'
+        ? { ...aliases, ...mdiIconAliases }
+        : { ...faAliases, calendar: 'far fa-calendar', ...faIconAliases };
+    vuetifyOptions.icons = {
+      ...vuetifyOptions.icons,
+      aliases: { ...vuetifyOptions.icons?.aliases, ...defaults, ...icons.aliases },
+    };
+  } else if (icons?.defaultSet && !icons.sets?.[icons.defaultSet]) {
+    console.warn(`Unknown iconSet: ${icons.defaultSet}`);
   }
 
-  const vuetifyOptions = mergeDeep(
-    defaultVuetifyOptions,
-    options,
-  ) as VuetifyOptions;
-
-  if (vuetifyOptions.blueprint !== undefined) {
-    vuetifyOptions.blueprint = resolveBlueprint(vuetifyOptions.blueprint);
+  if (options.blueprint !== undefined) {
+    vuetifyOptions.blueprint = resolveBlueprint(options.blueprint);
   }
 
-  if (vuetifyOptions.date?.adapter) {
-    vuetifyOptions.date.adapter = resolveDateAdapter(
-      vuetifyOptions.date.adapter,
-    );
-    if (
-      vuetifyOptions.date.adapter === DayJsAdapter &&
-      vuetifyOptions.date.locale === undefined
-    ) {
+  if (options.date?.adapter) {
+    const { adapter, ...date } = options.date;
+    const resolvedAdapter = resolveDateAdapter(adapter);
+    vuetifyOptions.date = resolvedAdapter ? { ...date, adapter: resolvedAdapter } : date;
+    if (resolvedAdapter === DayJsAdapter && date.locale === undefined)
       vuetifyOptions.date.locale = {
-        dayjsBg,
-        dayjsDe,
-        dayjsEn,
-        dayjsEs,
-        dayjsFr,
+        bg: dayjsBg,
+        de: dayjsDe,
+        en: dayjsEn,
+        es: dayjsEs,
+        fr: dayjsFr,
       };
-    }
   }
 
-  if (typeof vuetifyOptions.theme === 'object') {
-    if (vuetifyOptions.theme.defaultTheme) {
-      const themeNames = [
-        ...['light', 'dark', 'system'],
-        ...Object.keys(vuetifyOptions.theme.themes ?? {}),
-      ];
-
-      if (!themeNames.includes(vuetifyOptions.theme.defaultTheme)) {
-        vuetifyOptions.theme.defaultTheme =
-          appStore.dark === undefined
-            ? 'system'
-            : appStore.dark
-              ? 'dark'
-              : 'light';
-      }
-    }
-  }
-  return vuetifyOptions as VuetifyCreateOptions;
+  vuetifyOptions.theme = resolveVuetifyTheme(vuetifyOptions.theme, appStore.dark);
+  return vuetifyOptions;
 }
 
-export function resolveBlueprint(
-  blueprint: string | Blueprint,
-): Blueprint | undefined {
-  if (typeof blueprint === 'object') {
-    return blueprint;
-  }
+export function resolveVuetifyTheme(
+  theme: VuetifyOptions['theme'],
+  dark: boolean | undefined,
+): VuetifyOptions['theme'] {
+  if (!theme || !theme.defaultTheme) return theme;
+  const name = theme.defaultTheme;
+  if (
+    ['light', 'dark', 'system'].includes(name) ||
+    Object.prototype.hasOwnProperty.call(theme.themes ?? {}, name)
+  )
+    return theme;
+  return { ...theme, defaultTheme: dark === undefined ? 'system' : dark ? 'dark' : 'light' };
+}
 
-  try {
-    switch (blueprint) {
-      case 'md1':
-        return md1;
-      case 'md2':
-        return md2;
-      case 'md3':
-        return md3;
-      default:
-        console.warn(`Unknown blueprint: ${blueprint}`);
-        return undefined;
-    }
-  } catch (error) {
-    console.error(`Failed to load blueprint ${blueprint}:`, error);
-    return undefined;
+function resolveBlueprint(blueprint: string | Blueprint): Blueprint | undefined {
+  if (typeof blueprint !== 'string') return blueprint;
+  switch (blueprint) {
+    case 'md1':
+      return md1;
+    case 'md2':
+      return md2;
+    case 'md3':
+      return md3;
+    default:
+      console.warn(`Unknown blueprint: ${blueprint}`);
+      return undefined;
   }
 }
 
-export function resolveDateAdapter(adapter: string | any): any {
-  if (typeof adapter === 'object') {
-    return adapter;
-  }
-
-  try {
-    switch (adapter) {
-      case 'dayjs':
-        return DayJsAdapter;
-      // TODO: to add more if needed
-      default:
-        console.warn(`Unknown date adapter: ${adapter}`);
-        return undefined;
-    }
-  } catch (error) {
-    console.error(`Failed to load date adapter ${adapter}:`, error);
-    return undefined;
-  }
+function resolveDateAdapter(adapter: string | DateAdapter): DateAdapter | undefined {
+  if (typeof adapter === 'function' || typeof adapter === 'object') return adapter;
+  if (adapter === 'dayjs') return DayJsAdapter as unknown as DateAdapter;
+  console.warn(`Unknown date adapter: ${adapter}`);
+  return undefined;
 }
 
 export function isValidVuetifyOptions(value: any): boolean {

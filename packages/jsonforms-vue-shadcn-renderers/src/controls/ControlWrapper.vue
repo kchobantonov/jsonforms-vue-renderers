@@ -14,7 +14,12 @@
       {{ displayLabel }}
     </FieldLabel>
     <slot />
-    <FieldError v-if="hasErrors" :class="styles?.control.error">{{ errors }}</FieldError>
+    <FieldError
+      v-if="hasErrors"
+      :id="id ? id + '-error' : undefined"
+      :class="styles?.control.error"
+      >{{ errors }}</FieldError
+    >
     <FieldDescription
       v-else-if="persistentHint && description"
       :class="styles?.control.description"

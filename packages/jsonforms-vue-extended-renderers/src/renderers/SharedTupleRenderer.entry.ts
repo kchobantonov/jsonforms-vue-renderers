@@ -1,0 +1,24 @@
+import type { ControlElement, JsonFormsRendererRegistryEntry } from '@jsonforms/core';
+import { rendererProps } from '@jsonforms/vue';
+import { defineComponent, h, provide, type Component } from 'vue';
+import { TupleDialogSurface } from '../util/tupleDialog';
+import { tupleTester } from '@chobantonov/jsonforms-vue-renderer-common';
+import SharedTupleRenderer from './SharedTupleRenderer.vue';
+
+export const tupleRendererEntry: JsonFormsRendererRegistryEntry = {
+  renderer: SharedTupleRenderer,
+  tester: tupleTester,
+};
+
+export function createTupleRendererEntry(dialog: Component): JsonFormsRendererRegistryEntry {
+  return {
+    tester: tupleTester,
+    renderer: defineComponent({
+      props: rendererProps<ControlElement>(),
+      setup(props) {
+        provide(TupleDialogSurface, dialog);
+        return () => h(SharedTupleRenderer, props);
+      },
+    }),
+  };
+}

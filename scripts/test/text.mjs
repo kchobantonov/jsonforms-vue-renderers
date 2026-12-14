@@ -1,0 +1,303 @@
+import assert from 'node:assert/strict';
+import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
+
+const nativeText = behavior.find(({ id }) => id === 'native-input-original-text').expected;
+
+export async function testPendingAction(page, tag) {
+  await page.evaluate((tag) => {
+    const form = document.createElement(tag);
+    form.schema = {
+      type: 'object',
+      properties: {
+        title: { type: 'string', minLength: 5 },
+        count: { type: 'integer' },
+        symbol: { type: 'string', maxLength: 1 },
+        note: { type: 'string', maxLength: 1 },
+      },
+    };
+    form.uischema = {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Control', scope: '#/properties/title' },
+        { type: 'Control', scope: '#/properties/count' },
+        { type: 'Control', scope: '#/properties/symbol' },
+        { type: 'Control', scope: '#/properties/note', options: { multi: true } },
+        { type: 'Button', action: 'readCurrentData', label: 'Read current data' },
+      ],
+    };
+    form.data = { title: 'Before', count: 2 };
+    form.addEventListener('change', ({ detail }) => {
+      const [change] = Array.isArray(detail) ? detail : [detail];
+      document.body.dataset.pendingActionData = JSON.stringify(change.data);
+    });
+    form.addEventListener('handle-action', ({ detail }) => {
+      const [action] = Array.isArray(detail) ? detail : [detail];
+      document.body.dataset.actionData = JSON.stringify(action.context.data);
+      document.body.dataset.actionElement = action.$el?.tagName;
+      document.body.dataset.actionErrors = JSON.stringify(
+        action.context.errors?.map(({ keyword }) => keyword),
+      );
+      document.body.dataset.actionCount = String(
+        Number(document.body.dataset.actionCount ?? 0) + 1,
+      );
+    });
+    document.body.append(form);
+  }, tag);
+
+  const form = page.locator(tag).last();
+  const button = form.getByRole('button', { name: 'Read current data' });
+  const title = await form.getByLabel('Title', { exact: true }).elementHandle();
+  // Queue the edit and trigger the command in the same task without blurring.
+  const beforeAction = await button.evaluate((el, input) => {
+    input.focus();
+    input.value = 'Go';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    const before = document.body.dataset.pendingActionData;
+    el.click();
+    return before;
+  }, title);
+  assert.equal(beforeAction, '{"title":"Before","count":2}');
+  await page.waitForFunction(() => document.body.dataset.actionData === '{"title":"Go","count":2}');
+  assert.equal(await page.locator('body').getAttribute('data-action-errors'), '["minLength"]');
+  assert.equal(await page.locator('body').getAttribute('data-action-element'), 'BUTTON');
+  const amount = form.getByLabel('Count', { exact: true });
+  await amount.fill('2.5');
+  await form.getByText('Enter a whole number.', { exact: true }).waitFor();
+  await button.evaluate(async (el) => {
+    el.click();
+    await new Promise(requestAnimationFrame);
+  });
+  assert.equal(await page.locator('body').getAttribute('data-action-count'), '1');
+  await amount.fill('7');
+  await button.evaluate((el) => el.click());
+  await page.waitForFunction(() => document.body.dataset.actionData === '{"title":"Go","count":7}');
+
+  const symbol = form.getByLabel('Symbol', { exact: true });
+  await symbol.fill('😀');
+  await symbol.press('Tab');
+  await page.waitForFunction(
+    () => JSON.parse(document.body.dataset.pendingActionData).symbol === '😀',
+  );
+  await symbol.fill('😀x');
+  assert.equal((await symbol.inputValue()) === '😀', nativeText.lengthCountsCodePoints);
+
+  const note = form.getByLabel('Note', { exact: true });
+  await startComposition(note, 'draft');
+  assert.equal(
+    await page.evaluate(() => !('note' in JSON.parse(document.body.dataset.pendingActionData))),
+    nativeText.compositionNotPrematurelyCommitted,
+  );
+  await button.evaluate(async (el) => {
+    el.click();
+    await new Promise(requestAnimationFrame);
+  });
+  assert.equal(await page.locator('body').getAttribute('data-action-count'), '2');
+  assert.equal(await note.inputValue(), 'draft');
+  await finishComposition(note, '猫');
+  await button.evaluate((el) => el.click());
+  await page.waitForFunction(() => JSON.parse(document.body.dataset.actionData).note === '猫');
+
+  await startComposition(note, 'stale draft');
+  await form.evaluate((element) => {
+    element.data = { symbol: 'abcd' };
+  });
+  await page.waitForFunction(
+    () => JSON.parse(document.body.dataset.pendingActionData).symbol === 'abcd',
+  );
+  assert.equal(await symbol.inputValue(), 'abcd');
+  await finishComposition(note, '犬');
+  assert.equal(await note.inputValue(), '');
+  await symbol.fill('abc');
+  await symbol.press('Tab');
+  await page.waitForFunction(
+    () => JSON.parse(document.body.dataset.pendingActionData).symbol === 'abc',
+  );
+  await form.evaluate((element) => element.remove());
+}
+
+export function startComposition(editor, text) {
+  return editor.evaluate((input, text) => {
+    input.focus();
+    input.dispatchEvent(
+      new CompositionEvent('compositionstart', { bubbles: true, composed: true }),
+    );
+    input.value = text;
+    input.dispatchEvent(
+      new InputEvent('input', { bubbles: true, composed: true, isComposing: true }),
+    );
+  }, text);
+}
+
+export function finishComposition(editor, text) {
+  return editor.evaluate((input, text) => {
+    input.value = text;
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, composed: true }));
+  }, text);
+}
+
+export async function testTextTable(page, tag) {
+  await page.evaluate((tag) => {
+    const form = document.createElement(tag);
+    form.schema = {
+      type: 'array',
+      items: { type: 'object', properties: { glyph: { type: 'string', maxLength: 1 } } },
+    };
+    form.uischema = {
+      type: 'Control',
+      scope: '#',
+      options: { table: true, cells: { glyph: { placeholder: 'One character' } } },
+    };
+    form.data = [{ glyph: '' }];
+    form.addEventListener('change', ({ detail }) => {
+      [form.glyphChange] = Array.isArray(detail) ? detail : [detail];
+    });
+    document.body.append(form);
+  }, tag);
+  const form = page.locator(tag).last();
+  const glyph = form.locator('tbody').getByRole('textbox');
+  await glyph.fill('😀');
+  await glyph.press('Tab');
+  await page.waitForFunction(
+    (element) => element.glyphChange?.data[0].glyph === '😀',
+    await form.elementHandle(),
+  );
+  await glyph.fill('😀😀');
+  assert.equal(await glyph.inputValue(), '😀');
+  if (tag.endsWith('vuetify')) {
+    assert.deepEqual(
+      await glyph.evaluate(
+        async (input) => {
+          const root = input.getRootNode();
+          const host = root.host;
+          input.focus();
+          input.value = 'A';
+          input.setSelectionRange(0, 1);
+          input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+          const afterUpdate = new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => {
+              observer.disconnect();
+              reject(new Error('The host configuration did not reach the text cell'));
+            }, 2000);
+            const observer = new MutationObserver(() => {
+              if (!root.querySelector('[data-cell-host-update]')) return;
+              observer.disconnect();
+              clearTimeout(timeout);
+              resolve({
+                draft: input.value,
+                committed: host.glyphChange.data[0].glyph,
+                focused: root.activeElement === input,
+                selection: [input.selectionStart, input.selectionEnd],
+              });
+            });
+            observer.observe(root, { attributes: true, childList: true, subtree: true });
+          });
+          host.config = { vuetify: { 'v-text-field': { 'data-cell-host-update': 'true' } } };
+          return await afterUpdate;
+        },
+        undefined,
+        { timeout: 5000 },
+      ),
+      { draft: 'A', committed: '😀', focused: true, selection: [0, 1] },
+    );
+    await page.waitForFunction(
+      (element) => element.glyphChange?.data[0].glyph === 'A',
+      await form.elementHandle(),
+    );
+  }
+  await form.evaluate((element) => element.remove());
+}
+
+export async function testTableTextClear(page, tag, grid = false) {
+  const label = 'Изчистване на стойността';
+  const rows = [
+    { order: 2, glyph: '😀', locked: 'first' },
+    { order: 1, glyph: 'B', locked: 'second' },
+  ];
+  await page.evaluate(
+    ({ tag, grid, label, rows }) => {
+      const form = document.createElement(tag);
+      form.schema = {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            order: { type: 'integer' },
+            glyph: { type: 'string', minLength: 1 },
+            locked: { type: 'string' },
+          },
+          required: ['glyph'],
+        },
+      };
+      const columns = [{ field: 'order' }, { field: 'glyph' }, { field: 'locked' }];
+      form.uischema = {
+        type: 'Control',
+        scope: '#',
+        options: {
+          table: true,
+          ...(grid
+            ? {
+                variant: 'ag-grid',
+                agGridOptions: {
+                  columnDefs: [{ field: 'order', sort: 'asc' }, ...columns.slice(1)],
+                },
+              }
+            : { columnDefs: columns }),
+          cells: { locked: { clearable: false } },
+        },
+      };
+      form.data = rows;
+      form.locale = 'bg';
+      form.translations = { bg: { 'control.clearValue': label } };
+      form.addEventListener('change', ({ detail }) => {
+        [form.glyphChange] = Array.isArray(detail) ? detail : [detail];
+      });
+      document.body.append(form);
+    },
+    { tag, grid, label, rows },
+  );
+  const form = page.locator(tag).last();
+  const row = grid
+    ? form.locator('.ag-center-cols-container [row-index="0"]')
+    : form.locator('tbody tr').first();
+  const glyphCell = grid ? row.locator('[col-id="glyph"]') : row.locator('td').nth(1);
+  const glyph = glyphCell.getByRole('textbox');
+  const clear = glyphCell.getByRole('button', { name: label, exact: true });
+  const sourceIndex = grid ? 1 : 0;
+  try {
+    assert.equal(await glyph.inputValue(), rows[sourceIndex].glyph);
+    assert.equal(
+      await (grid ? row.locator('[col-id="locked"]') : row.locator('td').nth(2))
+        .getByRole('button', { name: label, exact: true })
+        .count(),
+      0,
+    );
+    await glyph.press('Tab');
+    await clear.and(page.locator(':focus')).press('Shift+Tab', { timeout: 3500 });
+    await glyph.and(page.locator(':focus')).waitFor();
+    await glyph.press('Tab');
+    await clear.and(page.locator(':focus')).press('Enter', { timeout: 3500 });
+    await glyph.and(page.locator(':focus')).waitFor();
+    assert.equal(await glyph.inputValue(), '');
+    await page.waitForFunction(
+      ({ tag, sourceIndex }) => {
+        const latest = [...document.querySelectorAll(tag)].at(-1)?.glyphChange;
+        return latest?.errors.some(
+          ({ instancePath }) => instancePath.split('/')[1] === String(sourceIndex),
+        );
+      },
+      { tag, sourceIndex },
+    );
+    const result = await form.evaluate((element) => element.glyphChange.data);
+    assert.deepEqual(result[1 - sourceIndex], rows[1 - sourceIndex]);
+    assert.equal(result[sourceIndex].glyph, grid ? '' : undefined);
+    await clear.waitFor({ state: 'hidden' });
+    await glyphCell.getByRole('button', { name: /^Validation error:/ }).waitFor();
+    await glyph.fill('Fixed');
+    await glyph.press('Tab');
+    await glyphCell
+      .getByRole('button', { name: /^Validation error:/ })
+      .waitFor({ state: 'hidden' });
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}

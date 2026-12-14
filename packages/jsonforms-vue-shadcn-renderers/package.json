@@ -24,9 +24,8 @@
     "uischema",
     "layout"
   ],
-  "main": "lib/jsonforms-vue-shadcn.cjs.js",
+  "main": "lib/jsonforms-vue-shadcn.cjs",
   "module": "lib/jsonforms-vue-shadcn.esm.js",
-  "typings": "src/index.ts",
   "type": "module",
   "files": [
     "lib",
@@ -36,7 +35,7 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./lib/jsonforms-vue-shadcn.esm.js",
-      "require": "./lib/jsonforms-vue-shadcn.cjs.js"
+      "require": "./lib/jsonforms-vue-shadcn.cjs"
     },
     "./lib/jsonforms-vue-shadcn.css": "./lib/jsonforms-vue-shadcn.css"
   },
@@ -46,11 +45,11 @@
     "directory": "packages/jsonforms-vue-shadcn-renderers"
   },
   "scripts": {
-    "build": "pnpm type-check && pnpm build-only",
+    "build": "pnpm type-check && pnpm build-only && node ../../scripts/build-declarations.mjs lib tsconfig.check.json",
     "clean": "rimraf lib",
-    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
-    "test": "vitest run",
-    "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build --watch",
+    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vp build",
+    "test": "vp test run",
+    "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vp build --watch",
     "type-check": "vue-tsc --noEmit -p tsconfig.check.json"
   },
   "peerDependencies": {
@@ -63,6 +62,7 @@
     "vue": "catalog:peers"
   },
   "dependencies": {
+    "@chobantonov/jsonforms-vue-renderer-common": "workspace:*",
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@internationalized/date": "catalog:",
     "@lucide/vue": "catalog:"
@@ -80,5 +80,18 @@
   },
   "bugs": {
     "url": "https://github.com/kchobantonov/jsonforms-vue-renderers/issues"
-  }
+  },
+  "publishConfig": {
+    "access": "public",
+    "types": "lib/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "import": "./lib/jsonforms-vue-shadcn.esm.js",
+        "require": "./lib/jsonforms-vue-shadcn.cjs"
+      },
+      "./lib/jsonforms-vue-shadcn.css": "./lib/jsonforms-vue-shadcn.css"
+    }
+  },
+  "types": "src/index.ts"
 }

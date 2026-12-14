@@ -6,9 +6,6 @@ export const entry = {
   renderer: SplitLayoutRenderer,
   tester: rankWith(
     5,
-    and(
-      or(uiTypeIs('HorizontalLayout'), uiTypeIs('VerticalLayout')),
-      optionVariantIs('splitter'),
-    ),
+    and(or(uiTypeIs('HorizontalLayout'), uiTypeIs('VerticalLayout')), optionVariantIs('splitter')),
   ),
 };

@@ -5,7 +5,9 @@
       :model-value="control.data"
       :schema="control.schema"
       :id="inputId(control)"
+      :path="control.path"
       :input-class="styles.control.input"
+      :adornments="appliedOptions"
       :input-props="shadcnProps('Input')"
       :display-format="displayFormat"
       :save-format="saveFormat"
@@ -17,8 +19,9 @@
       :invalid="!!control.errors"
       :autofocus="appliedOptions.focus"
       :ampm="ampm"
-      :use-seconds="useSeconds"
+      :views="appliedOptions.views"
       :show-actions="appliedOptions.showActions === true"
+      :restrict="appliedOptions.restrict"
       :cancel-label="cancelLabel"
       :ok-label="okLabel"
       @update:model-value="onChange"
@@ -60,11 +63,8 @@ const {
   (value) => value || clearValue,
 );
 const saveFormat = computed(() => appliedOptions.value.timeSaveFormat ?? 'HH:mm:ssZ');
-const displayFormat = computed(() =>
-  expandLocaleFormat(appliedOptions.value.timeFormat ?? 'LT'),
-);
+const displayFormat = computed(() => expandLocaleFormat(appliedOptions.value.timeFormat ?? 'LT'));
 const ampm = computed(() => appliedOptions.value.ampm === true);
-const useSeconds = computed(() => displayFormat.value.includes('s'));
 const cancelLabel = computed(() => {
   const label = appliedOptions.value.cancelLabel ?? 'Cancel';
   return t.value(label, label);

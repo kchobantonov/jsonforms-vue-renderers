@@ -20,10 +20,16 @@ import {
   type Translator,
   type ValidationMode,
 } from '@jsonforms/core';
-import { computed, reactive, ref, type Ref, watch } from 'vue';
+import { provide, computed, markRaw, nextTick, reactive, ref, toRaw, type Ref, watch } from 'vue';
 import { type FormContext, type JsonFormsProps } from '../core';
 import { createTranslator } from '../i18n';
-import { mergeAppliedOptions } from '../renderers/composition';
+import {
+  mergeAppliedOptions,
+  LabelInterpolationContextKey,
+  UIDiagnosticKey,
+  type UIDiagnostic,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+
 import { parseAndTransformUISchemaRegistryEntries } from '../util';
 import { normalizeJson, parseBoolean } from './parse';
 
@@ -36,11 +42,13 @@ export interface WebComponentFormProps {
   schema?: unknown;
   uischema?: unknown;
   schemaUrl?: string;
+  ajv?: JsonFormsProps['ajv'];
   config?: unknown;
   uischemas?: unknown;
   translations?: unknown;
   additionalErrors?: unknown;
   uidata?: unknown;
+  interpolationContext?: unknown;
   readonly?: boolean | string;
   validationMode?: ValidationMode;
 }
@@ -57,6 +65,7 @@ export interface UseWebComponentFormOptions {
    * Vuetify falls back to its locale options), so it is supplied as a ref.
    */
   locale: Ref<string>;
+  onUIDiagnostic?: (diagnostic: UIDiagnostic) => void;
 }
 
 export interface UseWebComponentFormReturn {
@@ -71,14 +80,16 @@ export interface UseWebComponentFormReturn {
 export const useWebComponentForm = (
   options: UseWebComponentFormOptions,
 ): UseWebComponentFormReturn => {
-  const { props, renderers, cells, locale } = options;
+  const { props, renderers, cells, locale, onUIDiagnostic } = options;
+  if (onUIDiagnostic) provide(UIDiagnosticKey, onUIDiagnostic);
+  provide(
+    LabelInterpolationContextKey,
+    computed(() => normalizeJson(props.interpolationContext)),
+  );
 
   const dataNormalized = computed(() => normalizeJson(props.data));
-  const schemaNormalized = computed(() => {
-    const s = normalizeJson(props.schema) as any;
-    if (s && !s.$id) s.$id = '/';
-    return s;
-  });
+  const schemaNormalized = computed(() => normalizeJson(props.schema));
+  const ajv = computed(() => (props.ajv ? markRaw(toRaw(props.ajv)) : undefined));
   const uiSchemaNormalized = computed(() => normalizeJson(props.uischema));
   const configNormalized = computed(() =>
     mergeAppliedOptions(normalizeJson(props.config) as Record<string, any> | undefined),
@@ -117,6 +128,7 @@ export const useWebComponentForm = (
     data: dataNormalized.value,
     schema: schemaNormalized.value,
     schemaUrl: props.schemaUrl,
+    ajv: ajv.value,
     uischema: uiSchemaNormalized.value,
     renderers,
     cells,
@@ -130,7 +142,14 @@ export const useWebComponentForm = (
   });
 
   // ===== Watchers: keep `state` in sync with the (parsed) props =====
-  watch(dataNormalized, (v) => (state.data = v));
+  watch(dataNormalized, async (value, _, onCleanup) => {
+    let current = true;
+    onCleanup(() => (current = false));
+    // Let input widgets finish their native event updates before a replacement can unmount them.
+    await nextTick();
+    if (current) state.data = value;
+  });
+  watch(ajv, (value) => (state.ajv = value));
   watch(schemaNormalized, (v) => (state.schema = v), { deep: true });
   watch(uiSchemaNormalized, (v) => (state.uischema = v), { deep: true });
   watch(

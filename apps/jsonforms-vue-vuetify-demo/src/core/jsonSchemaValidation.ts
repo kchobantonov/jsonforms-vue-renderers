@@ -21,8 +21,7 @@ export const addSchema = (
     schema?: JsonSchema;
   }[],
 ): void => {
-  const registeredSchemas =
-    editor.languages.json.jsonDefaults.diagnosticsOptions.schemas;
+  const registeredSchemas = editor.languages.json.jsonDefaults.diagnosticsOptions.schemas;
   if (registeredSchemas === undefined || registeredSchemas.length === 0) {
     editor.languages.json.jsonDefaults.setDiagnosticsOptions({
       validate: true,
@@ -62,10 +61,7 @@ export const addSchema = (
 /**
  * Configures the Monaco Editor to validate the input against JSON Schema Draft 7.
  */
-export const configureJsonSchemaValidation = (
-  editor: MonacoApi,
-  fileMatch: string[],
-): void => {
+export const configureJsonSchemaValidation = (editor: MonacoApi, fileMatch: string[]): void => {
   /** Note that the Monaco Editor only supports JSON Schema Draft 7 itself,
    * so if we also want to support a later standard we still have to formalize
    * it in JSON Schema Draft 7*/
@@ -75,18 +71,11 @@ export const configureJsonSchemaValidation = (
 /**
  * Configures the Monaco Editor to validate the input against the UI Schema meta-schema.
  */
-export const configureUISchemaValidation = (
-  editor: MonacoApi,
-  fileMatch: string[],
-): void => {
+export const configureUISchemaValidation = (editor: MonacoApi, fileMatch: string[]): void => {
   /** Note that the Monaco Editor only supports JSON Schema Draft 7 itself,
    * so if we also want to support a later standard we still have to formalize
    * it in JSON Schema Draft 7*/
-  addSchema(editor, [
-    { ...jsonSchemaDraft7 },
-    { ...ruleSchema },
-    { ...uiSchema, fileMatch },
-  ]);
+  addSchema(editor, [{ ...jsonSchemaDraft7 }, { ...ruleSchema }, { ...uiSchema, fileMatch }]);
 };
 
 /**
@@ -96,8 +85,18 @@ export const configureDataValidation = (
   editor: MonacoApi,
   uri: string,
   fileMatch: string,
-  schema: JsonSchema,
+  schema: JsonSchema | undefined,
 ): void => {
+  if (schema === undefined) {
+    const defaults = editor.languages.json.jsonDefaults;
+    const options = defaults.diagnosticsOptions;
+    const schemas = options.schemas?.filter(
+      (entry) => entry.uri !== uri || !isEqual(entry.fileMatch, [fileMatch]),
+    );
+    if (schemas && schemas.length !== options.schemas?.length)
+      defaults.setDiagnosticsOptions({ ...options, schemas });
+    return;
+  }
   /** Note that the Monaco Editor only supports JSON Schema Draft 7 itself,
    * so if we also want to support a later standard we still have to formalize
    * it in JSON Schema Draft 7*/

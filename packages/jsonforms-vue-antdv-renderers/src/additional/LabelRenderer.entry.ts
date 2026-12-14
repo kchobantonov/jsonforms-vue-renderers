@@ -1,8 +1,4 @@
-import {
-  rankWith,
-  uiTypeIs,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { rankWith, uiTypeIs, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import LabelRenderer from './LabelRenderer.vue';
 
 export const labelRendererEntry: JsonFormsRendererRegistryEntry = {

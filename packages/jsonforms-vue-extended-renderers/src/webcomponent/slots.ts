@@ -72,17 +72,13 @@ export const enforceSlotRules = (
 
     // Deny list check (highest priority)
     if (rule.deny && rule.deny.includes(el.tagName)) {
-      console.error(
-        `Denied: <${el.tagName.toLowerCase()}> removed from "${slot.name}".`,
-      );
+      console.error(`Denied: <${el.tagName.toLowerCase()}> removed from "${slot.name}".`);
       el.remove();
       return;
     }
 
     if (rule.allow && !rule.allow.includes(el.tagName)) {
-      console.error(
-        `Consider using ${rule.allow.join(', ')} tags for ${slot.name} slot`,
-      );
+      console.error(`Consider using ${rule.allow.join(', ')} tags for ${slot.name} slot`);
       el.remove();
       return;
     }

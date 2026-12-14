@@ -12,6 +12,7 @@ export const createTemplateLayoutExample = (getLocale: () => string): DemoExampl
       name: 'template-layout',
       label: 'Template Layout',
       data,
+      config: { jsonformsExtended: { security: { allowScriptEvaluation: true } } },
       schema: schema as JsonSchema,
       uischema: uischema as UISchemaElement,
       onHandleAction,

@@ -14,9 +14,9 @@ import {
   type UISchemaElement,
 } from '@jsonforms/core';
 import type { ErrorObject } from 'ajv';
-import debounce from 'lodash/debounce';
 import {
   applyControlValueOptions,
+  useDeferredChange,
   determineClearValue as resolveClearValue,
   isControlEditable,
   useComputedLabel,
@@ -24,7 +24,7 @@ import {
   useFrameworkProps,
   useLabelAppliedOptions,
   useLayoutAppliedOptions,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { computed, inject, ref, type ComputedRef } from 'vue';
 
 import { useStyles } from '../styles';
@@ -141,19 +141,25 @@ export const useAntdvControl = <
   const styles = useStyles(input.control.value.uischema);
   const antdvProps = useAntdvProps(appliedOptions);
 
-  const changeEmitter =
-    typeof debounceWait === 'number' && (input as DispatchPropsOfControl).handleChange
-      ? debounce((input as DispatchPropsOfControl).handleChange, debounceWait)
-      : (input as DispatchPropsOfControl).handleChange;
+  const {
+    change: changeEmitter,
+    flush,
+    pendingValue,
+  } = useDeferredChange(
+    input.control,
+    (input as DispatchPropsOfControl).handleChange,
+    debounceWait,
+  );
 
-  const onChange = (value: any) => {
+  const onChange = (value: any, displayedValue?: string) => {
     if (changeEmitter) {
       const nextValue = applyControlValueOptions(
         value,
         input.control.value.schema,
         appliedOptions.value,
+        input.control.value.data,
       );
-      changeEmitter(input.control.value.path, adaptValue(nextValue));
+      changeEmitter(input.control.value.path, adaptValue(nextValue), displayedValue);
     }
   };
 
@@ -164,9 +170,7 @@ export const useAntdvControl = <
   const handleBlur = () => {
     touched.value = true;
     isFocused.value = false;
-    if (changeEmitter && (changeEmitter as any).flush) {
-      (changeEmitter as any).flush();
-    }
+    flush();
   };
 
   const filteredErrors = computed(() => {
@@ -244,6 +248,8 @@ export const useAntdvControl = <
     computedLabel,
     controlWrapper,
     handleBlur,
+    flushTextChange: flush,
+    pendingTextValue: pendingValue,
     handleFocus,
     isFocused,
     onChange,

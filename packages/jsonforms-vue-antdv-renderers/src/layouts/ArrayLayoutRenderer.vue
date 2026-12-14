@@ -1,15 +1,9 @@
 <template>
   <Card v-if="control.visible" :class="styles.arrayList.root" v-bind="antdvProps('Card')">
-    <template #title
-      ><span :class="styles.arrayList.title">{{ computedLabel }}</span></template
-    >
+    <template #title><span :class="styles.arrayList.title">{{ computedLabel }}</span></template>
     <template #extra>
       <Space>
-        <Badge
-          v-if="control.childErrors.length > 0 && !appliedOptions.hideArraySummaryValidation"
-          :count="control.childErrors.length"
-          :class="styles.arrayList.validationIcon"
-        />
+        <ArrayPanelToggle :panel="panel" :label="computedLabel" />
         <Button
           type="primary"
           :class="styles.arrayList.addButton"
@@ -22,86 +16,93 @@
         /></Button>
       </Space>
     </template>
-
-    <Collapse
-      v-if="dataLength > 0"
-      v-model:active-key="expandedItems"
-      :class="styles.arrayList.container"
-      v-bind="antdvProps('Collapse')"
-    >
-      <CollapsePanel
-        v-for="(_item, index) in control.data"
-        :key="`${index}`"
-        :class="styles.arrayList.item"
+    <CollectionFeedback :control="control" />
+    <ArrayPanelBody :panel="panel">
+      <Collapse
+        v-if="dataLength > 0"
+        v-model:active-key="expandedItems"
+        :class="styles.arrayList.container"
+        v-bind="antdvProps('Collapse')"
       >
-        <template #header>
-          <div :class="styles.arrayList.itemHeader">
-            <Badge :count="childErrors(index).length" :show-zero="false">
+        <CollapsePanel
+          v-for="(_item, index) in items"
+          :key="`${index}`"
+          :class="styles.arrayList.item"
+        >
+          <template #header>
+            <div :class="styles.arrayList.itemHeader" :data-array-item="index">
               <span class="jsonforms-antdv-array-index">{{ index + 1 }}</span>
-            </Badge>
-            <span :class="styles.arrayList.itemLabel">{{ childLabelForIndex(index) }}</span>
+              <span :class="styles.arrayList.itemLabel">{{ childLabelForIndex(index) }}</span>
+              <ContainerValidationIndicator
+                :element="foundUISchema"
+                :path="composePaths(control.path, String(index))"
+                kind="item"
+              />
+            </div>
+          </template>
+          <template #extra>
+            <Space size="small" @click.stop>
+              <Button
+                v-if="appliedOptions.showSortButtons"
+                size="small"
+                :class="styles.arrayList.itemMoveUp"
+                :disabled="index === 0 || !isControlEditable(control)"
+                :aria-label="control.translations.upAriaLabel"
+                :title="control.translations.up"
+                @click="moveUp(index)"
+                ><UpOutlined
+              /></Button>
+              <Button
+                v-if="appliedOptions.showSortButtons"
+                size="small"
+                :class="styles.arrayList.itemMoveDown"
+                :disabled="index === dataLength - 1 || !isControlEditable(control)"
+                :aria-label="control.translations.downAriaLabel"
+                :title="control.translations.down"
+                @click="moveDown(index)"
+                ><DownOutlined
+              /></Button>
+              <Button
+                danger
+                size="small"
+                :class="styles.arrayList.itemDelete"
+                :disabled="removeDisabled"
+                :aria-label="control.translations.removeAriaLabel"
+                :title="control.translations.removeTooltip"
+                @click="remove(index)"
+                ><DeleteOutlined
+              /></Button>
+            </Space>
+          </template>
+          <div :class="styles.arrayList.itemContent">
+            <DispatchRenderer
+              :schema="itemEditorSchema"
+              :uischema="foundUISchema"
+              :path="composePaths(control.path, `${index}`)"
+              :enabled="control.enabled"
+              :readonly="control.readonly"
+              :renderers="control.renderers"
+              :cells="control.cells"
+            />
           </div>
-        </template>
-        <template #extra>
-          <Space size="small" @click.stop>
-            <Button
-              v-if="appliedOptions.showSortButtons"
-              size="small"
-              :class="styles.arrayList.itemMoveUp"
-              :disabled="index === 0 || !isControlEditable(control)"
-              :aria-label="control.translations.upAriaLabel"
-              :title="control.translations.up"
-              @click="moveUp(index)"
-              ><UpOutlined
-            /></Button>
-            <Button
-              v-if="appliedOptions.showSortButtons"
-              size="small"
-              :class="styles.arrayList.itemMoveDown"
-              :disabled="index === dataLength - 1 || !isControlEditable(control)"
-              :aria-label="control.translations.downAriaLabel"
-              :title="control.translations.down"
-              @click="moveDown(index)"
-              ><DownOutlined
-            /></Button>
-            <Button
-              danger
-              size="small"
-              :class="styles.arrayList.itemDelete"
-              :disabled="removeDisabled"
-              :aria-label="control.translations.removeAriaLabel"
-              :title="control.translations.removeTooltip"
-              @click="remove(index)"
-              ><DeleteOutlined
-            /></Button>
-          </Space>
-        </template>
-        <div :class="styles.arrayList.itemContent">
-          <DispatchRenderer
-            :schema="control.schema"
-            :uischema="foundUISchema"
-            :path="composePaths(control.path, `${index}`)"
-            :enabled="control.enabled"
-            :readonly="control.readonly"
-            :renderers="control.renderers"
-            :cells="control.cells"
-          />
-        </div>
-      </CollapsePanel>
-    </Collapse>
-    <Empty v-else :class="styles.arrayList.noData" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
+        </CollapsePanel>
+      </Collapse>
+      <Empty v-else :class="styles.arrayList.noData" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
+    </ArrayPanelBody>
   </Card>
 </template>
 
 <script setup lang="ts">
+import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
-  composePaths,
-  createDefaultValue,
-  findUISchema,
-  getControlPath,
-  type ControlElement,
-  type UISchemaElement,
-} from '@jsonforms/core';
+  arrayItemEditorSchema,
+  findArrayItemDetail,
+  ArrayPanelBody,
+  CollectionFeedback,
+  ContainerValidationIndicator,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
+import { composePaths, createDefaultValue, type ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
@@ -109,7 +110,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons-vue';
-import { Badge, Button, Card, Collapse, CollapsePanel, Empty, Space } from 'ant-design-vue';
+import { Button, Card, Collapse, CollapsePanel, Empty, Space } from 'ant-design-vue';
 import { computed, ref } from 'vue';
 import { isControlEditable, useAntdvArrayControl } from '../util';
 
@@ -118,21 +119,16 @@ const input = useAntdvArrayControl(
   useJsonFormsArrayControl(props as RendererProps<ControlElement>),
 );
 const { control, appliedOptions, styles, antdvProps, childLabelForIndex, computedLabel } = input;
-const dataLength = computed(() => control.value.data?.length ?? 0);
+const panel = useArrayPanelState(control);
+const items = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
+const dataLength = computed(() => items.value.length);
 const expandedItems = ref<string[]>(
-  appliedOptions.value.initCollapsed || dataLength.value === 0 ? [] : ['0'],
+  (panel.initial.value ?? appliedOptions.value.initCollapsed) || dataLength.value === 0
+    ? []
+    : ['0'],
 );
-const foundUISchema = computed<UISchemaElement>(() =>
-  findUISchema(
-    control.value.uischemas,
-    control.value.schema,
-    control.value.uischema.scope,
-    control.value.path,
-    undefined,
-    control.value.uischema,
-    control.value.rootSchema,
-  ),
-);
+const itemEditorSchema = computed(() => arrayItemEditorSchema(control.value.schema));
+const foundUISchema = computed(() => findArrayItemDetail(control.value));
 const addDisabled = computed(
   () =>
     !isControlEditable(control.value) ||
@@ -147,10 +143,6 @@ const removeDisabled = computed(
       control.value.arraySchema?.minItems !== undefined &&
       dataLength.value <= control.value.arraySchema.minItems),
 );
-const childErrors = (index: number) =>
-  control.value.childErrors.filter((error) =>
-    getControlPath(error).startsWith(composePaths(control.value.path, `${index}`)),
-  );
 const add = () => {
   const newIndex = dataLength.value;
   input.addItem(

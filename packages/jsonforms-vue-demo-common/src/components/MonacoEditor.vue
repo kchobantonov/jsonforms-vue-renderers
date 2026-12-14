@@ -2,7 +2,7 @@
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import monaco from '../monaco';
+import monaco from '../app/monaco';
 
 const props = withDefaults(
   defineProps<{ modelValue: string; language?: string; dark?: boolean }>(),
@@ -25,7 +25,9 @@ onMounted(() => {
     fontSize: 13,
     scrollBeyondLastLine: false,
   });
-  subscription = editor.onDidChangeModelContent(() => emit('update:modelValue', editor!.getValue()));
+  subscription = editor.onDidChangeModelContent(() =>
+    emit('update:modelValue', editor!.getValue()),
+  );
   observer = new ResizeObserver(() => nextTick(() => editor?.layout()));
   observer.observe(container.value!);
 });

@@ -15,7 +15,7 @@ export default defineConfig({
       name: packageJson.name,
       formats: ['es', 'cjs', 'umd'],
       fileName: (format: string) =>
-        `jsonforms-vue-antdv.${format === 'es' ? 'esm' : format}.js`,
+        `jsonforms-vue-antdv.${format === 'es' ? 'esm.js' : format === 'cjs' ? 'cjs' : format + '.js'}`,
     },
     rollupOptions: {
       external: [
@@ -31,6 +31,9 @@ export default defineConfig({
           if (name === 'vue') {
             return 'Vue';
           }
+          if (name === '@chobantonov/jsonforms-vue-renderer-common') {
+            return 'JsonFormsVueRendererCommon';
+          }
           if (name === '@chobantonov/jsonforms-vue-extended-renderers') {
             return 'JsonFormsVueExtendedRenderers';
           }
@@ -44,9 +47,7 @@ export default defineConfig({
             return '_';
           }
           if (name.startsWith('lodash/')) {
-            return name.replace(/lodash\/(.*)/, (_, p1) =>
-              `_.${p1.replace(/\//g, '.')}`,
-            );
+            return name.replace(/lodash\/(.*)/, (_, p1) => `_.${p1.replace(/\//g, '.')}`);
           }
           return name;
         },

@@ -1,6 +1,7 @@
+import { labelCellSummary } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { JsonFormsCellRendererRegistryEntry } from '@jsonforms/core';
 import cell from './CompositeCellRenderer.vue';
 export const compositeCellRendererEntry: JsonFormsCellRendererRegistryEntry = {
   cell,
-  tester: () => 1,
+  tester: (ui) => (labelCellSummary(ui.options?.summary) ? 30 : 1),
 };

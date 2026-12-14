@@ -1,18 +1,15 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="wrapperAppliedOptions">
-    <span class="jsonforms-shadcn-checkbox-row">
-      <Checkbox
-        :id="inputId(control)"
-        class="jsonforms-shadcn-checkbox"
-        :model-value="!!control.data"
-        :disabled="isDisabled(control)"
-        v-bind="shadcnProps('CheckboxRoot')"
-        @update:model-value="onChange"
-        @focus="handleFocus"
-        @blur="handleBlur"
-      />
-      <span v-if="!appliedOptions.hideCheckboxLabel">{{ computedLabel }}</span>
-    </span>
+    <PrimitiveField
+      :value="control.data"
+      :path="control.path"
+      :disabled="isDisabled(control)"
+      :clearable="clearable"
+      :toggle="toggle"
+      :label="inlineLabel"
+      :input-props="inputProps"
+      @change="onChange"
+    />
   </ControlWrapper>
 </template>
 
@@ -20,18 +17,19 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
-import { Checkbox } from '@jsonforms-vue-shadcn-ui/checkbox';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
+import PrimitiveField from './PrimitiveField.vue';
 import { inputId, isDisabled } from './common';
 
-const props = defineProps(rendererProps<ControlElement>());
+const props = defineProps({ ...rendererProps<ControlElement>(), toggle: Boolean });
 const {
   control,
   appliedOptions,
   shadcnProps,
   computedLabel,
   controlWrapper,
+  clearable,
   handleBlur,
   handleFocus,
   onChange,
@@ -40,6 +38,21 @@ const {
 
 const wrapperAppliedOptions = computed(() => ({
   ...appliedOptions.value,
-  hideLabel: true,
+  hideLabel: !props.toggle || appliedOptions.value.hideLabel,
+}));
+const inlineLabel = computed(() =>
+  props.toggle || appliedOptions.value.hideLabel || appliedOptions.value.hideCheckboxLabel
+    ? undefined
+    : computedLabel.value,
+);
+const inputProps = computed(() => ({
+  ...shadcnProps(props.toggle ? 'SwitchRoot' : 'CheckboxRoot'),
+  id: inputId(control.value),
+  'aria-label': control.value.label,
+  'aria-required': control.value.required || undefined,
+  'aria-invalid': !!control.value.errors || undefined,
+  autofocus: appliedOptions.value.focus,
+  onFocus: handleFocus,
+  onBlur: handleBlur,
 }));
 </script>

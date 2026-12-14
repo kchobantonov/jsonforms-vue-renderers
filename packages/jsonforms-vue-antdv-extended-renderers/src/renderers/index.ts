@@ -1,3 +1,8 @@
+import {
+  SharedTemplateRenderer as TemplateRenderer,
+  SharedSlotRenderer as SlotRenderer,
+  unsupportedTemplateLayoutEntry,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { presentationRenderers } from '@chobantonov/jsonforms-vue-extended-renderers';
 export {
   SpacerRenderer,
@@ -8,6 +13,8 @@ import type { JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import { entry as buttonRendererEntry } from './ButtonRenderer.entry';
 import ButtonRenderer from './ButtonRenderer.vue';
 import { entry as colorRendererEntry } from './ColorRenderer.entry';
+import { entry as cronRendererEntry } from './CronRenderer.entry';
+import CronRenderer from './CronRenderer.vue';
 import ColorRenderer from './ColorRenderer.vue';
 import { entry as dataProviderRendererEntry } from './DataProviderRenderer.entry';
 import DataProviderRenderer from './DataProviderRenderer.vue';
@@ -22,7 +29,6 @@ import MonacoRenderer from './MonacoRenderer.vue';
 import { entry as nullControlRendererEntry } from './NullControlRenderer.entry';
 import NullControlRenderer from './NullControlRenderer.vue';
 import { entry as slotRendererEntry } from './SlotRenderer.entry';
-import SlotRenderer from './SlotRenderer.vue';
 import { entry as splitLayoutRendererEntry } from './SplitLayoutRenderer.entry';
 import SplitLayoutRenderer from './SplitLayoutRenderer.vue';
 import { entry as templateLabelRendererEntry } from './TemplateLabelRenderer.entry';
@@ -30,13 +36,13 @@ import TemplateLabelRenderer from './TemplateLabelRenderer.vue';
 import { entry as templateLayoutRendererEntry } from './TemplateLayoutRenderer.entry';
 import TemplateLayoutRenderer from './TemplateLayoutRenderer.vue';
 import { entry as templateRendererEntry } from './TemplateRenderer.entry';
-import TemplateRenderer from './TemplateRenderer.vue';
 import { entry as vueTemplateLayoutRendererEntry } from './VueTemplateLayoutRenderer.entry';
 import VueTemplateLayoutRenderer from './VueTemplateLayoutRenderer.vue';
 
 export {
   ButtonRenderer,
   ColorRenderer,
+  CronRenderer,
   DataProviderRenderer,
   DataProviderSelectRenderer,
   DurationRenderer,
@@ -55,6 +61,7 @@ export const advancedAntdvRenderers: JsonFormsRendererRegistryEntry[] = [
   ...presentationRenderers,
   buttonRendererEntry,
   colorRendererEntry,
+  cronRendererEntry,
   dataProviderRendererEntry,
   dataProviderSelectRendererEntry,
   durationRendererEntry,
@@ -65,6 +72,7 @@ export const advancedAntdvRenderers: JsonFormsRendererRegistryEntry[] = [
   templateLabelRendererEntry,
   vueTemplateLayoutRendererEntry,
   templateLayoutRendererEntry,
+  unsupportedTemplateLayoutEntry,
   templateRendererEntry,
   slotRendererEntry,
 ];

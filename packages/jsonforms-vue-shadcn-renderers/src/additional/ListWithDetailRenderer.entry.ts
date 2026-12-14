@@ -1,6 +1,8 @@
+import { isUnrestrictedArray } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   and,
   isObjectArray,
+  or,
   rankWith,
   uiTypeIs,
   type JsonFormsRendererRegistryEntry,
@@ -9,7 +11,7 @@ import ListWithDetailRenderer from './ListWithDetailRenderer.vue';
 
 export const listWithDetailRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: ListWithDetailRenderer,
-  tester: rankWith(4, and(uiTypeIs('ListWithDetail'), isObjectArray)),
+  tester: rankWith(4, and(uiTypeIs('ListWithDetail'), or(isObjectArray, isUnrestrictedArray))),
 };
 
 export { listWithDetailRendererEntry as entry };

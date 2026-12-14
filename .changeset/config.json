@@ -1,0 +1,30 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.0.0/schema.json",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [
+    [
+      "@chobantonov/jsonforms-vue-antdv-extended-renderers",
+      "@chobantonov/jsonforms-vue-antdv-renderers",
+      "@chobantonov/jsonforms-vue-antdv-webcomponent",
+      "@chobantonov/jsonforms-vue-extended-renderers",
+      "@chobantonov/jsonforms-vue-renderer-common",
+      "@chobantonov/jsonforms-vue-shadcn-extended-renderers",
+      "@chobantonov/jsonforms-vue-shadcn-renderers",
+      "@chobantonov/jsonforms-vue-shadcn-webcomponent",
+      "@chobantonov/jsonforms-vue-vuetify-extended-renderers",
+      "@chobantonov/jsonforms-vue-vuetify-webcomponent"
+    ]
+  ],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "master",
+  "updateInternalDependencies": "patch",
+  "ignore": [
+    "@chobantonov/jsonforms-vue-demo-common",
+    "jsonforms-vue-antdv-demo",
+    "jsonforms-vue-pages-shell",
+    "jsonforms-vue-shadcn-demo",
+    "jsonforms-vue-vuetify-demo"
+  ]
+}

@@ -1,0 +1,24 @@
+.jsonforms-container-validation-indicator {
+  display: inline-grid;
+  place-items: center;
+  margin-inline-start: 0.4em;
+  min-inline-size: 1.45em;
+  padding-inline: 0.22em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  color: var(
+    --jsonforms-shadcn-danger-foreground,
+    var(--ant-color-error, rgb(var(--v-theme-error, 189, 40, 40)))
+  );
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.3;
+  vertical-align: middle;
+}
+.jsonforms-container-own-errors {
+  color: var(--ant-color-error, rgb(var(--v-theme-error, 189, 40, 40)));
+  margin-block: 0.25rem;
+}
+.jsonforms-section-data-indicator {
+  margin-inline-start: 0.4em;
+}

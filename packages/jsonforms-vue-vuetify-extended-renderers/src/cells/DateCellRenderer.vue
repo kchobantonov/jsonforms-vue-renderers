@@ -1,6 +1,6 @@
 <template>
-  <CellContent :errors="cell.errors">
-    <v-text-field
+  <CellContent :errors="error || cell.errors">
+    <ClearableField
       :id="inputId(cell)"
       :disabled="!cell.enabled"
       :readonly="cell.readonly"
@@ -10,9 +10,9 @@
       :clearable="clearable"
       density="compact"
       hide-details
-      v-bind="vuetifyProps('v-text-field')"
-      @update:model-value="updateInput"
-      @click:clear="onChange('')"
+      v-bind="mergeProps(inputEvents, vuetifyProps('v-text-field'))"
+      :aria-invalid="!!(error || cell.errors)"
+      @update:model-value="change"
       @focus="handleFocus"
       @blur="handleBlur"
     >
@@ -26,46 +26,54 @@
           v-bind="vuetifyProps('v-menu')"
         >
           <template #activator="{ props: activatorProps }">
-            <v-icon v-bind="activatorProps" tabindex="-1">{{ pickerIcon }}</v-icon>
+            <VBtn
+              v-bind="activatorProps"
+              :icon="pickerIcon"
+              variant="text"
+              size="small"
+              aria-label="Choose date"
+            />
           </template>
-          <v-date-picker
+          <CalendarViewPicker
             v-if="showMenu"
             :model-value="pickerValue"
-            :min="minDate"
-            :max="maxDate"
+            :view="calendarView"
             title=""
             v-bind="vuetifyProps('v-date-picker')"
+            :min="bounds.min"
+            :max="bounds.max"
             @update:model-value="updatePicker"
           />
         </v-menu>
       </template>
-    </v-text-field>
+    </ClearableField>
   </CellContent>
 </template>
 
 <script setup lang="ts">
-import type { ControlElement, JsonSchema } from '@jsonforms/core';
+import ClearableField from '../components/ClearableField.vue';
+import type { ControlElement } from '@jsonforms/core';
+import {
+  intersectDatePickerBounds,
+  isPickerDateAllowed,
+  parseTemporalText,
+  useDatePickerBounds,
+  useTemporalDraft,
+  datePickerView,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
-import { expandLocaleFormat, parseDateTime } from '@jsonforms/vue-vuetify';
-import { computed, ref } from 'vue';
-import { VDatePicker, VIcon, VMenu, VTextField } from 'vuetify/components';
+import { determineClearValue, expandLocaleFormat, parseDateTime } from '@jsonforms/vue-vuetify';
+import { computed, mergeProps, ref } from 'vue';
+import { VBtn, VMenu } from 'vuetify/components';
+import CalendarViewPicker from '../components/CalendarViewPicker.vue';
 import CellContent from './CellContent.vue';
 import { inputId, useVuetifyExtendedCell } from './common';
 
-type FormatSchema = JsonSchema & {
-  formatMinimum?: string;
-  formatExclusiveMinimum?: string;
-  formatMaximum?: string;
-  formatExclusiveMaximum?: string;
-};
-
 const props = defineProps(rendererProps<ControlElement>());
 const showMenu = ref(false);
+const clearValue = determineClearValue('');
 const { cell, appliedOptions, clearable, handleBlur, handleFocus, onChange, vuetifyProps } =
-  useVuetifyExtendedCell(
-    useJsonFormsCell(props as RendererProps<ControlElement>),
-    (value) => value || '',
-  );
+  useVuetifyExtendedCell(useJsonFormsCell(props as RendererProps<ControlElement>));
 
 const editable = computed(() => cell.value.enabled && !cell.value.readonly);
 const dateFormat = computed(() =>
@@ -74,37 +82,40 @@ const dateFormat = computed(() =>
     : (expandLocaleFormat('L') ?? 'YYYY-MM-DD'),
 );
 const dateSaveFormat = computed(() => appliedOptions.value.dateSaveFormat ?? 'YYYY-MM-DD');
+const calendarView = computed(() => datePickerView(appliedOptions.value.views, dateFormat.value));
 const formats = computed(() => [dateSaveFormat.value, dateFormat.value, 'YYYY-MM-DD']);
 const pickerIcon = computed(() => appliedOptions.value.pickerIcon ?? '$calendar');
-const parsedValue = computed(() => parseDateTime(cell.value.data, formats.value));
-const inputModel = computed(
-  () => parsedValue.value?.format(dateFormat.value) ?? cell.value.data ?? '',
+const parsedValue = computed(() =>
+  formats.value.map((format) => parseTemporalText(cell.value.data, format)).find(Boolean),
 );
+const {
+  inputValue: inputModel,
+  inputEvents,
+  error,
+  change,
+  discard,
+} = useTemporalDraft({
+  value: () => cell.value.data,
+  displayValue: () => parsedValue.value?.format(dateFormat.value) ?? cell.value.data ?? '',
+  path: () => cell.value.path,
+  mode: () => 'date',
+  editable: () => editable.value,
+  displayFormat: () => dateFormat.value,
+  saveFormat: () => dateSaveFormat.value,
+  onChange: (value) => onChange(value ?? clearValue),
+});
 const pickerValue = computed(() => parsedValue.value?.toDate() ?? null);
 
-const schema = computed(() => cell.value.schema as FormatSchema);
-const minDate = computed(() => {
-  if (typeof schema.value.formatMinimum === 'string') return schema.value.formatMinimum;
-  const value = schema.value.formatExclusiveMinimum;
-  const date =
-    typeof value === 'string' ? parseDateTime(value, formats.value)?.add(1, 'day') : undefined;
-  return date?.format('YYYY-MM-DD');
-});
-const maxDate = computed(() => {
-  if (typeof schema.value.formatMaximum === 'string') return schema.value.formatMaximum;
-  const value = schema.value.formatExclusiveMaximum;
-  const date =
-    typeof value === 'string' ? parseDateTime(value, formats.value)?.subtract(1, 'day') : undefined;
-  return date?.format('YYYY-MM-DD');
-});
+const schemaBounds = useDatePickerBounds(cell, appliedOptions);
+const bounds = computed(() =>
+  intersectDatePickerBounds(schemaBounds.value, vuetifyProps('v-date-picker')),
+);
 
-const updateInput = (value: string | null) => {
-  const parsed = parseDateTime(value, dateFormat.value);
-  onChange(parsed ? parsed.format(dateSaveFormat.value) : (value ?? ''));
-};
 const updatePicker = (value: unknown) => {
   const parsed = parseDateTime(value as Date | string | null, undefined);
-  onChange(parsed ? parsed.format(dateSaveFormat.value) : '');
+  if (!parsed || !isPickerDateAllowed(parsed.format('YYYY-MM-DD'), bounds.value)) return;
+  discard();
+  onChange(parsed.format(dateSaveFormat.value));
   showMenu.value = false;
 };
 </script>

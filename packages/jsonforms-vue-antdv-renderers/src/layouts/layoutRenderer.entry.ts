@@ -1,8 +1,4 @@
-import {
-  isLayout,
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isLayout, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import VerticalLayoutRenderer from './VerticalLayoutRenderer.vue';
 
 export const layoutRendererEntry: JsonFormsRendererRegistryEntry = {

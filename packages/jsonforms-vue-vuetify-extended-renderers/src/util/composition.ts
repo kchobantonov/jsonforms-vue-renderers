@@ -17,11 +17,7 @@ export { useElementArrayControl, useJsonFormsButton, type ButtonElement };
 export const useVuetifyButton = <I extends { button: any }>(input: I) => {
   const styles = useStyles(input.button.value.uischema);
   const appliedOptions = computed(() =>
-    merge(
-      {},
-      cloneDeep(input.button.value.config),
-      cloneDeep(input.button.value.uischema.options),
-    ),
+    merge({}, cloneDeep(input.button.value.config), cloneDeep(input.button.value.uischema.options)),
   );
   const vuetifyProps = (path: string) => {
     const props = get(appliedOptions.value?.vuetify, path);
@@ -43,9 +39,7 @@ export const useFormContext = () => {
   ) as Ref<FormContext> | undefined;
 
   if (!formContext) {
-    throw new Error(
-      "'formContext' couldn't be injected. Are you within JsonForms?",
-    );
+    throw new Error("'formContext' couldn't be injected. Are you within JsonForms?");
   }
 
   return formContext;

@@ -88,14 +88,10 @@ function createVuetifyInstance(appStore: ReturnType<typeof useAppStore>) {
       };
 
   let defaultTheme = appStore.theme;
-  const themeNames = [
-    ...['light', 'dark', 'system'],
-    ...Object.keys(themes ?? {}),
-  ];
+  const themeNames = [...['light', 'dark', 'system'], ...Object.keys(themes ?? {})];
 
   if (!themeNames.includes(defaultTheme)) {
-    defaultTheme =
-      appStore.dark === undefined ? 'system' : appStore.dark ? 'dark' : 'light';
+    defaultTheme = appStore.dark === undefined ? 'system' : appStore.dark ? 'dark' : 'light';
 
     if (defaultTheme === 'system') {
       const isPreferredDark = useMediaQuery('(prefers-color-scheme: dark)');

@@ -4,22 +4,12 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 import { resolve } from 'node:path';
-import dts from 'vite-plugin-dts';
 import packageJson from './package.json';
 
 // https://vitejs.dev/config/
 export default defineConfig({
   base: './', // Use relative paths for assets
-  plugins: [
-    vue(),
-    dts({
-      outDir: 'lib', // specify the output directory for .d.ts files
-      tsconfigPath: './tsconfig.lib.json', // specify the path to your tsconfig.json file
-      entryRoot: 'src', // root directory for the declaration files
-      cleanVueFileName: true, // removes .vue suffix from filenames
-      staticImport: true, // uses static imports in declaration files
-    }),
-  ],
+  plugins: [vue()],
   build: {
     outDir: 'lib',
     lib: {
@@ -31,18 +21,20 @@ export default defineConfig({
         if (format === 'es') {
           format = 'esm';
         }
-        return `jsonforms-vue-vuetify-extended.${format}.js`;
+        return `jsonforms-vue-vuetify-extended.${format === 'cjs' ? 'cjs' : format + '.js'}`;
       },
     },
     rollupOptions: {
       external: [
         ...Object.keys(packageJson.peerDependencies),
+        '@chobantonov/jsonforms-vue-renderer-common',
         'vue',
         /^lodash\/.*/,
         /^dayjs\/.*/,
         /^ajv\/.*/,
         /^ajv-keywords\/.*/,
         /^vuetify\/.*/,
+        'monaco-editor/esm/vs/editor/common/languages.js',
       ],
       output: {
         globals: (name: string) => {

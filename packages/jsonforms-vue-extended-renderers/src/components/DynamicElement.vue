@@ -78,8 +78,7 @@ function isSafeUrl(url: string): boolean {
   );
 }
 
-const isDev = (): boolean =>
-  !!(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;
+const isDev = (): boolean => !!(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;
 
 export default defineComponent({
   name: 'dynamic-element',
@@ -93,14 +92,11 @@ export default defineComponent({
   },
   setup(props, { attrs, slots }) {
     return () => {
-      const tag =
-        typeof props.tag === 'string' ? props.tag.toLowerCase() : props.tag;
+      const tag = typeof props.tag === 'string' ? props.tag.toLowerCase() : props.tag;
 
       if (!isAllowedTag(tag)) {
         if (isDev()) {
-          console.warn(
-            `[DynamicElement] Invalid tag "${props.tag}" was blocked.`,
-          );
+          console.warn(`[DynamicElement] Invalid tag "${props.tag}" was blocked.`);
         }
         return null;
       }
@@ -110,24 +106,17 @@ export default defineComponent({
         const lowerKey = key.toLowerCase();
         if (dangerousAttributes.has(lowerKey)) {
           if (isDev()) {
-            console.warn(
-              `[DynamicElement] Dangerous attribute "${key}" was blocked.`,
-            );
+            console.warn(`[DynamicElement] Dangerous attribute "${key}" was blocked.`);
           }
           continue;
         }
         if (lowerKey.startsWith('on')) {
           if (isDev()) {
-            console.warn(
-              `[DynamicElement] Event handler "${key}" was blocked.`,
-            );
+            console.warn(`[DynamicElement] Event handler "${key}" was blocked.`);
           }
           continue;
         }
-        if (
-          (lowerKey === 'href' || lowerKey === 'src') &&
-          typeof val === 'string'
-        ) {
+        if ((lowerKey === 'href' || lowerKey === 'src') && typeof val === 'string') {
           if (!isSafeUrl(val)) {
             if (isDev()) {
               console.warn(`[DynamicElement] Unsafe URL blocked: ${val}`);
@@ -142,9 +131,7 @@ export default defineComponent({
         tag,
         safeAttrs,
         Object.keys(slots).length
-          ? Object.fromEntries(
-              Object.entries(slots).map(([name, slotFn]) => [name, slotFn]),
-            )
+          ? Object.fromEntries(Object.entries(slots).map(([name, slotFn]) => [name, slotFn]))
           : undefined,
       );
     };

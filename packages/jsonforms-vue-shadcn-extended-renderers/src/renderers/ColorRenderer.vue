@@ -1,50 +1,60 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <div class="jsonforms-color-field">
-      <span class="jsonforms-color-swatch" :class="{ 'jsonforms-color-swatch--empty': !hasColor }">
-        <input
-          class="jsonforms-color-picker"
-          type="color"
-          :value="pickerValue"
-          :disabled="disabled"
-          :aria-label="`Choose ${control.label} color`"
-          @input="schedulePicker"
-          @change="schedulePicker"
+  <ControlWrapper
+    v-bind="{ ...controlWrapper, errors: colorError || controlWrapper.errors }"
+    :styles="styles"
+    :applied-options="appliedOptions"
+  >
+    <InputAdornmentFrame
+      family="shadcn"
+      :options="textEntry ? appliedOptions : undefined"
+      :invalid="!!colorError || !!control.errors"
+    >
+      <div class="jsonforms-color-field">
+        <SharedColorPicker
+          :label="control.label"
+          :id="textEntry ? undefined : `${control.id}-input`"
+          :color="color"
+          :format="format"
+          :disabled="!editable"
+          :clearable="clearable && !!textValue"
+          :error="colorError"
+          @change="changeColor"
+          @clear="clear"
           @focus="handleFocus"
-          @blur="flushAndBlur"
+          @blur="handleBlur"
         />
-      </span>
-      <ClearableField
-        :show="clearable && !!textValue"
-        :disabled="disabled"
-        @clear="onChange(clearValue)"
-      >
-        <Input
-          :id="`${control.id}-input`"
-          :class="styles.control.input"
-          :model-value="textValue"
-          :disabled="!control.enabled"
-          :readonly="control.readonly"
-          :placeholder="appliedOptions.placeholder ?? '#RRGGBB'"
-          :required="control.required"
-          :aria-invalid="!!control.errors"
-          maxlength="9"
-          v-bind="shadcnProps('input')"
-          @update:model-value="updateText"
-          @focus="handleFocus"
-          @blur="flushAndBlur"
-        />
-      </ClearableField>
-    </div>
+        <ClearableField
+          v-if="textEntry"
+          class="jsonforms-color-text"
+          :show="clearable && !!textValue"
+          :disabled="!editable"
+          @clear="clear"
+        >
+          <Input
+            :id="`${control.id}-input`"
+            :model-value="textValue"
+            :disabled="!control.enabled"
+            :readonly="control.readonly"
+            :placeholder="placeholder"
+            v-bind="shadcnProps('input')"
+            :aria-invalid="!!colorError || !!control.errors"
+            :class="styles.control.input"
+            :required="control.required"
+            @update:model-value="changeText(String($event))"
+            @focus="handleFocus"
+            @blur="flushAndBlur"
+          />
+        </ClearableField>
+      </div>
+    </InputAdornmentFrame>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
 import {
-  createColorCommitter,
-  isColor,
-  sanitizeColorValue,
-  toColorInputValue,
+  InputAdornmentFrame,
+  SharedColorPicker,
+  useColorInput,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   ClearableField,
@@ -55,7 +65,6 @@ import {
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
-import { computed, onBeforeUnmount } from 'vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
@@ -70,68 +79,21 @@ const {
   handleFocus,
   handleBlur,
 } = useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>));
-const textValue = computed(() =>
-  typeof control.value.data === 'string' ? control.value.data : '',
-);
-const hasColor = computed(() => isColor(control.value.data));
-const pickerValue = computed(() => toColorInputValue(control.value.data));
-const disabled = computed(() => !control.value.enabled || control.value.readonly);
-const commitPicker = createColorCommitter((value) => onChange(value));
-const updateText = (value: string | number) =>
-  onChange(sanitizeColorValue(String(value)) || clearValue);
-const schedulePicker = (event: Event) =>
-  commitPicker.schedule((event.target as HTMLInputElement).value);
-const flushAndBlur = () => {
-  commitPicker.flush();
+const {
+  changeColor,
+  changeText,
+  clear,
+  color,
+  editable,
+  error: colorError,
+  flush,
+  format,
+  placeholder,
+  text: textValue,
+  textEntry,
+} = useColorInput(control, appliedOptions, onChange, clearValue);
+function flushAndBlur() {
+  flush();
   handleBlur();
-};
-onBeforeUnmount(commitPicker.cancel);
+}
 </script>
-
-<style scoped>
-.jsonforms-color-field {
-  position: relative;
-  width: 100%;
-}
-.jsonforms-color-field :deep(.jsonforms-shadcn-input) {
-  padding-inline-start: 2.75rem;
-}
-.jsonforms-color-swatch {
-  position: absolute;
-  z-index: 3;
-  inset-block: 0;
-  inset-inline-start: 0.75rem;
-  display: inline-flex;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-block: auto;
-  overflow: hidden;
-  border: 1px solid currentColor;
-  border-radius: 0.25rem;
-}
-.jsonforms-color-swatch--empty {
-  background-color: #fff;
-  background-image:
-    linear-gradient(45deg, #bbb 25%, transparent 25%),
-    linear-gradient(-45deg, #bbb 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #bbb 75%),
-    linear-gradient(-45deg, transparent 75%, #bbb 75%);
-  background-position:
-    0 0,
-    0 0.25rem,
-    0.25rem -0.25rem,
-    -0.25rem 0;
-  background-size: 0.5rem 0.5rem;
-}
-.jsonforms-color-picker {
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.jsonforms-color-swatch--empty .jsonforms-color-picker {
-  opacity: 0;
-}
-</style>

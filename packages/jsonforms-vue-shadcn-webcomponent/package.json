@@ -15,19 +15,34 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./dist/jsonforms-vue-shadcn.js"
+    },
+    "./define": {
+      "types": "./src/index.ts",
+      "import": "./dist/define.js"
     }
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "types": "dist/web-component.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/web-component.d.ts",
+        "import": "./dist/jsonforms-vue-shadcn.js"
+      },
+      "./define": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/define.js"
+      }
+    }
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "pnpm type-check && vite build",
-    "watch": "vite build --watch",
-    "preview": "vite preview",
+    "build": "pnpm type-check && vp build && node ../../scripts/build-declarations.mjs dist",
+    "watch": "vp build --watch",
+    "preview": "vp preview",
     "clean": "rimraf dist",
     "type-check": "vue-tsc --noEmit -p tsconfig.json",
-    "test": "vitest --run"
+    "test": "vp test run"
   },
   "dependencies": {
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",

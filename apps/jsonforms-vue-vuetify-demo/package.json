@@ -9,20 +9,21 @@
     "directory": "apps/jsonforms-vue-vuetify-demo"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vp dev",
     "prebuild": "rimraf dist",
     "build": "run-p type-check \"build-only {@}\" --",
-    "preview": "vite preview",
-    "test:unit": "vitest",
-    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=8192\" vite build",
+    "preview": "vp preview",
+    "test:unit": "vp test",
+    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=8192\" vp build",
     "type-check": "vue-tsc --build --force",
-    "lint": "eslint .",
-    "lint:fix": "eslint --fix .",
-    "format": "prettier --write src/",
+    "lint": "vp lint .",
+    "lint:fix": "vp lint --fix .",
+    "format": "vp fmt src/",
     "clean": "rimraf dist"
   },
   "dependencies": {
     "@chobantonov/jsonforms-vue-demo-common": "workspace:*",
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-vuetify-webcomponent": "workspace:*",
     "@chobantonov/jsonforms-vue-vuetify-extended-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",
@@ -37,7 +38,6 @@
     "ajv-keywords": "catalog:",
     "core-js": "catalog:",
     "dayjs": "catalog:",
-    "json-refs": "catalog:",
     "lodash": "catalog:",
     "monaco-editor": "catalog:",
     "ractive": "catalog:",
@@ -51,11 +51,9 @@
     "@types/lodash": "catalog:",
     "@types/splitpanes": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
-    "@vitejs/plugin-vue-jsx": "catalog:",
     "sass": "catalog:",
     "vite-plugin-node-polyfills": "catalog:",
     "vite-plugin-static-copy": "catalog:",
-    "vite-plugin-vue-devtools": "catalog:",
     "vite-plugin-vuetify": "catalog:"
   }
 }

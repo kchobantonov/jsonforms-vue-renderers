@@ -1,5 +1,5 @@
 import { rankWith, uiTypeIs } from '@jsonforms/core';
-import SlotRenderer from './SlotRenderer.vue';
+import { SharedSlotRenderer as SlotRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 
 export const entry = {
   renderer: SlotRenderer,

@@ -5,10 +5,11 @@ import data from './data.json';
 import schema from './schema.json';
 import uischema from './uischema.json';
 
-export const input: ExampleInputDescription = {
+export const buttonInput: ExampleInputDescription = {
   schema,
   uischema,
   data,
+  config: { jsonformsExtended: { security: { allowScriptEvaluation: true } } },
   onHandleAction,
 };
 
@@ -16,6 +17,6 @@ registerExamples([
   {
     name: 'button',
     label: 'Button',
-    input,
+    input: buttonInput,
   },
 ]);

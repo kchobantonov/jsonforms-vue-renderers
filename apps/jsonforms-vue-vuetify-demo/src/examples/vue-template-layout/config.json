@@ -1,3 +1,6 @@
 {
-  "defaultTemplateLang": "vue"
+  "jsonformsExtended": {
+    "defaultTemplateLang": "vue",
+    "security": { "allowScriptEvaluation": true }
+  }
 }

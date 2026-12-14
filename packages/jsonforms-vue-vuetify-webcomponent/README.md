@@ -10,13 +10,13 @@ This is the JSON Forms Vue 3 Vuetify renderers WebComponent which provides a Vue
 
 ### Quick start
 
-Use the `vuetify-json-forms` webcomponent in your HTML page as follow.
+Use the `jsonforms-vue-vuetify` webcomponent in your HTML page as follow.
 
 ```html
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>vuetify-json-forms demo</title>
+    <title>jsonforms-vue-vuetify demo</title>
 
     <style>
       /* # =================================================================
@@ -90,15 +90,12 @@ Use the `vuetify-json-forms` webcomponent in your HTML page as follow.
       };
     </script>
 
-    <vuetify-json-forms id="vuetify-json-forms"> </vuetify-json-forms>
+    <jsonforms-vue-vuetify id="jsonforms-vue-vuetify"> </jsonforms-vue-vuetify>
 
     <script>
-      let form = document.getElementById('vuetify-json-forms');
+      let form = document.getElementById('jsonforms-vue-vuetify');
 
-      form.setAttribute(
-        'custom-style',
-        '.v-application__wrap { min-height: 0px; }',
-      );
+      form.setAttribute('custom-style', '.v-application__wrap { min-height: 0px; }');
       form.setAttribute('data', JSON.stringify(data));
       form.setAttribute('schema', JSON.stringify(schema));
       form.setAttribute('uischema', JSON.stringify(uischema));
@@ -110,12 +107,19 @@ Use the `vuetify-json-forms` webcomponent in your HTML page as follow.
 
       form.addEventListener('change', onChange);
     </script>
-    <script type="module" src="vuetify-json-forms.min.js"></script>
+    <script type="module" src="jsonforms-vue-vuetify.js"></script>
   </body>
 </html>
 ```
 
-The above HTML page assumes that `vuetify-json-forms.min.js` is in the same folder.
+The above HTML page assumes that `jsonforms-vue-vuetify.js` is in the same folder.
+
+### Validity events
+
+Listen for `validity-change` before mounting the element to receive its initial
+and subsequent validation states. Read `current`, `pending`, `valid`,
+`errors`, and `additionalErrors` from the `JsonFormsValidityEvent` in
+`event.detail[0]`.
 
 ## License
 

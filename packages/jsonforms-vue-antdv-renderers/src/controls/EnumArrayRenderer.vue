@@ -1,22 +1,34 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <Select
-      :id="inputId(control)"
-      :class="styles.control.input"
-      :disabled="isReadonlyDisabled(control)"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder"
-      :status="control.errors ? 'error' : undefined"
-      :value="control.data ?? []"
-      :options="selectOptions(control)"
-      :allow-clear="clearable"
-      mode="multiple"
-      style="width: 100%"
-      v-bind="antdvProps('Select')"
-      @update:value="onChange"
-      @focus="handleFocus"
-      @blur="handleBlur"
-    />
+    <ClearableTextField
+      :show="clearable && model.canClear.value"
+      restore-focus
+      @clear="model.clear"
+    >
+      <Select
+        ref="select"
+        :id="inputId(control)"
+        :class="styles.control.input"
+        :disabled="isReadonlyDisabled(control)"
+        :autofocus="appliedOptions.focus"
+        :placeholder="appliedOptions.placeholder"
+        :status="invalid ? 'error' : undefined"
+        :value="model.selected.value"
+        :options="model.options.value"
+        :aria-label="control.label"
+        :show-search="appliedOptions.autocomplete === true"
+        :filter-option="filterOption"
+        :not-found-content="search.empty.value"
+        mode="multiple"
+        style="width: 100%"
+        v-bind="antdvProps('Select')"
+        @update:value="model.update"
+        @focus="handleFocus"
+        @blur="handleBlur"
+        :allow-clear="false"
+      />
+    </ClearableTextField>
+    <ArrayChoiceFeedback :id="feedbackId" :entries="entries" />
   </ControlWrapper>
 </template>
 
@@ -24,12 +36,19 @@
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from '@jsonforms/vue';
 import { Select } from 'ant-design-vue';
-import { determineClearValue, useAntdvControl } from '../util';
+import { useTemplateRef, watchPostEffect } from 'vue';
+import { ArrayChoiceFeedback } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  useArrayChoiceFeedback,
+  useMultiSelectChoices,
+  useChoiceSearch,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import { useAntdvControl } from '../util';
+import ClearableTextField from './ClearableTextField.vue';
 import ControlWrapper from './ControlWrapper.vue';
-import { inputId, isReadonlyDisabled, selectOptions } from './common';
+import { inputId, isReadonlyDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const clearValue = determineClearValue('');
 const {
   control,
   appliedOptions,
@@ -40,8 +59,32 @@ const {
   handleFocus,
   onChange,
   styles,
-} = useAntdvControl(
-  useJsonFormsMultiEnumControl(props as RendererProps<ControlElement>),
-  (value) => (value === null ? clearValue : value),
-);
+} = useAntdvControl(useJsonFormsMultiEnumControl(props as RendererProps<ControlElement>));
+const { id: feedbackId, entries, describedBy, invalid } = useArrayChoiceFeedback(control);
+const model = useMultiSelectChoices(control, appliedOptions, onChange);
+const select = useTemplateRef('select');
+watchPostEffect((onCleanup) => {
+  const root = select.value?.$el as HTMLElement | undefined;
+  const input = root?.querySelector<HTMLInputElement>('input[role="combobox"]');
+  if (!input) return;
+  // Ant Select forwards these attributes to its wrapper rather than the input.
+  input.setAttribute('aria-invalid', String(invalid.value));
+  const id = describedBy.value;
+  if (!id) return;
+
+  const updateDescription = (add: boolean) => {
+    const ids = (input.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .filter((current) => current && current !== id);
+    if (add) ids.push(id);
+    if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+    else input.removeAttribute('aria-describedby');
+  };
+
+  updateDescription(true);
+  onCleanup(() => updateDescription(false));
+});
+const search = useChoiceSearch();
+const filterOption = (query: string, option?: { label?: string }) =>
+  search.matches(option?.label, query);
 </script>

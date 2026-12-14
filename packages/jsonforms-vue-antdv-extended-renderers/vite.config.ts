@@ -12,7 +12,7 @@ export default defineConfig({
       name: 'JsonFormsVueAntdvExtendedRenderers',
       formats: ['es', 'cjs'],
       fileName: (format) =>
-        `jsonforms-vue-antdv-extended.${format === 'es' ? 'esm' : format}.js`,
+        `jsonforms-vue-antdv-extended.${format === 'es' ? 'esm.js' : format === 'cjs' ? 'cjs' : format + '.js'}`,
       cssFileName: 'jsonforms-vue-antdv-extended-renderers',
     },
     rollupOptions: {

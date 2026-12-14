@@ -1,7 +1,7 @@
 <template>
   <div v-if="input.control.value.visible" class="jsonforms-shadcn-object-control">
     <DispatchRenderer
-      v-bind="dispatchProps(input.control, input.control.value.schema, detailUiSchema)"
+      v-bind="dispatchProps(input.control, object.schema.value, object.detail.value)"
     />
 
     <AdditionalProperties v-if="showAdditionalProperties" :input="input" />
@@ -9,21 +9,14 @@
 </template>
 
 <script setup lang="ts">
-import {
-  findUISchema,
-  Generate,
-  type ControlElement,
-  type GroupLayout,
-  type UISchemaElement,
-} from '@jsonforms/core';
+import type { ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
   useJsonFormsControlWithDetail,
   type RendererProps,
 } from '@jsonforms/vue';
-import cloneDeep from 'lodash/cloneDeep';
-import isEmpty from 'lodash/isEmpty';
+import { useObjectDetail } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { computed, provide } from 'vue';
 import { IsDynamicPropertyContext, useControlAppliedOptions } from '../util';
 import AdditionalProperties from './components/AdditionalProperties.vue';
@@ -34,50 +27,8 @@ const input = useJsonFormsControlWithDetail(props as RendererProps<ControlElemen
 provide(IsDynamicPropertyContext, false);
 const appliedOptions = useControlAppliedOptions(input);
 
-const detailUiSchema = computed<UISchemaElement>(() => {
-  const control = input.control.value;
-  const generator = () => {
-    const generated = Generate.uiSchema(
-      control.schema,
-      'Group',
-      undefined,
-      control.rootSchema,
-    );
-    if (isEmpty(control.path)) {
-      generated.type = 'VerticalLayout';
-    } else {
-      (generated as GroupLayout).label = control.label;
-    }
-    return generated;
-  };
-
-  const result = findUISchema(
-    control.uischemas,
-    control.schema,
-    control.uischema.scope,
-    control.path,
-    generator,
-    control.uischema,
-    control.rootSchema,
-  );
-  return cloneDeep(result);
-});
-
-const hasAdditionalProperties = computed(() => {
-  const schema = input.control.value.schema;
-  return (
-    !!schema.patternProperties ||
-    typeof schema.additionalProperties === 'object' ||
-    schema.additionalProperties === true
-  );
-});
-
-const showAdditionalProperties = computed(() => {
-  const schema = input.control.value.schema;
-  return (
-    hasAdditionalProperties.value ||
-    (appliedOptions.value.allowAdditionalPropertiesIfMissing === true &&
-      schema.additionalProperties === undefined)
-  );
-});
+const object = useObjectDetail(input.control);
+const showAdditionalProperties = computed(() =>
+  object.showAdditional(appliedOptions.value.allowAdditionalPropertiesIfMissing),
+);
 </script>

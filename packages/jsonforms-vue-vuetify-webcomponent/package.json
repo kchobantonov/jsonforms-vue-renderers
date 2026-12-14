@@ -5,7 +5,19 @@
   "bugs": "https://github.com/kchobantonov/jsonforms-vue-renderers/issues",
   "license": "MIT",
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "types": "dist/web-component.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/web-component.d.ts",
+        "import": "./dist/jsonforms-vue-vuetify.js"
+      },
+      "./dist/*": "./dist/*",
+      "./define": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/define.js"
+      }
+    }
   },
   "keywords": [
     "vue",
@@ -27,17 +39,17 @@
   ],
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vp dev",
     "prebuild": "rimraf dist",
-    "build": "run-p type-check \"build-only {@}\" --",
-    "preview": "vite preview",
-    "test:unit": "vitest",
-    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
-    "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build --watch",
+    "build": "run-p type-check \"build-only {@}\" -- && node ../../scripts/build-declarations.mjs dist",
+    "preview": "vp preview",
+    "test": "vp test run",
+    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vp build",
+    "watch": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vp build --watch",
     "type-check": "vue-tsc --build --force",
-    "lint": "eslint .",
-    "lint:fix": "eslint --fix .",
-    "format": "prettier --write src/",
+    "lint": "vp lint .",
+    "lint:fix": "vp lint --fix .",
+    "format": "vp fmt src/",
     "clean": "rimraf dist"
   },
   "files": [
@@ -61,11 +73,9 @@
     "ajv-keywords": "catalog:",
     "core-js": "catalog:",
     "dayjs": "catalog:",
-    "json-refs": "catalog:",
     "lodash": "catalog:",
     "monaco-editor": "catalog:",
     "ractive": "catalog:",
-    "shady-css-parser": "catalog:",
     "vue": "catalog:",
     "vue-plugin-load-script": "^2.1.1",
     "vuetify": "catalog:"
@@ -73,11 +83,22 @@
   "devDependencies": {
     "@types/lodash": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
-    "@vitejs/plugin-vue-jsx": "catalog:",
     "rollup-plugin-visualizer": "^5.12.0",
     "sass": "catalog:",
     "vite-plugin-node-polyfills": "catalog:",
-    "vite-plugin-vue-devtools": "catalog:",
     "vite-plugin-vuetify": "catalog:"
-  }
+  },
+  "module": "dist/jsonforms-vue-vuetify.js",
+  "exports": {
+    ".": {
+      "types": "./src/web-component.ts",
+      "import": "./dist/jsonforms-vue-vuetify.js"
+    },
+    "./dist/*": "./dist/*",
+    "./define": {
+      "types": "./src/index.ts",
+      "import": "./dist/define.js"
+    }
+  },
+  "types": "src/web-component.ts"
 }

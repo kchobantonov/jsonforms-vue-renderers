@@ -4,21 +4,29 @@ import vue from '@vitejs/plugin-vue';
 import packageJson from './package.json';
 
 export default defineConfig({
+  base: './',
   plugins: [vue()],
   build: {
     outDir: 'lib',
     lib: {
-      entry: resolve(__dirname, 'src/index.ts'),
+      entry: {
+        'jsonforms-vue-extended': resolve(__dirname, 'src/index.ts'),
+        i18n: resolve(__dirname, 'src/i18n/i18n.ts'),
+      },
       name: 'JsonFormsVueExtendedRenderers',
       formats: ['es', 'cjs'],
-      fileName: (format) =>
-        `jsonforms-vue-extended.${format === 'es' ? 'esm' : format}.js`,
+      fileName: (format, entry) => `${entry}.${format === 'es' ? 'esm.js' : 'cjs'}`,
     },
     rollupOptions: {
       external: [
         ...Object.keys(packageJson.peerDependencies),
+        '@chobantonov/jsonforms-vue-renderer-common',
+        '@vue/compiler-dom',
+        /^ajv(?:-keywords)?\//,
+        'ajv-formats',
+        'monaco-editor/esm/vs/editor/common/languages.js',
+        'monaco-editor/esm/vs/editor/editor.main.js',
         /^@jsonforms\//,
-        'shady-css-parser',
         'vue',
         /^vue\/.*/,
       ],

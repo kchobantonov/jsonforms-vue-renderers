@@ -1,0 +1,1461 @@
+# Vue toolchain and renderer parity
+
+This is the working plan for aligning Vue with the sibling React and Svelte repositories.
+Implement shared behavior once and run the same fixture through all three
+registries. Keep framework-specific presentation in each renderer package.
+Use [JSON Forms Extended Spec 1.2.0](../jsonforms-extended-spec/docs/spec.md) as the
+behavioral contract and keep this file up to date with measured results.
+
+## 1. Align the workspace and its public names
+
+- [x] Compare the sibling workspace catalogs, Vite+ configuration, pnpm commands, Changesets workflows, Fallow settings, package boundaries, and coverage reporting.
+- [x] Align Vite+, its Vite alias, and Vitest together. Keep the Vue SFC plugin and `vue-tsc`. Remove the unused JSX and Vue DevTools plugins. All production builds and type checks pass.
+- [x] Add the familiar `pnpm` commands for build, example development, lint, formatting, coverage, Fallow, and release rehearsal. Keep the existing per-family demo entry points.
+- [x] Align the custom elements and standalone bundle names. Existing public npm names follow the sibling structure with the Vue-specific `antdv` token. The Vuetify element and standalone entry are now `jsonforms-vue-vuetify` and `jsonforms-vue-vuetify.js`.
+- [x] Add a side-effect-free `/define` entry beside the default auto-registering bundles. The shared Vue registration helper creates a constructor per tag and snapshots its defaults. The `manual-custom-element-registration` vector verifies pre-upgrade inputs, a second tag, first-registration precedence, explicit false and null overrides, reset on attribute removal and undefined, isolated mutable defaults, preserved callback and service identity, and rendered fields, events, slots, and styles. Downstream tests resolve the manual declarations from all three tarballs.
+- [x] Add one root format and lint policy and a Fallow configuration that recognizes the public packages. Establish lint and Fallow baselines.
+- [ ] Check the remaining Fallow complexity and duplication findings, and migrate the existing lint warnings as the affected code is covered by tests.
+
+## 2. Establish release and development checks
+
+- [x] Add a fixed Changesets group covering all nine public packages, changelog templates, a breaking changeset for Vuetify, and CI and release workflows. Keep the demo packages private.
+- [x] Rehearse Changesets versioning in a temporary copy of the workspace manifests and release notes. The current changesets produce synchronized 2.0.0 changelogs for all nine public packages. The four private packages retain their versions. The versioned workspace passes the frozen lockfile check.
+- [x] Validate the frozen lockfile, local format and lint commands, release plan, package tests, production builds, type checks, and temporary npm tarballs. Exercise all three custom-element bundles in Chromium, including a form edit and the Monaco JSON worker under a URL subdirectory, directly from the build and from the tarballs.
+- [x] Verify packed ESM and CJS renderer consumption with a browser bundler, published CSS imports, and downstream declaration resolution for all nine packages.
+- [x] Verify that the editor, HTML, CSS, TypeScript, and JSON Monaco workers are available under a non-root path in standalone builds and tarballs. The JSON tests also exercise schema diagnostics.
+- [ ] Verify the workflows on GitHub and the Changesets release PR before publishing.
+      The checked-in setup and release inputs match the published action
+      manifests. [Vite+ setup v1.21.2](https://raw.githubusercontent.com/voidzero-dev/setup-vp/v1.21.2/action.yml), [Changesets action v2](https://raw.githubusercontent.com/changesets/action/v2/action.yml).
+- [x] Make the README a sibling-style entry point covering the renderer families, package names, commands, public artifacts, spec status, and coverage.
+
+## 3. Adopt the spec and share implementation where it helps
+
+Before changing Vue renderer behavior, check the pinned spec, its
+implementation pitfalls, and the corresponding React and Svelte code. Run
+the same reproduction in both sibling workspaces when a discrepancy appears.
+Record the versions and observed behavior. Ask for clarification when the
+spec leaves the expected behavior unclear.
+
+- [x] Pin the published `@chobantonov/jsonforms-extended-spec@1.2.0`. Load the original Numeric Controls schema, UI schema, data, config, and translations in every demo. Test the registered fixture and locale changes in each catalog.
+- [x] Connect the published browser-applicable behavior vectors to the renderer harness. Vue tests directly load 87 of the 88 published vectors. Chromium loads 66 and package tests load 32, with eleven shared. The count includes the six cases loaded by the conditional layout and template loops. The remaining vector tests styling hooks on a non-HTML canvas. These browser DOM renderers exercise Section 5.7's HTML behavior through the styling placement and interpolation vectors. Use the capability matrix for the scope of each verified behavior.
+- [ ] Build a per-family capability matrix from the spec, implementation guide, renderer selection rules, and behavior vectors. Use supported, partial, unsupported, and not verified as evidence-based states.
+- [x] Establish `jsonforms-vue-renderer-common` for base renderer behavior shared across families, `jsonforms-vue-extended-renderers` for extended features, and `jsonforms-vue-demo-common` for demo fixtures and shared shell state. Track the remaining presentation work below.
+- [x] Audit the installed `@jsonforms/vue-vuetify` registry against the spec with the real Vue dispatcher. Retain the upstream entries and their order with a local mixed renderer, keep the local control overrides in `src/overrides/`, and document the ranks and dispatch evidence below.
+- [ ] Implement feature slices across the families using the same fixture and expected behavior. Start with ordinary controls, clearing, labels, descriptions, adornments, and actions, then layouts, composition, and collection/detail behavior. Verify keyboard, read-only, invalid/missing values, external replacement, translation, and narrow screens where applicable.
+
+## 4. Verify interaction parity and coverage
+
+- [x] Compare the Numeric Controls example in Vue and React for Ant Design and in Vue, React, and Svelte for shadcn. Inspect the same field in Vuetify.
+- [ ] Extend the comparison to small screens, labels, local errors, dialogs, keyboard focus, and action button placement. Use the portable spec and native widgets to resolve differences.
+- [ ] Extend the Chromium harness to exercise the same spec fixtures in direct Vue and web-component modes. The built-app harness exercises JSON Inference, Monaco Editor, Table Row Details, Combinators, Mixed Control, Recursive tree, Recursive object, Nested schema resources, Temporal Controls, AnyOf Simple, Choice Controls, Categorization, Group Layout, Array Choices, Input Adornments, Cron Control, Boolean Controls, Null Control, Horizontal Layout Sizing, the published Layout Sizing fixture, Split Layout, Conditional Fields, and Label Interpolation through both modes in each renderer family.
+- [x] Measure browser and package coverage against the same source inventory. CI uploads both the package report and the combined LCOV.
+- [x] Reach 85–88% line coverage with interaction-focused tests. Keep per-package numbers and the list of unverified spec cases visible.
+- [ ] Prioritize uncovered runtime behavior in Monaco, dynamic defaults, generated schemas, and renderer integration. Replay worker and theme changes in Monaco with the same examples across families, and test generated forms with real user changes and host validation.
+
+## Renderer presentation follow-through
+
+- Share cross-renderer state and behavior through `jsonforms-vue-renderer-common`.
+  Keep features unique to advanced controls in `jsonforms-vue-extended-renderers`.
+  The headless package now owns options for ordinary controls, group and
+  category layout, mixed values, composition, collection behavior, and shared
+  validation.
+- Render interactive elements through the chosen UI library. The array-panel
+  toggle, validation reveal button, and attachment actions use local buttons.
+  Choice cards use each library's surface and action buttons, with shared
+  radio keyboard behavior and grid placement.
+  One-of renderers give adapters ownership of the field, picker, tabs, and
+  confirmation dialog. Portable layout takes the adapter's layout and item
+  components, and group regions take its disclosure button.
+- For remaining shared templates, move interactive presentation into the
+  renderer family or accept it through an explicit slot. Audit collection
+  pagination and row-detail dialogs, recursive tree actions, password
+  reveal, calendar and duration controls, and tuple editors in that order.
+  Keep CSS for behavior such as resizing and intrinsic spacer dimensions.
+  Plain HTML renderers and library-independent structural components can
+  use semantic markup.
+- Keep files compact with the library's field and inline action primitives.
+  Check picker activation, cancel and clear, attachment scrolling, and focus
+  restoration in both standalone fields and table cells.
+- The Vue demos use the editor's embedded `.form.json` format. Use the same
+  format and translation mapping when adding the workflow to the React and
+  Svelte demos.
+
+## Progress and baseline
+
+- Vue now shares Vite+ 1.8.0, its Vite core alias, and Vitest 5.1.1 with React and Svelte. Svelte's framework-specific checks and renderer inventory inform the Vue equivalents.
+- The unit and dispatcher suite has 568 passing tests in 86 files and covers 48.39% of lines, 46.92% of statements, 41.34% of branches, and 39.47% of functions. Chromium adds 5,005 covered lines for combined coverage of 85.95% (11,455 of 13,327 lines). The 85–88% target is met.
+- Fallow runs in a separate CI job with its own checkout. Its unresolved-import exceptions cover the generated Vuetify extended stylesheet used by the demo and the generated shared stylesheet inlined by the web components. Registry modules deliberately reuse the name `entry` for their local registration export. The Fallow exception applies only to that name in registry entry files. The CI-style audit passed with warnings, including the public `TemplateCompiler` compatibility prop `parent`. A local audit that auto-detects the unit-only Istanbul report fails on function complexity scores. Track those findings with the behavior tests that exercise each function.
+- The initial comparison at 1280 pixels found a right-side clear button in the Vue, React, and Svelte shadcn demos. Vue Ant Design only exposed steppers where React Ant Design also exposed a clear button. The Vue numeric controls now place their clear button before the stepper buttons and return focus to the input. Chromium verified the changes in standalone and packed custom elements.
+- At 390 pixels, the Quantity field and clear button fit in all three Vue demos and in the React and Svelte shadcn demos. Clearing the populated zero kept focus in each input. In the local React Ant Design demo build, the page widened to 653 pixels and placed the clear button just beyond the initial 390-pixel viewport.
+- Ant Design Vue, shadcn-vue, and Vuetify now share number and integer parsing, draft handling, bounds repair, and decimal stepping. Tests use actual Vue JSON Forms dispatch. Vuetify's numeric override ranks 2, ahead of upstream ordinary numeric controls at rank 1. An eligible slider uses the local schema-aligned Vuetify slider while the upstream fix is pending.
+- Chromium replays the published tuple prefix, outside-enum repair, and dialog cancellation vectors in all three standalone elements. Tuple prefix filling and trailing adds initialize temporal values like ordinary arrays. The package suite replays cancellation and acceptance of a complex type replacement and checks that tuple initialization respects schema defaults.
+- The published adapter operation vector verifies that all three Button renderers await the host action, suppress duplicate activation, and block string scripts without explicit permission. Vuetify AG Grid applies confirmation to the selected batch, preserves rows and selection on Cancel, and checks for a replacement before deleting. Accept removes only the selected rows and can leave the collection at `minItems`. The focused collection and Button checks also pass in the packed custom elements. The built Button demos run their opted-in scripts in direct Vue and custom-element modes.
+- Button `options.fullWidth` fills its allocated cell at 360 and 600 pixels. An explicit action wins when the UI schema also declares a script, and the renderer reports that conflict. The default-denied fixture requires the portable `script.evaluationDisabled` diagnostic.
+- The Group fixtures check the translated name of an authored header, nested and registered template placement, and the body fallback for duplicate and unknown slots. Vue templates preserve the difference between a known inactive slot and an unknown name with fallback. The presentation fixtures verify blocked link URLs and literal Markdown substitutions.
+- The native input fixture covers integer precision and composition, code-point length, date drafts, and unpadded months. Temporal masks keep the authored draft when formatting would discard characters. The Vuetify regression enters `2/31/2026` and checks that the date and previous committed value remain distinct.
+- Vue sliders use the same zero-based `multipleOf` policy for number and integer fields. Chromium verified that all three Vue web components display the initial value of 2 and commit 4, 6, and 10 with the keyboard for bounds 1 to 10 and `multipleOf: 2`. Recheck portable missing-value presentation independently.
+
+### Line coverage by package
+
+| Package suffix               | Package suite hits | Combined hits | Total lines | Combined coverage |
+| ---------------------------- | -----------------: | ------------: | ----------: | ----------------: |
+| `antdv-renderers`            |                651 |         1,063 |       1,188 |            89.48% |
+| `antdv-extended-renderers`   |                  0 |           166 |         240 |            69.17% |
+| `antdv-webcomponent`         |                 44 |            46 |          47 |            97.87% |
+| `shadcn-renderers`           |                665 |         1,051 |       1,211 |            86.79% |
+| `shadcn-extended-renderers`  |                  0 |           183 |         275 |            66.55% |
+| `shadcn-webcomponent`        |                  0 |           151 |         199 |            75.88% |
+| `vuetify-extended-renderers` |                326 |         1,816 |       2,199 |            82.58% |
+| `vuetify-webcomponent`       |                 38 |           107 |         125 |            85.60% |
+| `extended-renderers`         |              4,694 |         6,824 |       7,779 |            87.72% |
+| `demo-common`                |                 32 |            48 |          64 |            75.00% |
+
+Chromium runs the standalone web components and the built demos. The demo
+builds compose the workspace renderer source maps, and the direct Vue runs
+assert that execution maps back to each family's Monaco component. The combined
+report adds the browser's line hits and retains the package suite's function
+and branch counts. Add scenarios from the published behavior vectors and share
+their assertions across all three renderer registries.
+
+Prioritize shared browser scenarios for Monaco lifecycle and generated forms.
+The shared and Vuetify Monaco components account for 116 uncovered lines.
+The computed-default provider module now has 69 of 85 lines covered, and
+the Bulgarian Ajv localization tests cover 79 of 120 lines.
+
+### Input adornments
+
+The published Input Adornments example runs in all three renderer families,
+both directly in Vue and through their custom elements. Shared normalization
+covers literal labels, ordered lists, translated text and help, and visible
+fallback labels for unsupported non-decorative icons. Chromium verifies
+read-only presentation, right-to-left layout, narrow screens, numeric editing,
+and access to clear, step, and password reveal actions. In Vuetify selects
+the suffix sits between the native clear button and dropdown arrow.
+Tooltip colors follow live light and dark mode changes. Vuetify uses the
+active theme's surface and foreground, including custom palettes.
+
+Date, time, date-time, duration, and text-entry color now share the display-only
+adornment contract. Chromium mounts both edges at 420 pixels, opens and closes
+the native picker, verifies the stored edit, and clears the value in each
+family. Ant Design Vue keeps its trailing icon on temporal fields. shadcn-vue
+and Vuetify retain their leading picker trigger. Vuetify's text-field suffix
+stays visible when its clear button is hidden.
+
+The published Weight field fits at 420 and 1,280 pixels in Vue Ant Design and
+shadcn-vue, React Ant Design and shadcn, and Svelte shadcn. Each stores the
+same numeric edit as `3.1`.
+
+The duration comparison at the same widths stored `PT2H` in all five
+implementations. The Vue Ant Design and shadcn-vue layouts kept both
+adornments separate from the trigger, as did React Ant Design and Svelte
+shadcn. The local React shadcn build overlaps the leading “Keep” text with
+the duration trigger at both widths.
+
+### Cron control
+
+The three Vue families use one six-field parser and picker model based on the
+sibling Svelte implementation. The authored Cron Control example exercises
+schema and UI-schema selection. The standard Vue validators register the
+format, and the example emits two schema errors for the five- and seven-field
+inputs. Clearing removes the property. The picker preserves aliases and
+advanced day selectors, keeps the original spelling on untouched Apply, and
+supports staged and immediate edits. Choosing an hour from an empty schedule
+sets minutes and seconds to zero and leaves day and month unconstrained.
+Chromium covers narrow placement, a host update during picking, and readonly
+behavior.
+
+At 420 pixels, the Vue, React Ant Design, React shadcn, and Svelte shadcn
+standalone builds preserve an untouched `@daily` when applying the picker and
+store a typed six-field expression unchanged.
+
+### Boolean and null presence
+
+The published Boolean Controls and Null Control examples exercise native
+checkboxes, switches, and null-only controls. The shared presentation keeps
+imported data, distinguishes absent values from explicit false and null, and
+uses stable field-based descriptions, including when AG Grid renders cells in
+separate Vue application instances.
+
+The primitive presence and cell feedback vectors check localized switch
+descriptions, replacement by the host, correction of invalid values, and
+validation at the affected table cell. Clearing preserves a dynamic key or
+a primitive array position. An ordinary table row keeps validation feedback
+in the cell error indicator, with the collection summary in the containing
+array.
+
+At 420 and 1,280 pixels, Ant Design Vue, shadcn-vue, React Ant Design,
+React shadcn, and Svelte shadcn switches display the imported string
+`"false"` as off with an accessible invalid-state description. Space writes
+the boolean `true` in each implementation. The React and Svelte builds
+also associate the validator message with their switch descriptions. The
+Vuetify grid keeps Tab within the active cell long enough to reach Clear.
+
+### Readonly text and combined validity
+
+The published `core-readonly-compatibility-alias` vector runs against ordinary
+and multiline text in all three families. Chromium verifies boolean priority
+within config and UI options, source precedence over the schema annotation,
+and the global form lock. The fields remain focusable under
+`separateReadonlyFromDisabled`. Family-wide separate readonly presentation is
+unsupported.
+
+The `queued-edit-permission-change` scenario commits one edit through an action
+without blur, then locks the field during a second queued edit. The command
+reads the committed value and the draft clears. The
+`pending-validity-without-data-change` checks observe unresolved duration
+text, file reads, and Monaco language validation. Host and renderer errors
+are separate from schema errors in the new event. Direct Vue tests also
+exercise form-local ownership and isolation for nested forms.
+
+### Vue data providers
+
+`DataProvider` is a Vue extension. Spec 1.2.0 leaves external choice-provider
+options outside its portable contract. The shared layout ranks above the
+generic layout so it can supply remote options to its children. It responds
+to URL changes and cancels superseded requests. The three selects share
+option mapping and retain the current form value while loading or on failure.
+Vuetify uses the current model update event and retains its legacy injection
+key and `.value` aliases for object-based URL templates without a `value` key.
+The shared Chromium fixture verifies out-of-order requests, selection and
+clearing, readonly state, HTTP errors, and clearing the URL in all three families.
+
+### Additional-property editors
+
+The three families share name and mutation policies. Ant Design Vue and
+shadcn-vue render their own forms and dialogs. The Vuetify rank-3 object override
+wraps the rank-2 upstream ObjectRenderer, retains its declared-field detail
+renderer and nesting, and replaces only the Additional Properties subcomponent.
+The Monaco object control continues to use its own tester.
+
+Portable browser cases edit a dotted key alongside an independently declared
+nested property, edit an existing empty key, add and clear a bracketed key, and
+rename and delete on a paginated object. Overlapping object patterns expose
+both branches. Ant Design Vue and shadcn-vue use the existing AllOf tabs.
+Vuetify displays the existing AllOf sections together.
+
+Mixed-tree Rename shares the name validator, including local empty-name
+precedence, schema references, and reserved names. Chromium verifies that
+cross-type rename preserves an incompatible value until it is edited, and that
+the new numeric control applies the intersected bounds. Both structural
+branches can be edited from the selected tree detail. The suite also verifies
+that an existing declared control shows errors from a matching pattern.
+
+Additional-property pages expose error counts through the same collection
+translation keys used in React and Svelte. The pager focuses the affected row,
+including keys with dots, slashes, and tildes. The browser suite verifies that
+unresolved drafts block page and size changes, disabling pagination shows all
+rows, and the native rename dialogs return focus to the renamed row. The
+published Property Pagination booking fixture is available in all three demos.
+
+Mixed-tree descendants now use their parent object's conjunctive schema.
+The tests combine referenced `allOf` declarations with matching property
+patterns, and check the selected numeric editor's bounds. They also check
+read-only annotations, required and declared keys, minimum property counts,
+and rename rules at the actual owning object. Isolated value writes recheck
+these permissions before clearing an exact key. Package tests cover prefix
+items and minimum array lengths contributed by different branches.
+
+The selected editor applies the same key-retention policy through ordinary
+core paths and through isolated editors for literal keys. Text clears to an
+empty string, a boolean can clear to false, and a numeric clear keeps an
+uncommitted empty draft. A selected array item retains its index, and the
+mixed type selector suppresses unsetting a retained value. Chromium checks
+these cases in all three families alongside ordinary clearing for a declared
+property. Delete remains subject to the owning collection's restrictions.
+Ant Design Vue lets its native input finish a clear event before the selected
+editor can unmount. The scenario also checks for page errors when an ordinary
+clear removes the focused field.
+
+### Color control
+
+The published Color Control example runs in all three Vue demos. Controls and
+table cells share the parser, save formats, edit handling, and picker. Chromium
+checks untouched imports, UI-only selection, alpha and three-digit hex,
+channel-view changes, picker-only clear, read-only state, and configured cell
+storage. An incomplete color draft blocks form actions. A valid queued edit
+is flushed before the action reads the data.
+
+### Tuple control
+
+A shared rank-25 renderer owns positional arrays and explicit uniform
+fixed-length tuples. Each position delegates to its normal renderer. A
+position intercepts its data updates so earlier gaps can be filled in one
+transaction, string clear retains the position, and invalid numeric clear
+keeps a local draft. Trailing items share the additional-property pager and
+use the `additionalItems` confirmation policy. Chromium checks padding and
+clearing, tail insertion and removal, and corrective deletion from a closed
+tuple. A direct Vue test exercises `prefixItems` with an Ajv 2020-12 validator.
+The published Tuple Control fixture is registered in each demo.
+
+The web components select draft 2020-12 from the root schema's declaration
+and preserve explicit validators supplied through the JavaScript `ajv` property.
+The browser suite switches between draft-07 and draft 2020-12 on the same
+element, then installs and clears a custom validator. The draft 2020-12 tuple
+example is available in all three demos.
+
+Inline tuple layouts use normal layout dispatch for both positional schema
+dialects and uniform fixed-length tuples. Chromium verifies position order,
+authored labels and rules, invalid scope diagnostics, and validation summaries
+for omitted positions. Complex positions summarize their values and stage
+edits against the original schema and array index. A self-referencing
+position registry entry displays a diagnostic and opens generated detail.
+Chromium verifies that invalid input blocks Apply, Clear supersedes queued
+edits, nested Apply remains within the outer draft, and an external
+replacement discards the now-stale draft. The published tuple demo includes
+its five registry entries.
+
+Complex tuple details use each renderer family's dialog and action buttons.
+Direct registrations of the shared tuple renderer use a native dialog.
+Chromium verifies that the three web components fit the dialog at 420 pixels,
+discard drafts on Escape and backdrop dismissal, and restore focus after
+Cancel or a nested Apply. Ant Design Vue disables tuple dialog animation
+because its enter transition can move focus after a nested dialog closes.
+At 1280 pixels, all three built demos show the localized Discard changes
+and Save changes actions in that order and return focus after discard.
+Vuetify's direct demo now parses the initial registry and reads the shared
+example's translation dictionary.
+Broader registry cycles outside tuple positions
+and default handling with a host validator that applies defaults remain open.
+
+The demos and web components share catalog lookup and parameter formatting.
+The English and Bulgarian tuple error messages use AJV's minimum, including
+zero, and the translator preserves empty catalog messages and undefined misses.
+Chromium verified the published Tuple Control example's minimum error in all
+three standalone demos. Direct Vue consumers can import the translator
+without loading Monaco.
+
+### Template composition
+
+The published Templates and Slots fixture runs in all three direct demos and
+custom elements. Named lookup preserves registry order and accepts entries
+without ranked testers. The shared renderers preserve the caller's schema,
+path, visibility, and readonly state. Tests cover literal slot names, duplicate
+names, fallback order, sibling reuse, distinct object paths, and cycle reports.
+
+The shared Ractive layout retains the existing editor node and keyboard focus
+during unrelated data replacement and insertion of another occurrence of a
+slot. Chromium exercises the published portable Template Layout example.
+Package tests cover concurrent setup, hiding, and ownership of nested anchors.
+TemplateLayout resolves an explicit language before the namespaced host
+default, the legacy flat default, and Ractive. The published Template
+Languages demo checks the default and unsupported-engine diagnostics in all
+three direct families. The shared runtime denies Ractive and Vue evaluation
+until the host enables it for trusted source. Chromium exercises permission
+changes, runtime Vue compilation, missing compiler chunks, and render-error
+recovery. The portable Conditional Template Slots example covers positional,
+named, and explicit numeric addresses in Ractive and includes a matching Vue
+native slot case. Chromium verifies inactive fallback suppression, retained
+neighbor focus and selection, registered layout inheritance, and independent
+nested object data paths across all three custom elements.
+
+Chromium runs all nine names from `template-literal-child-names` through
+static, dynamic, and iterated references in both engines. A Vue template's
+`$slots` exposes the literal own keys, and the Ractive anchors retain the
+literal names. Missing names use the native Vue slot fallback or Ractive's
+empty partial behavior. An inactive `__proto__` child stays empty in both
+engines. The delegated editor keeps its node, keyboard focus, and draft
+while other bindings change. Ractive uses a private partial registry, and a
+package test verifies that its parsed-partial cache leaves the host registry intact.
+
+The published template URL and data replacement vectors run in Ractive and
+Vue across all three families. Tightening the policy removes a relative URL and
+keeps its link text, the original editor, its draft, and keyboard focus. A
+replacement sample refreshes both a literal dotted key and its nested counterpart.
+New URL attributes are checked against the current policy. Relaxing the policy
+restores an unchanged relative URL while preserving the draft and focus. Vue
+discards saved URL values after form data changes, and Chromium checks that
+relaxing the policy leaves a removed binding empty. Unit checks cover the most
+recent written value, detached links, and restoration of namespaced SVG URLs.
+
+### Conditional fields
+
+The shared projection evaluates branch conditions with the host validator and
+passes an active field schema into layout renderers. Original validation and
+inactive data survive branch changes. Unit coverage includes references,
+allOf, dependencies, merging overlapping constraints, and a mutating host Ajv.
+The projection caches reference traversal and field discovery by immutable schema
+and reference-root identity. The static-work tests count reference resolution
+and predicate evaluations, exercise cyclic references and schema replacement,
+and check that two branches with the same visible fields can have different
+required markers and constraints. A disabled owning layout filters no fields
+and evaluates no predicates, even when nested layouts request projection.
+Chromium runs the published business, personal, and ignored-options vectors
+across all three registries. An unplaced dependency field still contributes its
+original validation error, and Category, Label, and Button options do not
+activate projection.
+
+The published Conditional Fields fixture renders in all three standalone
+demos and exercises generated and authored object details, direct layouts,
+and Draft-07 dependencies. Generated object
+details discover active fields and reserve inactive names in the shared
+additional-properties editor. The whole-value dispatch test checks the authored
+schema in both the custom renderer's tester and its props.
+Registered object details inherit the owning layout's projection. A local
+opt-out on the object Control restores its authored detail. Chromium switches
+the same registered detail through both branches and the opt-out.
+
+Chromium runs the published discovery vectors for references, `allOf`, and
+nullable object layouts in every renderer family. It checks branch fields and
+required markers, local opt-out, retained inactive data, and original document
+validation. The nullable vector switches to `null` and restores the object.
+The mixed-control tester resolves the control's scope before checking its type,
+so fields inside a nullable object use their own editor. The Vuetify demo and
+web component use `vuetifyRenderersWithExtensions`, which replaces the upstream
+mixed entry and retains the other upstream renderers.
+
+The Vue and React Ant Design desktop demos both reveal Nickname and remove the
+VAT number field when Customer type changes to Personal. Both keep the Name
+value. The Vue shadcn demo does the same at desktop and mobile widths.
+At 420 pixels, the local React Ant Design, React shadcn, Svelte shadcn, and all
+three Vue standalone builds preserve the authored input order through the
+same Group branch change and keep the fields within the viewport. The Vue
+builds retain the styled branch slot after it empties. The sibling builds in
+this check emit no markers for that Group.
+
+Chromium verifies retained focus and text selection with repeated bindings in
+`VerticalLayout`, `HorizontalLayout`, `Group`, collapsible Group, and
+`SplitLayout` across all three families. The same scenario runs inside a named
+tab, step, and accordion section. Vue categorization now reads the current
+projected category list, including edits to the UI schema and conditional
+visibility. Vuetify's local vertical renderer ranks
+3, above upstream's rank 2, and reuses Vuetify's container, rows, columns, and
+style options for explicit Vuetify layouts. Its local Group uses authored indices in both card and
+collapsible variants. The object override retains the upstream setup and
+component tree with shared detail generation and property-name reservation.
+The conditional continuity test starts a queued text edit before removing an
+earlier conditional field. Chromium checks the draft, focus, selection, and
+eventual commit in ordinary layouts, splitter panes, and Group headers and
+footers. Vuetify text editors bind their pending presentation value separately
+from the normalized model value. Package tests check draft settlement and
+cancellation when the binding or permissions change. A Vuetify table-cell
+regression also changes the host configuration while an edit is queued.
+
+The published Categorization fixture runs in all three demos. Native accordion
+headers expose one open section or an explicit all-closed state. Chromium uses
+`accordion-close` and tests Enter, Space, named initial selection, reordering,
+section visibility, and live collapse settings. The stepper test checks localized
+labels, skipping a hidden category, and stopping at the first and last category
+while the original validation error remains.
+
+The published object-boundary vector exercises independently selected array
+items under `NoValidation`. Each item's detail evaluates against that item,
+retains inactive data, and commits edits to its own path. Dispatcher tests
+exercise independent nested host forms at the same root path and one
+condition-evaluation diagnostic per owning object path.
+Chromium also loads the empty-layout-slot and empty-Group-region vectors. The
+parent styling slot retains its identity while a conditional layout is empty,
+and an ordinary hide rule still removes that slot. The published placement
+vector verifies order, required markers, rule precedence, and retained inactive
+data in vertical and horizontal layouts, Groups, tabs, steppers, and accordions.
+Vuetify's Group card puts the normalized marker on its existing child slot.
+An active Group body editor
+keeps focus and commits its queued edit when the last field in the cover,
+header, or footer disappears. Chromium performs the checks in both Group modes.
+
+### Schema inference
+
+Vue, React, and Svelte use the installed JSON Forms core generator.
+With core `3.9.0`, the inferred schema rejects `[1, 1.5]` and
+`[{"name":"a"},{"name":"b","extra":1}]` because some items match both
+`oneOf` branches. The prerelease `3.9.0-alpha.4` showed the same behavior.
+Both core versions also omit a literal `__proto__` property from the
+inferred schema. Upgrade the workspaces once JSON Forms releases the upstream
+fix, then restore browser coverage for overlapping inferred item schemas.
+The spec currently leaves open whether inferred schemas must validate the
+source sample.
+
+The published JSON Inference example runs with JSON Forms 3.9.0 in all three
+Vue demos and web components. The browser harness replaces absent data with
+object, array, string, number, boolean, and null values, including arrays
+with disjoint item types. An explicit empty schema or boolean schema retains
+its validation behavior when data changes. Chromium verifies in all three
+families that a serialized host echo of a cleared required field preserves the
+original input and its required error. A different sample updates the generated fields.
+Replacing the root in the same turn as a native input event lets the widget
+finish its updates before it unmounts and cancels the pending text write.
+Unit tests cover repeated host echoes and inference from the latest local edit
+when clearing an authored schema.
+
+The built demo checks paste data through Monaco, clear and repair a required
+field, reject malformed JSON, and round-trip the user edit to the Data tab.
+They verify that the Schema tab stays blank during inference, apply and repair
+an authored length constraint, then remove the constraint and replace the
+object with a boolean. The generated checkbox exposes its field name to
+assistive technology. The same scenario runs through direct Vue and the
+custom element in each demo. Demo source maps contribute to the browser
+coverage report. Clearing the Schema tab removes its Vuetify Monaco Data editor
+validation without clearing registrations for other examples.
+Schema, UI Schema, and Data share the same blank-input parser. Whitespace-only
+content clears the authored value, while `false`, `0`, and `null` remain JSON
+values. The built demos exercise this through the published Inference fixture.
+The demo hosts preserve the distinction between absent data, a boolean, and a
+quoted string when they update a custom element.
+
+At 1280 pixels, the Svelte shadcn demo also round-trips the edit and displays
+malformed-JSON feedback. The local React Ant Design and shadcn demos preserve
+the edit but report the parse exception through Chromium without visible
+feedback. The generated React Ant Design input renders without the accessible
+name `Name`. The Vue demos expose the field name in both host modes.
+
+Arrays with `items: true` now use the ordinary collection renderers and a
+whole-value Control for generated item details. The item editor receives all
+JSON types so it can dispatch even when core treats the boolean item schema as
+absent at the root pointer. Original validation continues to use the boolean
+schema. Chromium verifies the type selector and View action for array and
+object items, add/delete/reorder actions, and registered list detail across all
+three renderer families. The direct demos exercise this case through the JSON
+Inference example's Schema and Data editors.
+
+### Rule validation
+
+The shared renderer wrapper isolates live data from schema-based and function
+rules. Schema rules preserve the host validator's defaults, transformations,
+references, and `failWhenUndefined` behavior on a copy. Ordinary validation
+still applies defaults to the live model. Function predicates receive a copy
+that preserves the relationship between scoped and full data. An unresolved
+schema reference emits a diagnostic and fails the predicate.
+Chromium covers grouped rules, enablement, and rule defaults in inline and
+registered detail layouts. Resolver tests cover broken references. All three
+direct demos exercise the same isolated transformation while their Data editor
+shows the ordinary form default and the authored value with spaces intact.
+They also apply a URL-driven default during ordinary validation. The standalone
+and packed Chromium suites both pass.
+
+Schema rules compile against a form-local context. It registers the current
+schema at `/#` and keeps the host's formats, keywords, and external resources.
+Tests cover shared validators, an existing host registration for `/`, schema
+replacement, cached predicates, fragment references, and dependency changes.
+The direct demos also keep the rule current when the schema editor replaces
+a schema under the same authored ID. Packed ESM and CJS tests mount all three
+renderer families with one validator and one authored schema ID, then replace
+one schema and verify the other forms' rule outcomes. Ordinary validation
+through a host Ajv with `addUsedSchema: true` still requires distinct IDs for
+different schemas.
+Serialized predicates now require the exact `allowScriptEvaluation: true`
+setting before compilation or execution. The rule fails conservatively for
+both action rule effects even when nested in a composition. Trusted application
+functions retain their existing behavior. Invalid return types, exceptions,
+and blocked compilation emit diagnostics. In all three direct demos, changing
+the Config editor permission enables or disables both guarded actions without
+a data edit.
+
+### Validator localization and provider policy
+
+The published Validator Profile transforms are exercised in all three packed
+web components. Editing the course code re-runs normalization and updates the
+display and the change event. Case-insensitive enum lookup only uses authored
+values. Both schema dialects cover declared literal names and preserve
+unrecognized input for validation. Compilation rejects missing or ambiguous
+enum choices and unknown transformations. Bulgarian
+coverage includes date bounds, conditional schema feedback, and the missing
+field details on a draft 2020-12 dependency error.
+
+The built-in validator keeps the original Ajv error metadata and resolves
+the message when it is read. Locale changes refresh existing errors without
+rerunning validation or assigning defaults. Authored `errorMessage` entries
+retain the underlying keywords, paths, and parameters for routing and
+translation. Package tests cover ordinary and authored errors, the literal
+fallback, and Bulgarian messages from both supported JSON Schema dialects.
+In all three direct demos, the Settings locale control updates an existing
+format error without changing the field value. The web-component regression
+also checks translated authored messages, retained error paths and keywords,
+and focus continuity while switching between English and Bulgarian.
+The shared `dynamic` provider checks permission before compiling or running
+the function expression. Normal form validation and schema-based rules apply
+the current form's policy, even when validators are reused. A blocked or failed
+provider emits a diagnostic and leaves the property absent. Package tests
+cover policy changes on cached validators in both schema dialects, nested
+validation, and non-script defaults. In all three direct demos the Config
+editor enables the function provider for the next validation, and revoking
+permission prevents it from filling a replacement model. The web-component
+test also checks a function default in a schema rule on detached data.
+Chromium verified query precedence, hash fallback, and missing parameters for
+`searchParams` without script permission in all three families.
+
+### Monaco palettes
+
+Embedded Monaco editors apply palette variables locally. Vue theme changes
+preserve the editor model and focus and leave a host-owned Monaco theme
+intact. The Vuetify web component now creates its theme state per element.
+Ant Design Vue and shadcn-vue respect `mode` when the deprecated `dark`
+attribute is absent. Direct Chromium checks cover both shared-family modes
+and the seven named Vuetify palettes in light and dark variants, including
+Shrine and Shrine Dark.
+The Vuetify web component accepts live palette replacement through both the
+object property and the JSON attribute. Chromium checks a dark palette with an
+arbitrary name, a palette color change at the same name, attribute removal,
+browser color preference changes in system mode, and the deprecated `dark`
+attribute's precedence. The editor keeps its text and focus during replacement.
+The same test checks locale fallback from the JSON options and precedence of
+the explicit `locale` property.
+Chromium also verifies that an unavailable live palette falls back to the active
+built-in palette without replacing or recoloring the second form's editor.
+The Vuetify startup tests exercise frozen host icon options, blueprint names,
+locale-aware Day.js initialization, custom adapter constructors, and recovery to
+the built-in adapter for an unknown name.
+
+- [x] Dispose the temporary Vuetify theme scope after extracting replacement
+      palettes. The Chromium regression verifies that listener counts stay
+      stable across four palette changes and return to zero after removal.
+
+The shared editor loads the peer Monaco runtime on demand and announces an
+editor load failure without changing form data. The worker setup preserves a
+host-provided `MonacoEnvironment` worker or worker URL. Packed ESM and CJS
+consumers keep the host's custom editor theme and worker while switching the
+embedded editors. The side-by-side web-component fixture checks rendered
+token colors and Vuetify gutter colors, along with the model and focus.
+Occurrence highlighting defaults to off to avoid a Monaco 0.52 cancellation
+when a model is removed during a lookup. Hosts can enable it through editor
+options.
+
+The built Monaco Editor example runs in both host modes for all three Vue
+demos. Chromium checks a local JavaScript or HTML worker response and a live
+system color-scheme change with the same editor model, text, and focus.
+Vuetify's HTML editor uses Shrine and Shrine Dark while the JavaScript editor
+with an explicitly selected light palette starts with its built-in background.
+
+The input uses the field label or the translated `editor.ariaLabel` fallback.
+The Vuetify control now opens the existing editor in a native dialog and
+restores it with Escape. A shared regression checks translated names, a
+retained invalid JSON draft, focus, and the unchanged editor instance.
+Async loading failures use `editor.loadError` and initialization failures use
+`editor.runtimeError`. A Chromium probe blocks the Vuetify editor chunk and
+checks the translated alert and preserved form data.
+
+All three registries dispatch an explicit `options.format: "code"` string
+control without a language. Chromium verifies plaintext, a fixed fallback for
+missing root data, and plaintext for an unregistered identifier. Changing the
+root-data language preserves the model URI, text, and focus. An email field
+retains its schema validation while using the code editor. Explicit JSON
+conversion now displays a committed `null` as JSON text.
+
+All three families honor fixed rows, auto-grow limits, standalone editor
+options, and initialization actions through `options.monaco`. Vuetify keeps
+its legacy editor options, with portable options taking precedence. Chromium
+checks fixed height, growth, shrinking, and restoring the inline size after
+fullscreen. A live line-height change keeps the same model URI. A JSON
+formatting action waits for the lazy language provider.
+The package suite verifies that a pending action gives way to a newer edit.
+
+Monaco language-service errors are opt-in across all three registries.
+Chromium checks that JSON and TypeScript errors publish one summary per editor,
+CSS warnings stay local, and correcting CSS clears its summary. Two editors
+can publish against the same form path. Changing language, opting out, and
+unmounting retract only the affected summary. The host can replace its server
+errors while the editor summaries remain active. A focused component test
+checks the missing-store diagnostic for direct Vue hosts.
+
+### Portable row and column sizing
+
+All three Vue families use shared row sizing for ordinary HorizontalLayouts.
+The published span and visible-child vectors check a 392 px span in an 800 px
+row and one 16 px gap around the two visible items. React Ant Design, React
+shadcn, and Svelte shadcn measured the same span width and gap. The Vue checks
+also reveal the hidden child and verify its weight, the unchanged span, and
+the original slot's DOM identity. A wrapping fixture exercises explicit zero
+gap, a reduced grid, minimum widths, Spacer width, and diagnostics for a
+clamped span and legacy child columns. The migrated Horizontal Layout Sizing
+demo verifies the default gap and quarter-width span in direct Vue and
+web-component mode. Ant Design Vue also checks that native field margins
+do not add to the managed row gap.
+
+The shared column layout uses the natural content height as the starting point
+for weight. The same test runs in all three Vue families with an indefinite
+nested column followed by assigned heights of 240 px and 320 px. The increase
+adds 20 px and 60 px to children weighted 1:3, matching the local Svelte shadcn
+build. The local React builds keep the labels at natural height in the nested
+fixture when the parent allocation changes. Chromium also verifies a fixed
+height, child width, explicit zero gap over the configured default, and a
+diagnostic for a span in a column. The published demo exercises the configured
+row gap and an explicit column gap in both host modes.
+
+Portable splitters now start from the shared sizing model across all three
+families. Chromium measures 160, 444, and 148 px for fixed, weighted, and Auto
+panes inside an 800 px row after subtracting the divider and gap space.
+The tests clamp a drag to a pane maximum, preserve a surviving editor and
+pane size when a rule reveals a sibling, and keep form data intact. A
+definite vertical splitter distributes additional height 1:3 and keeps
+stationary separators unfocusable. The Vuetify-specific SplitLayout keeps
+its native renderer. The local React and Svelte builds chose different
+initial widths for the fixed, weighted, and unsupported-span fixture.
+
+### Group regions
+
+All three renderer families use the shared authored region partition inside
+their Group frames. Region ownership survives conditional omission and rules,
+including when another child declares the same slot. Chromium checks repeated
+slot fallback, preservation of body focus and selection, accessible title
+changes, body and footer collapse, and validation and data indicators from
+a collapsed footer. The published Group Layout demo keeps the cover and heading
+inside the card and dispatches the footer locale action without collapsing the
+card. The direct demos were checked at desktop and mobile widths. The Vue and
+React Ant Design cards use 14 px, weight 600 for both heading labels. The shadcn
+cards use 16 px, with a computed weight of 650 in Vue and 600 in the React and
+Svelte demos. Space opens the card and reveals the fields before the footer
+actions in Vue Ant Design, React Ant Design, Vue shadcn, and Svelte shadcn.
+The broader cross-framework comparison remains open for card width and layout.
+
+Group, accordion, array panel, and mixed-value frames share collapse defaults.
+The first valid boolean wins, starting with the element's `options.collapsed`,
+then the component default, then the form-wide default in `jsonformsExtended`.
+A non-boolean at the highest supplied priority produces `section.invalidCollapsed`.
+An unchanged effective setting preserves a manual toggle through data and configuration
+replacement. The Group checks exercise plain and region-based groups, verify
+that noncollapsible groups stay open, and reopen the native header with Space.
+All six demo modes exercise the published Contact group at 420 pixels by
+applying the component default through the Config editor before toggling it.
+Vuetify uses a single native disclosure with the Group title as its accessible
+name. The demo names the Apply Config and Reload Config toolbar buttons for
+assistive technology.
+
+Section 11 of the spec treats raw `$dynamic` UI schema overlays as an
+experimental profile. Vue still needs an adapter for that profile.
+
+### Vuetify registry audit
+
+The web component and demo register the installed `@jsonforms/vue-vuetify`
+3.9.0 extended registry together with the local extensions. The local
+`src/overrides/index.ts` supplies the control entries, and `src/renderers/index.ts`
+adds the layout and collection entries. These ranks are from those two files
+and the installed upstream testers. Each scenario runs through Vue JSON Forms
+with both registries installed.
+
+| Case                                        |          Upstream rank | Local rank | Behavior and verification                                                                                                                                                                                                                   |
+| ------------------------------------------- | ---------------------: | ---------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number and integer                          |                      1 |          2 | Decimal stepping, draft settlement, and clear in `numeric-dispatcher.spec.ts`. The same dispatcher suite verifies schema-aligned keyboard stepping for the local slider.                                                                    |
+| Boolean checkbox and switch                 |                   1, 3 |          4 | The local control keeps Vuetify's native checkbox and switch, shares the presence and clear policy, and renders local feedback in table cells.                                                                                              |
+| String, multiline, and mask                 |                1, 2, 2 |          3 | Clear, authored input options, and pending text edits in the Chromium text and masked-string scenarios.                                                                                                                                     |
+| Password                                    |                      2 |          4 | UI-schema format selection, show/hide, and clear in the Chromium password scenario.                                                                                                                                                         |
+| Date, time, and date-time                   |                      2 |          3 | Native calendar and clock wrappers preserve drafts and validate boundaries in the Chromium temporal scenarios.                                                                                                                              |
+| Enum and oneOf autocomplete                 |                     10 |         11 | Native wrappers preserve choice identity and authored search in the Chromium choice scenarios.                                                                                                                                              |
+| Enum and oneOf radio                        |                     20 |         22 | Native wrappers preserve labels, selection, and clearing in the Chromium choice scenarios.                                                                                                                                                  |
+| Default oneOf branch dropdown               |                      3 |          5 | The shared dropdown applies portable branch confirmation and preservation and keeps branch feedback local.                                                                                                                                  |
+| anyOf branch tabs                           |                      3 |          4 | Vuetify tabs delegate branch feedback, hide single-branch navigation, and preserve the document on tab changes.                                                                                                                             |
+| Free-string and enum suggestions            |                      5 |          6 | The native combobox uses the shared text draft and clear handling. Chromium exercises this schema shape with committed text, a queued edit, and late composition.                                                                           |
+| Explicit oneOf branch tabs                  |                      4 |          5 | Vuetify tabs use shared branch selection, confirmation, and local validation.                                                                                                                                                               |
+| Validation-only scalar composition          |                      3 |          6 | The shared entry delegates to the native scalar editor and keeps the original schema and errors in the form state.                                                                                                                          |
+| Opt-in recursive node tree                  |                        |         30 | Shares the view across all three families and uses the local native array layout for child collections.                                                                                                                                     |
+| Enum arrays and multiselect                 |                  5, 10 |      6, 11 | Groups, chips, and multiselect retain choice identity and publish local errors in the Chromium choice-group and multi-choice scenarios.                                                                                                     |
+| Object                                      |                      2 |       3, 5 | The native detail and additional-property controls remain in use. Rank 5 applies to field-projecting `allOf` objects with conditional fields enabled. The shared wrapper limits recursive expansion to existing data and explicit creation. |
+| Mixed values                                |                     20 |         21 | The composed registry replaces the upstream mixed entry. Scoped fields inside nullable objects keep their ordinary editors. Chromium also checks tree selection, detail dispatch, and property-name validation.                             |
+| Ordinary and authored array tables          | 3, 4 for nested arrays |       4, 6 | Local tables exercise columns, summaries, paging, and row dialogs in Chromium. The local array layout ranks 5 for nested arrays and the authored table ranks 6.                                                                             |
+| Explicit AG Grid                            |                   3, 5 |          6 | Plain array and checkbox layouts defer to the authored grid. Chromium edits a finite-choice row and commits a mixed edit to an unrestricted row through the grid's detail dialog.                                                           |
+| Explicit data-provider select               |                     10 |         12 | The provider variant wins over both upstream enum autocomplete and the local rank-11 enum controls. Chromium verifies selection and schema validation with a provider-backed enum.                                                          |
+| ListWithDetail                              |                      4 |          5 | The local list retains native layout and supports unrestricted arrays, covered by the Chromium unrestricted-array scenario.                                                                                                                 |
+| Categorization, stepper, and accordion      |                   2, 3 |    3, 4, 5 | Local Vuetify tabs, steps, and expansion panels share reactive category identity and preserve retained editors through conditional field changes.                                                                                           |
+| Group, HorizontalLayout, and VerticalLayout |                      2 |          3 | Native layout parts, collapsed groups, column sizing, and child state continuity are exercised in the Chromium layout scenarios and `group-parity.spec.ts`.                                                                                 |
+
+`registry-dispatcher.spec.ts` runs the shipping registry through Vue JSON Forms.
+It checks that plain labels, ordinary object conjunctions,
+and the generic layout keep their upstream entries. It also checks that local
+layout and collection overrides coexist with choice, code, file, and other
+specialty controls. The visible behavior is covered by the
+corresponding browser scenarios listed above. Group and horizontal layout
+share rendering code with authored layout parts. Their registration stays with
+the local layouts while control replacements are grouped under `src/overrides/`.
+
+### Initial 1.2.0 capability evidence
+
+| Spec behavior                                                                       | Ant Design Vue | shadcn-vue  | Vuetify     |
+| ----------------------------------------------------------------------------------- | -------------- | ----------- | ----------- |
+| Numeric draft, finite and safe entry, boundary repair, stepping                     | Supported      | Supported   | Supported   |
+| Numeric clear for optional, required, and dynamic properties                        | Supported      | Supported   | Supported   |
+| Mixed-tree detail clear retains dynamic keys and array positions                    | Supported      | Supported   | Supported   |
+| Standard numeric cells and editable table rows                                      | Supported      | Supported   | Supported   |
+| Plain-table column ordering, width limits, and pointer and keyboard resizing        | Supported      | Supported   | Supported   |
+| Native AG Grid grouping, computed columns, and column overrides                     | Unsupported    | Unsupported | Supported   |
+| Whole-row drafts, read-only inspection, and live resizable detail panes             | Supported      | Supported   | Supported   |
+| Portable row and column sizing, including gaps and conditional child participation  | Supported      | Supported   | Supported   |
+| Portable splitter sizing, constrained resizing, and stationary dividers             | Supported      | Supported   | Supported   |
+| Structural validation markers, including inactive tabs and steps                    | Supported      | Supported   | Supported   |
+| Outer array collapse with mounted editors and retained selection                    | Supported      | Supported   | Supported   |
+| AG Grid row details with independent selection and filtered-error access            | Unsupported    | Unsupported | Supported   |
+| Composite cell drafts, nested Apply, dismissal, and stale-target protection         | Supported      | Supported   | Supported   |
+| Detail dialog geometry, keyboard movement, and light/dark palettes                  | Supported      | Supported   | Supported   |
+| Composite summaries, localized previews, and dedicated Edit and Remove buttons      | Supported      | Supported   | Supported   |
+| Structural choice reload, typed values, and radio orientation precedence            | Supported      | Supported   | Supported   |
+| Checkbox orientation, automatic dispatch, typed values, and bounds                  | Supported      | Supported   | Supported   |
+| Free and finite chips, duplicate occurrence removal, and item feedback              | Supported      | Supported   | Supported   |
+| Item-level errors and imported-value repair in array-choice controls                | Supported      | Supported   | Supported   |
+| Label Markdown, presentation URL policy, and author diagnostics                     | Supported      | Supported   | Supported   |
+| Named Template and Slot lookup, fallback, caller context, and cycle diagnostics     | Supported      | Supported   | Supported   |
+| Ractive live bindings and focus across conditional repeated placeholders            | Supported      | Supported   | Supported   |
+| Template language resolution, evaluator permission, and engine diagnostics          | Supported      | Supported   | Supported   |
+| Conditional template addresses, editor continuity, and layout ownership             | Supported      | Supported   | Supported   |
+| Group region placement, collapse, accessible heading, and indicators                | Supported      | Supported   | Supported   |
+| Group collapse defaults and live host configuration                                 | Supported      | Supported   | Supported   |
+| Experimental `$dynamic` UI schema overlays                                          | Unsupported    | Unsupported | Unsupported |
+| Generated, registered, and ordinary-layout conditional field presentation           | Supported      | Supported   | Supported   |
+| Conditional discovery through references, `allOf`, and nullable object layouts      | Supported      | Supported   | Supported   |
+| Isolated schema and function rule data, including item detail scope                 | Supported      | Supported   | Supported   |
+| Serialized predicate permission and conservative enablement                         | Supported      | Supported   | Supported   |
+| Per-form rule references with a shared Ajv instance                                 | Supported      | Supported   | Supported   |
+| Literal engine child names                                                          | Supported      | Supported   | Supported   |
+| Ractive and Vue template URL filtering and policy tightening during active edits    | Supported      | Supported   | Supported   |
+| Restore template URLs after relaxing policy with unchanged form data                | Supported      | Supported   | Supported   |
+| Choice cards, typed values, branch details, and guarded switching and clearing      | Supported      | Supported   | Supported   |
+| Compact multi-select, typed values, imported occurrences, and bounds                | Supported      | Supported   | Supported   |
+| Keyboard clear-all for checkbox groups, multi-select dropdowns, and chips           | Supported      | Supported   | Supported   |
+| Localized clear for finite-choice dropdowns, radio groups, and choice cells         | Supported      | Supported   | Supported   |
+| Opt-in choice search, translated labels and empty results, including table cells    | Supported      | Supported   | Supported   |
+| Additional-property literal edits, atomic rename, and confirmed delete              | Supported      | Supported   | Supported   |
+| Overlapping dynamic patterns and combined scalar bounds                             | Supported      | Supported   | Supported   |
+| Mixed-tree name validation and cross-type rename                                    | Supported      | Supported   | Supported   |
+| Pattern-derived validation on declared property controls                            | Supported      | Supported   | Supported   |
+| Additional-property pagination, off-page errors, and rename focus                   | Supported      | Supported   | Supported   |
+| Tuple dispatch, positional editing and trailing item pagination                     | Supported      | Supported   | Supported   |
+| Web component draft 2020-12 selection and custom validator replacement              | Supported      | Supported   | Supported   |
+| Existing built-in validator errors refresh when the form locale changes             | Supported      | Supported   | Supported   |
+| Function defaults require opt-in, including on cached validators and rule data      | Supported      | Supported   | Supported   |
+| Tuple authored layouts and omitted-position validation                              | Supported      | Supported   | Supported   |
+| Tuple staged edits, summaries and position registry fallback                        | Supported      | Supported   | Supported   |
+| Unrestricted array items with inferred editors and authored details                 | Supported      | Supported   | Supported   |
+| Mixed integer/number editor intent (`port-numeric-intent`)                          | Supported      | Supported   | Supported   |
+| Mixed primitive type selection, confirmation, and JSON null                         | Supported      | Supported   | Supported   |
+| Mixed complex type changes and tree navigation                                      | Partial        | Partial     | Partial     |
+| Preserve mixed-tree selection during filtering and hiding                           | Supported      | Supported   | Supported   |
+| Recover matching tree rows after an empty search without remounting the detail      | Supported      | Supported   | Supported   |
+| Edit a literal dotted key while its tree row is hidden                              | Supported      | Supported   | Supported   |
+| Cancel pending mixed-tree edits after the selected array item is replaced           | Supported      | Supported   | Supported   |
+| Nested mixed presentation, tree override, detail scope and outer collapse           | Supported      | Supported   | Supported   |
+| Whole-value Monaco editing and action guard for invalid JSON                        | Supported      | Supported   | Supported   |
+| Code profile language fallback and in-place language changes                        | Supported      | Supported   | Supported   |
+| Portable Monaco sizing and initialization options                                   | Supported      | Supported   | Supported   |
+| Opt-in publication and retraction of Monaco language-service errors                 | Supported      | Supported   | Supported   |
+| Resolve queued text and block unresolved numeric edits on Button                    | Supported      | Supported   | Supported   |
+| Button width, default script gate, and conflicting action diagnostic                | Supported      | Supported   | Supported   |
+| Ordinary text and table cell length in Unicode code points                          | Supported      | Supported   | Supported   |
+| Localized keyboard clear for ordinary, multiline, suggested, and masked controls    | Supported      | Supported   | Supported   |
+| Adornments on text, multiline, masks, number, integer, password and single selects  | Supported      | Supported   | Supported   |
+| Adornments on date, time, date-time, duration, and text-entry color                 | Supported      | Supported   | Supported   |
+| Dedicated six-field cron control and picker                                         | Supported      | Supported   | Supported   |
+| Boolean and null presence, context-aware clear, and local cell feedback             | Supported      | Supported   | Supported   |
+| Locale-aware duration clear in fields and cells, including staged picker edits      | Supported      | Supported   | Supported   |
+| Localized text-cell clear with focus and local validation                           | Supported      | Supported   | Supported   |
+| Localized numeric clear of zero by keyboard                                         | Supported      | Supported   | Supported   |
+| Localized date, time, and date-time clear for fields and table cells                | Supported      | Supported   | Supported   |
+| Default oneOf dropdown, branch confirmation, and enclosing value preservation       | Supported      | Supported   | Supported   |
+| One editor for validation-only scalar composition with local feedback               | Supported      | Supported   | Supported   |
+| Displayed anyOf/oneOf branch feedback (`port-branch-feedback`)                      | Supported      | Supported   | Supported   |
+| Opt-in recursive node tree, native child links, rename, delete, and validation      | Supported      | Supported   | Supported   |
+| Finite recursive depth limits and imported overflow                                 | Supported      | Supported   | Supported   |
+| Anonymous root self-references, finite object editing, and child creation           | Supported      | Supported   | Supported   |
+| Composition draft, action guard, and external replacement                           | Supported      | Supported   | Supported   |
+| String masks, masked and unmasked storage, custom tokens and imports                | Supported      | Supported   | Supported   |
+| Password selection, localized reveal and clear, compact cells and OTP               | Supported      | Supported   | Supported   |
+| Color storage formats, alpha refusal, pending text, and table cells                 | Supported      | Supported   | Supported   |
+| Cancel queued text when a different row arrives at the same path                    | Supported      | Supported   | Supported   |
+| Readonly alias precedence and cancellation of queued text after a permission change | Supported      | Supported   | Supported   |
+| Combined validity for pending editors, schema errors, and additional errors         | Supported      | Supported   | Supported   |
+| Single-file selection, URI encoding, and cancellation during read                   | Supported      | Supported   | Supported   |
+| Whole-row draft and panel identity after a host reorder                             | Supported      | Supported   | Supported   |
+| Combined validation of committed single-file size errors                            | Supported      | Supported   | Supported   |
+| File arrays and file cells in ordinary tables                                       | Supported      | Supported   | Supported   |
+| Untouched duration values, guided drafts, and action guards                         | Supported      | Supported   | Supported   |
+| Staged duration pickers and immediate duration table cells                          | Supported      | Supported   | Supported   |
+| Date picker literal and relative `$data` bounds                                     | Supported      | Supported   | Supported   |
+| Retain invalid typed dates and block form actions                                   | Supported      | Supported   | Supported   |
+| Date composition, action guard, and host replacement                                | Supported      | Supported   | Supported   |
+| Time and date-time field and cell composition, invalid drafts, and action guard     | Supported      | Supported   | Supported   |
+| Date table-cell composition and invalid drafts                                      | Supported      | Supported   | Supported   |
+| Clock precision and relative picker bounds in ordinary controls                     | Supported      | Supported   | Supported   |
+| Explicit clock columns and preservation of hidden time parts                        | Supported      | Supported   | Supported   |
+| Year and month calendar views independent of save format                            | Supported      | Supported   | Supported   |
+| Date-time confirmation checks the currently selected date                           | Supported      | Supported   | Supported   |
+| Show local date-time feedback and disable an ineligible Apply                       | Supported      | Supported   | Supported   |
+| Immediate and staged date-time picker selection                                     | Supported      | Supported   | Supported   |
+| Slider dispatch with an eligible UI schema                                          | Unverified     | Unverified  | Supported   |
+
+The published choice reload vector is exercised in dropdowns, radios, and
+table cells. Browser checks also cover constant-based `oneOf`, preserving
+explicit null and false, and leaving an invalid imported radio value
+unselected. Vuetify wraps the upstream autocomplete entries at rank 11
+and radio entries at rank 22 to keep their native widgets and use shared
+choice identity. Standalone Chromium checks localized keyboard clearing in
+plain and searchable dropdowns, radio groups, and choice cells. It covers
+zero, false, null, a selectable empty string, imported values, read-only mode,
+and explicit `clearable: false`. Enter and Space activate the button and return
+focus to the picker or selected radio. Vuetify AG Grid keeps its empty-string
+clear value when the list has no empty-string option. It removes the value if
+an empty string would select a real choice. The published Processing speed
+radio group clears and returns focus in both Vue demo modes at 420 pixels.
+All six Vue demos place the clear button at the trailing end of the radio
+group, fully within the viewport. In touch-enabled Chromium, each family
+keeps the radio clear button hidden before focus.
+The local React Ant Design, React shadcn, and Svelte shadcn demos leave the
+group without reaching a clear action in the same keyboard check.
+Chromium also exercises the demo's searchable office and handling-team choices,
+including Bulgarian labels and empty results. Search covers case-insensitive
+substrings, local opt-out, the default plain dropdown, keyboard selection,
+preserving data on an empty query result, and committing a choice from a table
+cell. The three families use the scoped radio orientation default and give local
+options precedence. Chromium checks announced orientation, wrapping at narrow
+widths, local checkbox settings, explicit table and multi-select dispatch,
+structured selection, unknown imported values, and array bounds. Vuetify
+replaces the upstream rank-5 automatic group at rank 6 while retaining native
+checkboxes. Ant Design Vue and Vuetify keep their native multi-select widgets
+and shadcn-vue uses a compact Reka popover listbox. Vuetify registers its
+guarded native multi-select at rank 11 over upstream rank 10. Chromium checks
+label search, typed choices, exact removal of imported duplicates, and limits.
+
+The published Combinators example uses the same default oneOf dropdown in all
+three families. A matching branch is selected without changing imported data.
+Explicit branch changes initialize the requested branch and preserve enclosing
+properties. Cancel retains the current selection and settled edits, and clearing leaves
+the selector empty so enclosing fields remain editable alone. The branch test
+covers localized labels and confirmation, pending text, host replacement,
+readonly changes, the per-control confirmation and clear settings, and a sole
+branch without a selector. Branch detection validates a copy because a host
+validator may apply defaults. At 420px, the React Ant Design, React shadcn, and
+Svelte shadcn examples also keep the email branch on Cancel and preserve the
+contact name on Clear.
+
+Validation-only scalar compositions dispatch one native editor in all three
+Vue families. The editor preserves its enclosing label, required flag, data
+path, and applicable bounds. Alternative-specific bounds stay with the
+validator. Conjunctive bounds are reused when they can be applied safely,
+including a local reference plus an annotation-only branch. The display keeps
+independent errors and shows one localized alternative-match message. Host
+change events retain the original validator errors. The delegated editor
+shares pending writes and editor-owned errors with the form. React Ant Design,
+React shadcn, and Svelte shadcn show the same messages for 30 attendees and 15
+seats at 420px.
+
+The shared branch dispatch validates the displayed anyOf or oneOf branch with
+the form’s Ajv, reuses compiled validators, and exposes the error through the
+ordinary field renderer. The validation pass uses a copy of the value and
+leaves errors and validity reported by the host intact. The control option
+overrides the global setting. Opting out or hiding validation feedback skips
+the local pass. Mixed-type dispatch filters incompatible alternatives and
+forwards the option while retaining original branch identities for validator
+reuse. Explicit oneOf tabs share initialization and confirmation with the
+dropdown. The published Mixed Control example and `port-branch-feedback`
+verify that only the enabled editor shows a length error for “Longer text.”
+React Ant Design, React shadcn, and Svelte shadcn agree at 420px.
+
+The published Recursive tree fixture is available with its original branch
+registry and English and Bulgarian catalogs. Its Tree editor uses the shared
+node navigator and retains the native child collection controls. Chromium
+checks that adding a child leaves the branch unset, choosing Folder starts with
+an empty child list, renaming preserves siblings, removing a selected node
+returns to its parent, and a stale confirmation leaves a replacement child
+intact. Readonly navigation, minItems, and descendant validation indicators
+are covered. Existing tree navigation and the selected Archive editor agree
+across the local Vue, React, and Svelte builds at 420px. The React Ant Design
+tree measured 473px at that viewport, and all three Vue trees fit. The
+separate five-level fixture disables Add at level 5 and reports imported level
+6 data at the child collection.
+
+The default Ajv factories support anonymous self-references in Draft 7 and
+Draft 2020-12. A temporary registration handles Ajv’s `addUsedSchema: false`
+compile error. The authored schema retains its identity, the registration is
+released, and other schema resources remain available. Anonymous object and
+File/Folder definitions can be replaced during editing. The Recursive object
+demo preserves finite data and exposes an explicit Create object action where a
+child is absent. Equivalent same-path layouts end with a cycle message.
+Recursive conditional fields use each node’s data when conditional projection
+is enabled. All three standalone bundles render and edit existing children
+through resource-local `#` references and Draft 2020-12 `$anchor` fragments.
+The renderer projects these references onto local pointers while Ajv keeps the
+authored schema and reports its original validation paths. The projection
+uses Ajv's URI resolver. Unit tests cover transitive host-registered schemas,
+relative registry keys and aliases, and replacing the validator to resolve a
+missing reference. Chromium verifies that each custom element reports a
+missing external reference without a request and that replacing the schema
+restores editing with the original data. A separate packed-browser check
+installs a real Ajv instance after the missing-reference alert. It restores
+the original field, validates against the registered resource, and reports
+the original `schemaPath` without a request. Both modes of all three built demos
+edit and validate the nested branch at 420px. The Vuetify demo assigns the
+example schema and data before its web component connects, so an empty initial
+form cannot overwrite the example data. Dynamic references and recursive
+references from Draft 2019-09 still need verification against the
+[recursive editing contract](../jsonforms-extended-spec/docs/spec.md#recursive-editing-and-reference-ownership).
+The local Svelte shadcn demo also edits an existing leaf and creates one child
+at a time through both its nested ID and anchor examples at 420px.
+
+The published Array Choices demo runs in each app. The shared chips editor
+covers free and finite string choices, repeated occurrences, imported values,
+array limits, and validation on the affected token. Checkbox groups and
+multi-selects share the item-error lookup and expose feedback from their
+interactive controls. Chromium verifies the published imported Fax value stays
+visible in read-only mode, can be removed from either presentation, and clears
+the associated error.
+Checkbox groups, compact multi-selects, and both chip variants use the shared
+array clear-all guard. Chromium verifies the localized action on hover and
+focus, Enter and Space activation, focus restoration, and unchanged values
+when `minItems`, readonly, a disable rule, or `clearable: false` prevents
+clearing. With `restrict: false`, the action changes the field to `[]` and
+reports a `minItems` error. The packed elements execute the same checks. In
+the published Alert channels example at 420 pixels, all six Vue demo modes
+reach the clear-all button from the trigger and return focus after clearing.
+Each mode keeps the button fully within the viewport.
+In the same keyboard check, the local React Ant Design, React shadcn, and Svelte
+shadcn demos visit individual removal actions or move to another field
+without reaching a clear-all action.
+
+The shared choice-card renderer dispatches at rank 21 in all three families.
+Chromium checks typed and structured choices, disabled cards, keyboard focus,
+selected markup, the image URL gate, and confirmation for populated branches.
+It also checks inline details, `GENERATE`, registered details, and registry
+fallback in the published Choice Controls fixture. The Vuetify custom element
+loads the shared card styles inside its shadow root.
+
+The card group exposes a localized, keyboard-accessible clear button for value
+and branch cards. A branch clear shares the dropdown's preservation rules,
+restores focus to the first enabled card, and keeps enclosing fields editable
+without selecting a branch. Chromium covers cancel, confirm, host replacement,
+readonly, and required feedback after clearing a false value. Branch fitting
+probes validate copies because Ajv can apply defaults to a failing alternative.
+At 420 pixels the Approve card can be cleared from the keyboard in all six Vue
+demo modes. The standalone touch tests tap a selected card and clear it in all
+three families. In the local React Ant Design, React shadcn, and Svelte shadcn builds,
+Tab moved from Approve to the next choice groups without a clear action in the
+tested card.
+
+All three families use the shared Markdown renderer and URL policy. The Label
+Markup and Presentation demos load the published fixtures. Chromium checks
+localized Markdown, rejected links, the profile toggle, scope-bound images,
+and diagnostic events. The package suite checks independent HTML and image
+gates, allowlisted rendering, and unsafe URL rejection. Choice cards reuse
+this parser with non-interactive content and report malformed choice identifiers
+through the same diagnostic pipeline. Vuetify file cells wrap attachment names
+and removal buttons inside narrow columns. Chromium verifies both removal
+buttons with pointer clicks and checks that immutable edits preserve the grid
+row ID.
+
+The shared Label renderer uses the same CEL engine as React and Svelte.
+The published Label Interpolation demo is available in all three Vue catalogs.
+Tests cover separate parameter and message scopes, the dynamic-access gate,
+the active locale, numeric and timestamp formatting, and parameter span
+precedence. Markdown tracking checks a second parse against the original and
+renders the original nodes. Authored raw HTML uses the spec's unmarked
+fallback. Diagnostics for other extension surfaces remain open.
+
+The Label suite consumes the published `styling-named-values`,
+`styling-invalid-local-default`, `styling-label-override-precedence`,
+`styling-translation-order`, `interpolation-explicit-locale`,
+`interpolation-undeclared-locale`, `styling-markdown-equivalence`, and
+`styling-markdown-urls` vectors, plus CEL helpers. Chromium runs
+`interpolation-explicit-locale` through Ant Design Vue, shadcn-vue, and
+Vuetify with the shared membership fixture and verifies the encoded profile
+link and the host context's dynamic-access gate.
+
+Chromium runs the published marker-update and eligibility fixtures in all three
+families. Changes to a local override or the host default preserve the Label's
+text and formatting. The `optional` fixture exercises a declared value that
+shares a name with a CEL built-in. Package tests check that authored expressions
+cannot access the evaluator's private binding or undeclared variables.
+
+The published URL-component fixture checks the literal link name and encoded
+identifier in both Markdown profiles, including Unicode, literal percent
+signs, and unmatched parentheses. The date-time fixture validates equivalent
+offsets and live locale changes in Chromium in UTC and America/New_York.
+Malformed strings, including hour 24, contribute a Label diagnostic. The
+package suite also loads the published numeric and native timestamp overload
+fixture and compares results with the platform formatter.
+The direct Vue and web-component demos both update the encoded profile link
+after editing the published account ID. They also display the fixture's
+meeting time. With the same standalone inputs in UTC, the local React Ant
+Design, React shadcn, and Svelte shadcn builds omitted the marker values in the
+presence of the `optional` parameter and displayed hour 24 as midnight on the
+following day.
+
+- [x] Reuse the Label formatter for ordinary table summaries and Vuetify
+      AG Grid values. Resolve `item` from the source row and keep `data`
+      bound to the form root. Support explicit row-bound columns and keep
+      Label text selectable, with a separate edit button for explicit detail.
+      Scope the cell indicator to Controls exposed by that detail layout.
+      The published `port-summary-search` vector runs through the formatter and
+      the browser grid. Chromium also checks live root updates, client-side
+      sort identity, scoped host errors, and the dynamic-access gate. All
+      three built demos display the published Applicant and Contact summaries.
+      At a 420-pixel viewport on a fresh load, each renders the wider table
+      inside a horizontal scroll region.
+- [x] Share the collection pager across ordinary tables and Vuetify AG Grid.
+      Resolve the whole local pagination setting before the scoped default.
+      Honor separate native AG Grid overrides in the shared footer. Keep
+      absolute source indices for edits and expose off-page errors. Add
+      reveals the appended row, including when AG Grid clears active column
+      and quick filters to show it. Pending drafts block paging and Add until
+      they can be resolved.
+      Chromium uses the published recruitment fixture to verify page sizes,
+      earlier and later pages, error navigation, source-row edits, and page
+      clamping. AG Grid checks native size and selector overrides, selection
+      across pages, and a single visible pager. All three built recruitment
+      demos also exercise the footer at a 420-pixel viewport.
+- [x] Share the ordinary table header and column width state. Preserve each
+      family's heading and action styles. Honor widths and bounds, explicit
+      empty lists, row-bound keys, and the first occurrence of a duplicate
+      field. Chromium checks localization, keyboard bounds, pointer and
+      right-to-left resizing, draft preservation, and persistence after
+      paging and a row edit.
+- [x] Preserve native AG Grid groups and definitions, including computed
+      columns, a native cell renderer, and an explicit empty list. The
+      published AG Grid fixture verifies portable widths, grouped native
+      order and widths, initial sort, and native pagination overrides.
+- [x] Share whole-row dialog drafts, registry lookup, target identity checks,
+      and live side and bottom detail panels. Keep the original item path and
+      form schema. Preserve pane size and selection while editing. Use a
+      bottom pane for compact renderers and keep bulk-delete selection
+      independent of the AG Grid detail selection. Error-page navigation
+      opens the row editor, including when an active grid filter hides the row.
+- [x] Verify that a staged whole-row draft and a live detail panel follow a
+      retained row when the host reorders the array. Closing an applied draft
+      focuses the moved row’s action. Replacing every row invalidates the draft
+      and returns focus to the table on Cancel. Chromium checks the plain tables
+      in all three renderer families and the staged dialog in Vuetify AG Grid,
+      including focus recovery when a grid redraw replaces the row action.
+- [x] Give composite table cells their own staged edits, geometry, and
+      focus restoration. Keep collection settings out of cell editors so a
+      nested array cannot inherit the outer row editor. The published Table Row
+      Details example exercises independent cell and whole-row Apply and
+      Cancel actions, and distinct 720px and 900px dialogs.
+- [x] Exercise cell-level dialog geometry in all three tables and Vuetify
+      AG Grid. Check field-by-field dialog defaults, explicit false options,
+      viewport bounds after drag, keyboard resize and viewport changes,
+      right-to-left resize anchoring, and footer reachability while the body
+      scrolls. The published demo also checks focus, draft retention on
+      maximize, and Cancel and Apply at 390px in both host modes.
+- [x] Verify nested composite drafts in ordinary tables and Vuetify AG Grid.
+      Inner Apply updates only the outer draft. Escape and backdrop dismissal
+      discard it. A pointer gesture that begins inside the dialog keeps it
+      open. Replacing the host value or changing a referenced root schema
+      disables Apply and requires reopening.
+- [x] Move draggable dialogs with the title's arrow keys and keep the resize
+      handle anchored to the same corner for keyboard and pointer use. The
+      published contact demo verifies movement without losing the draft in
+      both Vue host modes. The tested React Ant Design, React shadcn, and Svelte
+      shadcn titles were outside the tab order and stayed in place on ArrowRight.
+- [x] Verify the shared dialog surface, text, and action tooltips after a live
+      light-to-dark switch in the standalone elements. Maximizing at 390px
+      retains the new colors and the draft. The dark Contact demo passes at
+      390px in all six host modes. In both Vuetify demo modes, Shrine Dark
+      supplies the dialog's surface and foreground.
+- At 420px, the built Vue Ant Design and shadcn-vue demos, React shadcn, and
+  Svelte shadcn keep the Contact dialog and footer within the viewport. The
+  built React Ant Design dialog also fits, with horizontal overflow on the
+  underlying page. All five retain the draft through maximize and restore and
+  discard it on Cancel. Vue puts Cancel before Apply and restores focus to
+  Edit Contact in both families.
+- [x] Show localized validation markers on Groups, tabs, and steps in all
+      three renderer families. Count each matching entry once across
+      overlapping bindings, including hidden controls. Include host errors
+      under either hidden-validation mode. Chromium verifies the published
+      container fixture and the Applicant tab in a whole-row draft.
+- [x] Apply the shared collection toolbar marker to the ordinary tables,
+      Vuetify AG Grid, expandable lists, and the Ant Design Vue and shadcn-vue
+      ListWithDetail renderers. Keep the array's own error message visible
+      when the element suppresses its descendant marker.
+- [x] Use shared item validation in expandable arrays and ListWithDetail across
+      Ant Design Vue, shadcn-vue, and Vuetify. The item detail layout can
+      override the global marker and count settings. Toolbar suppression is
+      independent of item feedback. The Vuetify overrides retain the native
+      expansion panels, virtual list, and mutation controls. Chromium checks
+      the index 1/10 boundary, hidden schema validation, localized counts,
+      native list selection, and visible collection errors.
+- [x] Add optional Clear and Remove to composite cell dialogs. Clear keeps the
+      container, Remove unsets a declared property, and Apply commits either
+      action. Verify the published Array Controls fixture, cancellation of
+      pending edits, confirmation, translated labels, local and global options,
+      schema bounds, and row-bound summaries. Keep keyboard navigation inside
+      the dialog in both plain tables and Vuetify AG Grid, including at a
+      420px viewport.
+- [x] Give composite cells selectable summaries, a dedicated Edit button, and
+      a separate Remove button where eligible. Verify localized generated
+      descriptions, object and array type indicators, confirmation after
+      external updates, and keyboard focus in plain tables and Vuetify AG Grid.
+      Verify both actions by tapping at 420px and keep wide shadcn-vue tables
+      inside their horizontal scroll region.
+- [x] Apply outer array-panel collapsing to tables, expandable arrays,
+      ListWithDetail, and AG Grid. Keep the toolbar and feedback available
+      while preserving the mounted body, pagination, selection, and item
+      expansion. Resolve local collapse settings before namespaced defaults.
+- [x] Show direct array errors above the descendant notice. Keep the first
+      invalid row reachable when a table or grid is collapsed. AG Grid
+      preserves filters when a row-detail editor can show the filtered item,
+      and clears them on an explicit error jump when that editor is absent.
+- [x] Use Reka UI splitter primitives for shadcn-vue detail panels and keep
+      row selection, draft editing, and dialog behavior in the shared renderer.
+      Chromium verifies pointer resizing, RTL keyboard resizing and bounds,
+      size restoration after reopening, narrow-screen stacking, and the
+      opt-out from resizing. The other families pass the shared row-detail
+      scenarios with their existing splitters. The three direct Vue demos
+      also pass dialog and compact pane checks at 420 pixels.
+- [x] Compare first-error navigation in the built Vue and React Ant Design
+      demos and the Vue, React, and Svelte shadcn demos at 420 pixels. Each
+      opens the row dialog with Cancel before Apply. Vue stacks the side
+      panel below the table at this width. The sibling builds keep the side
+      panel alongside the table. The React Ant Design page measured 1,034
+      pixels wide, while the Vue and other sibling builds fit the viewport.
+- [x] Share normalization and rule evaluation for `options.part` across
+      ordinary layout slots and split panes. Add the marker on existing Group
+      item slots in Ant Design Vue and shadcn-vue. Vuetify Group dispatches its
+      children directly. Vuetify uses shared portable sizing for rank-3
+      HorizontalLayout and VerticalLayout and keeps the native grid for
+      layouts that use only Vuetify options. The native slot renderer preserves
+      authored indices and markers for Category children. Rank-5 split layouts
+      retain their existing precedence.
+      Chromium exercises the published `styling-part-normalization` and
+      `styling-part-placement` vectors across all three families. The built
+      membership demos expose `membership-summary` around the rendered Label.
+      Packed ESM and CJS consumers verify that a registered custom renderer
+      receives its marker on the parent slot.
+- [x] Isolate declarations that CEL rejects as reserved identifiers. A
+      reference to a reserved identifier still reports its CEL diagnostic.
+      Sibling substitutions work, and bracket lookup can read the corresponding
+      owned key in form data.
+
+The clear tests cover zero, optional object keys, the required validation
+message, numeric empty values for dynamic properties, read-only forms, and the
+clearable option. Tests also verify translated feedback, external replacement,
+and discarding local text when the control scope changes. Numeric cells reuse
+their family's numeric renderer and retain the surrounding table's validation
+presentation. Formatted numeric cells still need coverage.
+
+Ant Design Vue, shadcn-vue, and Vuetify use shared type selection. The selector
+preserves the current value, displays a localized confirmation for destructive
+changes, and guards clearing at array positions.
+The branch schemas preserve numeric constraints and compatible defaults and
+resolve scoped references. Chromium exercises selecting the current type,
+cancelling with Escape, applying a schema default, and selecting JSON null in
+all three standalone builds and tarballs. Shared tests also
+exercise a stale confirmation, array clear guards, type-specific schema
+constraints, and the distinction between null and an absent property.
+
+The three renderer families use one mixed-tree model for search with
+ancestors, selection independent of filtered rows, and rebasing the selected
+path after an array deletion. The model checks fixed tuple positions, minimum
+collection sizes, required keys, and inherited read-only permissions. Rename
+and delete use exact key segments. Literal dotted and empty keys use an
+isolated editor with local schema pointers rebased to the original form.
+Chromium checks search, rename, editing the hidden dotted-key node without
+changing its nested neighbor, and cancelling and confirming deletion through
+keyboard-accessible row actions. The checks pass against standalone and packed
+components from all three families. Shared tests also cover blank and
+bracketed key segments and rebasing from array index 10 after deleting index 1.
+The shared tree detail cancels pending edits when the identity at a selected
+array position changes. Chromium swaps two rows with equal field text, verifies
+that an ordinary or literal-key draft stays off the replacement row, and edits
+that row afterward. The test also verifies that an independent field settles
+and that appending another row preserves a draft for the retained row. The
+published literal-key vector contributes the dotted key and the rename with
+leading and trailing spaces. A focused Chromium check also validates and edits
+the literal key through a named anchor in an embedded schema resource in all
+three families. The Ant Design Vue tree mounts a fresh native list when rows
+return after an empty search. Chromium enables primitives after an empty search,
+checks that focus stays on the toggle, edits the selected literal key while its
+row is hidden, and confirms that clearing a later empty search restores the
+previous expansion without remounting the detail editor.
+
+The published Mixed Control demo now checks the Supplier row at 420 pixels in
+both host modes for all three families. The shadcn-vue tree stacks above its
+detail editor on narrow containers so row actions and the selection button
+have room. Chromium verifies that the desktop splitter returns at wider
+sizes with its keyboard-adjusted width and the selected editor stays mounted
+during reflow. React Ant Design and Svelte shadcn also open the Supplier detail
+at 420 and 1,280 pixels. Svelte shadcn and Vue apply both active filters together.
+React Ant Design exposes matching primitives with the visibility toggle still off.
+
+Vuetify's rank-21 override uses native widgets. It replaces
+the upstream rank-20 mixed entry and delegates value editing to the registered
+renderers. All three families resolve nested
+presentation and outer collapse options, and dispatch authored type-specific
+detail layouts relative to the selected value. Chromium verifies nested and tree
+presentation, reactive collapse settings, and Vuetify's keyboard splitter and
+narrow layout. The extended registries route `structuredLayout: "code"` to
+Monaco for mixed fields. This edits the original schema and value, including
+JSON null, with no type selector. Invalid drafts publish one syntax error
+per editor and leave the last parsed value intact. The runtime uses that error
+to block form actions. Each model uses an independent schema association and
+keeps references to the original form. Chromium tests two section schemas,
+separate syntax errors, JSON null, and editor removal in each family. The
+published Mixed Control fixture is available in all three demo catalogs.
+Vuetify disables Monaco's occurrence highlighting by default for these
+models to avoid a cancellation error during editor disposal.
+
+The shared pending-edit registry is scoped to each JSON Forms instance. Numeric
+and queued text edits participate, including the local Vuetify string override.
+Tests cover the published `pending-delete` and
+`debounced-noop-pending-settlement` cases, permission revocation, clear
+superseding queued text, and host acknowledgement while a newer write is queued.
+Chromium verifies that a Button invoked without blur reads the current data
+and validation errors, and that an unresolved numeric draft blocks that action.
+The ordinary text adapter measures Unicode code points in fields and table
+cells. It accepts shorter edits to incoming overlength values. In Chromium,
+composition stays visible, blocks a Button invoked without blur, commits the
+finished text, and discards a stale completion after the host replaces data.
+Vuetify's rank-3 text override uses native Vuetify widgets and takes precedence
+over upstream StringControlRenderer at rank 1 and MultiStringControlRenderer
+at rank 2. Vuetify now uses the rank-3 local text renderer for masked strings
+ahead of the rank-2 upstream mask renderer. The shared adapter uses the
+Maska version already required by upstream Vuetify. The published String
+Controls fixture exercises alternate patterns, eager separators, Unicode
+token matching, and validation of partial values. Chromium verifies masked
+and unmasked storage, deletion at a separator, clearing, preserved imported
+values, and composition before applying the mask. All three direct Vue demos
+load the published fixture and display the stored booking reference with its
+separator. All three families expose a named clear button for single-line
+text, multiline text, suggestions, and masks. Chromium verifies Bulgarian
+labels, keyboard activation, focus restoration, required feedback, disabled
+and readonly guards, and explicit `clearable: false`. Clearing during
+composition discards the draft and ignores the stale completion. Additional
+property text keeps its key and stores an empty string. Text cells share the
+keyboard clear path. Vue keeps focus in the edited cell and shows its local
+validation marker until repair. In sorted AG Grid, the keyboard path preserves
+the source row, including when the displayed order differs from the data order.
+Existing Vuetify AG Grid text cells store an empty string on clear. The plain
+tables remove the property. Numeric controls expose the translated clear
+action for zero directly after the input in the keyboard order. Choice cards
+follow the same clear-button visibility rules.
+Free-text `anyOf` suggestions share the string draft mechanism. Chromium
+checks keyboard clearing after queued text, focus restoration, required
+validation, and a late composition event after clearing. The upstream AnyOf
+Simple fixture runs the same keyboard action in all six demo modes at 420
+pixels.
+The Contact editor at 420px exposes the clear button
+through Tab and accepts Enter in Vue Ant Design, Vue shadcn, Vuetify, React
+Ant Design, React shadcn, and Svelte shadcn. The three Vue demos return focus
+to City. The sibling demos leave focus outside City after the action.
+The same 420px comparison for the inline Applicant name found a reachable clear
+button in all six demos and focus restoration in all three Vue demos.
+The shared temporal draft uses the same composition lifecycle
+as the string controls. Chromium verifies that date controls in Ant Design
+Vue, shadcn-vue, and Vuetify retain visible composition, block
+actions until it settles, and discard stale completion after host replacement.
+Vuetify's three temporal overrides retain the upstream calendars, clocks,
+and mask definitions and share the draft behavior for typed text. The date cell uses
+the same draft handling. Chromium verifies time and date-time composition in
+Ant Design Vue, shadcn-vue, and Vuetify controls. Actions stay
+blocked while input is being composed or invalid and read the corrected
+value after it commits.
+Ant Design Vue uses its native picker input renderer to attach the shared
+draft behavior. Chromium verifies that the time picker now blocks the
+previously observed stale action and that date table cells in all three
+families keep incomplete composition and invalid input. The direct Ant
+Design Vue Temporal Controls demo also shows invalid time feedback after
+the field loses focus. Masked Vuetify controls now apply their mask after
+composition and leave incomplete input as a local draft. Chromium verifies
+masked date, time, and date-time edits, compact time input, clearing, and
+restoring the host value after stale date composition. The direct Vuetify
+Temporal Controls demo also formats composed time input with seconds.
+Time and date-time cells share the same draft and action guard. Chromium
+checks that replacing a row with the same stored appointment discards its
+composition, including in Vuetify's standard table and AG Grid.
+
+Password controls share reveal and clear actions while using the family
+inputs. The published password example exercises schema and UI-format
+selection, Bulgarian action labels, keyboard toggling, composition,
+read-only fields, and masked table cells. An OTP uses one native text-editing
+surface with character boxes and commits each complete edit without waiting
+for the ordinary text debounce. Vuetify's rank-4 password override takes
+precedence over its rank-2 schema-format renderer and keeps the Vuetify text
+field for ordinary passwords. The three built demos put Reveal before Clear
+with separate hit targets at 1280 pixels.
+Single-file reads now participate in the same registry. A replacement, Clear,
+picker cancellation, permission change, or disposal invalidates the old read.
+The scalar picker regression case is `file-picker-uri-selection`. Chromium
+also exercises clearing during a held read and the picker cancellation event
+for each standalone and packed renderer. Committed file-size errors now merge with host errors in the demo and web
+component hosts. The registry retracts an individual editor's errors on unmount
+and isolates independent nested forms. Chromium verifies preserving host errors
+when the committed file is cleared.
+
+The shared File Control demo uses the published spec example. Tests cover
+attachment item references, atomic batch commits in chooser order, unchanged
+values after a failed read, positional removal, duplicate handling, and
+minimum and maximum counts. Chromium verifies append and positional removal in
+ordinary tables across all three bundles and in Vuetify AG Grid. Vuetify's
+local table forwards cell options through the native Vuetify controls. It
+ranks 4 over the upstream rank-3 ordinary table, and 6 for explicitly authored
+tables. Unmarked nested arrays can still use the upstream rank-4 layout.
+Vuetify AG Grid uses persisted attachment names for search and sorting.
+Chromium checks filename and payload queries through both quick and column
+filters. Sorting and host-specific comparator overrides still need browser
+coverage.
+Staged dialogs and row moves between otherwise identical values still need
+coverage.
+
+All three renderer families use one duration draft and picker model for
+controls and cells. Chromium runs `duration-unchanged` and verifies Cancel,
+leading zeros, minute and hour quantities above clock bounds, unsafe numbers,
+read-only controls, validation of externally supplied data, and an unresolved
+draft blocking a Button action. Vuetify AG Grid also exercises immediate
+selection. The published Temporal Controls fixture is in all three demo
+catalogs. Ant Design Vue and shadcn-vue direct demos use the same extended
+validator as their web components so the fixture's relative date bounds
+compile. At 1,280 pixels, both direct Vue demos display the fixture's
+original duration with the picker before Clear. React shadcn has the same
+action order.
+The duration clear button appears on hover or keyboard focus. Chromium checks
+localized keyboard activation, required errors after removing the value, and
+closing an open picker with an invalid staged edit. Clearing returns focus to
+the input in fields and ordinary table cells. The same keyboard action works
+on Session length in both Vue demo modes. In the local React and Svelte shadcn
+demos, it clears the duration and leaves focus outside the field. The local
+React Ant Design demo leaves the field without reaching a clear action in the
+same keyboard check.
+
+The date pickers share calendar-day bound resolution. Bounds compare calendar dates without converting them to UTC instants. The pickers intersect inclusive
+and exclusive limits and update when a sibling value referenced by `$data`
+changes. Chromium checks ordinary controls and table cells, including the
+Vuetify AG Grid path. With `restrict: false`, an out-of-range calendar
+selection commits and reports the schema error. Vuetify wraps its upstream
+date renderer at rank 3, above the upstream rank 2 selection, and retains its
+calendar, mask, and confirmation UI.
+
+Date, time, and date-time controls and ordinary table cells in all three
+families have a localized clear button. Chromium checks its absence when
+the field is empty, read-only, or configured with `clearable: false`, its
+visibility on hover and focus, keyboard activation, focus restoration, and
+required validation. The standalone and packed elements share these checks.
+Vuetify AG Grid also passes the keyboard and focus checks. Its date cell
+removes the value and reports a required error, and its time and date-time
+cells keep an empty string and report a format error.
+Direct Vue and element modes also clear the published Appointment date field
+with the keyboard at 420 pixels. Vuetify uses its native picker and text-field
+clear slot. Ant Design Vue adds the button beside the picker suffix.
+The same field fits at 420 pixels in all Vue modes and in the React and Svelte
+shadcn demos. All three sibling demos offer a keyboard clear button. React Ant
+Design restores focus, although its date field extends beyond that viewport.
+React shadcn and Svelte shadcn leave focus outside the cleared date input.
+
+Chromium checks that impossible dates stay local in all three families and
+that an invalid control draft blocks a form action.
+
+The clock pickers use one bounds calculation. Whole-minute and whole-second
+choices are rounded into the intersection of literal and `$data` limits. A
+time-only bound uses its wall-clock value. Date-time boundaries with an
+offset compare as instants and project onto the picker's local calendar day.
+Chromium verifies the first eligible minute in all three ordinary time
+controls, plus a date change that makes the staged time invalid. All three
+families preserve the committed value and disable confirmation when the
+draft is out of range. Ant Design Vue keeps its native picker preview and
+accepts the corrected time after rejecting Enter. The shadcn-vue
+confirmation footer stays reachable in a short viewport.
+
+Time and date-time table cells use the same bounds calculation. Vuetify
+keeps an invalid immediate date-time selection local and uses the selected
+day to constrain the clock. Chromium covers consecutive lower and upper
+boundary days in one field, upper-bound correction in the mobile picker
+and AG Grid, and staged date-time confirmation in cells. Offset-sensitive
+time-only validation and daylight-saving transitions still need dedicated
+interaction checks.
+Ant Design Vue dates can stage changes for Apply or Cancel. Time and date-time
+pickers commit eligible selections immediately with `showActions: false` and
+use labeled confirmation actions when staging is enabled. Chromium checks
+immediate time and date-time edits and staged date edits in fields and table cells.
+Time and date-time pickers honor explicit clock columns. Chromium checks
+minute-only editing, second-only editing, and ordinary clock fallback for a
+date-only view list. All three families open the finest requested calendar
+view. Chromium checks a year-only picker saving a full date and a staged
+month change that preserves the date-time clock, including hidden seconds.
+The date-time scenario covers fields, tables, and Vuetify AG Grid. The three
+direct demos also render the published year-and-month example. Vuetify's
+coarse calendar intersects the native `allowedDates` filter with schema
+bounds. Chromium checks an allowlist in the month view and a native date
+callback in the year view. A period with no eligible date stays disabled.
+
+Direct users of upstream Vue JSON Forms can set `config.restrict: true` to use
+the demo and web-component default. Upstream includes `restrict: false` in the
+configuration it supplies to renderers.

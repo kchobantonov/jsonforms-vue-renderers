@@ -28,10 +28,7 @@ import {
   withIncreasedRank,
 } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
-import {
-  ArrayLayoutRenderer,
-  arrayLayoutRendererEntry,
-} from '@jsonforms/vue-vuetify';
+import { ArrayLayoutRenderer, arrayLayoutRendererEntry } from '@jsonforms/vue-vuetify';
 import { VTooltip, VIcon, VBtn } from 'vuetify/components';
 import { defineComponent } from 'vue';
 

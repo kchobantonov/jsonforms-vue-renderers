@@ -1,54 +1,21 @@
 import { type Translator } from '@jsonforms/core';
-import get from 'lodash/get';
-import memoize from 'lodash/memoize';
-import template from 'lodash/template';
+import { createTranslator as createCatalogTranslator } from '@chobantonov/jsonforms-vue-extended-renderers/i18n';
+
+const collectionMessagesBg = {
+  'collection.pagination': 'Страници',
+  'collection.pageSize': 'Елементи на страница',
+  'collection.previous': 'Предишна страница',
+  'collection.next': 'Следваща страница',
+  'collection.page': 'Страница ${current} от ${pages}',
+  'collection.errorPage': 'Страница ${page} — грешки: ${count}',
+};
 
 export const createTranslator = (
   locale: string,
-  translations?: Record<string, any>,
-): Translator => {
-  let localeTranslations = translations ? translations[locale] : undefined;
-
-  if (!localeTranslations && translations) {
-    const dashIndex = locale.indexOf('-');
-    localeTranslations = dashIndex > 0 ? translations[locale.substring(0, dashIndex)] : undefined;
-  }
-
-  if (!localeTranslations) {
-    // default to en if the locale is not supported
-    localeTranslations = translations ? translations['en'] : undefined;
-  }
-
-  const translate = (
-    id: string,
-    defaultMessage: string | undefined,
-    values?: any,
-  ): string | undefined => {
-    const message = localeTranslations ? get(localeTranslations, id) : defaultMessage;
-
-    if (message && values) {
-      return translateWithParams(message, values) ?? defaultMessage;
-    }
-    return message ?? defaultMessage;
-  };
-
-  return translate as Translator;
-};
-
-const translateWithParams = memoize(templateToMessage);
-
-function templateToMessage(
-  templateMessage: string,
-  params: Record<string, string | number> = {},
-): string {
-  const compiled = template(templateMessage, {
-    interpolate: /\${([\s\S]+?)}/g, // ${myVar}
-  });
-
-  try {
-    return compiled(params);
-  } catch (e) {
-    console.log(`Unable to generate message from template: ${templateMessage}`);
-    return templateMessage;
-  }
-}
+  translations?: Record<string, unknown>,
+): Translator =>
+  createCatalogTranslator(
+    locale,
+    translations,
+    /^bg(?:[-_]|$)/i.test(locale) ? collectionMessagesBg : undefined,
+  );

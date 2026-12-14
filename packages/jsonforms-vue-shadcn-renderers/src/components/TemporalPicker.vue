@@ -1,58 +1,67 @@
 <template>
   <Popover v-model:open="open">
-    <div
-      class="jsonforms-shadcn-temporal-field jsonforms-shadcn-clearable-field"
-      :class="{ 'jsonforms-shadcn-temporal-field-clearable': showClear }"
-    >
-      <Input
-        :id="id"
-        type="text"
-        :class="inputClass"
-        :disabled="disabled"
-        :readonly="readonly"
-        :autofocus="autofocus"
-        :placeholder="placeholder ?? displayFormat"
-        :aria-invalid="invalid"
-        :value="inputValue"
-        v-bind="inputProps"
-        @input="updateFromInput(($event.target as HTMLInputElement).value)"
-        @focus="$emit('focus', $event)"
-        @blur="$emit('blur', $event)"
-      />
+    <InputAdornmentFrame family="shadcn" :options="adornments" :invalid="invalid || !!error">
+      <div
+        ref="field"
+        class="jsonforms-shadcn-temporal-field jsonforms-shadcn-clearable-field"
+        :class="{ 'jsonforms-shadcn-temporal-field-clearable': showClear }"
+      >
+        <Input
+          :id="id"
+          type="text"
+          :class="inputClass"
+          :disabled="disabled"
+          :readonly="readonly"
+          :autofocus="autofocus"
+          :value="inputValue"
+          v-bind="mergeProps(inputEvents, inputAttributes)"
+          @input="change(($event.target as HTMLInputElement).value)"
+          @focus="$emit('focus', $event)"
+          @blur="$emit('blur', $event)"
+        />
 
-      <PopoverTrigger as-child>
+        <PopoverTrigger as-child>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            class="jsonforms-shadcn-temporal-trigger"
+            :disabled="uneditable"
+            :aria-label="triggerLabel"
+          >
+            <component :is="triggerIcon" aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+
         <Button
+          v-if="showClear"
           type="button"
           variant="ghost"
           size="icon-xs"
-          class="jsonforms-shadcn-temporal-trigger"
-          :disabled="disabled || readonly"
-          :aria-label="triggerLabel"
+          class="jsonforms-shadcn-clear-button"
+          :disabled="uneditable"
+          :aria-label="translate?.('control.clearValue', 'Clear value') ?? 'Clear value'"
+          @mousedown.prevent
+          @click="clear"
         >
-          <Clock3Icon v-if="mode === 'time'" aria-hidden="true" />
-          <CalendarIcon v-else-if="mode === 'date'" aria-hidden="true" />
-          <CalendarClockIcon v-else aria-hidden="true" />
+          <XIcon aria-hidden="true" />
         </Button>
-      </PopoverTrigger>
-
-      <Button
-        v-if="showClear"
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        class="jsonforms-shadcn-clear-button"
-        :disabled="disabled || readonly"
-        aria-label="Clear value"
-        @mousedown.prevent
-        @click="clear"
-      >
-        <XIcon aria-hidden="true" />
-      </Button>
-    </div>
+      </div>
+    </InputAdornmentFrame>
 
     <PopoverContent align="start" :side-offset="4" class="jsonforms-shadcn-temporal-popover">
+      <CalendarPeriodPicker
+        v-if="showCalendar && calendarView !== 'day'"
+        :view="calendarView"
+        :value="selectedDate?.toString()"
+        :min="pickerBounds.min"
+        :max="pickerBounds.max"
+        :disabled="uneditable"
+        :locale="locale"
+        @select="selectDate(toDateValue($event))"
+      />
       <Calendar
-        v-if="mode !== 'time'"
+        v-else-if="showCalendar"
         :model-value="selectedDate"
         :default-placeholder="calendarPlaceholder"
         :min-value="calendarMin"
@@ -62,17 +71,22 @@
         :readonly="readonly"
         @update:model-value="selectDate"
       />
+      <p v-if="emptyCalendar" class="temporal-draft-error" role="status">
+        {{ emptyCalendarMessage }}
+      </p>
 
       <TimePicker
-        v-if="mode !== 'date'"
+        v-if="showClock"
         :model-value="selectedTime"
-        :min="timeMin"
-        :max="timeMax"
+        track-draft
         :use-seconds="useSeconds"
+        :views="clockViews"
         :ampm="ampm"
-        :disabled="disabled || readonly"
-        @update:model-value="selectTime"
+        :disabled="uneditable"
+        @draft="selectTime"
       />
+
+      <p v-if="pickerIssue" class="temporal-draft-error" role="status">{{ pickerIssue }}</p>
 
       <div v-if="showActions" class="jsonforms-shadcn-temporal-actions">
         <Button type="button" variant="outline" size="sm" @click="cancel">
@@ -84,14 +98,32 @@
       </div>
     </PopoverContent>
   </Popover>
+  <p v-if="error" :id="feedbackId" class="temporal-draft-error" role="status">{{ error }}</p>
 </template>
 
 <script setup lang="ts">
 import type { JsonSchema } from '@jsonforms/core';
+import { useTranslator } from '@jsonforms/vue';
+import {
+  CalendarPeriodPicker,
+  InputAdornmentFrame,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  type InputAdornmentOptions,
+  clockCalendarBounds,
+  datePickerView,
+  explicitClockViews,
+  isClockSelectionAllowed,
+  isPickerDateAllowed,
+  parseTemporalText,
+  useClockPickerBounds,
+  useDatePickerBounds,
+  usePendingEdits,
+  useTemporalDraft,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { getLocalTimeZone, parseDate, today, type DateValue } from '@internationalized/date';
-import type { Dayjs } from 'dayjs';
 import { CalendarClockIcon, CalendarIcon, Clock3Icon, XIcon } from '@lucide/vue';
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, mergeProps, ref, shallowRef, useId, watch } from 'vue';
 import { parseDateTime } from '../util';
 import TimePicker from './TimePicker.vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
@@ -100,21 +132,18 @@ import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@jsonforms-vue-shadcn-ui/popover';
 
 type TemporalMode = 'date' | 'time' | 'date-time';
-type FormatSchema = JsonSchema & {
-  formatMinimum?: string;
-  formatExclusiveMinimum?: string;
-  formatMaximum?: string;
-  formatExclusiveMaximum?: string;
-};
-
 const props = withDefaults(
   defineProps<{
     mode: TemporalMode;
     modelValue?: unknown;
     schema?: JsonSchema;
+    calendarBounds?: { min?: string; max?: string };
+    path?: string;
+    restrict?: boolean;
     id?: string;
     inputClass?: unknown;
     inputProps?: Record<string, unknown>;
+    adornments?: InputAdornmentOptions;
     displayFormat: string;
     saveFormat: string;
     formats: string[];
@@ -125,6 +154,7 @@ const props = withDefaults(
     invalid?: boolean;
     autofocus?: boolean;
     locale?: string;
+    views?: unknown;
     useSeconds?: boolean;
     ampm?: boolean;
     showActions?: boolean;
@@ -138,7 +168,6 @@ const props = withDefaults(
     invalid: false,
     autofocus: false,
     locale: 'en-US',
-    useSeconds: false,
     ampm: false,
     showActions: false,
     cancelLabel: 'Cancel',
@@ -155,18 +184,43 @@ const emit = defineEmits<{
 const open = ref(false);
 const selectedDate = shallowRef<DateValue>();
 const selectedTime = ref<string>();
+const pickerEdited = ref(false);
 const calendarPlaceholder = shallowRef<DateValue>(today(getLocalTimeZone()));
 const allFormats = computed(() => [props.saveFormat, props.displayFormat, ...props.formats]);
-const parsedValue = computed(() => parseDateTime(props.modelValue, allFormats.value));
-const inputValue = computed(() => {
-  if (parsedValue.value) return parsedValue.value.format(props.displayFormat);
-  return typeof props.modelValue === 'string' || typeof props.modelValue === 'number'
-    ? String(props.modelValue)
-    : '';
+const parsedValue = computed(() => {
+  if (props.mode !== 'date') return parseDateTime(props.modelValue, allFormats.value);
+  return allFormats.value
+    .map((format) => parseTemporalText(props.modelValue, format))
+    .find(Boolean);
 });
-const showClear = computed(
-  () => props.clearable && !props.disabled && !props.readonly && inputValue.value !== '',
-);
+const feedbackId = useId();
+const uneditable = computed(() => props.disabled || props.readonly);
+const { inputValue, inputEvents, error, change, discard } = useTemporalDraft({
+  value: () => props.modelValue,
+  displayValue: () => {
+    if (parsedValue.value) return parsedValue.value.format(props.displayFormat);
+    return typeof props.modelValue === 'string' || typeof props.modelValue === 'number'
+      ? String(props.modelValue)
+      : '';
+  },
+  path: () => props.path,
+  editable: () => !uneditable.value,
+  mode: () => props.mode,
+  displayFormat: () => props.displayFormat,
+  saveFormat: () => props.saveFormat,
+  onChange: (value) => emit('update:modelValue', value),
+});
+const inputAttributes = computed(() => {
+  const describedBy = props.inputProps?.['aria-describedby'];
+  return {
+    placeholder: props.placeholder ?? props.displayFormat,
+    ...props.inputProps,
+    'aria-invalid': props.invalid || !!error.value,
+    'aria-describedby': error.value ? `${describedBy ?? ''} ${feedbackId}`.trim() : describedBy,
+  };
+});
+const field = ref<HTMLElement>();
+const showClear = computed(() => props.clearable && !uneditable.value && inputValue.value !== '');
 const triggerLabel = computed(() =>
   props.mode === 'date'
     ? 'Choose date'
@@ -174,6 +228,8 @@ const triggerLabel = computed(() =>
       ? 'Choose time'
       : 'Choose date and time',
 );
+const icons = { time: Clock3Icon, date: CalendarIcon, 'date-time': CalendarClockIcon };
+const triggerIcon = computed(() => icons[props.mode]);
 
 const toDateValue = (value?: string): DateValue | undefined => {
   if (!value) return undefined;
@@ -184,83 +240,118 @@ const toDateValue = (value?: string): DateValue | undefined => {
   }
 };
 
+const calendarView = computed(() => datePickerView(props.views, props.displayFormat));
+const clockViews = computed(() => explicitClockViews(props.views));
+const useSeconds = computed(
+  () => !!clockViews.value || (props.useSeconds ?? props.displayFormat.includes('s')),
+);
 const pickerDate = computed(() => toDateValue(parsedValue.value?.format('YYYY-MM-DD')));
-const pickerTime = computed(() =>
-  parsedValue.value?.format(props.useSeconds ? 'HH:mm:ss' : 'HH:mm'),
+const pickerClockFormat = computed(() =>
+  useSeconds.value || (props.mode === 'date-time' && calendarView.value !== 'day')
+    ? 'HH:mm:ss'
+    : 'HH:mm',
 );
+const pickerTime = computed(() => parsedValue.value?.format(pickerClockFormat.value));
 
-const schema = computed(() => (props.schema ?? {}) as FormatSchema);
-const bound = (minimum: boolean): Dayjs | undefined => {
-  const inclusive = minimum ? schema.value.formatMinimum : schema.value.formatMaximum;
-  const exclusive = minimum
-    ? schema.value.formatExclusiveMinimum
-    : schema.value.formatExclusiveMaximum;
-  const parsed = parseDateTime(inclusive ?? exclusive, allFormats.value);
-  if (!parsed || inclusive) return parsed;
-  const unit = props.mode === 'date' ? 'day' : props.useSeconds ? 'second' : 'minute';
-  return minimum ? parsed.add(1, unit) : parsed.subtract(1, unit);
-};
-const minimum = computed(() => bound(true));
-const maximum = computed(() => bound(false));
-const calendarMin = computed(() => toDateValue(minimum.value?.format('YYYY-MM-DD')));
-const calendarMax = computed(() => toDateValue(maximum.value?.format('YYYY-MM-DD')));
-const activeDate = computed(() =>
-  selectedDate.value
-    ? parseDateTime(selectedDate.value.toString(), ['YYYY-MM-DD'])
-    : parsedValue.value,
+const control = computed(() => ({ schema: props.schema ?? {}, path: props.path ?? '' }));
+const options = computed(() => ({ restrict: props.restrict }));
+const dateBounds = useDatePickerBounds(control, options);
+const clockBounds = useClockPickerBounds(
+  control,
+  options,
+  () => (props.mode === 'time' ? 'time' : 'date-time'),
+  () => useSeconds.value,
 );
-const timeMin = computed(() =>
-  minimum.value && (props.mode === 'time' || activeDate.value?.isSame(minimum.value, 'day'))
-    ? minimum.value.format(props.useSeconds ? 'HH:mm:ss' : 'HH:mm')
-    : undefined,
+const pickerBounds = computed(() =>
+  props.mode === 'date'
+    ? (props.calendarBounds ?? dateBounds.value)
+    : clockCalendarBounds(clockBounds.value),
 );
-const timeMax = computed(() =>
-  maximum.value && (props.mode === 'time' || activeDate.value?.isSame(maximum.value, 'day'))
-    ? maximum.value.format(props.useSeconds ? 'HH:mm:ss' : 'HH:mm')
-    : undefined,
-);
+const calendarMin = computed(() => toDateValue(pickerBounds.value.min));
+const calendarMax = computed(() => toDateValue(pickerBounds.value.max));
+const emptyCalendar = computed(() => {
+  if (props.mode === 'time') return false;
+  if (props.mode === 'date-time') return clockBounds.value.empty;
+  return (
+    !!calendarMin.value && !!calendarMax.value && calendarMin.value.compare(calendarMax.value) > 0
+  );
+});
+const translate = useTranslator(true);
+const emptyCalendarMessage = computed(() => {
+  const fallback = 'No dates fall within the allowed range.';
+  return translate?.value('date.emptyRange', fallback) ?? fallback;
+});
+const showCalendar = computed(() => props.mode !== 'time' && !emptyCalendar.value);
+const showClock = computed(() => props.mode !== 'date');
 
 watch(open, (value) => {
   if (!value) return;
+  pickerEdited.value = false;
   selectedDate.value = pickerDate.value;
   selectedTime.value = pickerTime.value;
   calendarPlaceholder.value = pickerDate.value ?? calendarPlaceholder.value;
 });
 
-const updateFromInput = (value: string) => {
-  const parsed = parseDateTime(value, [props.displayFormat]);
-  emit('update:modelValue', parsed ? parsed.format(props.saveFormat) : value || undefined);
-};
-
 const combineSelection = () => {
-  if (props.mode === 'date') {
-    const date = parseDateTime(selectedDate.value?.toString(), ['YYYY-MM-DD']);
-    return date?.format(props.saveFormat);
-  }
-  if (props.mode === 'time') {
-    const time = parseDateTime(selectedTime.value, [props.useSeconds ? 'HH:mm:ss' : 'HH:mm']);
-    return time?.format(props.saveFormat);
-  }
-
-  const date = parseDateTime(selectedDate.value?.toString(), ['YYYY-MM-DD']);
-  const time = parseDateTime(selectedTime.value ?? (props.useSeconds ? '00:00:00' : '00:00'), [
-    props.useSeconds ? 'HH:mm:ss' : 'HH:mm',
-  ]);
-  if (!date || !time) return undefined;
-  return date
-    .hour(time.hour())
-    .minute(time.minute())
-    .second(time.second())
-    .millisecond(0)
-    .format(props.saveFormat);
+  const clockFormat = pickerClockFormat.value;
+  const date = selectedDate.value?.toString();
+  if (props.mode === 'date') return parseTemporalText(date, 'YYYY-MM-DD')?.format(props.saveFormat);
+  if (props.mode === 'time')
+    return parseTemporalText(selectedTime.value, clockFormat)?.format(props.saveFormat);
+  if (date && selectedTime.value)
+    return parseTemporalText(
+      `${date}T${selectedTime.value}`,
+      `YYYY-MM-DD[T]${clockFormat}`,
+    )?.format(props.saveFormat);
 };
+
+const canCommit = computed(() => {
+  const date = selectedDate.value?.toString();
+  if (props.mode === 'date') return !!date && isPickerDateAllowed(date, pickerBounds.value);
+  return (
+    !!selectedTime.value &&
+    isClockSelectionAllowed(clockBounds.value, selectedTime.value, date) &&
+    !!combineSelection()
+  );
+});
+
+const pickerIssue = computed(() => {
+  if (
+    props.mode === 'date' ||
+    !open.value ||
+    canCommit.value ||
+    (!pickerEdited.value && !clockBounds.value.empty)
+  )
+    return '';
+  const complete = !!selectedTime.value && (props.mode === 'time' || !!selectedDate.value);
+  const { key, fallback } = complete
+    ? props.mode === 'time'
+      ? { key: 'time.outOfRange', fallback: 'Select a time within the allowed range.' }
+      : { key: 'dateTime.outOfRange', fallback: 'Select a date and time within the allowed range.' }
+    : { key: 'temporal.incompletePicker', fallback: 'Complete the picker selection.' };
+  return translate?.value(key, fallback) ?? fallback;
+});
+
+usePendingEdits().register({
+  cancel: () => {
+    open.value = false;
+  },
+  isBlocked: () =>
+    !uneditable.value && !props.showActions && open.value && pickerEdited.value && !canCommit.value,
+});
 
 const commitSelection = () => {
+  if (uneditable.value || !canCommit.value || !pickerEdited.value) return;
   const value = combineSelection();
-  if (value) emit('update:modelValue', value);
+  if (value) {
+    discard();
+    emit('update:modelValue', value);
+  }
 };
 
 const selectDate = (value: DateValue | undefined) => {
+  if (selectedDate.value?.toString() === value?.toString()) return;
+  pickerEdited.value = true;
   selectedDate.value = value;
   if (value) calendarPlaceholder.value = value;
   if (props.showActions) return;
@@ -268,21 +359,18 @@ const selectDate = (value: DateValue | undefined) => {
   if (props.mode === 'date') open.value = false;
 };
 
-const selectTime = (value: string) => {
-  selectedTime.value = value;
+const selectTime = (value: string | undefined) => {
+  pickerEdited.value = true;
+  selectedTime.value =
+    value?.length === 5 && pickerClockFormat.value === 'HH:mm:ss'
+      ? `${value}:${selectedTime.value?.slice(6) || '00'}`
+      : value;
   if (!props.showActions) commitSelection();
 };
 
-const canCommit = computed(() =>
-  props.mode === 'date'
-    ? !!selectedDate.value
-    : props.mode === 'time'
-      ? !!selectedTime.value
-      : !!selectedDate.value && !!selectedTime.value,
-);
-
 const clear = () => {
-  emit('update:modelValue', undefined);
+  field.value?.querySelector<HTMLInputElement>('input:not([type="hidden"])')?.focus();
+  change(null);
   open.value = false;
 };
 
@@ -293,7 +381,18 @@ const cancel = () => {
 };
 
 const confirm = () => {
+  if (!canCommit.value) return;
   commitSelection();
   open.value = false;
 };
 </script>
+
+<style scoped>
+.jsonforms-shadcn-temporal-field:not(:focus-within, :hover) .jsonforms-shadcn-clear-button {
+  pointer-events: none;
+}
+.temporal-draft-error {
+  margin: 0.25rem 0 0;
+  color: var(--jsonforms-shadcn-destructive, #b42318);
+}
+</style>

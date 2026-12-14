@@ -1,7 +1,9 @@
 export { default as AnyOfStringOrEnumControlRenderer } from './AnyOfStringOrEnumControlRenderer.vue';
 export { default as BooleanControlRenderer } from './BooleanControlRenderer.vue';
 export { default as BooleanToggleControlRenderer } from './BooleanToggleControlRenderer.vue';
+export { default as PrimitiveField } from './PrimitiveField.vue';
 export { default as ControlWrapper } from './ControlWrapper.vue';
+export { default as ClearableTextField } from './ClearableTextField.vue';
 export { default as DateControlRenderer } from './DateControlRenderer.vue';
 export { default as DateTimeControlRenderer } from './DateTimeControlRenderer.vue';
 export { default as EnumArrayRenderer } from './EnumArrayRenderer.vue';
@@ -23,7 +25,11 @@ import { booleanControlRendererEntry } from './BooleanControlRenderer.entry';
 import { booleanToggleControlRendererEntry } from './BooleanToggleControlRenderer.entry';
 import { dateControlRendererEntry } from './DateControlRenderer.entry';
 import { dateTimeControlRendererEntry } from './DateTimeControlRenderer.entry';
-import { enumArrayRendererEntry } from './EnumArrayRenderer.entry';
+import {
+  chipsRendererEntry,
+  enumArrayRendererEntry,
+  multiEnumSelectRendererEntry,
+} from './EnumArrayRenderer.entry';
 import { enumControlRendererEntry } from './EnumControlRenderer.entry';
 import { integerControlRendererEntry } from './IntegerControlRenderer.entry';
 import { multiStringControlRendererEntry } from './MultiStringControlRenderer.entry';
@@ -37,7 +43,10 @@ import { stringControlRendererEntry } from './StringControlRenderer.entry';
 import { stringMaskControlRendererEntry } from './StringMaskControlRenderer.entry';
 import { timeControlRendererEntry } from './TimeControlRenderer.entry';
 
+import { choiceCardsRendererEntry } from './ChoiceCardsRenderer.entry';
+
 export const controlRenderers = [
+  choiceCardsRendererEntry,
   anyOfStringOrEnumControlRendererEntry,
   booleanControlRendererEntry,
   booleanToggleControlRendererEntry,
@@ -45,6 +54,8 @@ export const controlRenderers = [
   dateTimeControlRendererEntry,
   enumControlRendererEntry,
   enumArrayRendererEntry,
+  multiEnumSelectRendererEntry,
+  chipsRendererEntry,
   integerControlRendererEntry,
   multiStringControlRendererEntry,
   numberControlRendererEntry,
@@ -65,6 +76,8 @@ export {
   dateControlRendererEntry,
   dateTimeControlRendererEntry,
   enumArrayRendererEntry,
+  multiEnumSelectRendererEntry,
+  chipsRendererEntry,
   enumControlRendererEntry,
   integerControlRendererEntry,
   multiStringControlRendererEntry,

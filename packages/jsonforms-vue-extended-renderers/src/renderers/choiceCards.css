@@ -1,0 +1,104 @@
+.jsonforms-card-fieldset {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.jsonforms-card-choice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.25rem;
+}
+
+.jsonforms-card-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.7rem;
+  margin-block: 0.35rem 0.75rem;
+}
+
+.jsonforms-card-clear {
+  opacity: 0;
+  pointer-events: none;
+}
+.jsonforms-card-choice-row:is(:hover, :focus-within) .jsonforms-card-clear {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.jsonforms-card {
+  position: relative;
+  display: flex;
+  min-inline-size: 0;
+  border-radius: 0.5rem;
+}
+
+.jsonforms-card-selected {
+  box-shadow: 0 0 0 2px var(--jsonforms-card-accent, Highlight);
+}
+.jsonforms-card:has(input:focus-visible) {
+  outline: 2px solid var(--jsonforms-card-accent, Highlight);
+  outline-offset: 2px;
+}
+
+.jsonforms-card > input {
+  position: absolute;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 1;
+  accent-color: var(--jsonforms-card-accent, Highlight);
+}
+
+.jsonforms-card:not(.jsonforms-card-show-radio) > input {
+  opacity: 0;
+}
+.jsonforms-card-hitarea {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: pointer;
+}
+.jsonforms-card:has(input:disabled) {
+  opacity: 0.6;
+}
+.jsonforms-card:has(input:disabled) > label {
+  cursor: not-allowed;
+}
+
+.jsonforms-card-surface {
+  flex: 1;
+  min-inline-size: 0;
+}
+.jsonforms-card-native-surface {
+  border: 1px solid currentColor;
+  border-radius: inherit;
+  padding: 0.75rem;
+}
+.jsonforms-card-show-radio .jsonforms-card-body {
+  padding-inline-start: 1.25rem;
+}
+
+.jsonforms-card-body,
+.jsonforms-card-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.jsonforms-card-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.jsonforms-card-body img {
+  max-inline-size: 100%;
+  height: auto;
+}
+.jsonforms-card-markup p {
+  margin: 0;
+}
+
+.jsonforms-card-error {
+  color: var(--jsonforms-card-error, currentColor);
+}

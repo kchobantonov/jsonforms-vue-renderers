@@ -1,9 +1,5 @@
 import type { ActionEvent } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
-import type {
-  JsonFormsUISchemaRegistryEntry,
-  JsonSchema,
-  UISchemaElement,
-} from '@jsonforms/core';
+import type { JsonFormsUISchemaRegistryEntry, JsonSchema, UISchemaElement } from '@jsonforms/core';
 import type { StateProps } from '@jsonforms/examples';
 
 export type ExampleDescription = {

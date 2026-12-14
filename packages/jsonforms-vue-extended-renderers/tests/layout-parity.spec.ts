@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { JsonForms } from '@jsonforms/vue';
 import { markRaw } from 'vue';
@@ -74,7 +74,11 @@ describe('Svelte layout parity', () => {
     [Infinity, '32px'],
   ])('renders spacer height %s', (height, expected) => {
     const view = render({ type: 'Spacer', options: { height } });
-    expect((view.get('[aria-hidden=true]').element as HTMLElement).style.height).toBe(expected);
+    expect(
+      (view.get('[aria-hidden=true]').element as HTMLElement).style.getPropertyValue(
+        '--jsonforms-spacer-size',
+      ),
+    ).toBe(expected);
     view.unmount();
   });
   it('inherits image defaults, overrides alt, and omits missing sources', () => {
@@ -120,10 +124,25 @@ describe('Svelte layout parity', () => {
   it.each(['HorizontalLayout', 'VerticalLayout'])(
     'resizes %s by keyboard with fixed total allocation',
     async (type) => {
+      const notifyResize = vi.fn<() => void>();
+      vi.stubGlobal('CSS', { supports: () => false });
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(measure: () => void) {
+            notifyResize.mockImplementation(measure);
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
       const ui = {
         type,
         options: { height: '26rem' },
-        elements: [{ type: 'Spacer' }, { type: 'Spacer' }],
+        elements: Array.from({ length: 2 }, () => ({
+          type: 'Spacer',
+          options: { layout: { weight: 1 } },
+        })),
       };
       const original = JSON.stringify(ui);
       const view = mount(JsonForms, {
@@ -137,15 +156,26 @@ describe('Svelte layout parity', () => {
           ]),
         },
       });
-      const handle = view.get('[role=separator]');
-      await handle.trigger('keydown', {
-        key: type === 'HorizontalLayout' ? 'ArrowRight' : 'ArrowDown',
-      });
-      expect(handle.attributes('aria-valuenow')).toBe('52');
-      expect(JSON.stringify(ui)).toBe(original);
-      if (type === 'VerticalLayout')
-        expect((view.element as HTMLElement).style.height).toBe('26rem');
-      view.unmount();
+      try {
+        const horizontal = type === 'HorizontalLayout';
+        for (const { element } of view.findAll<HTMLElement>('[data-split-pane]')) {
+          vi.spyOn(element, 'getBoundingClientRect').mockImplementation(() => {
+            const size =
+              element.style.flexGrow === '0' ? Number.parseFloat(element.style.flexBasis) : 50;
+            return new DOMRect(0, 0, horizontal ? size : 100, horizontal ? 100 : size);
+          });
+        }
+        const handle = view.get('[role=separator]');
+        await handle.trigger('keydown', { key: horizontal ? 'ArrowRight' : 'ArrowDown' });
+        notifyResize();
+        await flushPromises();
+        expect(handle.attributes('aria-valuenow')).toBe('52');
+        expect(JSON.stringify(ui)).toBe(original);
+        if (!horizontal) expect((view.element as HTMLElement).style.height).toBe('26rem');
+      } finally {
+        view.unmount();
+        vi.unstubAllGlobals();
+      }
     },
   );
 });

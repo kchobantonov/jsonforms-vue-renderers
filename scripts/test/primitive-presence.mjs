@@ -1,0 +1,273 @@
+import assert from 'node:assert/strict';
+import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
+import translations from '@chobantonov/jsonforms-extended-spec/examples/boolean-controls/translations.json' with { type: 'json' };
+import nullData from '@chobantonov/jsonforms-extended-spec/examples/null-control/data.json' with { type: 'json' };
+import nullSchema from '@chobantonov/jsonforms-extended-spec/examples/null-control/schema.json' with { type: 'json' };
+import { activateClear, waitForClearVisibility } from './clear-button.mjs';
+import { mountTemplateForm } from './template-composition.mjs';
+
+const primitive = behavior.find(({ id }) => id === 'primitive-presence-presentation');
+const cellFeedback = behavior.find(({ id }) => id === 'port-cell-error-placement');
+const control = (property, options) => ({
+  type: 'Control',
+  scope: `#/properties/${property}`,
+  options,
+});
+const fields = (...elements) => ({ type: 'VerticalLayout', elements });
+const primitiveField = (form, property) => form.locator(`[id$="${property}-input"]`);
+const state = (form, property) =>
+  form.locator(`.jsonforms-primitive-presence:has([id$="${property}-input"])`);
+const switchData = (value) => (value.present ? { active: value.value } : {});
+
+function receivedValue(handle, property, value) {
+  return handle
+    .evaluate((el, property) => el.latestData?.[property], property)
+    .then((actual) => {
+      assert.equal(actual, value);
+    });
+}
+
+async function waitForState(input, expected) {
+  const { checked, mixed, status } = expected;
+  const handle = await input.elementHandle();
+  try {
+    await input.page().waitForFunction(
+      ({ element, checked, mixed, status }) => {
+        const actualState = element.getAttribute('aria-checked') ?? element.dataset.state;
+        const actualChecked =
+          ['true', 'checked', 'on'].includes(actualState) || (element.checked ?? false);
+        const actualMixed =
+          ['mixed', 'indeterminate'].includes(actualState) || (element.indeterminate ?? false);
+        const descriptions = (element.getAttribute('aria-describedby') ?? '').split(/\s+/);
+        const hint = descriptions
+          .map((id) => element.getRootNode().getElementById(id))
+          .find((node) => node?.matches('.jsonforms-primitive-state'));
+        return (
+          actualChecked === checked &&
+          actualMixed === (mixed ?? false) &&
+          (hint?.textContent.trim() ?? '') === status
+        );
+      },
+      { element: handle, checked, mixed, status },
+    );
+  } catch (cause) {
+    const actual = await handle.evaluate((element) => ({
+      control: element.outerHTML,
+      checked: element.checked,
+      mixed: element.indeterminate,
+      hint: element
+        .closest('.jsonforms-primitive-presence')
+        ?.querySelector('.jsonforms-primitive-state')?.textContent,
+    }));
+    throw new Error(
+      `Expected ${JSON.stringify(expected)} on ${input}, got ${JSON.stringify(actual)}`,
+      { cause },
+    );
+  } finally {
+    await handle.dispose();
+  }
+}
+
+async function testSwitch(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', required: ['active'], properties: { active: { type: 'boolean' } } },
+    uischema: control('active', { toggle: true }),
+    data: switchData(primitive.input.switchValues[0]),
+    locale: 'bg',
+    translations,
+  });
+  const input = form.getByRole('switch', { name: 'Active' });
+  const status = {
+    'off-with-localized-unset-description': translations.bg['boolean.notSet'],
+    'off-without-unset-description': '',
+    'off-with-localized-invalid-description': translations.bg['boolean.invalid'],
+  };
+  try {
+    for (const [index, value] of primitive.input.switchValues.entries()) {
+      const data = switchData(value);
+      await form.evaluate((el, data) => (el.data = data), data);
+      await waitForState(input, {
+        checked: false,
+        status: status[primitive.expected.switchStates[index]],
+      });
+      assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+    }
+    await input.press('Space');
+    const handle = await form.elementHandle();
+    try {
+      await page.waitForFunction((el) => el.latestData?.active === true, handle);
+      await input.press('Space');
+      await page.waitForFunction(
+        (el) => el.latestData?.active === false && el.latestErrors.length === 0,
+        handle,
+      );
+      const clear = state(form, 'active').getByRole('button', { name: 'Clear value', exact: true });
+      await activateClear(page, clear);
+      await input.and(page.locator(':focus')).waitFor();
+      await page.waitForFunction((el) => !Object.hasOwn(el.latestData, 'active'), handle);
+      await waitForState(input, { checked: false, status: translations.bg['boolean.notSet'] });
+      await form.evaluate((el) => (el.readonly = true));
+      assert.equal(await input.isDisabled(), true);
+    } finally {
+      await handle.dispose();
+    }
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testNull(page, tag) {
+  const ui = fields(
+    control('noSurcharge'),
+    control('exceptionsChecked'),
+    control('legacyApproval'),
+  );
+  const form = await mountTemplateForm(page, tag, {
+    schema: nullSchema,
+    data: nullData,
+    uischema: ui,
+  });
+  const handle = await form.elementHandle();
+  const legacy = primitiveField(form, 'legacyApproval');
+  try {
+    const status = { 'not-set': 'Not set', set: 'Set to null', invalid: 'Invalid value' };
+    for (const [index, value] of primitive.input.nullValues.entries()) {
+      const data = { ...nullData };
+      if (value.present) data.legacyApproval = value.value;
+      else delete data.legacyApproval;
+      await form.evaluate((el, data) => (el.data = data), data);
+      await waitForState(legacy, {
+        checked: value.present && value.value === null,
+        mixed: value.present && value.value !== null,
+        status: status[primitive.expected.nullStates[index]],
+      });
+      await receivedValue(handle, 'legacyApproval', data.legacyApproval);
+    }
+    await legacy.press('Space');
+    await page.waitForFunction((el) => el.latestData?.legacyApproval === null, handle);
+    await waitForState(legacy, { checked: true, status: 'Set to null' });
+    await legacy.press('Space');
+    await page.waitForFunction((el) => !Object.hasOwn(el.latestData, 'legacyApproval'), handle);
+    const required = primitiveField(form, 'exceptionsChecked');
+    await required.press('Space');
+    await page.waitForFunction(
+      (el) => el.latestData?.exceptionsChecked === null && el.latestErrors.length === 0,
+      handle,
+    );
+  } finally {
+    await handle?.dispose();
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testCells(page, tag, grid = false) {
+  const rows = structuredClone(cellFeedback.input.data);
+  const target = cellFeedback.expected.invalidCell.row;
+  rows.forEach((row, index) => {
+    row.onCall = index === target ? 'false' : false;
+    row.archived = index === target ? 'legacy' : null;
+  });
+  const array = structuredClone(cellFeedback.input.schema);
+  Object.assign(array.items.properties, {
+    onCall: { type: 'boolean' },
+    archived: { type: 'null' },
+  });
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { rows: array } },
+    data: { rows },
+    uischema: control('rows', {
+      table: true,
+      ...(grid ? { variant: 'ag-grid', agGridOptions: { animateRows: false } } : {}),
+      cells: { onCall: { toggle: true } },
+    }),
+  });
+  const row = grid
+    ? form.locator(`.ag-center-cols-container [row-index="${target}"]`)
+    : form
+        .getByRole('row')
+        .filter({ has: page.locator('.jsonforms-primitive-presence') })
+        .nth(target);
+  const cell = grid
+    ? row.locator('[col-id="active"]')
+    : row
+        .getByRole('cell')
+        .filter({ has: page.getByRole('checkbox') })
+        .first();
+  const active = cell.getByRole('checkbox');
+  const onCall = row.getByRole('switch');
+  const archived = grid
+    ? row.locator('[col-id="archived"]').getByRole('checkbox')
+    : row.getByRole('checkbox').nth(1);
+  const handle = await form.elementHandle();
+  try {
+    await waitForState(active, { checked: false, mixed: true, status: 'Invalid boolean value' });
+    await waitForState(onCall, { checked: false, status: 'Invalid boolean value' });
+    assert.equal(await onCall.getAttribute('role'), 'switch');
+    await waitForState(archived, { checked: false, mixed: true, status: 'Invalid value' });
+    assert.deepEqual(await form.evaluate((el) => el.latestData.rows), rows);
+    await cell.getByRole('button', { name: /Validation error:.*boolean/i }).waitFor();
+    assert.equal(await row.getByRole('button', { name: /^Validation error:/i }).count(), 3);
+    await form.getByText('Some items contain errors.', { exact: true }).waitFor();
+    await active.press('Space');
+    await onCall.press('Space');
+    await archived.press('Space');
+    await page.waitForFunction(
+      ({ element, index }) =>
+        element.latestData.rows[index].active === true &&
+        element.latestData.rows[index].onCall === true &&
+        element.latestData.rows[index].archived === null &&
+        element.latestErrors.length === 0,
+      { element: handle, index: target },
+    );
+    await active.focus();
+    const clear = active
+      .locator('xpath=ancestor::div[contains(@class, "jsonforms-primitive-presence")][1]')
+      .getByRole('button', { name: 'Clear value', exact: true });
+    await waitForClearVisibility(page, clear, true);
+    await activateClear(page, clear);
+    await page.waitForFunction(
+      ({ element, index }) => !Object.hasOwn(element.latestData.rows[index], 'active'),
+      {
+        element: handle,
+        index: target,
+      },
+    );
+    assert.deepEqual(await form.evaluate((el) => el.latestData.rows[0]), rows[0]);
+  } finally {
+    await handle?.dispose();
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testDynamicBoolean(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { flags: { type: 'object', additionalProperties: { type: 'boolean' } } },
+    },
+    uischema: control('flags'),
+    data: { flags: { 'use.legacy': true } },
+  });
+  const row = form.locator('[class$="-additional-properties-item-row"]').first();
+  try {
+    await row.getByRole('checkbox').focus();
+    await activateClear(page, row.getByRole('button', { name: 'Clear value', exact: true }));
+    const handle = await form.elementHandle();
+    try {
+      await page.waitForFunction((el) => el.latestData?.flags?.['use.legacy'] === false, handle);
+      assert.deepEqual(await form.evaluate((el) => el.latestData.flags), { 'use.legacy': false });
+    } finally {
+      await handle?.dispose();
+    }
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+export async function testPrimitivePresence(page, tag) {
+  await testSwitch(page, tag);
+  await testNull(page, tag);
+  await testCells(page, tag);
+  await testDynamicBoolean(page, tag);
+  if (tag.endsWith('vuetify')) await testCells(page, tag, true);
+}

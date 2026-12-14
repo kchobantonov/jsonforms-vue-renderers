@@ -1,10 +1,6 @@
-import {
-  rankWith,
-  uiTypeIs,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { rankWith, uiTypeIs, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 
-import slotRenderer from './SlotRenderer.vue';
+import { SharedSlotRenderer as slotRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 export const entry: JsonFormsRendererRegistryEntry = {
   renderer: slotRenderer,
   tester: rankWith(2, uiTypeIs('Slot')),

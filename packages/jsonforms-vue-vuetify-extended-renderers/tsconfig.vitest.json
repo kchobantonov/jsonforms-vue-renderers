@@ -4,15 +4,13 @@
     "src/**/*",
     "src/**/*.vue",
     "tests/**/*",
+    "../jsonforms-vue-extended-renderers/tests/support/**/*.ts"
   ],
   "compilerOptions": {
     "composite": true,
+    "rootDir": "..",
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vitest.tsbuildinfo",
     "lib": [],
-    "types": [
-      "node",
-      "jsdom",
-      "vitest/globals"
-    ]
+    "types": ["node", "jsdom", "vitest/globals"]
   }
 }

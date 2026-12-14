@@ -1,9 +1,4 @@
-import {
-  and,
-  rankWith,
-  uiTypeIs,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { and, rankWith, uiTypeIs, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import { langIs } from '@chobantonov/jsonforms-vue-extended-renderers';
 import VueTemplateLayoutRenderer from './VueTemplateLayoutRenderer.vue';
 

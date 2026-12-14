@@ -1,12 +1,5 @@
-import {
-  isRangeControl,
-  rankWith,
-  type JsonFormsRendererRegistryEntry,
-} from '@jsonforms/core';
+import { isRangeControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import SliderControlRenderer from './SliderControlRenderer.vue';
-
-
-
 
 export const sliderControlRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: SliderControlRenderer,

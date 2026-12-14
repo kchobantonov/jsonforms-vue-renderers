@@ -1,228 +1,36 @@
 <template>
-  <v-defaults-provider
-    :disabled="!vuetifyProps('defaults')"
-    :defaults="vuetifyProps('defaults')"
-  >
-    <div v-if="templateError !== null" class="error">
-      Template Error: {{ templateError }}
-    </div>
-
-    <template-compiler
-      v-else-if="layout.visible"
-      :template="template"
-      :parent="parentComponent"
-      :elements="namedElements"
-      :componentComputed="componentComputed"
-      :componentDirectives="componentDirectives"
-      :componentMethods="componentMethods"
-      :componentFilters="componentFilters"
-      :componentComponents="componentComponents"
+  <VDefaultsProvider :disabled="!vuetifyProps('defaults')" :defaults="vuetifyProps('defaults')">
+    <SharedVueTemplateLayout
       :layout="layout"
-    >
-    </template-compiler>
-  </v-defaults-provider>
+      :components="components"
+      :directives="templateDirectives"
+    />
+  </VDefaultsProvider>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
+import { useVuetifyLayout, ValidationIcon } from '@jsonforms/vue-vuetify';
 import {
-  type JsonFormsSubStates,
-  type Layout,
-  type UISchemaElement,
-} from '@jsonforms/core';
-import {
-  rendererProps,
-  useJsonForms,
-  useJsonFormsLayout,
-  useTranslator,
-  type RendererProps,
-} from '@jsonforms/vue';
-import {
-  useVuetifyLayout,
-  ValidationIcon,
-} from '@jsonforms/vue-vuetify';
-
-import { type ErrorObject } from 'ajv';
-import {
-  defineAsyncComponent,
-  defineComponent,
-  inject,
-  ref,
-  unref,
-  type Component,
-  type ComponentPublicInstance,
-  type ComputedOptions,
-  type Directive,
-  type MethodOptions,
-} from 'vue';
-import {
-  SlotElementComponent,
-  TemplateCompiler,
-  TemplateComponentsKey,
-  TemplateComputedKey,
-  TemplateDirectivesKey,
-  TemplateFiltersKey,
-  TemplateMethodsKey,
-  type NamedUISchemaElement,
+  SharedVueTemplateLayout,
   type TemplateLayout,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useFormContext } from '../util';
-
-import { VDefaultsProvider } from 'vuetify/components/VDefaultsProvider';
-import * as defaultDirectives from 'vuetify/directives';
+import { defineAsyncComponent, type Component, type Directive } from 'vue';
+import * as builtins from 'vuetify/components';
+import * as directives from 'vuetify/directives';
 import VPane from '../components/VPane.vue';
 import VSplitpanes from '../components/VSplitpanes.vue';
 
-const VMonacoEditor = defineAsyncComponent(() =>
-  import('../components/VMonacoEditor').then((m) => m.VMonacoEditor),
-);
-
-const controlRenderer = defineComponent({
-  name: 'vue-template-layout-renderer',
-  inheritAttrs: false,
-  components: {
-    TemplateCompiler,
-    VDefaultsProvider: VDefaultsProvider,
-  },
-  props: {
-    ...rendererProps<TemplateLayout>(),
-  },
-  async setup(props: RendererProps<TemplateLayout>) {
-    const t = useTranslator();
-    const layout = useVuetifyLayout(useJsonFormsLayout(props));
-
-    const jsonforms = useJsonForms();
-    const context = useFormContext();
-    const templateError = ref<string | null>(null);
-
-    const defaultComponents = await import('vuetify/components');
-
-    return {
-      ...layout,
-      t,
-      jsonforms,
-      parentComponent: this,
-      templateError,
-      context,
-      defaultComponents,
-      defaultDirectives,
-    };
-  },
-  errorCaptured: function (
-    err: unknown,
-    _instance: ComponentPublicInstance | null,
-    info: string,
-  ) {
-    if (info == 'render') {
-      this.templateError = err instanceof Error ? err.message : String(err);
-    }
-  },
-  computed: {
-    data(): any {
-      const jsonforms: JsonFormsSubStates = this.jsonforms;
-      return jsonforms.core?.data;
-    },
-    errors(): ErrorObject[] | undefined {
-      const jsonforms: JsonFormsSubStates = this.jsonforms;
-      return jsonforms.core?.errors;
-    },
-    template(): string | undefined {
-      return (this.layout.uischema as TemplateLayout).template;
-    },
-    namedElements(): NamedUISchemaElement[] {
-      return (this.layout.uischema as TemplateLayout).elements?.map(
-        (element, index) => {
-          if ((element as any).name === undefined) {
-            (element as any).name = `${index}`;
-          }
-          return element as UISchemaElement & { name: string };
-        },
-      );
-    },
-    componentDirectives(): Record<string, Directive> {
-      const override = unref(
-        inject<Record<string, Directive> | undefined>(
-          TemplateDirectivesKey,
-          undefined,
-        ),
-      );
-
-      return override
-        ? {
-            ...(this.defaultDirectives as Record<string, Directive>),
-            ...override,
-          }
-        : (this.defaultDirectives as Record<string, Directive>);
-    },
-    componentComputed(): ComputedOptions {
-      const defaultComputed = {} as ComputedOptions;
-
-      defaultComputed.data = () => this.data;
-      defaultComputed.errors = () => this.errors;
-      defaultComputed.elements = () => this.namedElements;
-      defaultComputed.context = () => this.context;
-
-      const override = unref(
-        inject<ComputedOptions | undefined>(TemplateComputedKey, undefined),
-      );
-      return override ? { ...defaultComputed, ...override } : defaultComputed;
-    },
-    componentMethods() {
-      const defaultMethods = {
-        translate: this.translate.bind(this.parentComponent),
-      } as MethodOptions;
-
-      const override = unref(
-        inject<MethodOptions | undefined>(TemplateMethodsKey, undefined),
-      );
-
-      return override ? { ...defaultMethods, ...override } : defaultMethods;
-    },
-    componentFilters() {
-      const defaultFilters = {
-        translate: this.translate.bind(this.parentComponent),
-      } as MethodOptions;
-
-      const override = unref(
-        inject<MethodOptions | undefined>(TemplateFiltersKey, undefined),
-      );
-      return override ? { ...defaultFilters, ...override } : defaultFilters;
-    },
-    componentComponents(): Record<string, Component> {
-      // by default we use only Vuetify components that are already used by other renderers
-      const override = unref(
-        inject<Record<string, Component> | undefined>(
-          TemplateComponentsKey,
-          undefined,
-        ),
-      );
-
-      return {
-        ...this.defaultComponents,
-        VMonacoEditor,
-        ValidationIcon,
-        SlotElement: SlotElementComponent,
-        VSplitpanes,
-        VPane,
-        ...(override ? override : {}),
-      };
-    },
-  },
-  methods: {
-    translate(
-      key: string,
-      defaultMessage: string | undefined,
-    ): string | undefined {
-      return this.t(key, defaultMessage ?? '');
-    },
-  },
-  filters: {
-    translate: function (value: any) {
-      if (!value) return '';
-      value = value.toString();
-      return this.t(value, '');
-    },
-  },
-});
-
-export default controlRenderer;
+const props = defineProps(rendererProps<TemplateLayout>());
+const { layout, vuetifyProps } = useVuetifyLayout(useJsonFormsLayout(props));
+const templateDirectives = directives as Record<string, Directive>;
+const components: Record<string, Component> = {
+  ...builtins,
+  ValidationIcon,
+  VPane,
+  VSplitpanes,
+  VMonacoEditor: defineAsyncComponent(() =>
+    import('../components/VMonacoEditor').then(({ VMonacoEditor }) => VMonacoEditor),
+  ),
+};
 </script>

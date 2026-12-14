@@ -5,7 +5,8 @@ import type { DemoActionEvent } from './actions.js';
 
 export type DemoExamplesVariant = string;
 
-export type DemoExample = ExampleDescription & {
+export type DemoExample = Omit<ExampleDescription, 'schema'> & {
+  schema?: JsonSchema;
   i18n?: JsonFormsI18nState & { translations?: Record<string, unknown> };
   onHandleAction?: (event: DemoActionEvent) => void | Promise<void>;
 };
@@ -19,7 +20,7 @@ export const createStaticExample = (
 
 export const createLocalizedExample = (
   example: Omit<DemoExample, 'i18n' | 'uischema' | 'schema'> & {
-    schema: JsonSchema;
+    schema?: JsonSchema;
     uischema: UISchemaElement;
   },
   translations: Record<string, unknown>,

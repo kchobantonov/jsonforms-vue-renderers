@@ -94,9 +94,7 @@ function completeDialog(
 }
 
 const submit = async (event: ActionEvent) => {
-  const { messageElement, confirmButton } = showDialog(
-    String(event.params.submittingMessage),
-  );
+  const { messageElement, confirmButton } = showDialog(String(event.params.submittingMessage));
 
   // Simulate a delay (e.g., waiting for a response or processing time)
   await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -106,11 +104,7 @@ const submit = async (event: ActionEvent) => {
       : 'Your form is blank. No JSON data.',
   );
   // Update the dialog to indicate that the action is complete
-  completeDialog(
-    messageElement,
-    confirmButton,
-    String(event.params.submittedMessage),
-  );
+  completeDialog(messageElement, confirmButton, String(event.params.submittedMessage));
 };
 
 export const onHandleAction = (event: ActionEvent) => {

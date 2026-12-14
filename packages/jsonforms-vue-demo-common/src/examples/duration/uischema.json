@@ -6,8 +6,21 @@
       "scope": "#/properties/duration",
       "label": "Duration",
       "options": {
-        "placeholder": "P3Y6M4DT12H30M5S or P2W"
+        "placeholder": "P3Y6M4DT12H30M5S or P2W",
+        "showActions": true
       }
+    },
+    {
+      "type": "Control",
+      "scope": "#/properties/immediate",
+      "label": "Duration with immediate picker updates",
+      "options": { "format": "duration", "showActions": false }
+    },
+    {
+      "type": "Control",
+      "scope": "#/properties/rows",
+      "label": "Activity durations",
+      "options": { "table": true, "cells": { "elapsed": { "showActions": true } } }
     }
   ]
 }

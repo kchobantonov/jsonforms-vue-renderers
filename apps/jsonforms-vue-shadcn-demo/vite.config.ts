@@ -2,9 +2,13 @@ import { fileURLToPath, URL } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
+import { workspaceSourceMaps } from '../../scripts/workspace-source-maps';
 
 export default defineConfig({
+  base: './',
+  build: { sourcemap: true },
   plugins: [
+    workspaceSourceMaps(),
     vue({
       template: {
         compilerOptions: {

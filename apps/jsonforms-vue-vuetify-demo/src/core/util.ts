@@ -17,9 +17,7 @@ export const createJsonFormsUISchemaRegistryEntry = (
       );
       const result = tester(jsonSchema, schemaPath, path);
       if (typeof result !== 'number') {
-        console.error(
-          `Invalid result type, expected number but got ${typeof result}`,
-        );
+        console.error(`Invalid result type, expected number but got ${typeof result}`);
       }
       return typeof result === 'number' ? result : NOT_APPLICABLE;
     } catch (e) {

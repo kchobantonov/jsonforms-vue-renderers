@@ -1,0 +1,212 @@
+import type { Layout, UISchemaElement } from '@jsonforms/core';
+import type { CSSProperties } from 'vue';
+import { presentationWarning, type UIDiagnostic } from '../validation/uiDiagnostics';
+
+type Options = Record<string, unknown>;
+type Dimension = string | number;
+type Direction = 'row' | 'column';
+
+const containerKeys = ['gap', 'gridColumns', 'wrap', 'minItemWidth', 'align', 'justify'];
+const constraints = ['minWidth', 'maxWidth', 'minHeight', 'maxHeight'] as const;
+const alignment = ['start', 'center', 'end', 'stretch'];
+const justification = ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly'];
+
+const defaultsOf = (config: unknown) =>
+  (config as { jsonformsExtended?: { layoutDefaults?: Options } } | undefined)?.jsonformsExtended
+    ?.layoutDefaults;
+
+const dimension = (value: unknown): value is Dimension =>
+  typeof value === 'number'
+    ? Number.isFinite(value) && value >= 0
+    : typeof value === 'string' && value.trim() !== '';
+
+const css = (value: Dimension) => (typeof value === 'number' ? `${value}px` : value.trim());
+
+const positiveNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+const positiveInteger = (value: unknown): value is number =>
+  positiveNumber(value) && Number.isInteger(value);
+
+const itemOptions = (element: UISchemaElement): Options | undefined => element.options?.layout;
+const hasLegacyColumns = (element: UISchemaElement) =>
+  typeof element.options?.columns === 'number' || element.options?.columns === 'auto';
+
+export function hasPortableLayoutOptions(layout: Layout, config: unknown) {
+  const defaults = defaultsOf(config);
+  return (
+    containerKeys.some(
+      (key) => layout.options?.[key] !== undefined || defaults?.[key] !== undefined,
+    ) ||
+    layout.elements.some((element) =>
+      Boolean(itemOptions(element) || hasLegacyColumns(element) || element.type === 'Spacer'),
+    )
+  );
+}
+
+function diagnose(diagnostics: UIDiagnostic[], message: string, index?: number) {
+  diagnostics.push(
+    presentationWarning(
+      'layout-sizing',
+      index === undefined ? message : `Layout child ${index + 1}: ${message}`,
+    ),
+  );
+}
+
+function resolveOption<T>(
+  authored: Options | undefined,
+  defaults: Options | undefined,
+  key: string,
+  valid: (value: unknown) => value is T,
+  diagnostics: UIDiagnostic[],
+): T | undefined {
+  const candidates = [
+    [authored?.[key], `options.${key}`],
+    [defaults?.[key], `jsonformsExtended.layoutDefaults.${key}`],
+  ] as const;
+  for (const [value, source] of candidates) {
+    if (valid(value)) return value;
+    if (value !== undefined) diagnose(diagnostics, `${source} is invalid and was ignored.`);
+  }
+}
+
+const alignmentIn =
+  (choices: string[]) =>
+  (value: unknown): value is string =>
+    typeof value === 'string' && choices.includes(value);
+
+export function resolveLayoutSizing(
+  options: Options | undefined,
+  config: unknown,
+  direction: Direction,
+  splitter = false,
+) {
+  const defaults = defaultsOf(config);
+  const diagnostics: UIDiagnostic[] = [];
+  const gap = resolveOption(options, defaults, 'gap', dimension, diagnostics) ?? 16;
+  const horizontal = direction === 'row';
+  const grid = horizontal
+    ? (resolveOption(options, defaults, 'gridColumns', positiveInteger, diagnostics) ?? 16)
+    : undefined;
+  if (!horizontal && options?.gridColumns !== undefined) {
+    diagnose(diagnostics, 'gridColumns has no effect in a vertical layout.');
+  }
+  const wrap = resolveOption(
+    options,
+    defaults,
+    'wrap',
+    (value) => typeof value === 'boolean',
+    diagnostics,
+  );
+  if (splitter && wrap) {
+    diagnostics.push(
+      presentationWarning('splitLayout.wrapUnsupported', 'wrap is unsupported in a splitter.'),
+    );
+  }
+  const minimum = horizontal
+    ? resolveOption(options, defaults, 'minItemWidth', dimension, diagnostics)
+    : undefined;
+  const align = resolveOption(options, undefined, 'align', alignmentIn(alignment), diagnostics);
+  const justify = resolveOption(
+    options,
+    undefined,
+    'justify',
+    alignmentIn(justification),
+    diagnostics,
+  );
+  const style: CSSProperties = {
+    display: 'flex',
+    flexDirection: direction,
+    width: '100%',
+    padding: 0,
+    minWidth: 0,
+    gap: css(gap),
+    flexWrap: wrap && !splitter ? 'wrap' : 'nowrap',
+    alignItems: align,
+    justifyContent: justify,
+  };
+  return { direction, gap, grid, minimum, splitter, style, diagnostics };
+}
+
+function spanBasis(span: number, grid: number, gap: Dimension) {
+  const percent = (span / grid) * 100;
+  return span === grid ? '100%' : `calc(${percent}% - ${(grid - span) / grid} * ${css(gap)})`;
+}
+
+export function spacerDimension(element: UISchemaElement, fallback: Dimension = 32): Dimension {
+  const size = (element as UISchemaElement & { size?: unknown }).size;
+  return dimension(size) ? size : fallback;
+}
+
+function itemBasis(
+  options: { fixed?: Dimension; span?: number; weight?: number; spacer?: Dimension },
+  layout: ReturnType<typeof resolveLayoutSizing>,
+) {
+  const { fixed, span, weight, spacer } = options;
+  const { grid, gap } = layout;
+  const horizontal = layout.direction === 'row';
+  const size = fixed ?? (span === undefined && weight === undefined ? spacer : undefined);
+  if (size !== undefined) return `0 ${horizontal ? 1 : 0} ${css(size)}`;
+  if (span !== undefined && grid !== undefined) return `0 1 ${spanBasis(span, grid, gap)}`;
+  if (weight !== undefined) return `${weight} 1 ${horizontal ? '0px' : 'auto'}`;
+  return horizontal ? '1 1 0px' : '0 0 auto';
+}
+
+function validated<T>(value: unknown, valid: (value: unknown) => value is T, warn: () => void) {
+  if (valid(value)) return value;
+  if (value !== undefined) warn();
+}
+
+function resolveSpan(value: unknown, grid: number | undefined, warn: (message: string) => void) {
+  const span = validated(value, positiveInteger, () => warn('span must be a positive integer.'));
+  if (span === undefined) return;
+  if (grid === undefined) {
+    warn('span has no effect in a vertical layout.');
+    return;
+  }
+  if (span > grid) warn(`span ${span} was clamped to gridColumns ${grid}.`);
+  return Math.min(span, grid);
+}
+
+export function resolveLayoutItem(
+  element: UISchemaElement,
+  index: number,
+  layout: ReturnType<typeof resolveLayoutSizing>,
+) {
+  const diagnostics: UIDiagnostic[] = [];
+  const warn = (message: string) => diagnose(diagnostics, message, index);
+  const options = itemOptions(element);
+  const measureDimension = (key: string) =>
+    validated(options?.[key], dimension, () => warn(`${key} must be a non-negative dimension.`));
+  const horizontal = layout.direction === 'row';
+  const fixed = measureDimension(horizontal ? 'width' : 'height');
+  const crossKey = horizontal ? 'height' : 'width';
+  const crossSize = measureDimension(crossKey);
+  const hasSplitSpan = layout.splitter && options?.span !== undefined;
+  const span = hasSplitSpan ? undefined : resolveSpan(options?.span, layout.grid, warn);
+  const authoredWeight = validated(options?.weight, positiveNumber, () =>
+    warn('weight must be greater than zero.'),
+  );
+  const weight = hasSplitSpan ? undefined : authoredWeight;
+  const spacer = element.type === 'Spacer' ? spacerDimension(element) : undefined;
+  const style: CSSProperties = {
+    minWidth: layout.minimum === undefined ? 0 : css(layout.minimum),
+    flex: itemBasis({ fixed, span, weight, spacer }, layout),
+    [crossKey]: crossSize === undefined ? undefined : css(crossSize),
+  };
+
+  if (hasLegacyColumns(element)) warn('options.columns is ignored. Use options.layout.span.');
+  if (hasSplitSpan) {
+    diagnostics.push(
+      presentationWarning(
+        'splitLayout.spanUnsupported',
+        `Layout child ${index + 1}: span has no effect in a splitter.`,
+      ),
+    );
+  }
+  for (const key of constraints) {
+    const value = measureDimension(key);
+    if (value !== undefined) style[key] = css(value);
+  }
+  return { style, diagnostics };
+}

@@ -12,7 +12,8 @@ export default defineConfig({
       entry: resolve(__dirname, 'src/index.ts'),
       name: packageJson.name,
       formats: ['es', 'cjs'],
-      fileName: (format: string) => `jsonforms-vue-shadcn.${format === 'es' ? 'esm' : format}.js`,
+      fileName: (format: string) =>
+        `jsonforms-vue-shadcn.${format === 'es' ? 'esm.js' : format === 'cjs' ? 'cjs' : format + '.js'}`,
       cssFileName: 'jsonforms-vue-shadcn',
     },
     rollupOptions: {

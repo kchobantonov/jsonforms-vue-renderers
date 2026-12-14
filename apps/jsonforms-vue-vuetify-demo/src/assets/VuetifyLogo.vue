@@ -9,18 +9,12 @@
     :class="play ? 'animate' : null"
   >
     <title>Vuetify Logo</title>
-    <polyline
-      :style="{ fill: primaryColor }"
-      points="43.75 0 23.31 0 43.75 48.32"
-    />
+    <polyline :style="{ fill: primaryColor }" points="43.75 0 23.31 0 43.75 48.32" />
     <polygon
       :style="{ fill: primaryLightColor }"
       points="43.75 62.5 43.75 100 0 14.58 22.92 14.58 43.75 62.5"
     />
-    <polyline
-      :style="{ fill: primaryDarkColor }"
-      points="43.75 0 64.19 0 43.75 48.32"
-    />
+    <polyline :style="{ fill: primaryDarkColor }" points="43.75 0 64.19 0 43.75 48.32" />
     <polygon
       :style="{ fill: primaryLighterColor }"
       points="64.58 14.58 87.5 14.58 43.75 100 43.75 62.5 64.58 14.58"

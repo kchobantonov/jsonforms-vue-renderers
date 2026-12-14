@@ -1,5 +1,5 @@
+import { useDeferredChange } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement, DispatchPropsOfControl } from '@jsonforms/core';
-import debounce from 'lodash/debounce';
 import { computed, ref, type ComputedRef } from 'vue';
 import {
   applyControlValueOptions,
@@ -13,11 +13,6 @@ export const inputId = (cell: { id?: string }) => (cell.id ? `${cell.id}-input` 
 export const isInputDisabled = (cell: { enabled: boolean; readonly: boolean }) =>
   !isControlEditable(cell);
 
-export const numberValue = (value: any, clearValue: any) =>
-  value === null || value === '' || value === undefined ? clearValue : value;
-
-export const selectOptions = (cell: { options?: any[] }) => cell.options ?? [];
-
 export const useAntdvCell = <
   T extends {
     uischema: ControlElement;
@@ -26,6 +21,7 @@ export const useAntdvCell = <
     schema: { maxLength?: number };
     enabled: boolean;
     readonly: boolean;
+    data?: unknown;
   },
   I extends {
     cell: ComputedRef<T>;
@@ -38,19 +34,21 @@ export const useAntdvCell = <
   const appliedOptions = useControlAppliedOptions({ control: input.cell });
   const antdvProps = useAntdvProps(appliedOptions);
   const isFocused = ref(false);
-  const changeEmitter =
-    typeof debounceWait === 'number' && input.handleChange
-      ? debounce(input.handleChange, debounceWait)
-      : input.handleChange;
+  const {
+    change: changeEmitter,
+    flush,
+    pendingValue,
+  } = useDeferredChange(input.cell, input.handleChange, debounceWait);
 
-  const onChange = (value: any) => {
+  const onChange = (value: any, displayedValue?: string) => {
     if (changeEmitter) {
       const nextValue = applyControlValueOptions(
         value,
         input.cell.value.schema,
         appliedOptions.value,
+        input.cell.value.data,
       );
-      changeEmitter(input.cell.value.path, adaptValue(nextValue));
+      changeEmitter(input.cell.value.path, adaptValue(nextValue), displayedValue);
     }
   };
 
@@ -60,9 +58,7 @@ export const useAntdvCell = <
 
   const handleBlur = () => {
     isFocused.value = false;
-    if (changeEmitter && (changeEmitter as any).flush) {
-      (changeEmitter as any).flush();
-    }
+    flush();
   };
 
   const clearable = computed(() =>
@@ -77,6 +73,8 @@ export const useAntdvCell = <
     appliedOptions,
     clearable,
     handleBlur,
+    flushTextChange: flush,
+    pendingValue,
     handleFocus,
     isFocused,
     onChange,

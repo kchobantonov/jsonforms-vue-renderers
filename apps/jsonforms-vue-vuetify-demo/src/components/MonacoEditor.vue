@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import monaco, { type MonacoApi } from '../core/monaco';
 
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useTheme } from 'vuetify';
 
 const container = ref<null | HTMLElement>(null);

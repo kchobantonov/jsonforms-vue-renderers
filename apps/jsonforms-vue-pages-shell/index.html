@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JSON Forms Vue Demos</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --background: #f5f7fb;
+        --card: #ffffff;
+        --text: #172554;
+        --subtle: #475569;
+        --border: #cbd5e1;
+        --link-background: #0f172a;
+        --link-text: #f8fafc;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 24px;
+        display: grid;
+        place-items: center;
+        color: var(--text);
+        background: radial-gradient(circle at top right, #dbeafe 0%, var(--background) 42%);
+        font-family: 'Segoe UI', Roboto, sans-serif;
+      }
+
+      main {
+        width: min(760px, 100%);
+        padding: 28px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: var(--card);
+        box-shadow: 0 12px 32px rgba(2, 6, 23, 0.08);
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: clamp(1.5rem, 2vw + 1rem, 2rem);
+      }
+
+      p {
+        margin: 0;
+        color: var(--subtle);
+      }
+
+      nav {
+        display: grid;
+        gap: 12px;
+        margin-top: 24px;
+      }
+
+      a {
+        display: block;
+        padding: 12px 16px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        color: var(--link-text);
+        background: var(--link-background);
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      a:hover,
+      a:focus-visible {
+        outline: 2px solid #64748b;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>JSON Forms Vue Demos</h1>
+      <p>Choose a renderer demo.</p>
+
+      <nav aria-label="Renderer demos">
+        <a href="./antdv/">Ant Design Vue</a>
+        <a href="./shadcn/">Shadcn Vue</a>
+        <a href="./vuetify/">Vuetify</a>
+      </nav>
+    </main>
+  </body>
+</html>

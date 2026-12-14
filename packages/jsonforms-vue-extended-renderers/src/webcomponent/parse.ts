@@ -72,10 +72,7 @@ export const toBoolean = (value: unknown): boolean | undefined => {
  * Parse a boolean attribute with a guaranteed fallback. A bare/empty attribute
  * (`<el readonly>`) is treated as `true`.
  */
-export const parseBoolean = (
-  value: boolean | string | undefined,
-  fallback: boolean,
-): boolean => {
+export const parseBoolean = (value: boolean | string | undefined, fallback: boolean): boolean => {
   if (typeof value === 'boolean') return value;
   if (typeof value !== 'string') return fallback;
   if (value === '' || value.toLowerCase() === 'true') return true;
@@ -88,9 +85,7 @@ export const parseBoolean = (
  * `mode="system" | "dark" | "light"`. Booleans and the strings `true`/`false`
  * are accepted as aliases for `dark`/`light`; anything else is `system`.
  */
-export const parseMode = (
-  value: boolean | string | undefined,
-): 'dark' | 'light' | 'system' => {
+export const parseMode = (value: boolean | string | undefined): 'dark' | 'light' | 'system' => {
   if (typeof value === 'boolean') return value ? 'dark' : 'light';
   const normalized = value?.trim().toLowerCase();
   if (normalized === 'true' || normalized === 'dark') return 'dark';
@@ -109,9 +104,7 @@ export const dispatchHostEvent = <T>(
   detail: T,
 ): boolean =>
   target instanceof EventTarget &&
-  target.dispatchEvent(
-    new CustomEvent<T>(type, { detail, bubbles: true, composed: true }),
-  );
+  target.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
 
 /**
  * Property validator for attributes that must be a JSON object (or a string

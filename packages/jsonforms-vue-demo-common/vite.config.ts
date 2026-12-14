@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [vue()],
   build: {
     outDir: 'dist',
+    sourcemap: true,
     lib: {
       entry: resolve(__dirname, 'src/index.ts'),
       formats: ['es'],
@@ -13,6 +14,7 @@ export default defineConfig({
     },
     rollupOptions: {
       external: [
+        '@chobantonov/jsonforms-vue-extended-renderers/i18n',
         'vue',
         '@jsonforms/core',
         '@jsonforms/examples',

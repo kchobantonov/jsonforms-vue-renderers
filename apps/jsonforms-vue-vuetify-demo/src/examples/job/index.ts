@@ -8,7 +8,7 @@ import schema from './schema.json';
 import uischema from './uischema.json';
 import uischemas from './uischemas.json';
 
-export const input: ExampleInputDescription = {
+export const jobInput: ExampleInputDescription = {
   schema,
   uischema,
   i18n,
@@ -19,6 +19,7 @@ export const input: ExampleInputDescription = {
     },
   })),
   data,
+  config: { jsonformsExtended: { security: { allowScriptEvaluation: true } } },
   onHandleAction,
 };
 
@@ -26,6 +27,6 @@ registerExamples([
   {
     name: 'job',
     label: 'Job Application',
-    input,
+    input: jobInput,
   },
 ]);

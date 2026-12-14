@@ -9,10 +9,10 @@
     "directory": "apps/jsonforms-vue-antdv-demo"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "dev": "vp dev",
+    "build": "vue-tsc -b && vp build",
     "type-check": "vue-tsc -b",
-    "preview": "vite preview",
+    "preview": "vp preview",
     "clean": "rimraf dist"
   },
   "dependencies": {

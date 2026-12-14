@@ -13,6 +13,7 @@ export const createJobExample = (getLocale: () => string): DemoExample =>
       name: 'job',
       label: 'Job Application',
       data,
+      config: { jsonformsExtended: { security: { allowScriptEvaluation: true } } },
       schema: schema as JsonSchema,
       uischema: uischema as UISchemaElement,
       uischemas: uischemas as unknown as DemoExample['uischemas'],

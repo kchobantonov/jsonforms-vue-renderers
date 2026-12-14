@@ -6,7 +6,17 @@
   "bugs": "https://github.com/kchobantonov/jsonforms-vue-renderers/issues",
   "license": "MIT",
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "types": "lib/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "import": "./lib/jsonforms-vue-vuetify-extended.esm.js",
+        "require": "./lib/jsonforms-vue-vuetify-extended.cjs"
+      },
+      "./lib/jsonforms-vue-vuetify-extended.css": "./lib/jsonforms-vue-vuetify-extended.css",
+      "./lib/*": "./lib/*"
+    }
   },
   "keywords": [
     "vue",
@@ -26,9 +36,8 @@
     "customization",
     "template"
   ],
-  "main": "lib/jsonforms-vue-vuetify-extended.cjs.js",
+  "main": "lib/jsonforms-vue-vuetify-extended.cjs",
   "module": "lib/jsonforms-vue-vuetify-extended.esm.js",
-  "typings": "src/index.ts",
   "type": "module",
   "files": [
     "lib",
@@ -37,12 +46,12 @@
   "scripts": {
     "clean": "rimraf lib",
     "prebuild": "rimraf lib",
-    "build": "run-p type-check \"build-only {@}\" --",
-    "watch": "vite build --watch",
-    "test": "vitest --watch=false --passWithNoTests",
-    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vite build",
+    "build": "run-p type-check \"build-only {@}\" -- && node ../../scripts/build-declarations.mjs lib tsconfig.lib.json",
+    "watch": "vp build --watch",
+    "test": "vp test run --passWithNoTests",
+    "build-only": "cross-env NODE_OPTIONS=\"--max-old-space-size=4096\" vp build",
     "type-check": "vue-tsc --build --force",
-    "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts"
+    "lint": "vp lint ."
   },
   "peerDependencies": {
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
@@ -59,9 +68,7 @@
     "ajv-i18n": "catalog:",
     "ajv-keywords": "catalog:",
     "dayjs": "catalog:",
-    "json-refs": "catalog:peers",
     "lodash": "catalog:",
-    "maska": "catalog:",
     "monaco-editor": "catalog:",
     "ractive": "catalog:",
     "splitpanes": "catalog:",
@@ -76,7 +83,6 @@
     "@mdi/font": "catalog:",
     "@monaco-editor/loader": "catalog:",
     "@types/lodash": "catalog:",
-    "@types/splitpanes": "catalog:",
     "ag-charts-types": "catalog:",
     "ag-grid-community": "catalog:",
     "ag-grid-vue3": "catalog:",
@@ -86,14 +92,26 @@
     "ajv-keywords": "catalog:",
     "core-js": "catalog:",
     "dayjs": "catalog:",
-    "json-refs": "catalog:",
     "lodash": "catalog:",
-    "maska": "catalog:",
     "monaco-editor": "catalog:",
     "ractive": "catalog:",
     "resize-observer-polyfill": "^1.5.1",
     "splitpanes": "catalog:",
     "vue": "catalog:",
     "vuetify": "catalog:"
+  },
+  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./lib/jsonforms-vue-vuetify-extended.esm.js",
+      "require": "./lib/jsonforms-vue-vuetify-extended.cjs"
+    },
+    "./lib/jsonforms-vue-vuetify-extended.css": "./lib/jsonforms-vue-vuetify-extended.css",
+    "./lib/*": "./lib/*"
+  },
+  "dependencies": {
+    "@chobantonov/jsonforms-vue-renderer-common": "workspace:*",
+    "@types/splitpanes": "catalog:"
   }
 }

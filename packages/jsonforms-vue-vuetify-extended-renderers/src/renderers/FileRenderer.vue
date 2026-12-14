@@ -1,395 +1,194 @@
 <template>
-  <control-wrapper
-    v-bind="controlWrapper"
-    :styles="styles"
-    :isFocused="isFocused"
-    :appliedOptions="appliedOptions"
+  <component
+    :is="wrapper"
+    v-bind="wrapperProps"
+    :errors="control.errors"
+    :class="$attrs.class"
+    :style="$attrs.style"
   >
-    <v-file-input
-      v-disabled-icon-focus
-      :id="control.id + '-input'"
-      :class="styles.control.input"
-      :disabled="!control.enabled"
+    <VFileInput
+      ref="input"
+      :id="`${control.id}-input`"
+      :disabled="!editable"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
-      :label="computedLabel"
-      :hint="control.description"
-      :persistent-hint="persistentHint()"
-      :required="control.required"
-      :error-messages="errorMessages"
-      :clearable="control.enabled"
+      :error-messages="control.errors"
+      v-bind="{ ...inputPresentation, ...vuetifyProps('v-file-input') }"
+      :clearable="false"
+      :multiple="multiple"
       :accept="accept"
-      v-model="currentFile"
-      v-bind="vuetifyProps('v-file-input')"
+      :model-value="multiple ? [] : selectedFile"
       @update:model-value="selectFile"
+      @cancel="clear"
       @focus="handleFocus"
       @blur="handleBlur"
-    ></v-file-input>
-    <v-dialog v-model="dialog" :scrim="false" persistent width="300">
-      <v-card>
-        <v-toolbar dense flat>
-          <v-toolbar-title>{{ standby }}</v-toolbar-title>
-          <v-spacer></v-spacer>
-          <v-btn @click="abort" icon> <v-icon>$close</v-icon> </v-btn>
-        </v-toolbar>
-        <v-card-text>
-          <v-progress-linear
-            v-model="progressValue"
-            :indeterminate="progressIndeterminate"
-            :query="true"
-            height="25"
-          >
-            <strong>{{ Math.ceil(progressValue) }}%</strong>
-          </v-progress-linear>
-        </v-card-text>
-      </v-card>
-    </v-dialog>
-  </control-wrapper>
+    >
+      <template #append-inner>
+        <span v-if="showDisplayName" class="file-display-name" :title="displayName">{{
+          displayName
+        }}</span>
+        <VBtn
+          v-if="showClear"
+          type="button"
+          variant="text"
+          size="small"
+          icon="mdi-close-circle"
+          :aria-label="clearLabel"
+          @click.stop="clearAndFocus"
+        />
+        <FileCellFeedback v-if="compact && feedback" v-bind="feedback">
+          <template #default="{ label, message, expanded, toggle, dismiss }">
+            <VBtn
+              type="button"
+              variant="text"
+              size="x-small"
+              density="compact"
+              icon="mdi-alert-outline"
+              :aria-label="label"
+              :title="message"
+              :aria-expanded="expanded"
+              @click.stop="toggle"
+              @blur="dismiss"
+            />
+          </template>
+        </FileCellFeedback>
+      </template>
+    </VFileInput>
+    <div v-if="reading" role="status">
+      <VProgressLinear
+        :indeterminate="progress === undefined"
+        :model-value="progress ?? 0"
+        aria-label="Attaching file"
+      />
+    </div>
+    <VAlert v-if="feedback && !compact" :type="feedback.severity" :text="feedback.message" />
+    <FileAttachmentList
+      v-if="multiple"
+      :names="names"
+      :removable="canRemove && clearable"
+      @remove="removeAndFocus"
+    >
+      <template #remove="{ label, remove }">
+        <VBtn
+          type="button"
+          variant="text"
+          size="x-small"
+          density="compact"
+          icon="mdi-close"
+          :aria-label="label"
+          :title="label"
+          @click.stop="remove"
+        />
+      </template>
+    </FileAttachmentList>
+  </component>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import {
-  getI18nKey,
-  type ControlElement,
-  type JsonSchema,
-} from '@jsonforms/core';
+  FileAttachmentList,
+  FileCellFeedback,
+  useFileSelection,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useControlAppliedOptions } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { ControlElement } from '@jsonforms/core';
 import {
   rendererProps,
+  useJsonFormsCell,
   useJsonFormsControl,
-  useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import {
-  ControlWrapper,
-  DisabledIconFocus,
-  useVuetifyControl,
-} from '@jsonforms/vue-vuetify';
-import toNumber from 'lodash/toNumber';
-import { defineComponent, ref } from 'vue';
-import {
-  VBtn,
-  VCard,
-  VCardText,
-  VDialog,
-  VFileInput,
-  VIcon,
-  VProgressLinear,
-  VSpacer,
-  VToolbar,
-  VToolbarTitle,
-} from 'vuetify/components';
+import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
+import { computed, useTemplateRef } from 'vue';
+import CellContent from '../cells/CellContent.vue';
+import { useVuetifyExtendedCell } from '../cells/common';
+import { VAlert, VBtn, VFileInput, VProgressLinear } from 'vuetify/components';
 
-const formatBytes = (bytes: number, decimals = 2) => {
-  if (bytes === 0) return '0 Bytes';
-
-  const k = 1024;
-  const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
-
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-};
-
-const toNonNegativeNumber = (param: any): number | undefined => {
-  const result = param !== undefined ? toNumber(param) : undefined;
-  return result && result >= 0 ? result : undefined;
-};
-
-const getFileSize = (
-  schema: JsonSchema & {
-    formatMinimum: any;
-    formatMaximum: any;
-    formatExclusiveMinimum: any;
-    formatExclusiveMaximum: any;
-  },
-  uioptions:
-    | {
-        formatMinimum: any;
-        formatMaximum: any;
-        formatExclusiveMinimum: any;
-        formatExclusiveMaximum: any;
+defineOptions({ inheritAttrs: false });
+const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
+const input = useTemplateRef<InstanceType<typeof VFileInput>>('input');
+const renderer = props as RendererProps<ControlElement>;
+const controlBinding = props.asCell ? undefined : useVuetifyControl(useJsonFormsControl(renderer));
+const cellBinding = props.asCell ? useVuetifyExtendedCell(useJsonFormsCell(renderer)) : undefined;
+const control = (cellBinding?.cell ?? controlBinding?.control)!;
+const binding = (cellBinding ?? controlBinding)!;
+const appliedOptions = useControlAppliedOptions({ control });
+const compact = computed(
+  () => props.asCell || (props.uischema.label === false && props.uischema.options?.table === true),
+);
+const wrapper = computed(() => (compact.value ? CellContent : ControlWrapper));
+const wrapperProps = computed(() =>
+  controlBinding && !compact.value
+    ? {
+        ...controlBinding.controlWrapper.value,
+        styles: controlBinding.styles,
+        appliedOptions: appliedOptions.value,
+        isFocused: controlBinding.isFocused.value,
       }
-    | undefined,
-  variant: 'min' | 'max',
-): [number | undefined, boolean] => {
-  let exclusive = false;
-  let fileSize: number | undefined = undefined;
-
-  if (variant === 'min') {
-    fileSize = toNonNegativeNumber(schema?.formatMinimum);
-    if (fileSize === undefined && schema?.formatExclusiveMinimum) {
-      fileSize = toNonNegativeNumber(schema?.formatExclusiveMinimum);
-      exclusive = true;
-    }
-
-    if (fileSize === undefined && uioptions) {
-      if (
-        typeof uioptions.formatMinimum === 'number' ||
-        typeof uioptions.formatMinimum === 'string'
-      ) {
-        fileSize = toNonNegativeNumber(uioptions.formatMinimum);
-      } else if (
-        typeof uioptions.formatExclusiveMinimum === 'number' ||
-        typeof uioptions.formatExclusiveMinimum === 'string'
-      ) {
-        fileSize = toNonNegativeNumber(uioptions.formatExclusiveMinimum);
-        exclusive = true;
-      }
-    }
-  } else {
-    fileSize = toNonNegativeNumber(schema?.formatMaximum);
-    if (fileSize === undefined && schema?.formatExclusiveMaximum) {
-      fileSize = toNonNegativeNumber(schema?.formatExclusiveMaximum);
-      exclusive = true;
-    }
-
-    if (fileSize === undefined && uioptions) {
-      if (
-        typeof uioptions.formatMaximum === 'number' ||
-        typeof uioptions.formatMaximum === 'string'
-      ) {
-        fileSize = toNonNegativeNumber(uioptions.formatMaximum);
-      } else if (
-        typeof uioptions.formatExclusiveMaximum === 'number' ||
-        typeof uioptions.formatExclusiveMaximum === 'string'
-      ) {
-        fileSize = toNonNegativeNumber(uioptions.formatExclusiveMaximum);
-        exclusive = true;
-      }
-    }
-  }
-
-  return [fileSize, exclusive];
-};
-
-const toBase64 = (
-  file: File,
-  reader: FileReader,
-  vm: { progressIndeterminate: boolean; progressValue: number },
-  schemaFormat?: string,
-) =>
-  new Promise((resolve, reject) => {
-    reader.onload = () => {
-      const dataurl = reader.result as string;
-      if (schemaFormat === 'uri') {
-        resolve(dataurl);
-      } else if (schemaFormat === 'binary') {
-        //special handling to encode the filename
-        const insertIndex = dataurl.indexOf(';base64,');
-        resolve(
-          dataurl.substring(0, insertIndex) +
-            `;filename=${encodeURIComponent(file.name)}` +
-            dataurl.substring(insertIndex),
-        );
-      } else {
-        resolve(dataurl.substring(dataurl.indexOf(',') + 1));
-      }
-    };
-    reader.onabort = (error) => reject(error);
-    reader.onerror = (error) => reject(error);
-    reader.onprogress = (progress) => {
-      if (progress.lengthComputable) {
-        vm.progressIndeterminate = false;
-        vm.progressValue = (progress.loaded / progress.total) * 100;
-      }
-    };
-    reader.readAsDataURL(file);
-  });
-
-const controlRenderer = defineComponent({
-  name: 'file-control-renderer',
-  components: {
-    ControlWrapper,
-    VFileInput,
-    VDialog,
-    VCard,
-    VCardText,
-    VProgressLinear,
-    VSpacer,
-    VToolbar,
-    VToolbarTitle,
-    VBtn,
-    VIcon,
-  },
-  directives: {
-    DisabledIconFocus,
-  },
-  props: {
-    ...rendererProps<ControlElement>(),
-  },
-  setup(props: RendererProps<ControlElement>) {
-    const currentFile = ref<File | undefined>(undefined);
-    const currentFileReader = new FileReader();
-    const currentFileValidationErrors = ref<string | null>(null);
-
-    const t = useTranslator();
-    const input = useJsonFormsControl(props);
-
-    const dialog = ref(false);
-    const progressIndeterminate = ref(true);
-    const progressValue = ref(0);
-
-    return {
-      ...useVuetifyControl(input),
-      t,
-      dialog,
-      progressValue,
-      progressIndeterminate,
-      currentFile,
-      currentFileReader,
-      currentFileValidationErrors,
-    };
-  },
-  computed: {
-    accept(): string | undefined {
-      // note that we cast to any since JsonSchema7 JSONForms core type does not yet define contentMediaType although contentMediaType is part of JSON schema draft-07
-      return (this.control.schema as any).contentMediaType;
-    },
-    errorMessages(): string | undefined {
-      return this.currentFileValidationErrors ?? this.control.errors;
-    },
-    standby(): string {
-      return this.t('Attaching file...', 'Attaching file...');
-    },
-    minFileSize(): number | undefined {
-      return getFileSize(
-        this.control.schema as any,
-        this.appliedOptions,
-        'min',
-      )[0];
-    },
-    minFileSizeExclusive(): boolean | undefined {
-      return getFileSize(
-        this.control.schema as any,
-        this.appliedOptions,
-        'min',
-      )[1];
-    },
-    maxFileSize(): number | undefined {
-      return getFileSize(
-        this.control.schema as any,
-        this.appliedOptions,
-        'max',
-      )[0];
-    },
-    maxFileSizeExclusive(): boolean | undefined {
-      return getFileSize(
-        this.control.schema as any,
-        this.appliedOptions,
-        'max',
-      )[1];
-    },
-  },
-  methods: {
-    reset() {
-      this.dialog = false;
-      this.progressIndeterminate = true;
-      this.progressValue = 0;
-      this.currentFileReader = new FileReader();
-    },
-    abort() {
-      this.currentFileReader.abort();
-      this.currentFile = undefined;
-      this.reset();
-    },
-    async selectFile(files: File | File[]) {
-      const schema: JsonSchema = this.control.schema;
-      const value = Array.isArray(files) ? files[0] : files;
-
-      if (value == null) {
-        this.currentFileValidationErrors = null;
-      } else {
-        this.currentFileValidationErrors = null;
-
-        if (this.maxFileSize) {
-          const maxFileSizeValid = this.maxFileSizeExclusive
-            ? value.size < this.maxFileSize
-            : value.size <= this.maxFileSize;
-          if (!maxFileSizeValid) {
-            const key = getI18nKey(
-              this.control.schema,
-              this.control.uischema,
-              this.control.path,
-              this.maxFileSizeExclusive
-                ? 'error.formatExclusiveMaximum'
-                : 'error.formatMaximum',
-            );
-
-            const formatSize = formatBytes(this.maxFileSize);
-            this.currentFileValidationErrors = this.t(
-              key,
-              `size should be less than ${formatSize}`,
-              {
-                limitText: `${formatSize}`,
-                limit: `${this.maxFileSize}`,
-              },
-            );
-          }
-        }
-
-        if (this.minFileSize) {
-          const minFileSizeValid = this.minFileSizeExclusive
-            ? value.size > this.minFileSize
-            : value.size >= this.minFileSize;
-          if (!minFileSizeValid) {
-            const key = getI18nKey(
-              this.control.schema,
-              this.control.uischema,
-              this.control.path,
-              this.minFileSizeExclusive
-                ? 'error.formatExclusiveMinimum'
-                : 'error.formatMinimum',
-            );
-
-            const formatSize = formatBytes(this.minFileSize);
-            this.currentFileValidationErrors = this.t(
-              key,
-              `size should be greater than ${formatSize}`,
-              {
-                limitText: `${formatSize}`,
-                limit: `${this.minFileSize}`,
-              },
-            );
-          }
-        }
-      }
-
-      if (this.currentFileValidationErrors !== null) {
-        this.currentFile = undefined;
-      } else {
-        if (value) {
-          this.dialog = true;
-
-          try {
-            this.currentFileReader = new FileReader();
-
-            const base64 = await toBase64(
-              value,
-              this.currentFileReader,
-              this,
-              schema.format,
-            );
-
-            this.onChange(base64);
-          } catch (e) {
-            // clear the selected file when there is an error converting the file into base64
-            this.currentFile = undefined;
-            this.currentFileValidationErrors = this.t(
-              'error.fileConversion',
-              'Failed to process file',
-            );
-            console.error('File conversion error:', e);
-          } finally {
-            this.reset();
-          }
-        } else {
-          this.onChange(undefined);
-        }
-      }
-    },
-  },
-});
-
-export default controlRenderer;
+    : {},
+);
+const { clearable, handleFocus, handleBlur, vuetifyProps } = binding;
+const inputPresentation = computed(() => ({
+  class: controlBinding?.styles.control.input,
+  label: compact.value ? undefined : controlBinding?.computedLabel.value,
+  hint: compact.value ? undefined : controlBinding?.controlWrapper.value.description,
+  persistentHint: !compact.value && controlBinding?.persistentHint(),
+  'aria-required': controlBinding?.controlWrapper.value.required,
+  density: compact.value ? ('compact' as const) : undefined,
+  hideDetails: compact.value || undefined,
+}));
+const {
+  pick,
+  clear,
+  remove,
+  canClear,
+  canRemove,
+  names,
+  multiple,
+  selectedFile,
+  displayName,
+  clearLabel,
+  reading,
+  feedback,
+  progress,
+  editable,
+  accept,
+} = useFileSelection(
+  control,
+  appliedOptions,
+  (value) => binding.handleChange(control.value.path, value),
+  determineClearValue(''),
+);
+const showDisplayName = computed(() => !multiple.value && displayName.value && !selectedFile.value);
+const showClear = computed(
+  () => canClear.value && clearable.value && (names.value.length || reading.value),
+);
+function selectFile(files: File | File[] | null) {
+  const nativeInput = (
+    input.value?.$el as HTMLElement | undefined
+  )?.querySelector<HTMLInputElement>('input[type="file"]');
+  if (nativeInput) nativeInput.value = '';
+  pick(files ?? []);
+}
+function focusPicker() {
+  (input.value?.$el as HTMLElement | undefined)?.querySelector('input')?.focus();
+}
+function clearAndFocus() {
+  focusPicker();
+  clear();
+}
+function removeAndFocus(index: number) {
+  focusPicker();
+  remove(index);
+}
 </script>
+
+<style scoped>
+.file-display-name {
+  display: inline-block;
+  max-inline-size: min(18rem, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

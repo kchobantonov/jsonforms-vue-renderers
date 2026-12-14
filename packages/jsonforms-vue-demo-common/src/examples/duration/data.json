@@ -1,3 +1,8 @@
 {
-  "duration": "P3D"
+  "duration": "P3D",
+  "immediate": "P0W",
+  "rows": [
+    { "activity": "Review", "elapsed": "PT0090M" },
+    { "activity": "Observation", "elapsed": "P12M" }
+  ]
 }

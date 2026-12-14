@@ -18,13 +18,15 @@
     }
   },
   "scripts": {
-    "build": "pnpm type-check && vite build",
-    "test": "vitest run",
+    "build": "pnpm type-check && vp build",
+    "test": "vp test run",
     "type-check": "vue-tsc --noEmit -p tsconfig.json",
-    "watch": "vite build --watch",
+    "watch": "vp build --watch",
     "clean": "rimraf dist"
   },
   "dependencies": {
+    "@chobantonov/jsonforms-extended-spec": "catalog:",
+    "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/examples": "catalog:",
     "lodash": "catalog:",

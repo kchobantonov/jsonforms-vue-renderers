@@ -4,7 +4,7 @@ import {
   applyControlValueOptions,
   defaultJsonFormsOptions,
   useControlAppliedOptions,
-} from '../src/renderers/composition';
+} from '@chobantonov/jsonforms-vue-renderer-common';
 
 describe('renderer options', () => {
   it('uses the Vuetify baseline defaults and preserves UI schema precedence', () => {
@@ -40,5 +40,9 @@ describe('renderer options', () => {
     expect(
       applyControlValueOptions('abcdef', { maxLength: 5 }, { restrict: false, trim: false }),
     ).toBe('abcdef');
+    expect(applyControlValueOptions('😀x', { maxLength: 1 }, { restrict: true })).toBe('😀');
+    expect(applyControlValueOptions('ab😀', { maxLength: 1 }, { restrict: true }, 'abc😀')).toBe(
+      'ab😀',
+    );
   });
 });

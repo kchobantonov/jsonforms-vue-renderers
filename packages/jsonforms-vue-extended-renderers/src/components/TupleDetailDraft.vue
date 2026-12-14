@@ -1,0 +1,88 @@
+<template>
+  <DispatchRenderer
+    :schema="schema"
+    :uischema="layout"
+    :path="path"
+    :readonly="readonly"
+    :renderers="form.renderers"
+    :cells="form.cells"
+  />
+</template>
+
+<script setup lang="ts">
+import {
+  UPDATE_DATA,
+  coreReducer,
+  resolveData,
+  update,
+  type CoreActions,
+  type JsonSchema,
+  type UISchemaElement,
+} from '@jsonforms/core';
+import { DispatchRenderer, useJsonForms } from '@jsonforms/vue';
+import cloneDeep from 'lodash/cloneDeep';
+import { computed, inject, provide, reactive, ref, shallowRef, toRefs } from 'vue';
+import { FormContextKey } from '../core/types';
+import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
+
+const props = defineProps<{
+  schema: JsonSchema;
+  layout: UISchemaElement;
+  path: string;
+  readonly: boolean;
+}>();
+const parent = useJsonForms();
+const context = inject(FormContextKey, undefined);
+const original = parent.core;
+if (!original) throw new Error('Tuple detail requires a JSON Forms state');
+const core = shallowRef({ ...original, data: cloneDeep(original.data) });
+
+// A registry match at this position has already been applied by the dialog.
+// Keep normal registry lookup available to every descendant.
+const uischemas = computed(() =>
+  (parent.uischemas ?? []).map((entry) => ({
+    ...entry,
+    tester: (schema: JsonSchema, scope: string, path: string) =>
+      path === props.path ? -1 : entry.tester(schema, scope, path),
+  })),
+);
+const form = reactive({ ...toRefs(parent), core, uischemas });
+provide('jsonforms', form);
+provide('dispatch', dispatch);
+
+if (context) {
+  provide(
+    FormContextKey,
+    ref({
+      ...toRefs(context.value),
+      data: computed(() => core.value.data),
+      errors: computed(() => core.value.errors),
+      readonly: computed(() => props.readonly),
+    }),
+  );
+}
+
+const pending = usePendingEdits(form);
+let changed = false;
+
+function dispatch(action: CoreActions) {
+  if (props.readonly || action.type !== UPDATE_DATA) return;
+  const path = action.path;
+  if (path !== props.path && !path?.startsWith(props.path + '.')) return;
+  core.value = coreReducer(core.value, action);
+  changed = true;
+}
+
+function replace(value: unknown) {
+  pending.cancel();
+  dispatch(update(props.path, () => value));
+}
+
+defineExpose({
+  resolve: pending.resolve,
+  cancel: pending.cancel,
+  replace,
+  changed: () => changed,
+  value: () => resolveData(core.value.data, props.path),
+});
+</script>
