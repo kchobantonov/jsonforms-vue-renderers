@@ -171,6 +171,9 @@ export function useMixedControl(options: MixedControlOptions) {
       !isNestedComplexType.value &&
       !isComplexSelected.value,
   );
+  const displayLabel = computed(() =>
+    (control.value.label ?? computedLabel.value.replace(/ \*$/, '')).trim(),
+  );
   const primitiveBranch = computed(() => {
     if (!showPrimitiveInline.value) return undefined;
     const branch = selected.value;
@@ -178,7 +181,11 @@ export function useMixedControl(options: MixedControlOptions) {
     const ui = branch.uischema;
     return {
       ...branch,
-      uischema: { ...ui, options: { ...ui.options, hideLabel: true, hideControlFeedback: true } },
+      uischema: {
+        ...ui,
+        label: ui.label ?? (displayLabel.value || undefined),
+        options: { ...ui.options, hideLabel: true, hideControlFeedback: true },
+      },
     };
   });
   const showStandaloneBranch = computed(
@@ -202,9 +209,6 @@ export function useMixedControl(options: MixedControlOptions) {
         : description,
     };
   });
-  const displayLabel = computed(() =>
-    (control.value.label ?? computedLabel.value.replace(/ \*$/, '')).trim(),
-  );
   const selectorAccessibility = computed(() => ({
     label: displayLabel.value,
     accessibleLabel: displayLabel.value || t.value('mixed.typeLabel', 'Value type'),

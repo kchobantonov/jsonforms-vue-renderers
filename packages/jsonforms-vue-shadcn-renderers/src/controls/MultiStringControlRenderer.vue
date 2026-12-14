@@ -4,6 +4,7 @@
       <ClearableField :show="clearable && !isDisabled(control) && !!value" @clear="clearText">
         <Textarea
           :id="inputId(control)"
+          :aria-label="appliedOptions.hideLabel ? control.label : undefined"
           :class="['jsonforms-shadcn-textarea', styles.control.input]"
           :disabled="!control.enabled"
           :readonly="control.readonly"

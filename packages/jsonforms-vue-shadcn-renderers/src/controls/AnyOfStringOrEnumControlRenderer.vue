@@ -3,6 +3,7 @@
     <ClearableField :show="clearable && !!value" :disabled="isDisabled(control)" @clear="clearText">
       <Input
         :id="inputId(control)"
+        :aria-label="appliedOptions.hideLabel ? control.label : undefined"
         :class="styles.control.input"
         :disabled="isDisabled(control)"
         :readonly="control.readonly"

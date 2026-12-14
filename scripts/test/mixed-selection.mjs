@@ -45,6 +45,10 @@ export async function testMixedSelection(page, tag) {
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await readValue(), 'authored default');
+  assert.equal(
+    await form.getByRole('textbox', { name: 'Mixed field', exact: true }).inputValue(),
+    'authored default',
+  );
 
   await selectType('null');
   await dialog.getByRole('button', { name: 'Confirm' }).click();

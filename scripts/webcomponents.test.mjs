@@ -132,12 +132,14 @@ const temporalOnly = process.argv.includes('--temporal-only');
 const scalarCompositionOnly = process.argv.includes('--scalar-composition-only');
 const readonlyOnly = process.argv.includes('--readonly-only');
 const collectionsOnly = process.argv.includes('--collections-only');
+const conditionalFieldsOnly = process.argv.includes('--conditional-fields-only');
 const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
 const vuetifyMixedOnly = process.argv.includes('--vuetify-mixed-only');
 const focusedRendererSuite = [
   [arrayChoicesOnly, testArrayChoices],
   [collectionsOnly, testCollectionPanels],
+  [conditionalFieldsOnly, testConditionalFields],
   [layoutsOnly, testLayouts],
   [oneOfOnly, testOneOfDropdown],
   [branchFeedbackOnly, testBranchFeedback],
@@ -241,7 +243,9 @@ async function testMixedNumericControl(page, tag) {
   );
 
   const form = page.locator(tag).last();
-  const editor = form.locator('input[aria-invalid]:not([role="combobox"])');
+  const editor = form
+    .getByRole('spinbutton', { name: 'Quantity', exact: true })
+    .or(form.getByRole('textbox', { name: 'Quantity', exact: true }));
   await editor.waitFor();
   const selector = form.getByRole('combobox', { name: 'Quantity' });
   const selectType = (type) => selectOneOf(page, selector, type);

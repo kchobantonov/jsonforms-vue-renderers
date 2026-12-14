@@ -15,6 +15,7 @@
           :readonly="control.readonly"
           :autofocus="appliedOptions.focus"
           :placeholder="appliedOptions.placeholder"
+          :aria-label="appliedOptions.hideLabel ? controlBinding?.control.value.label : undefined"
           :aria-required="controlBinding?.controlWrapper.value.required"
           :aria-invalid="!!errors"
           :data-step-diagnostic="step.invalid ? 'invalid-step' : undefined"

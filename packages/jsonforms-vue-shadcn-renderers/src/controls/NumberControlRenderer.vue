@@ -27,6 +27,7 @@
           :inputmode="integer ? 'numeric' : 'decimal'"
           :aria-invalid="!!errors"
           :aria-describedby="errors && !asCell ? control.id + '-error' : undefined"
+          :aria-label="appliedOptions.hideLabel ? controlBinding?.control.value.label : undefined"
           :aria-required="controlBinding?.controlWrapper.value.required"
           :aria-valuenow="valueNow"
           :aria-valuetext="error ? text : undefined"

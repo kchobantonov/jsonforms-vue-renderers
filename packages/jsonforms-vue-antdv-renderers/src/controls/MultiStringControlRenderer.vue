@@ -8,6 +8,7 @@
       >
         <TextArea
           :id="inputId(control)"
+          :aria-label="appliedOptions.hideLabel ? control.label : undefined"
           :class="styles.control.input"
           :disabled="isControlDisabled(control)"
           :readonly="control.readonly"
