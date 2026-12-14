@@ -1,0 +1,167 @@
+# Layouts and templates
+
+The extended registries include shared layout and presentation renderers. The demos show how each Vue UI library presents the same UI schema.
+
+## Presentation and layout sizing
+
+All Vue demos include **Presentation Renderers**, **Horizontal Layout Sizing**,
+**Collapsible Groups**, and **Split Layout**. **Spec · Layout Sizing** loads the
+published fixture shared with Svelte and React.
+The shared extended renderer package exports `SpacerRenderer`, `ImageViewRenderer`,
+and `SeparatorRenderer`. Every themed extended registry includes them.
+UI Schema options override form configuration defaults.
+
+- Set the top-level `size` on a `Spacer`. It accepts CSS lengths or numeric pixels and defaults
+  to 32 px. It sets the width in a portable row and the height in a portable
+  column or when used on its own.
+- Set `options.src` and `options.alt` on an `ImageView`. Its image sizes to the
+  container and appears when a source is available.
+- `Separator` renders a horizontal rule. All presentation elements honor visibility rules.
+- `Group` opts into collapse with `options.collapsible: true`. The collapse default
+  follows the precedence described in the Group Layout demo. Set
+  `showDataIndicator: true` to mark meaningful bound descendant data, including false and
+  zero. Collapsing preserves mounted controls.
+  Ant Design Vue uses Collapse, and Vuetify uses expansion panels.
+- In `HorizontalLayout`, set `options.layout.span`, `weight`, `width`, or min/max
+  constraints on each child. Fixed width takes precedence over span and weight.
+  Auto children share the remaining width, and hidden children release their
+  space. Set `gridColumns`, `gap`, `wrap`, and `minItemWidth` on the row or in
+  `config.jsonformsExtended.layoutDefaults`. Rows default to 16 columns, a 16 px
+  gap, and wrapping disabled. Migrate numeric child `options.columns` to
+  `options.layout.span`, and set `wrap: true` to opt into wrapping. Native
+  family layout options apply to rows that use those options alone. Vuetify
+  requires its extended registry.
+- In `VerticalLayout`, use child `options.layout.height` for a fixed height and
+  `options.layout.weight` to distribute space above each child's natural
+  height when the column has a definite height. Columns use a 16 px default
+  gap, honor explicit zero, and support child widths and min/max constraints.
+  A span in a column produces an authoring diagnostic. Vuetify preserves its
+  native grid when only native layout options apply.
+- For split panes, set `options.variant: "splitter"` on a horizontal or vertical
+  layout. Panes start at their authored dimensions or share the remaining
+  space by weight. A span falls back to Auto, and wrapping produces an
+  authoring diagnostic. Vertical splitters default to `20rem` and accept
+  `height` and `minHeight` overrides. Pointer and keyboard resizing update local pane sizes.
+  Set `resizable: false` for stationary dividers. Vuetify retains its native
+  renderer for the legacy `SplitLayout` element.
+
+## Groups and categories
+
+The **Spec · Categorization** demo includes tabs, steppers, and accordions in
+all three renderer families. Use `options.initial` to select a named Category.
+Accordion headers toggle one section at a time and allow every section to be
+closed. Stepper navigation follows visible categories. Conditional field changes
+update the active category while preserving retained editors.
+
+The **Spec · Group Layout** demo shows cover, header, and footer placement.
+Assign a region with a direct Group child's `slot` property. The first
+assignment owns the region, and later assignments stay in the body. In a
+collapsible Group, the cover and heading stay visible while the body and footer
+collapse. The footer language buttons demonstrate how authored content can
+handle actions independently of the disclosure control.
+
+A collapsible Group takes the first boolean from `options.collapsed`,
+`config.jsonformsExtended.group.collapsed`, and
+`config.jsonformsExtended.collapsed`, in that order. A change to the resolved
+boolean updates the open state. Other edits preserve a manual toggle.
+
+## Labels and styling hooks
+
+Use `options.markup: "markdown"` on a Label to render formatted text.
+The basic profile includes inline formatting, links, and lists. The extended
+profile also includes headings, tables, blockquotes, and code blocks.
+Markdown images and raw HTML each require host opt-in. Links and images use
+the shared URL policy, and blocked links keep their labels visible.
+The **Spec · Label Markup** and **Spec · Presentation** demos cover these
+behaviors. Custom elements emit `ui-diagnostic` for unsupported or disabled
+markup and blocked URLs. In a Vue app, provide a handler with `UIDiagnosticKey`.
+
+The **Spec · Label Interpolation** demo uses CEL for translated Labels.
+Set `options.interpolate` to evaluate placeholders from declared
+`options.textParams`. Set `config.jsonformsExtended.dynamicValues.enabled`
+to let parameter expressions read form, row, configuration, and host values.
+Supply host values through the custom element's `interpolationContext` property
+or through `LabelInterpolationContextKey` in a Vue app. The formatter uses the
+active form locale. Set `options.textParamSpans` or its
+`config.jsonformsExtended.markup.textParamSpans` default to add
+`data-text-param` attributes for named substitutions.
+`dateTime(value)` formats an RFC 3339 string or CEL timestamp in the
+viewer's time zone. Invalid date-time expressions emit a Label diagnostic.
+
+Use `options.part: "summary prominent"` to expose a layout slot as
+`[data-part~="summary"]` or `[data-part~="prominent"]` to host styles. The
+attribute belongs to the existing parent slot, including for a nested
+layout or a registered custom renderer. This includes the item slots in
+Ant Design Vue and shadcn-vue Groups and in Vuetify Group cards. In a custom
+element, style these attributes inside the shadow root.
+
+## Container validation
+
+The **Spec · Container Validation Indicator** demo shows localized error markers
+on Groups, tabs, steps, and collection toolbars. Opt in with
+`options.showValidationIndicator` or `config.jsonformsExtended.showValidationIndicator`.
+Use `showValidationIndicatorCount` to display a count. Markers include errors in
+hidden descendants and inactive panels. They follow the schema validation mode
+and continue to show host-supplied errors. Expandable arrays and ListWithDetail
+use each item's detail layout for local indicator options. Hiding the collection
+toolbar marker leaves item feedback and the collection's own error messages
+available.
+
+## Templates, slots, and conditional fields
+
+The **Spec · Templates and Slots** demo uses the same named UI-schema
+registry in all three renderer families. A Template uses the first exact
+registry name match. Named caller children fill matching slots, and an
+unfilled slot uses its first fallback child. Nested templates reuse the
+caller's data path. The form emits UI diagnostics for missing names,
+duplicate names, and cycles. The shared Ractive layout keeps existing
+controls mounted when form data changes or another occurrence of a slot appears.
+
+The **Spec · Conditional Fields** demo shows active fields in generated object
+details, authored details, and direct layouts. Set `options.conditionalFields`
+on the owning layout or object control to override the form default at
+`config.jsonformsExtended.conditionalFields`. Inactive fields keep their data
+and their names remain reserved in the additional-properties editor. Validation
+continues to use the authored schema. The **Spec · Conditional Template Slots**
+demo shows how an inactive field leaves its authored slot empty, including when
+the slot declares fallback content.
+
+When embedding `JsonForms` directly, pass your renderer registry through
+`withConditionalFields` from
+`@chobantonov/jsonforms-vue-extended-renderers` to enable ownership on ordinary
+layout renderers and isolate UI schema rule predicates from the live model.
+Rules can evaluate defaults or transformations on their copy of the data.
+Ordinary form validation still applies these keywords to the form data.
+In schema-based rules, `/#` refers to the current form schema. A pointer such
+as `/#/$defs/status` selects a schema fragment. Each form resolves this alias
+independently, including forms that use the same Ajv instance.
+
+## Template languages and URL policy
+
+The **Spec · Template Languages** demo shows the portable Ractive profile,
+host defaults, and unsupported-language diagnostics. A `TemplateLayout`
+uses its explicit `lang`, then `config.jsonformsExtended.defaultTemplateLang`,
+then Ractive. The legacy top-level `defaultTemplateLang` remains a fallback
+for hosts that omit the namespaced setting.
+
+The Ractive and Vue profiles execute trusted template source. Enable them
+with `config.jsonformsExtended.security.allowScriptEvaluation: true`.
+Ractive provides partials and template expressions. Vue adds native Vue
+directives, event expressions, and registered components. Both profiles
+can render raw markup and call host functions. Delegate form edits to JSON
+Forms slots and controls so validation, restrictions, and readonly state
+apply. Ractive disables automatic two-way binding. The Vue `data` binding
+is read-only.
+
+Template child names are literal, including `__proto__`, `constructor`, and
+names containing dots, brackets, or template delimiters. Vue exposes those
+names through `$slots`. Known inactive children render no content and keep
+their addresses until their branch becomes active again.
+
+Both engines apply `config.jsonformsExtended.security.urlPolicy` to rendered
+URL attributes. A blocked attribute is removed while its text, delegated
+controls, and draft state stay in place. The check runs after the engine writes
+the DOM, so a resource request can start at insertion. Template source still
+requires the host's trust. Relaxing the policy restores an attribute it now
+allows when the template and form data are unchanged. Form data changes discard
+saved URL values, so a removed binding cannot come back from an earlier edit.
