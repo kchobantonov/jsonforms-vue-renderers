@@ -26,11 +26,13 @@ export const demoLocaleOptions = () => [
 ];
 
 export function useDemoEditorTabs(layout: Readonly<Ref<string>>, activeTab: Ref<string>) {
-  watch(layout, () => {
-    if (activeTab.value === 'data' && layout.value === 'demo-and-data') {
-      activeTab.value = 'demo';
-    }
-  });
+  watch(
+    [layout, activeTab],
+    ([currentLayout, tab]) => {
+      if (currentLayout === 'demo-and-data' && tab === 'data') activeTab.value = 'demo';
+    },
+    { immediate: true },
+  );
   return computed(() =>
     layout.value === 'demo-and-data'
       ? demoEditorTabs.filter((tab) => tab.key !== 'data')

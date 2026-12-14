@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vite-plus/test';
-import { effectScope, nextTick } from 'vue';
+import { effectScope, nextTick, ref } from 'vue';
+import { useDemoEditorTabs } from '../src/app/demoOptions';
 import { useDemoActiveTab, useHistoryHash, useHistoryHashQuery } from '../src/app/urlState';
 
 it('opens the example route and writes it without losing query state', async () => {
@@ -82,3 +83,31 @@ it.each(['uiSchemas', 'uischemas', '3'])(
     scope.stop();
   },
 );
+
+it('falls back to the demo for a Data route while the split layout is active', async () => {
+  window.history.replaceState({}, '', '/demo#/examples/Main?active-tab=data');
+  const scope = effectScope();
+  try {
+    const { activeTab, layout, tabs } = scope.run(() => {
+      const activeTab = useDemoActiveTab();
+      expect(activeTab.value).toBe('data');
+      const layout = ref('demo-and-data');
+      return { activeTab, layout, tabs: useDemoEditorTabs(layout, activeTab) };
+    })!;
+    await nextTick();
+    expect(activeTab.value).toBe('demo');
+    expect(tabs.value.some(({ key }) => key === 'data')).toBe(false);
+
+    layout.value = '';
+    activeTab.value = 'data';
+    await nextTick();
+    expect(activeTab.value).toBe('data');
+
+    layout.value = 'demo-and-data';
+    await nextTick();
+    expect(activeTab.value).toBe('demo');
+    expect(window.location.hash).toBe('#/examples/Main');
+  } finally {
+    scope.stop();
+  }
+});

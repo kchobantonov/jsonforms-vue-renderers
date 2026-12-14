@@ -112,6 +112,15 @@ async function testSettings(page, tag, webcomponent) {
   await page.getByRole('button', { name: 'Apply Data', exact: true }).click();
   await page.getByRole('tab', { name: 'Demo', exact: true }).click();
   assert.equal(await field.inputValue(), 'Unapplied draft');
+
+  await page.getByRole('tab', { name: 'Data', exact: true }).click();
+  await page.getByRole('button', { name: 'Reload Data', exact: true }).click();
+  await editor
+    .locator('.view-lines')
+    .getByText(/Embedded\s+Ada/)
+    .waitFor();
+  await page.getByRole('tab', { name: 'Demo', exact: true }).click();
+  assert.equal(await field.inputValue(), 'Unapplied draft');
 }
 
 async function testConfigSettings(page) {
@@ -175,6 +184,55 @@ async function testFieldVariant(page) {
   assert.equal(await page.evaluate(() => localStorage.getItem('vuetify-example-variant')), '""');
 }
 
+async function testWorkspaceSplit(page, origin, webcomponent) {
+  await page.evaluate(() => localStorage.setItem('vuetify-example-layout', '"demo-and-data"'));
+  await page.goto(
+    `${origin}#/examples/main?drawer=false&use-webcomponent=${webcomponent}&active-tab=data`,
+  );
+  await page.reload();
+  const split = page.locator('.example-workspace-split');
+  const form = split.locator('.example-workspace-form');
+  const data = split.locator('.example-workspace-data');
+  const handle = split.locator(':scope > .splitpanes__splitter');
+  await data.getByRole('button', { name: 'Reload Data', exact: true }).waitFor();
+  await data.getByRole('button', { name: 'Apply Data', exact: true }).waitFor();
+  await page.waitForFunction(() => !window.location.hash.includes('active-tab=data'));
+  const formBounds = await form.boundingBox();
+  const dataBounds = await data.boundingBox();
+  assert.ok(formBounds.width > dataBounds.width * 2.5);
+  assert.ok(formBounds.x < dataBounds.x);
+
+  const divider = await handle.boundingBox();
+  await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(formBounds.x + formBounds.width / 2, divider.y + divider.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await page.waitForFunction(() => {
+    const form = document.querySelector('.example-workspace-form');
+    const data = document.querySelector('.example-workspace-data');
+    return form.getBoundingClientRect().width < data.getBoundingClientRect().width;
+  });
+
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  await settings.click();
+  await drawer.getByRole('button', { name: 'RTL', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Close settings' }).click();
+  await expectDrawerClosed(page, drawer, settings);
+  assert.ok((await form.boundingBox()).x > (await data.boundingBox()).x);
+
+  await page.setViewportSize({ width: 640, height: 880 });
+  await handle.waitFor({ state: 'hidden' });
+  const stackedForm = await form.boundingBox();
+  const stackedData = await data.boundingBox();
+  assert.ok(stackedData.y >= stackedForm.y + stackedForm.height - 1);
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+  );
+}
+
 export async function testVuetifyShell(page, origin, tag, webcomponent) {
   await page.addInitScript(() => localStorage.setItem('vuetify-example-variant', 'outlined'));
   await testNavigation(page, origin, webcomponent);
@@ -182,4 +240,5 @@ export async function testVuetifyShell(page, origin, tag, webcomponent) {
   await testSettings(page, tag, webcomponent);
   await testConfigSettings(page);
   await testFieldVariant(page);
+  await testWorkspaceSplit(page, origin, webcomponent);
 }
