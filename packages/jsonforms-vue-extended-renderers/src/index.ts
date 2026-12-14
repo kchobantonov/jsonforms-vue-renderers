@@ -18,6 +18,7 @@ export { default as SharedSplitLayoutRenderer } from './renderers/SharedSplitLay
 export { default as SharedDataProviderRenderer } from './renderers/SharedDataProviderRenderer.vue';
 export { default as SharedColorPicker } from './components/SharedColorPicker.vue';
 export { default as CombinatorBranch } from './components/CombinatorBranch.vue';
+export { default as OneOfContent } from './components/OneOfContent.vue';
 export { useAnyOfBranches } from './util/useAnyOfBranches';
 export { scalarCompositionRendererEntry } from './renderers/ScalarCompositionRenderer.entry';
 

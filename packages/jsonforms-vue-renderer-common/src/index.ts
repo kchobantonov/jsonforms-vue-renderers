@@ -81,5 +81,5 @@ export * from './validation/additionalErrors';
 export * from './validation/containerValidation';
 export * from './controls/controlOptions';
 export { useChoiceCards } from './composition/useChoiceCards';
-export { useOneOfSelection } from './composition/useOneOfSelection';
+export { useOneOfSelection, useOneOfSelectorFocus } from './composition/useOneOfSelection';
 export { oneOfDropdownTester } from './composition/oneOfDropdownTester';

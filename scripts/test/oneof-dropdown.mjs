@@ -12,7 +12,13 @@ const contactControl = uischema.elements[1].elements[0].elements[1];
 const messages = translations.bg;
 const clearLabel = 'Изчистване на стойността';
 
-async function mount(page, tag, contact = schema.properties.contact, contactData = data.contact) {
+async function mount(
+  page,
+  tag,
+  contact = schema.properties.contact,
+  contactData = data.contact,
+  options,
+) {
   await page.evaluate(
     ({ tag, contact, contactData, contactControl, config, translations }) => {
       const form = Object.assign(document.createElement(tag), {
@@ -32,7 +38,7 @@ async function mount(page, tag, contact = schema.properties.contact, contactData
       tag,
       contact,
       contactData,
-      contactControl,
+      contactControl: options ? { ...contactControl, options } : contactControl,
       config,
       translations: { ...translations, bg: { ...messages, 'control.clearValue': clearLabel } },
     },
@@ -41,6 +47,8 @@ async function mount(page, tag, contact = schema.properties.contact, contactData
 }
 
 export async function testOneOfDropdown(page, tag) {
+  await testEmptyBranchDraft(page, tag);
+  await testTabbedSelection(page, tag);
   const form = await mount(page, tag);
   const selector = oneOfTriggers(form);
   const email = form.getByRole('textbox', { name: /^(Email address|Имейл адрес)$/ });
@@ -155,5 +163,74 @@ export async function testOneOfDropdown(page, tag) {
     assert.deepEqual(await soleBranch.evaluate((element) => element.latest.contact), data.contact);
   } finally {
     await soleBranch.evaluate((element) => element.remove());
+  }
+}
+
+async function testEmptyBranchDraft(page, tag) {
+  const contact = {
+    oneOf: [
+      {
+        title: 'Email contact',
+        type: 'object',
+        properties: { email: { title: 'Email address', type: 'string' } },
+        required: ['email'],
+      },
+      {
+        title: 'Phone contact',
+        type: 'object',
+        properties: { phone: { type: 'string' } },
+        required: ['phone'],
+      },
+    ],
+  };
+  const form = await mount(page, tag, contact, {});
+  try {
+    const email = form.getByRole('textbox', { name: /^(Email address|Имейл адрес)$/ });
+    assert.equal(await email.count(), 0);
+    await selectOneOf(page, oneOfTriggers(form), messages['Email contact']);
+    await email.waitFor();
+    assert.deepEqual(await form.evaluate((element) => element.latest), { contact: {} });
+    await email.fill('previous@example.com');
+    await email.press('Tab');
+    assert.deepEqual(await form.evaluate((element) => element.latest), {
+      contact: { email: 'previous@example.com' },
+    });
+    await form.evaluate((element) => {
+      element.data = { contact: {} };
+    });
+    await email.waitFor({ state: 'hidden' });
+    assert.deepEqual(await form.evaluate((element) => element.latest), { contact: {} });
+    await selectOneOf(page, oneOfTriggers(form), messages['Email contact']);
+    await email.waitFor();
+    await form.evaluate((element) => {
+      element.data = {};
+    });
+    await email.waitFor({ state: 'hidden' });
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testTabbedSelection(page, tag) {
+  const form = await mount(page, tag, undefined, undefined, {
+    variant: 'tab',
+  });
+  try {
+    const email = form.getByRole('tab', { name: messages['Email contact'] });
+    await email.waitFor();
+    assert.equal(await email.getAttribute('aria-selected'), 'true');
+    const phone = form.getByRole('tab', { name: messages['Phone contact'] });
+    await phone.click();
+    await form.getByRole('button', { name: messages['confirm.accept'] }).click();
+    await form.getByRole('textbox', { name: /^(Phone number|Телефонен номер)$/ }).waitFor();
+    await phone.and(page.locator(':focus')).waitFor();
+    assert.equal(await phone.getAttribute('aria-selected'), 'true');
+    assert.deepEqual(await form.evaluate((element) => element.latest.contact), {
+      name: data.contact.name,
+      kind: 'phone',
+      phone: '',
+    });
+  } finally {
+    await form.evaluate((element) => element.remove());
   }
 }

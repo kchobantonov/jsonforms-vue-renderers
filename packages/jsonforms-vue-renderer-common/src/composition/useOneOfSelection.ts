@@ -13,7 +13,15 @@ import {
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import isPlainObject from 'lodash/isPlainObject';
-import { computed, shallowRef, watchEffect } from 'vue';
+import {
+  computed,
+  nextTick,
+  shallowRef,
+  toRaw,
+  useTemplateRef,
+  watchEffect,
+  type ComponentPublicInstance,
+} from 'vue';
 import { useControlAppliedOptions } from '../controls/controlOptions';
 import { needsDestructiveConfirmation } from '../interaction/confirmation';
 import { usePendingEdits } from '../interaction/pendingEdits';
@@ -84,18 +92,23 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     );
   }
 
+  function stillShowsChoice(view: Selection, data: unknown) {
+    if (data === undefined) return view.value === undefined;
+    if (isPlainObject(data) && Object.keys(data as object).length === 0 && fittingIndex.value < 0) {
+      // Explicit selection may create an empty draft. An empty replacement from the host
+      // must not inherit that draft's branch.
+      return toRaw(data) === toRaw(view.value);
+    }
+    return true;
+  }
+
   const selected = computed(() => {
     if (infos.value.length === 1) return 0;
     const { data } = control.value;
     const view = chosen.value;
     if (view?.index === null && sameTarget(view) && onlyEnclosing(data)) return null;
     if (identified.value >= 0) return identified.value;
-    if (
-      view &&
-      view.index !== null &&
-      sameTarget(view) &&
-      (data !== undefined || view.value === undefined)
-    )
+    if (view && view.index !== null && sameTarget(view) && stillShowsChoice(view, data))
       return view.index;
     return data !== undefined && fittingIndex.value >= 0 ? fittingIndex.value : null;
   });
@@ -129,7 +142,7 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
         (view.index === null && !onlyEnclosing(data)) ||
         (view.index !== null &&
           ((identified.value >= 0 && identified.value !== view.index) ||
-            (data === undefined && view.value !== undefined))))
+            !stillShowsChoice(view, data))))
     ) {
       chosen.value = undefined;
     }
@@ -198,8 +211,9 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
       index === null
         ? clearedBranchData(data, schema, branches.value, path, root.core?.data)
         : cardBranchData(data, createBranchDefault(infos.value[index].schema, rootSchema), schema);
-    chosen.value = { index, path, schema, rootSchema, value };
-    if (!isEqual(data, value)) handleChange(path, value);
+    const changed = !isEqual(data, value);
+    chosen.value = { index, path, schema, rootSchema, value: changed ? value : data };
+    if (changed) handleChange(path, value);
     restoreFocus();
   }
 
@@ -219,6 +233,16 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     return labels.value.length > 1 && (options?.format === 'tabs' || options?.variant === 'tab');
   });
   const showDropdown = computed(() => labels.value.length > 1 && !showTabs.value);
+  const content = computed(() => ({
+    visible: control.value.visible,
+    dispatchProps: dispatchProps.value,
+    enclosingSchema: enclosingSchema.value,
+    enclosingLayout: enclosingLayout.value,
+    branch: branch.value,
+    selected: selected.value,
+    showTabs: showTabs.value,
+    showDropdown: showDropdown.value,
+  }));
   const options = computed(() =>
     labels.value.map((label, index) => ({ label, value: String(index) })),
   );
@@ -239,9 +263,7 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     binding,
     control,
     placeholder,
-    dispatchProps,
-    enclosingSchema,
-    enclosingLayout,
+    content,
     selectionDisabled,
     selected,
     showClear,
@@ -257,5 +279,41 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     value,
     confirmation,
     selectValue,
+  };
+}
+
+function focusableCombobox(root: unknown) {
+  if (!(root instanceof HTMLElement)) return;
+  // Vuetify puts the combobox role on both the field and its focusable input.
+  const input = root.querySelector<HTMLElement>('input[role="combobox"]');
+  if (input) return input;
+  return root.matches('[role="combobox"]')
+    ? root
+    : root.querySelector<HTMLElement>('[role="combobox"]');
+}
+
+export function useOneOfSelectorFocus() {
+  const selector = useTemplateRef<ComponentPublicInstance>('selector');
+  const tabs = useTemplateRef<ComponentPublicInstance>('tabs');
+  const tabTriggers = useTemplateRef<ComponentPublicInstance[]>('tabTriggers');
+  const selectedTab = '[role="tab"][aria-selected="true"]';
+  const tabbableTab = '[role="tab"][tabindex="0"]';
+  function findTab() {
+    const root = tabs.value?.$el;
+    if (root instanceof HTMLElement) {
+      return root.querySelector<HTMLElement>(selectedTab) ?? root.querySelector(tabbableTab);
+    }
+    // Vuetify renders the tab list and its window as sibling roots.
+    const triggers = tabTriggers.value?.map(({ $el }) => $el as unknown);
+    return (
+      triggers?.find((el) => el instanceof HTMLElement && el.matches(selectedTab)) ??
+      triggers?.find((el) => el instanceof HTMLElement && el.matches(tabbableTab))
+    );
+  }
+  return function restoreFocus() {
+    void nextTick(() => {
+      const target = focusableCombobox(selector.value?.$el) ?? findTab();
+      if (target instanceof HTMLElement) target.focus();
+    });
   };
 }
