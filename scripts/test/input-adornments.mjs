@@ -136,12 +136,20 @@ export async function testInputAdornments(page, tag) {
 
     const password = form.locator('.jsonforms-password-field');
     const reveal = password.getByRole('button', { name: 'Show password' });
+    const clear = password.getByRole('button', { name: 'Clear value' });
+    const [clearBox, revealBox] = await Promise.all([clear.boundingBox(), reveal.boundingBox()]);
+    assert.ok(clearBox.x + clearBox.width <= revealBox.x);
     await reveal.press('Enter');
     await password.getByRole('button', { name: 'Hide password' }).waitFor();
     assert.equal(await password.locator('input').inputValue(), 'A secret');
     assert.equal(await form.evaluate((el) => el.latestData.secret), 'A secret');
-    await password.getByRole('button', { name: 'Clear value' }).press('Enter');
+    await clear.press('Enter');
     assert.equal(await password.locator('input').inputValue(), '');
+    await clear.waitFor({ state: 'detached' });
+    const remainingReveal = await password
+      .getByRole('button', { name: 'Hide password' })
+      .boundingBox();
+    assert.ok(Math.abs(remainingReveal.x - revealBox.x) <= 1);
 
     const prior = await form.evaluate((el) => el.latestData);
     await form.evaluate((el, locale) => {

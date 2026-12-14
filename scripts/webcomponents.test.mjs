@@ -97,7 +97,7 @@ import { testRecursiveTree } from './test/recursive-tree.mjs';
 import { testBranchFeedback } from './test/branch-feedback.mjs';
 import { testScalarComposition } from './test/scalar-composition.mjs';
 import { testMaskedStrings, testTextClearing } from './test/masks.mjs';
-import { testPasswordControls } from './test/password.mjs';
+import { testPasswordControls, testPasswordExample } from './test/password.mjs';
 import { testInputAdornments } from './test/input-adornments.mjs';
 import { testPickerAdornments } from './test/picker-adornments.mjs';
 import { testCronControl } from './test/cron.mjs';
@@ -138,6 +138,8 @@ const temporalOnly = process.argv.includes('--temporal-only');
 const scalarCompositionOnly = process.argv.includes('--scalar-composition-only');
 const readonlyOnly = process.argv.includes('--readonly-only');
 const recursiveTreeOnly = process.argv.includes('--recursive-tree-only');
+const passwordOnly = process.argv.includes('--password-only');
+const inputAdornmentsOnly = process.argv.includes('--input-adornments-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const conditionalFieldsOnly = process.argv.includes('--conditional-fields-only');
 const mixedFamily = ['antdv', 'shadcn', 'vuetify'].find((family) =>
@@ -155,6 +157,8 @@ const focusedRendererSuite = [
   [scalarCompositionOnly, testScalarComposition],
   [readonlyOnly, testReadonlyValidity],
   [recursiveTreeOnly, testRecursiveTree],
+  [passwordOnly, testPasswordControls],
+  [inputAdornmentsOnly, testInputAdornments],
 ].find(([enabled]) => enabled)?.[1];
 const focusedSpec =
   sliderOnly ||
@@ -1008,6 +1012,7 @@ try {
       [navigationOnly, testDemoNavigation],
       [spec13Only, testDemoSpec13],
       [recursiveTreeOnly, testRecursiveTreeExample],
+      [passwordOnly, testPasswordExample],
     ].find(([enabled]) => enabled)?.[1];
     await testDemoHosts(browser, measureCoverage ? browserHits : undefined, focusedDemo);
   }

@@ -17,6 +17,7 @@
         :value="draftText ?? control.data ?? ''"
         :segments="segments"
         :clearable="clearable && !control.readonly"
+        :action-appearance="actionAppearance"
         v-bind="textInput"
         @change="commitCode"
         @clear="onChange(clearValue)"
@@ -43,12 +44,19 @@ import { passwordBoxCount, useTextInput } from '@chobantonov/jsonforms-vue-rende
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { EyeIcon, EyeOffIcon, XIcon } from '@lucide/vue';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
+const actionAppearance = {
+  button: Button,
+  buttonProps: { variant: 'ghost', size: 'icon-xs' },
+  icons: { clear: XIcon, show: EyeIcon, hide: EyeOffIcon },
+};
 const {
   control,
   clearable,

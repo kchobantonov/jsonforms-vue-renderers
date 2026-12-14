@@ -18,14 +18,15 @@
       :value="draftText ?? control.data ?? ''"
       :segments="segments"
       :clearable="canClear"
-      :actions-in-input="hasAdornments"
+      :action-appearance="actionAppearance"
+      actions-in-input
       v-bind="textInput"
       @change="commitCode"
       @clear="update('')"
       @focus="handleFocus"
       @blur="blur"
     >
-      <template #default="{ input, revealed, revealLabel, clearLabel, toggleReveal }">
+      <template #default="{ input, actions }">
         <VTextField
           :class="styles.control.input"
           :label="computedLabel"
@@ -39,31 +40,8 @@
           <template v-if="startAdornments.length" #prepend-inner>
             <InputAdornmentGroup :entries="startAdornments" edge="start" />
           </template>
-          <template v-if="hasAdornments" #append-inner>
-            <VBtn
-              v-if="showClear(input.value)"
-              type="button"
-              variant="text"
-              size="small"
-              density="compact"
-              icon="mdi-close-circle"
-              :disabled="!control.enabled"
-              :aria-label="clearLabel"
-              @mousedown.prevent
-              @click.stop="update('')"
-            />
-            <VBtn
-              type="button"
-              variant="text"
-              size="small"
-              density="compact"
-              :icon="revealed ? 'mdi-eye-off' : 'mdi-eye'"
-              :disabled="!control.enabled"
-              :aria-label="revealLabel"
-              :aria-controls="id"
-              @mousedown.prevent
-              @click.stop="toggleReveal"
-            />
+          <template #append-inner>
+            <PasswordActions v-bind="actions" />
             <InputAdornmentGroup :entries="endAdornments" edge="end" />
           </template>
           <template v-if="$slots.prepend" #prepend><slot name="prepend" /></template>
@@ -77,7 +55,11 @@
 </template>
 
 <script setup lang="ts">
-import { InputAdornmentGroup, PasswordField } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  InputAdornmentGroup,
+  PasswordActions,
+  PasswordField,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   applyControlValueOptions,
   normalizeInputAdornments,
@@ -94,6 +76,10 @@ import { VBtn, VTextField } from 'vuetify/components';
 const props = defineProps(rendererProps<ControlElement>());
 const binding = useJsonFormsControl(props as RendererProps<ControlElement>);
 const clearValue = determineClearValue('');
+const actionAppearance = {
+  button: VBtn,
+  buttonProps: { variant: 'text', size: 'small', density: 'compact', icon: true },
+};
 const {
   control,
   controlWrapper,
@@ -123,14 +109,7 @@ const startAdornments = computed(() =>
   normalizeInputAdornments(appliedOptions.value.startAdornment),
 );
 const endAdornments = computed(() => normalizeInputAdornments(appliedOptions.value.endAdornment));
-const hasAdornments = computed(
-  () => startAdornments.value.length > 0 || endAdornments.value.length > 0,
-);
 const { draftText, events: textInput } = useTextInput(control, appliedOptions, flush, update);
-
-function showClear(value: unknown) {
-  return canClear.value && !!value;
-}
 
 function editorProps({ value, ...attrs }: { value?: string; [key: string]: unknown }) {
   return { ...vuetifyProps('v-text-field'), ...attrs, modelValue: value, clearable: false };

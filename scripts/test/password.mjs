@@ -4,6 +4,31 @@ import data from '@chobantonov/jsonforms-extended-spec/examples/password-control
 import schema from '@chobantonov/jsonforms-extended-spec/examples/password-control/schema.json' with { type: 'json' };
 import translations from '@chobantonov/jsonforms-extended-spec/examples/password-control/translations.json' with { type: 'json' };
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/password-control/uischema.json' with { type: 'json' };
+import { mountTemplateForm } from './template-composition.mjs';
+
+const buttonSelectors = {
+  'jsonforms-vue-antdv': '.ant-btn',
+  'jsonforms-vue-shadcn': '[data-slot="button"]',
+  'jsonforms-vue-vuetify': '.v-btn',
+};
+
+export async function testPasswordExample(page, url, tag, webcomponent) {
+  await page.setViewportSize({ width: 420, height: 880 });
+  await page.goto(
+    `${url}#/examples/spec-password-control?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const field = page.getByLabel(/^Password(?:\s*\*)?$/).and(page.locator('input'));
+  const actions = page.locator('.jsonforms-password-actions:visible');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  const reveal = actions.getByRole('button', { name: 'Show password', exact: true });
+  await reveal.and(page.locator(buttonSelectors[tag])).press('Enter');
+  assert.equal(await field.getAttribute('type'), 'text');
+  assert.equal(await field.inputValue(), data.password);
+  const clear = actions.getByRole('button', { name: 'Clear value', exact: true });
+  await clear.press('Enter');
+  await clear.waitFor({ state: 'detached' });
+  assert.equal(await field.inputValue(), '');
+}
 
 export async function testPasswordControls(page, tag) {
   await page.evaluate(
@@ -27,6 +52,7 @@ export async function testPasswordControls(page, tag) {
   const form = page.locator(tag).last();
   const passwordActions = form.locator('.jsonforms-password-actions');
   const field = form.getByLabel(/^Password(?:\s*\*)?$/).and(form.locator('input'));
+  const reveal = (name) => passwordActions.getByRole('button', { name, exact: true });
   await field.waitFor();
   assert.equal(await field.getAttribute('type'), 'password');
   const initial = await form.evaluate((el) => ({
@@ -34,9 +60,11 @@ export async function testPasswordControls(page, tag) {
     result: el.passwordResult,
   }));
 
-  await form.getByRole('button', { name: 'Show password', exact: true }).press('Enter');
+  await field.focus();
+  await reveal('Show password').and(form.locator(buttonSelectors[tag])).click();
+  assert.equal(await field.evaluate((input) => input.getRootNode().activeElement === input), true);
   assert.equal(await field.getAttribute('type'), 'text');
-  await form.getByRole('button', { name: 'Hide password', exact: true }).press('Space');
+  await reveal('Hide password').press('Space');
   assert.equal(await field.getAttribute('type'), 'password');
   assert.deepEqual(
     await form.evaluate((el) => ({
@@ -56,7 +84,8 @@ export async function testPasswordControls(page, tag) {
   await form.evaluate((el) => {
     el.locale = 'en';
   });
-  await passwordActions.getByRole('button', { name: 'Clear value', exact: true }).click();
+  await passwordActions.getByRole('button', { name: 'Clear value', exact: true }).press('Enter');
+  assert.equal(await field.evaluate((input) => input.getRootNode().activeElement === input), true);
   await page.waitForFunction(
     (el) => el.passwordResult?.data.password === undefined,
     await form.elementHandle(),
@@ -108,12 +137,21 @@ export async function testPasswordControls(page, tag) {
   await form.getByText('Verification code', { exact: true }).first().click();
   const code = form.getByLabel('Verification code', { exact: true }).and(form.locator('input'));
   const backup = form.getByLabel('Backup code', { exact: true });
+  const codeField = form.locator('.jsonforms-password-field').filter({
+    has: page.locator('.jsonforms-password-code'),
+  });
   const codeBoxes = form.locator('.jsonforms-password-segment');
   assert.equal(await codeBoxes.count(), 6);
   assert.deepEqual(await codeBoxes.allTextContents(), ['•', '•', '•', '•', '', '']);
   assert.equal(await code.getAttribute('type'), 'password');
   assert.equal(await backup.getAttribute('type'), 'password');
   assert.equal(await backup.evaluate((el) => el.closest('.jsonforms-password-code')), null);
+  await codeField
+    .getByRole('button', { name: 'Show password', exact: true })
+    .and(form.locator(buttonSelectors[tag]))
+    .press('Enter');
+  assert.deepEqual(await codeBoxes.allTextContents(), [...data.verificationCode, '', '']);
+  await codeField.getByRole('button', { name: 'Hide password', exact: true }).press('Enter');
   await code.fill('007');
   await page.waitForFunction(
     (el) => el.passwordResult?.data.verificationCode === '007',
@@ -136,4 +174,22 @@ export async function testPasswordControls(page, tag) {
     data.serviceAccounts[0].token,
   );
   await form.evaluate((el) => el.remove());
+  await testDynamicPasswordClear(page, tag);
+}
+
+async function testDynamicPasswordClear(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', additionalProperties: { type: 'string', format: 'password' } },
+    uischema: { type: 'Control', scope: '#' },
+    data: { token: 'original' },
+  });
+  try {
+    const field = form.locator('input[type="password"]');
+    await field.waitFor();
+    await form.getByRole('button', { name: 'Clear value', exact: true }).press('Enter');
+    await page.waitForFunction((el) => el.latestData?.token === '', await form.elementHandle());
+    assert.equal(await field.inputValue(), '');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }

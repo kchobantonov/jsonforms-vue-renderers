@@ -1,5 +1,5 @@
 <template>
-  <div class="jsonforms-password-field">
+  <div ref="field" class="jsonforms-password-field">
     <div v-if="segments" class="jsonforms-password-code">
       <span
         v-for="index in segments"
@@ -28,40 +28,18 @@
       :reveal-label="revealLabel"
       :clear-label="clearLabel"
       :toggle-reveal="toggleReveal"
+      :actions="actions"
     >
       <input v-bind="inputProps()" class="jsonforms-password-input" @input="changeCode" />
     </slot>
-    <div v-if="segments || !actionsInInput" class="jsonforms-password-actions">
-      <button
-        type="button"
-        :disabled="disabled"
-        :aria-label="revealLabel"
-        :aria-controls="id"
-        :title="revealLabel"
-        @mousedown.prevent
-        @click="toggleReveal"
-      >
-        <MixedTreeIcon :name="revealed ? 'eye-off' : 'eye'" size="18" />
-      </button>
-      <button
-        v-if="clearable && value"
-        type="button"
-        :disabled="disabled || readonly"
-        :aria-label="clearLabel"
-        :title="clearLabel"
-        @mousedown.prevent
-        @click="$emit('clear')"
-      >
-        <MixedTreeIcon name="x" size="18" />
-      </button>
-    </div>
+    <PasswordActions v-if="segments || !actionsInInput" v-bind="actions" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
-import { computed, mergeProps, ref, useAttrs, watch } from 'vue';
-import MixedTreeIcon from './MixedTreeIcon.vue';
+import { computed, mergeProps, ref, useAttrs, useTemplateRef, watch } from 'vue';
+import PasswordActions, { type PasswordActionAppearance } from './PasswordActions.vue';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -73,9 +51,11 @@ const props = defineProps<{
   readonly?: boolean;
   clearable?: boolean;
   actionsInInput?: boolean;
+  actionAppearance?: PasswordActionAppearance;
 }>();
 const emit = defineEmits<{ change: [string]; clear: [] }>();
 const attrs = useAttrs();
+const field = useTemplateRef('field');
 const t = useTranslator();
 const revealed = ref(false);
 const active = ref<number>();
@@ -88,6 +68,23 @@ const revealLabel = computed(() =>
     : t.value('password.show', 'Show password'),
 );
 const clearLabel = computed(() => t.value('control.clearValue', 'Clear value'));
+const actions = computed(() => ({
+  ...props.actionAppearance,
+  id: props.id,
+  disabled: props.disabled,
+  readonly: props.readonly,
+  revealed: revealed.value,
+  showClear: !!(props.clearable && props.value),
+  revealLabel: revealLabel.value,
+  clearLabel: clearLabel.value,
+  onToggle: toggleReveal,
+  onClear: clear,
+}));
+function clear() {
+  emit('clear');
+  field.value?.querySelector('input')?.focus();
+}
+
 function toggleReveal() {
   if (!props.disabled) revealed.value = !revealed.value;
 }
@@ -119,35 +116,14 @@ function changeCode(event: Event) {
 
 <style scoped>
 .jsonforms-password-field,
-.jsonforms-password-actions,
 .jsonforms-password-code {
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  min-width: 0;
 }
 .jsonforms-password-field > :first-child {
   flex: 1;
   min-width: 0;
-}
-.jsonforms-password-actions button {
-  display: inline-grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 0.25rem;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.jsonforms-password-actions button:focus-visible {
-  outline: 2px solid currentColor;
-}
-.jsonforms-password-actions button:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 .jsonforms-password-code {
   position: relative;
@@ -174,7 +150,6 @@ function changeCode(event: Event) {
   height: 2.25rem;
   place-items: center;
   border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
-  border-radius: 0.25rem;
 }
 .jsonforms-password-segment[data-active] {
   outline: 2px solid currentColor;

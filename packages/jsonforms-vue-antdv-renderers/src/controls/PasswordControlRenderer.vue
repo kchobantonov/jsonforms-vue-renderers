@@ -17,19 +17,24 @@
         :value="draftText ?? control.data ?? ''"
         :segments="segments"
         :clearable="clearable && !control.readonly"
+        :action-appearance="actionAppearance"
+        actions-in-input
         v-bind="textInput"
         @change="commitCode"
         @clear="onChange(clearValue)"
         @focus="handleFocus"
         @blur="handleBlur"
       >
-        <template #default="{ input }">
+        <template #default="{ input, actions }">
           <Input
             :class="styles.control.input"
             :status="control.errors ? 'error' : undefined"
             v-bind="{ ...antdvProps('InputPassword'), ...input }"
+            :allow-clear="false"
             @update:value="onChange"
-          />
+          >
+            <template #suffix><PasswordActions v-bind="actions" /></template>
+          </Input>
         </template>
       </PasswordField>
     </InputAdornmentFrame>
@@ -38,17 +43,27 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { InputAdornmentFrame, PasswordField } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { CloseOutlined, EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons-vue';
+import {
+  InputAdornmentFrame,
+  PasswordActions,
+  PasswordField,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { passwordBoxCount, useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { Input } from 'ant-design-vue';
+import { Button, Input } from 'ant-design-vue';
 import { determineClearValue, useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
+const actionAppearance = {
+  button: Button,
+  buttonProps: { type: 'text', size: 'small', shape: 'circle' },
+  icons: { clear: CloseOutlined, show: EyeOutlined, hide: EyeInvisibleOutlined },
+};
 const {
   control,
   appliedOptions,

@@ -31,6 +31,7 @@ export { default as IsolatedValueEditor } from './IsolatedValueEditor.vue';
 export { default as AdditionalPropertiesPager } from './CollectionPager.vue';
 export { default as AdditionalPropertyValue } from './AdditionalPropertyValue.vue';
 export { default as PasswordField } from './PasswordField.vue';
+export { default as PasswordActions } from './PasswordActions.vue';
 export { default as InputAdornmentGroup } from './InputAdornmentGroup.vue';
 export { default as InputAdornmentFrame } from './InputAdornmentFrame.vue';
 export { default as CalendarPeriodPicker } from './CalendarPeriodPicker.vue';

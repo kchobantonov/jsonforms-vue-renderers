@@ -98,7 +98,7 @@ spec leaves the expected behavior unclear.
   components, and group regions take its disclosure button.
 - For remaining shared templates, move interactive presentation into the
   renderer family or accept it through an explicit slot. Audit row-detail
-  dialogs, password reveal, calendar and duration controls, and tuple editors
+  dialogs, calendar and duration controls, and tuple editors
   in that order.
   Keep CSS for behavior such as resizing and intrinsic spacer dimensions.
   Plain HTML renderers and library-independent structural components can
@@ -1416,15 +1416,14 @@ Time and date-time cells share the same draft and action guard. Chromium
 checks that replacing a row with the same stored appointment discards its
 composition, including in Vuetify's standard table and AG Grid.
 
-Password controls share reveal and clear actions while using the family
-inputs. The published password example exercises schema and UI-format
-selection, Bulgarian action labels, keyboard toggling, composition,
-read-only fields, and masked table cells. An OTP uses one native text-editing
-surface with character boxes and commits each complete edit without waiting
-for the ordinary text debounce. Vuetify's rank-4 password override takes
-precedence over its rank-2 schema-format renderer and keeps the Vuetify text
-field for ordinary passwords. The three built demos put Reveal before Clear
-with separate hit targets at 1280 pixels.
+Password controls use their family's buttons and inputs. Ant Design Vue puts
+the actions in the Input suffix, and Vuetify uses the text field's inner append
+slot. Clear precedes Reveal so removing Clear keeps Reveal in place. The
+published password example exercises schema and UI-format selection, Bulgarian
+action labels, input focus, keyboard toggling, composition, read-only fields,
+dynamic property clearing, and masked table cells. An OTP uses one native
+text-editing surface with character boxes and commits each complete edit
+without the ordinary text debounce.
 Single-file reads now participate in the same registry. A replacement, Clear,
 picker cancellation, permission change, or disposal invalidates the old read.
 The scalar picker regression case is `file-picker-uri-selection`. Chromium
