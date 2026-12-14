@@ -22,6 +22,8 @@ onMounted(() => {
     automaticLayout: true,
     minimap: { enabled: false },
     formatOnPaste: true,
+    // Delayed occurrence highlighting can reject when the workspace unmounts an editor.
+    occurrencesHighlight: 'off',
     fontSize: 13,
     scrollBeyondLastLine: false,
   });
@@ -45,6 +47,7 @@ watch(
 onBeforeUnmount(() => {
   subscription?.dispose();
   editor?.dispose();
+  editor = undefined;
   observer?.disconnect();
 });
 </script>

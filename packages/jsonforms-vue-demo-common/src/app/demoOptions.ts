@@ -1,6 +1,7 @@
 import type { ValidationMode } from '@jsonforms/core';
 import { computed, watch, type Ref } from 'vue';
 import type { DemoMode } from './demoFormHost';
+import type { DemoEditorKind } from './editorValue';
 import { demoEditorTabs } from './useDemoEditorModels';
 
 export const demoModeOptions: { label: string; value: DemoMode }[] = [
@@ -24,6 +25,21 @@ export const demoLocaleOptions = () => [
   { label: 'Bulgarian (bg)', value: 'bg' },
   { label: 'Browser language', value: navigator.language },
 ];
+
+type EditorTab = { key: DemoEditorKind; label: string };
+
+export interface DemoWorkspaceProps {
+  tabs: EditorTab[];
+  layout: string;
+  rtl: boolean;
+  errorCount: number;
+  messages: string[];
+}
+
+export interface DemoWorkspaceSlots {
+  demo(): void;
+  editor(props: { tab: EditorTab }): void;
+}
 
 export function useDemoEditorTabs(layout: Readonly<Ref<string>>, activeTab: Ref<string>) {
   watch(

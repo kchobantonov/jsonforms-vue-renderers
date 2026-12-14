@@ -40,86 +40,6 @@
         @restore-focus="header?.focusNavigation()"
       />
 
-      <main :inert="modalOpen" :class="{ 'no-sidebar': compact || !sidebarOpen || formOnly }">
-        <section v-if="home" class="hero">
-          <AntDesignVueLogo class="hero-logo" />
-          <div>
-            <h1>JSON Forms Ant Design Vue</h1>
-            <p>More Forms. Less Code.</p>
-            <Button type="primary" size="large" @click="openExample('main')"> Open Demo </Button>
-          </div>
-        </section>
-
-        <section v-else-if="currentExample" class="workspace">
-          <div v-if="!formOnly" class="workspace-title">
-            <h1>{{ currentExample.label }}</h1>
-          </div>
-
-          <div v-if="formOnly" class="form-card standalone" :key="currentExample.name">
-            <JsonFormsHost />
-          </div>
-
-          <Tabs v-else v-model:active-key="activeTab" class="demo-tabs">
-            <TabPane key="demo">
-              <template #tab>
-                <span class="demo-tab-label">
-                  {{ layout === 'demo-and-data' ? 'Demo and Data' : 'Demo' }}
-                  <Tooltip v-if="errors.length" placement="bottom">
-                    <template #title>
-                      <div class="demo-validation-tooltip">
-                        <strong>Validation Errors</strong>
-                        <span
-                          v-for="(message, index) in validationMessages"
-                          :key="`${message}-${index}`"
-                        >
-                          {{ message }}
-                        </span>
-                      </div>
-                    </template>
-                    <span
-                      class="demo-tab-validation"
-                      tabindex="0"
-                      :aria-label="`${errors.length} validation errors`"
-                    >
-                      <ExclamationCircleOutlined class="demo-tab-validation-icon" />
-                      <span class="demo-tab-validation-badge" aria-hidden="true">
-                        {{ errors.length }}
-                      </span>
-                    </span>
-                  </Tooltip>
-                </span>
-              </template>
-              <DemoSplitter v-if="layout === 'demo-and-data'" :rtl="rtl">
-                <DemoPanel />
-                <template #data>
-                  <EditorPanel
-                    :model-value="readModel('data')"
-                    @update:model-value="updateModel('data', $event)"
-                    title="Data"
-                    :dark="dark"
-                    @reload="reloadModel('data')"
-                    @apply="applyModel('data')"
-                  />
-                </template>
-              </DemoSplitter>
-              <div v-else class="panel">
-                <DemoPanel />
-              </div>
-            </TabPane>
-            <TabPane v-for="tab in visibleEditorTabs" :key="tab.key" :tab="tab.label">
-              <EditorPanel
-                :model-value="readModel(tab.key)"
-                @update:model-value="updateModel(tab.key, $event)"
-                :title="tab.label"
-                :dark="dark"
-                @reload="reloadModel(tab.key)"
-                @apply="applyModel(tab.key)"
-              />
-            </TabPane>
-          </Tabs>
-        </section>
-      </main>
-
       <DemoSettings
         v-if="!formOnly"
         v-model:open="settingsOpen"
@@ -135,14 +55,55 @@
         @update-setting="updateSetting"
         @restore-focus="header?.focusSettings()"
       />
+
+      <main :inert="modalOpen" :class="{ 'no-sidebar': compact || !sidebarOpen || formOnly }">
+        <section v-if="home" class="hero">
+          <AntDesignVueLogo class="hero-logo" />
+          <div>
+            <h1>JSON Forms Ant Design Vue</h1>
+            <p>More Forms. Less Code.</p>
+            <Button type="primary" size="large" @click="openExample('main')"> Open Demo </Button>
+          </div>
+        </section>
+
+        <section v-else-if="currentExample" class="workspace">
+          <div v-if="!formOnly" class="workspace-title">
+            <h1>{{ currentExample.label }}</h1>
+          </div>
+
+          <Card v-if="formOnly" class="form-card standalone" :key="currentExample.name">
+            <JsonFormsHost />
+          </Card>
+
+          <DemoWorkspace
+            v-else
+            v-model="activeTab"
+            :tabs="visibleEditorTabs"
+            :layout="layout"
+            :rtl="rtl"
+            :error-count="errors.length"
+            :messages="validationMessages"
+          >
+            <template #demo><DemoPanel /></template>
+            <template #editor="{ tab }">
+              <EditorPanel
+                :model-value="readModel(tab.key)"
+                :title="tab.label"
+                :dark="dark"
+                @update:model-value="updateModel(tab.key, $event)"
+                @reload="reloadModel(tab.key)"
+                @apply="applyModel(tab.key)"
+              />
+            </template>
+          </DemoWorkspace>
+        </section>
+      </main>
     </div>
   </ConfigProvider>
 </template>
 
 <script setup lang="ts">
 import {
-  MonacoEditor,
-  DemoSplitter,
   createDemoExamples,
   useDemoEditorTabs,
   useDemoWorkspaceForm,
@@ -165,49 +126,15 @@ import {
   antdvExtendedRenderers,
 } from '@chobantonov/jsonforms-vue-antdv-extended-renderers';
 import type { ValidationMode } from '@jsonforms/core';
-import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
-import {
-  Button,
-  ConfigProvider,
-  Space,
-  TabPane,
-  Tabs,
-  Tooltip,
-  message,
-  theme as antdTheme,
-} from 'ant-design-vue';
+import { Button, Card, ConfigProvider, Space, message, theme as antdTheme } from 'ant-design-vue';
 import { computed, defineComponent, h, ref, toRef, watch } from 'vue';
 import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import DemoHeader from './components/DemoHeader.vue';
 import DemoSettings from './components/DemoSettings.vue';
 import DemoSidebar from './components/DemoSidebar.vue';
-
-const EditorPanel = defineComponent({
-  props: {
-    title: { type: String, required: true },
-    modelValue: { type: String, required: true },
-    dark: Boolean,
-  },
-  emits: ['update:modelValue', 'reload', 'apply'],
-  setup(props, { emit }) {
-    return () =>
-      h('div', { class: 'editor-panel panel' }, [
-        h('div', { class: 'editor-heading' }, [
-          h('h2', props.title),
-          h(Space, () => [
-            h(Button, { onClick: () => emit('reload') }, () => 'Reload'),
-            h(Button, { type: 'primary', onClick: () => emit('apply') }, () => 'Apply'),
-          ]),
-        ]),
-        h(MonacoEditor, {
-          modelValue: props.modelValue,
-          dark: props.dark,
-          'onUpdate:modelValue': (value: string) => emit('update:modelValue', value),
-        }),
-      ]);
-  },
-});
+import DemoWorkspace from './components/DemoWorkspace.vue';
+import EditorPanel from './components/EditorPanel.vue';
 
 const { locale, mode, layout } = useDemoViewPreferences('antdv');
 const rtl = ref(false);
@@ -309,7 +236,7 @@ const DemoPanel = defineComponent({
             ),
           ),
         ]),
-        h('div', { class: 'form-card', key: currentExample.value?.name }, [h(JsonFormsHost)]),
+        h(Card, { class: 'form-card', key: currentExample.value?.name }, () => h(JsonFormsHost)),
       ]);
   },
 });

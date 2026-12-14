@@ -51,23 +51,16 @@
 </template>
 
 <script setup lang="ts">
-import type { DemoEditorKind } from '@chobantonov/jsonforms-vue-demo-common';
+import type {
+  DemoWorkspaceProps,
+  DemoWorkspaceSlots,
+} from '@chobantonov/jsonforms-vue-demo-common';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@jsonforms-vue-shadcn-ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 import { CircleAlertIcon } from '@lucide/vue';
 import DemoDataSplitter from './DemoDataSplitter.vue';
 
-type EditorTab = { key: DemoEditorKind; label: string };
-defineProps<{
-  tabs: EditorTab[];
-  layout: string;
-  rtl: boolean;
-  errorCount: number;
-  messages: string[];
-}>();
-defineSlots<{
-  demo(): void;
-  editor(props: { tab: EditorTab }): void;
-}>();
+defineProps<DemoWorkspaceProps>();
+defineSlots<DemoWorkspaceSlots>();
 const activeTab = defineModel<string>({ required: true });
 </script>

@@ -1014,7 +1014,10 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
   const split = page.locator('.demo-splitter');
   const divider = split.locator('.splitpanes__splitter, [data-slot="resizable-handle"]');
   await divider.waitFor();
-  await split.locator('.demo-splitter-data .monaco-editor').waitFor();
+  const dataPane = split.locator('.demo-splitter-data');
+  const editor = dataPane.locator('.monaco-editor');
+  await editor.waitFor();
+  await testSplitEditorActions(page, dataPane, editor);
   if (tag.endsWith('-shadcn')) {
     const tabs = page.getByRole('tablist', { name: 'Example workspace' });
     const schemaTab = tabs.getByRole('tab', { name: 'Schema', exact: true });
@@ -1027,13 +1030,28 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
   }
   await page.setViewportSize({ width: 640, height: 880 });
   await divider.waitFor({ state: 'hidden' });
-  const main = await split.locator('.demo-splitter-main').boundingBox();
-  const data = await split.locator('.demo-splitter-data').boundingBox();
-  assert.ok(main && data);
-  assert.ok(data.y >= main.y + main.height - 1);
+  await page.waitForFunction(() => {
+    const main = document.querySelector('.demo-splitter-main')?.getBoundingClientRect();
+    const data = document.querySelector('.demo-splitter-data')?.getBoundingClientRect();
+    return main && data && data.y >= main.bottom - 1;
+  });
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Read-only', exact: true }).click();
   await page.waitForFunction(() => window.location.hash.includes('read-only=true'));
+}
+
+async function testSplitEditorActions(page, pane, editor) {
+  const field = page.getByRole('textbox', { name: 'First Name', exact: true });
+  const reload = pane.getByRole('button', { name: 'Reload Data', exact: true });
+  const apply = pane.getByRole('button', { name: 'Apply Data', exact: true });
+  const original = await field.inputValue();
+  await replaceJson(page, editor, '{"firstName":"Edited name"}');
+  assert.equal(await field.inputValue(), original);
+  await apply.click();
+  assert.equal(await field.inputValue(), 'Edited name');
+  await reload.click();
+  await editor.locator('.view-lines').getByText(original, { exact: false }).waitFor();
+  assert.equal(await field.inputValue(), 'Edited name');
 }
 
 const demoFamilies = ['antdv', 'shadcn', 'vuetify'];
