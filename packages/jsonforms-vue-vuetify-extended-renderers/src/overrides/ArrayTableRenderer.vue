@@ -81,6 +81,7 @@
                       :schema="control.schema"
                       :uischema="resolveUiSchema(propName)"
                       :path="composePaths(control.path, `${index}`)"
+                      :array-item-path="composePaths(control.path, `${index}`)"
                       :enabled="control.enabled"
                       :readonly="control.readonly"
                       :renderers="control.renderers"

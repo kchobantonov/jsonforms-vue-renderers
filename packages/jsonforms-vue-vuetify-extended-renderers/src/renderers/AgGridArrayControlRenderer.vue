@@ -288,13 +288,12 @@ const components = {
       return () => {
         const { propertyName, rowBound, node, control: currentControl } = params;
         const control = currentControl.value;
+        const arrayItemPath = composePaths(control.path, `${node.sourceRowIndex}`);
         return h(DispatchCell, {
           schema: resolveCellSchema(control, rowBound ? '' : propertyName),
           uischema: resolveTableCellUiSchema(control, propertyName, rowBound),
-          path: composePaths(
-            composePaths(control.path, `${node.sourceRowIndex}`),
-            rowBound ? '' : propertyName,
-          ),
+          path: composePaths(arrayItemPath, rowBound ? '' : propertyName),
+          arrayItemPath,
           enabled: control.enabled,
           readonly: control.readonly,
           renderers: control.renderers,

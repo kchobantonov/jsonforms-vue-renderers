@@ -259,7 +259,11 @@ async function apply() {
     applying.value = false;
   }
 }
-usePendingEdits(parent).register({ isBlocked: () => alive, cancel: close });
+usePendingEdits(parent).register({
+  isBlocked: () => alive,
+  cancel: close,
+  handlesTargetReplacement: true,
+});
 onBeforeUnmount(() => {
   alive = false;
   draft.value?.cancel();

@@ -38,7 +38,8 @@ export const arrayCellDispatchProps = (
   index: number,
 ) => {
   const propName = column.scope === '#' ? '' : column.field;
-  return controlDispatchProps(
+  const arrayItemPath = composePaths(control.value.path, String(index));
+  const props = controlDispatchProps(
     control,
     propName
       ? (Resolve.schema(
@@ -51,9 +52,10 @@ export const arrayCellDispatchProps = (
       ...arrayItemUiSchema(control.value.schema, propName),
       options: tableCellOptions(control.value.uischema.options, column.field),
     } as ControlElement,
-    composePaths(composePaths(control.value.path, String(index)), propName),
+    composePaths(arrayItemPath, propName),
     control.value.path + '-' + index + '-' + propName + '-dispatch',
   ) as ReturnType<typeof controlDispatchProps> & { uischema: ControlElement };
+  return { ...props, arrayItemPath };
 };
 
 export const combinatorRenderInfos = (

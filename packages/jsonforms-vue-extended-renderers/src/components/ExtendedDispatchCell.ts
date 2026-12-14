@@ -8,7 +8,6 @@ import {
 import {
   DispatchCell,
   rendererProps,
-  useDispatch,
   useJsonForms,
   useJsonFormsDispatchCell,
 } from '@jsonforms/vue';
@@ -17,6 +16,7 @@ import {
   MixedTreeValueScope,
   retainMixedTreeValueOnUpdate,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+import { useArrayCellEditScope } from '../util/useArrayCellEditScope';
 
 function isArrayItem(data: unknown, path: string) {
   if (!path) return false;
@@ -29,11 +29,11 @@ function isArrayItem(data: unknown, path: string) {
 export const ExtendedDispatchCell = defineComponent({
   name: 'ExtendedDispatchCell',
   extends: DispatchCell,
-  props: rendererProps<ControlElement>(),
+  props: { ...rendererProps<ControlElement>(), arrayItemPath: String },
   setup(props) {
     const input = useJsonFormsDispatchCell(props);
     const form = useJsonForms();
-    const dispatch = useDispatch();
+    const dispatch = useArrayCellEditScope(() => props.arrayItemPath);
     const inherited = inject(MixedTreeValueScope, undefined);
     const path = computed(() => props.path ?? '');
     const retainsSlot = computed(() => isArrayItem(form.core?.data, path.value));

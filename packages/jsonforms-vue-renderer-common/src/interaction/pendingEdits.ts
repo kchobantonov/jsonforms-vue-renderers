@@ -14,6 +14,7 @@ type PendingEdit = {
   cancel: () => void;
   isPending?: () => boolean;
   isBlocked?: () => boolean;
+  handlesTargetReplacement?: boolean;
 };
 
 const editsByForm = new WeakMap<object, Set<PendingEdit>>();
@@ -22,12 +23,12 @@ const pendingEditScope: InjectionKey<{
   remove: (edit: PendingEdit) => void;
 }> = Symbol('pending edit scope');
 
-export function providePendingEditScope() {
+export function providePendingEditScope({ preserveConflictDialogs = false } = {}) {
   const parentScope = inject(pendingEditScope, undefined);
   const edits = new Set<PendingEdit>();
   provide(pendingEditScope, {
     add(edit) {
-      edits.add(edit);
+      if (!preserveConflictDialogs || !edit.handlesTargetReplacement) edits.add(edit);
       parentScope?.add(edit);
     },
     remove(edit) {
