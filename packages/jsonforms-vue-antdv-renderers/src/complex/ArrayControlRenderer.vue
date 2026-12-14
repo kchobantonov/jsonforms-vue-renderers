@@ -4,7 +4,7 @@
       <strong :class="styles.arrayList.title">{{ table.control.label }}</strong>
       <div class="jsonforms-detail-toolbar-actions">
         <ArrayPanelToggle :panel="table.panel" :label="table.control.label" />
-        <RowDetailActions :state="table.detail" />
+        <RowDetailActions :buttons="detailButtons" :state="table.detail" />
         <Button
           type="primary"
           :class="styles.arrayList.addButton"
@@ -24,7 +24,7 @@
       </template>
     </CollectionFeedback>
     <ArrayPanelBody :panel="table.panel">
-      <RowDetailFrame :state="table.detail" :schema="table.control.schema">
+      <RowDetailFrame :buttons="detailButtons" :state="table.detail" :schema="table.control.schema">
         <Table
           v-bind="antdvProps('Table')"
           class="jsonforms-antdv-array-table"
@@ -43,7 +43,11 @@
         >
           <template #bodyCell="{ column, record }">
             <Space v-if="column.key === actionsKey" size="small">
-              <RowDetailActions :state="table.detail" :index="record.index" />
+              <RowDetailActions
+                :buttons="detailButtons"
+                :state="table.detail"
+                :index="record.index"
+              />
               <Button
                 v-if="showSortButtons"
                 size="small"
@@ -101,6 +105,7 @@ import {
   CollectionFeedback,
   RowDetailActions,
   RowDetailFrame,
+  type RowDetailButtons,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   arrayCellDispatchProps,
@@ -118,6 +123,13 @@ import { computed, h, proxyRefs } from 'vue';
 import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons-vue';
 import { useAntdvProps, useControlAppliedOptions } from '../util';
 import { useStyles } from '../styles';
+
+const detailButtons = {
+  component: Button,
+  trigger: { htmlType: 'button', size: 'small' },
+  cancel: { htmlType: 'button' },
+  apply: { htmlType: 'button', type: 'primary' },
+} satisfies RowDetailButtons;
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);

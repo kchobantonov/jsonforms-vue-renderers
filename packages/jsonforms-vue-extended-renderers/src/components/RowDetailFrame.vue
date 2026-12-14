@@ -53,25 +53,24 @@
         :readonly="state.readonly.value || state.stale.value"
       />
       <template #actions>
-        <button
-          type="button"
-          class="jsonforms-detail-button"
+        <component
+          :is="actionButton"
+          v-bind="cancelButton"
           :title="state.text('composite.cancelTooltip', 'Discard changes and close.')"
           @click="state.close()"
         >
           {{ cancelLabel }}
-        </button>
-        <button
+        </component>
+        <component
           v-if="!state.readonly.value"
-          type="button"
-          class="jsonforms-detail-button"
-          data-primary
+          :is="actionButton"
+          v-bind="applyButton"
           :disabled="state.stale.value"
           :title="state.text('composite.applyTooltip', 'Apply changes and close.')"
           @click="state.apply()"
         >
           {{ applyLabel }}
-        </button>
+        </component>
       </template>
     </CollectionDetailDialog>
   </div>
@@ -93,7 +92,26 @@ import CollectionDetailDialog from './CollectionDetailDialog.vue';
 import TupleDetailDraft from './TupleDetailDraft.vue';
 import RowDetailNativePanes from './RowDetailNativePanes.vue';
 
-const props = defineProps<{ state: RowDetailState; schema: JsonSchema; panes?: Component }>();
+import type { RowDetailButtons } from './rowDetailButtons';
+
+const props = defineProps<{
+  state: RowDetailState;
+  schema: JsonSchema;
+  panes?: Component;
+  buttons?: RowDetailButtons;
+}>();
+const actionButton = computed(() => props.buttons?.component ?? 'button');
+const cancelButton = computed(
+  () => props.buttons?.cancel ?? { type: 'button', class: 'jsonforms-detail-button' },
+);
+const applyButton = computed(
+  () =>
+    props.buttons?.apply ?? {
+      type: 'button',
+      class: 'jsonforms-detail-button',
+      'data-primary': '',
+    },
+);
 const frame = ref<HTMLElement>();
 const compact = ref(false);
 const visible = computed(() => props.state.visible.value);

@@ -14,6 +14,8 @@ import {
   type Ref,
 } from 'vue';
 
+import { detailButtons } from '../components/rowDetailButtons';
+
 const detailsColumn = 'jsonforms-row-details';
 const selectionColumn = 'ag-Grid-SelectionColumn';
 
@@ -36,7 +38,11 @@ const GridRowDetailAction = defineComponent({
     return () =>
       index.value < 0
         ? undefined
-        : h(RowDetailActions, { state: props.params.detail, index: index.value });
+        : h(RowDetailActions, {
+            state: props.params.detail,
+            index: index.value,
+            buttons: detailButtons,
+          });
   },
 });
 

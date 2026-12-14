@@ -10,7 +10,7 @@
         <v-toolbar-title :class="styles.arrayList.label">{{ computedLabel }}</v-toolbar-title>
         <v-spacer></v-spacer>
         <ArrayPanelToggle :panel="panel" :label="computedLabel" />
-        <RowDetailActions :state="detail" />
+        <RowDetailActions :buttons="detailButtons" :state="detail" />
         <v-tooltip location="bottom">
           <template v-slot:activator="{ props }">
             <v-btn
@@ -63,7 +63,7 @@
         </template>
       </CollectionFeedback>
       <ArrayPanelBody :panel="panel">
-        <RowDetailFrame :state="detail" :schema="control.schema">
+        <RowDetailFrame :buttons="detailButtons" :state="detail" :schema="control.schema">
           <div ref="gridHost" tabindex="-1">
             <v-ag-grid
               @pagination-changed="syncPage($event.api)"
@@ -144,6 +144,7 @@ import { resolveTableCellUiSchema } from '../overrides/ArrayTableRenderer';
 import VAgGrid from '../components/VAgGrid/VAgGrid.vue';
 import { useIcons } from '../icons';
 import { useGridTablePages } from '../util/gridTablePages';
+import { detailButtons } from '../components/rowDetailButtons';
 import { gridDetailColumn, useGridRowDetails } from '../util/gridRowDetails';
 import { useGridRowRemoval } from '../util/useGridRowRemoval';
 import {
@@ -600,6 +601,7 @@ const AgGridArrayControlRenderer = defineComponent({
       gridApi,
       gridHost,
       detail,
+      detailButtons,
       highlight,
       selectGridRow,
       modelUpdated,

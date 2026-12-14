@@ -1,6 +1,6 @@
 <template>
   <div class="jsonforms-shadcn-array-actions">
-    <RowDetailActions :state="table.detail" :index="index" />
+    <RowDetailActions :buttons="detailButtons" :state="table.detail" :index="index" />
     <template v-if="table.control.value.enabled">
       <Button
         v-if="showSortButtons"
@@ -45,6 +45,7 @@
 <script setup lang="ts">
 import { RowDetailActions } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { useArrayTableControl } from '@chobantonov/jsonforms-vue-renderer-common';
+import { detailButtons } from './rowDetailButtons';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { ChevronDownIcon, ChevronUpIcon, Trash2Icon } from '@lucide/vue';
 

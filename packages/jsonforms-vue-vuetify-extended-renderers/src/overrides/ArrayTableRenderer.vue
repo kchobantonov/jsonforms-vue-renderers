@@ -12,7 +12,7 @@
         <v-toolbar-title :class="styles.arrayList.label">{{ computedLabel }}</v-toolbar-title>
         <v-spacer></v-spacer>
         <ArrayPanelToggle :panel="panel" :label="computedLabel" />
-        <RowDetailActions :state="detail" />
+        <RowDetailActions :buttons="detailButtons" :state="detail" />
         <v-tooltip location="bottom">
           <template v-slot:activator="{ props }">
             <v-btn
@@ -40,7 +40,7 @@
         </template>
       </CollectionFeedback>
       <ArrayPanelBody :panel="panel">
-        <RowDetailFrame :state="detail" :schema="control.schema">
+        <RowDetailFrame :buttons="detailButtons" :state="detail" :schema="control.schema">
           <v-container justify-space-around align-content-center>
             <v-row class="justify-center">
               <v-table
@@ -88,7 +88,7 @@
                       />
                     </td>
                     <td v-if="hasActions" :class="actionsClass" @click.stop>
-                      <RowDetailActions :state="detail" :index="index" />
+                      <RowDetailActions :buttons="detailButtons" :state="detail" :index="index" />
                       <ArrayTableRowActions :actions="rowActions(index)" />
                     </td>
                   </tr>
@@ -113,6 +113,7 @@
 </template>
 
 <script setup lang="ts">
+import { detailButtons } from '../components/rowDetailButtons';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {

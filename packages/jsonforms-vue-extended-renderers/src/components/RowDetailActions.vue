@@ -1,9 +1,10 @@
 <template>
-  <button
+  <component
     v-if="index !== undefined && state.options.value"
+    :is="buttons?.component ?? 'button'"
+    v-bind="buttons?.trigger ?? { type: 'button' }"
     ref="trigger"
-    type="button"
-    class="jsonforms-detail-button"
+    :class="{ 'jsonforms-detail-button': !buttons }"
     :aria-label="rowLabel"
     :title="rowLabel"
     @keydown.enter.stop
@@ -18,26 +19,31 @@
       :title="errorLabel"
       >{{ errors }}</span
     >
-  </button>
-  <button
+  </component>
+  <component
     v-else-if="index === undefined && state.isPanel.value"
-    type="button"
-    class="jsonforms-detail-button"
+    :is="buttons?.component ?? 'button'"
+    v-bind="buttons?.trigger ?? { type: 'button' }"
+    :class="{ 'jsonforms-detail-button': !buttons }"
     :aria-expanded="state.visible.value"
     @click="state.toggle()"
   >
     {{ toggleLabel }}
-  </button>
+  </component>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, type ComponentPublicInstance } from 'vue';
 import type { RowDetailState } from '@chobantonov/jsonforms-vue-renderer-common';
 
-const props = defineProps<{ state: RowDetailState; index?: number }>();
-const trigger = ref<HTMLButtonElement>();
-watch([trigger, () => props.state], ([element, state], _, cleanup) => {
-  if (element) cleanup(state.registerTrigger(element, () => props.index));
+import type { RowDetailButtons } from './rowDetailButtons';
+
+const props = defineProps<{ state: RowDetailState; index?: number; buttons?: RowDetailButtons }>();
+const trigger = ref<HTMLButtonElement | ComponentPublicInstance>();
+watch([trigger, () => props.state], ([target, state], _, cleanup) => {
+  if (!target) return;
+  const element = '$el' in target ? target.$el : target;
+  if (element instanceof HTMLElement) cleanup(state.registerTrigger(element, () => props.index));
 });
 const toggleLabel = computed(() =>
   props.state.visible.value

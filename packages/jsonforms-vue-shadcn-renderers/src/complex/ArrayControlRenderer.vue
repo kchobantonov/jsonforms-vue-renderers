@@ -4,7 +4,7 @@
       <strong :class="styles.arrayList.title">{{ control.label }}</strong>
       <div class="jsonforms-detail-toolbar-actions">
         <ArrayPanelToggle :panel="panel" :label="control.label" />
-        <RowDetailActions :state="detail" />
+        <RowDetailActions :buttons="detailButtons" :state="detail" />
         <Button
           type="button"
           size="icon"
@@ -24,7 +24,7 @@
       </template>
     </CollectionFeedback>
     <ArrayPanelBody :panel="panel">
-      <RowDetailFrame :state="detail" :schema="control.schema" :panes="RowDetailSplitter">
+      <RowDetailFrame :state="detail" :schema="control.schema" v-bind="detailFrame">
         <div class="jsonforms-shadcn-array-table-wrap">
           <Table class="jsonforms-shadcn-array-table" :style="columnWidths.tableStyle.value">
             <ArrayTableHeader
@@ -114,6 +114,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { PlusIcon } from '@lucide/vue';
+import { detailButtons } from './components/rowDetailButtons';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Table,
@@ -128,6 +129,7 @@ import { useStyles } from '../styles';
 import ArrayTableRowActions from './components/ArrayTableRowActions.vue';
 import RowDetailSplitter from './RowDetailSplitter.vue';
 
+const detailFrame = { buttons: detailButtons, panes: RowDetailSplitter };
 const headerComponents = { header: TableHeader, row: TableRow, head: TableHead };
 const props = defineProps(rendererProps<ControlElement>());
 const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);

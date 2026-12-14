@@ -41,6 +41,11 @@ const notes = (section) => section.locator('textarea');
 const rows = (form) => form.locator('[data-array-table-row]');
 const remove = (form) => form.evaluate((el) => el.remove());
 const waitForFocus = (locator) => locator.and(locator.page().locator(':focus')).waitFor();
+const nativeButtons = {
+  'jsonforms-vue-antdv': 'button.ant-btn',
+  'jsonforms-vue-shadcn': 'button[data-slot="button"]',
+  'jsonforms-vue-vuetify': 'button.v-btn',
+};
 const removeRow = (form) =>
   rows(form)
     .first()
@@ -173,12 +178,18 @@ async function testDialog(page, tag) {
     await form.evaluate((el) => el.rowChanges.at(-1).applicants[0].contact.city),
     'Updated city',
   );
-  assert.equal(
-    await form.evaluate((el) => el.rowChanges.at(-1).applicants[0].notes),
-    data.applicants[0].notes,
-  );
+  const originalNotes = data.applicants[0].notes;
+  const currentNotes = () => form.evaluate((el) => el.rowChanges.at(-1)?.applicants[0].notes);
+  assert.equal(await currentNotes(), originalNotes);
 
+  await button(form, 1).and(form.locator(nativeButtons[tag])).waitFor();
   let modal = await open(form, 1);
+  for (const name of ['Apply', 'Cancel']) {
+    await modal
+      .getByRole('button', { name, exact: true })
+      .and(modal.locator(nativeButtons[tag]))
+      .waitFor();
+  }
   assert.equal(await notes(modal).inputValue(), data.applicants[0].notes);
   const contentFocus = await modal.evaluate(
     (element) => element.getRootNode().activeElement === element,
@@ -203,10 +214,7 @@ async function testDialog(page, tag) {
   await notes(modal).fill('Cancelled draft');
   await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
   await modal.waitFor({ state: 'hidden' });
-  assert.equal(
-    await form.evaluate((el) => el.rowChanges.at(-1)?.applicants[0].notes),
-    data.applicants[0].notes,
-  );
+  assert.equal(await currentNotes(), originalNotes);
   await waitForFocus(button(form, 1));
 
   modal = await open(form, 1);
@@ -441,7 +449,10 @@ async function testPanel(page, tag) {
   await swapFirstRows(form);
   await pane(form, 1).waitFor();
 
-  await form.getByRole('button', { name: 'Hide details' }).click();
+  await form
+    .getByRole('button', { name: 'Hide details' })
+    .and(form.locator(nativeButtons[tag]))
+    .click();
   await pane(form, 1).waitFor({ state: 'hidden' });
   assert.equal(await rows(form).first().getAttribute('aria-current'), null);
   await rows(form).nth(1).locator('input').first().click();
@@ -560,6 +571,7 @@ async function testGrid(page, tag) {
   await remove(form);
 
   const gridDialog = await mount(page, tag, 'AG Grid: Dialog');
+  await button(gridDialog, 1).and(gridDialog.locator(nativeButtons[tag])).waitFor();
   const modal = await open(gridDialog, 1);
   await notes(modal).fill('Staged grid dialog');
   await modal.getByRole('button', { name: 'Apply', exact: true }).click();
