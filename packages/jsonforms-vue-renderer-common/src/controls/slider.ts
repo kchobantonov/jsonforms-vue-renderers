@@ -1,6 +1,6 @@
 import type { JsonSchema } from '@jsonforms/core';
 
-import { numericBounds } from './numericPolicy';
+import { numericBounds, parseNumericInput } from './numericPolicy';
 
 function decimal(value: number) {
   const [mantissa, exponent = '0'] = String(value).split('e');
@@ -34,6 +34,21 @@ function adjacentFloat(value: number, direction: 1 | -1) {
 
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
+
+/** The intersection of decimal multipleOf constraints, when exactly representable. */
+export function commonMultipleOf(values: readonly (number | undefined)[]) {
+  const parts = values
+    .filter((value): value is number => isNumber(value) && value > 0)
+    .map(decimal);
+  if (!parts.length) return undefined;
+  const scale = Math.max(...parts.map((part) => part.scale));
+  const stride = parts.reduce((current, part) => {
+    const coefficient = part.coefficient * 10n ** BigInt(scale - part.scale);
+    return (current / gcd(current, coefficient)) * coefficient;
+  }, 1n);
+  const parsed = parseNumericInput(`${stride}e-${scale}`, false);
+  return parsed.kind === 'value' ? parsed.value : undefined;
+}
 
 function continuousState(lower: NumericBound, upper: NumericBound, candidate: number | undefined) {
   const minimum = lower.exclusive ? adjacentFloat(lower.value, 1) : lower.value;

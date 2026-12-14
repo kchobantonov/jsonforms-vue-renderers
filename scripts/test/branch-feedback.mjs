@@ -154,19 +154,27 @@ export async function testBranchFeedback(page, tag) {
 }
 
 async function testCombinedConjuncts(page, tag) {
-  const data = { quantity: 4 };
+  const data = { quantity: 6 };
   const form = await mountTemplateForm(page, tag, {
     schema: {
       type: 'object',
       definitions: {
         upper: {
-          properties: { quantity: { maximum: 7 } },
+          properties: { quantity: { exclusiveMaximum: 19, multipleOf: 3 } },
           required: ['quantity'],
         },
       },
       allOf: [
         {
-          properties: { quantity: { type: 'integer', minimum: 2, default: 4, title: 'Quantity' } },
+          properties: {
+            quantity: {
+              type: 'integer',
+              exclusiveMinimum: 3,
+              multipleOf: 2,
+              default: 6,
+              title: 'Quantity',
+            },
+          },
         },
         { $ref: '#/definitions/upper' },
       ],
@@ -188,15 +196,17 @@ async function testCombinedConjuncts(page, tag) {
   try {
     const slider = form.getByRole('slider');
     await slider.waitFor();
-    assert.equal(await slider.getAttribute('aria-valuemin'), '2');
-    assert.equal(await slider.getAttribute('aria-valuemax'), '7');
+    assert.equal(await slider.getAttribute('aria-valuemin'), '6');
+    assert.equal(await slider.getAttribute('aria-valuemax'), '18');
     await assertDocument(page, form, data);
+    await slider.press('ArrowRight');
+    await assertDocument(page, form, { quantity: 12 });
     await slider.press('End');
     await page.waitForFunction(
-      (tag) => document.querySelector(tag)?.latestData?.quantity === 7,
+      (tag) => document.querySelector(tag)?.latestData?.quantity === 18,
       tag,
     );
-    await assertDocument(page, form, { quantity: 7 });
+    await assertDocument(page, form, { quantity: 18 });
   } finally {
     await form.evaluate((el) => el.remove());
   }

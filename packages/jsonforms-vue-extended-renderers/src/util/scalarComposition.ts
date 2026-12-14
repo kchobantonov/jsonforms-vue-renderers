@@ -1,4 +1,5 @@
 import { Resolve, type JsonSchema } from '@jsonforms/core';
+import { commonMultipleOf, numericBounds } from '@chobantonov/jsonforms-vue-renderer-common';
 
 const combinators = ['allOf', 'anyOf', 'oneOf'] as const;
 const scalarTypes = new Set(['string', 'number', 'integer', 'boolean', 'null']);
@@ -97,23 +98,51 @@ export function scalarCompositionSchema(schema: JsonSchema, root: JsonSchema) {
   if (!type) return undefined;
   const projected = { ...schema, type } as JsonSchema;
   for (const keyword of combinators) delete projected[keyword];
-  const conjuncts = scalarConjuncts(schema, root);
+  const conjuncts = [schema, ...scalarConjuncts(schema, root)];
+  if (type === 'number' || type === 'integer') {
+    projectNumericBounds(projected, conjuncts);
+    const multiple = commonMultipleOf(conjuncts.map((part) => part.multipleOf));
+    if (multiple !== undefined) projected.multipleOf = multiple;
+  }
   for (const [key, strictest] of [
-    ['minimum', Math.max],
-    ['maximum', Math.min],
     ['minLength', Math.max],
     ['maxLength', Math.min],
   ] as const) {
-    // Draft-04 couples exclusivity to the bound on the same object.
-    if (
-      (key === 'minimum' && typeof schema.exclusiveMinimum === 'boolean') ||
-      (key === 'maximum' && typeof schema.exclusiveMaximum === 'boolean')
-    )
-      continue;
-    const bounds = [schema, ...conjuncts]
+    const bounds = conjuncts
       .map((part) => part[key])
       .filter((value): value is number => typeof value === 'number');
     if (bounds.length) projected[key] = strictest(...bounds);
   }
   return projected;
+}
+
+type NumericBound = NonNullable<ReturnType<typeof numericBounds>['minimum']>;
+
+function strongestBound(bounds: Array<NumericBound | undefined>, extreme: typeof Math.min) {
+  const limits = bounds.filter((bound) => bound !== undefined);
+  if (!limits.length) return undefined;
+  const value = extreme(...limits.map((bound) => bound.value));
+  return { value, exclusive: limits.some((bound) => bound.value === value && bound.exclusive) };
+}
+
+function projectNumericBounds(projected: JsonSchema, conjuncts: JsonSchema[]) {
+  const bounds = conjuncts.map(numericBounds);
+  const lower = strongestBound(
+    bounds.map((bound) => bound.minimum),
+    Math.max,
+  );
+  const upper = strongestBound(
+    bounds.map((bound) => bound.maximum),
+    Math.min,
+  );
+  if (lower) {
+    projected.minimum = lower.value;
+    if (lower.exclusive) projected.exclusiveMinimum = lower.value;
+    else delete projected.exclusiveMinimum;
+  }
+  if (upper) {
+    projected.maximum = upper.value;
+    if (upper.exclusive) projected.exclusiveMaximum = upper.value;
+    else delete projected.exclusiveMaximum;
+  }
 }

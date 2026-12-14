@@ -38,7 +38,7 @@ export * from './controls/inputAdornments';
 export * from './controls/maskFormat';
 export * from './controls/numericPolicy';
 export { createRendererComposition } from './controls/rendererComposition';
-export { sliderState, sliderTrack } from './controls/slider';
+export { commonMultipleOf, sliderState, sliderTrack } from './controls/slider';
 export { isSliderKey, useSliderControl } from './controls/useSliderControl';
 export * from './controls/password';
 export * from './controls/textInput';

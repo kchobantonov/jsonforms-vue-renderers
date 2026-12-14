@@ -65,8 +65,7 @@ it('keeps authored presentations and does not move draft-04 exclusivity to anoth
   };
   expect(scalarCompositionSchema(schema, schema)).toEqual({
     type: 'integer',
-    minimum: 5,
-    exclusiveMinimum: true,
+    minimum: 10,
   });
   const rank = (options: ControlElement['options']) =>
     scalarCompositionRendererEntry.tester(
@@ -77,6 +76,30 @@ it('keeps authored presentations and does not move draft-04 exclusivity to anoth
   expect(rank(undefined)).toBe(6);
   expect(rank({ format: 'tabs' })).toBe(-1);
   expect(rank({ detail: { type: 'Control', scope: '#' } })).toBe(-1);
+});
+
+it('intersects numeric limits and decimal steps without importing alternative constraints', () => {
+  const schema: JsonSchema = {
+    type: 'number',
+    minimum: 1,
+    maximum: 10,
+    multipleOf: 0.2,
+    allOf: [
+      { minimum: 2, maximum: 8 },
+      { exclusiveMinimum: 2, exclusiveMaximum: 7, multipleOf: 0.3 },
+    ],
+    oneOf: [{ multipleOf: 5 }, { multipleOf: 7 }],
+  };
+  expect(scalarCompositionSchema(schema, schema)).toEqual({
+    type: 'number',
+    minimum: 2,
+    exclusiveMinimum: 2,
+    maximum: 7,
+    exclusiveMaximum: 7,
+    multipleOf: 0.6,
+  });
+  expect(schema.allOf).toHaveLength(2);
+  expect(schema.oneOf).toHaveLength(2);
 });
 
 it('hides referenced alternative failures without hiding the enclosing error', () => {
