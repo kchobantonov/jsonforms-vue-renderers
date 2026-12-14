@@ -29,12 +29,14 @@ test('all public Vue packages share one Changesets release group', () => {
   }
 });
 
-test('the workspace consumes JSON Forms Extended Spec 1.2.0', () => {
+const supportedSpecVersion = '1.3.0';
+
+test(`the workspace consumes JSON Forms Extended Spec ${supportedSpecVersion}`, () => {
   const spec = readJson(
     new URL(
       '../../node_modules/@chobantonov/jsonforms-extended-spec/package.json',
       import.meta.url,
     ),
   );
-  assert.equal(spec.version, '1.2.0');
+  assert.equal(spec.version, supportedSpecVersion);
 });
