@@ -43,7 +43,7 @@ function getArrayChoiceInput(form, tag, presentation) {
   if (presentation === 'checkboxes') return form.getByRole('checkbox', { name: 'Email' });
   if (presentation === 'free chips')
     return form.getByRole('textbox', { name: 'Delivery channels' });
-  if (presentation === 'multi-select' && tag.endsWith('vuetify')) {
+  if (tag.endsWith('vuetify')) {
     return form.locator('input[role="combobox"]');
   }
   return form.getByRole('combobox');

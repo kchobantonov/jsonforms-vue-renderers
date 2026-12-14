@@ -19,19 +19,19 @@
     </ul>
 
     <div class="jsonforms-chip-entry">
-      <select v-if="finite" ref="entry" v-bind="entryAttributes" value="" @change="choose">
-        <option value="" disabled>{{ entryPlaceholder }}</option>
-        <option
-          v-for="choice in choices"
-          :key="choice.id"
-          :value="choice.id"
-          :disabled="!accepts(choice.value)"
-        >
-          {{ choice.label }}
-        </option>
-      </select>
-      <template v-else>
-        <input ref="entry" v-model="draft" v-bind="entryAttributes" @keydown="handleKey" />
+      <div ref="entry" class="jsonforms-chip-editor">
+        <component
+          :is="entrySurface"
+          :finite="finite"
+          :draft="draft"
+          :choices="entryChoices"
+          :attributes="entryAttributes"
+          @draft="draft = $event"
+          @choose="choose"
+          @keydown="handleKey"
+        />
+      </div>
+      <template v-if="!finite">
         <ArrayChoiceAction
           kind="add"
           :buttons="buttons"
@@ -55,7 +55,17 @@
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
-import { computed, nextTick, ref, toRef, useTemplateRef, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onMounted,
+  ref,
+  toRef,
+  useTemplateRef,
+  watch,
+  watchPostEffect,
+  type Component,
+} from 'vue';
 import {
   useArrayChoiceValidation,
   type ArrayChoiceField,
@@ -64,12 +74,15 @@ import {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
 import ArrayChoiceAction from './ArrayChoiceAction.vue';
+import BrowserChipEntry from './BrowserChipEntry.vue';
 import type { ArrayChoiceButtons } from './arrayChoiceButtons';
+import type { ChipEntryProps } from './chipEntry';
 
 type Token = { index: number; label: string; error: string; feedbackId?: string };
 const props = defineProps<{
   control: ArrayChoiceField;
   buttons?: ArrayChoiceButtons;
+  entryComponent?: Component;
   describedBy?: string;
   options: {
     restrict?: boolean;
@@ -100,7 +113,7 @@ const choices = computed(() =>
 );
 const draft = ref('');
 const draftValue = computed(() => (props.options.trim ? draft.value.trim() : draft.value));
-const entry = useTemplateRef<HTMLInputElement | HTMLSelectElement>('entry');
+const entry = useTemplateRef<HTMLDivElement>('entry');
 const field = useTemplateRef<HTMLDivElement>('field');
 const tokens = computed<Token[]>(() =>
   values.value.map((value, index) => {
@@ -122,7 +135,7 @@ const entryPlaceholder = computed(
       ? t.value('enum.select', 'Select a value')
       : t.value('chips.addPlaceholder', 'Type a value and press Enter')),
 );
-const entryAttributes = computed(() => ({
+const entryAttributes = computed<ChipEntryProps['attributes']>(() => ({
   id: inputId.value,
   placeholder: entryPlaceholder.value,
   'aria-label': props.control.label,
@@ -131,6 +144,39 @@ const entryAttributes = computed(() => ({
   disabled: !canAdd.value,
   autofocus: props.options.focus,
 }));
+
+const entryChoices = computed(() =>
+  choices.value.map(({ id, value, label }) => ({ id, label, disabled: !accepts(value) })),
+);
+
+// The browser picker can open inside a top-layer modal without a separate portal.
+const entrySurface = computed(() =>
+  finite.value && entry.value?.closest('dialog')
+    ? BrowserChipEntry
+    : (props.entryComponent ?? BrowserChipEntry),
+);
+
+function entryElement() {
+  return entry.value?.querySelector<HTMLElement>(
+    'button[role="combobox"], input:not([type="hidden"]), select',
+  );
+}
+
+watchPostEffect(() => {
+  const editor = entryElement();
+  if (!editor || entrySurface.value === BrowserChipEntry) return;
+  const {
+    'aria-label': label,
+    'aria-invalid': invalid,
+    'aria-describedby': description,
+  } = entryAttributes.value;
+  editor.setAttribute('aria-label', label);
+  editor.setAttribute('aria-invalid', String(invalid));
+  if (description) editor.setAttribute('aria-describedby', description);
+});
+onMounted(() => {
+  if (props.entryComponent && props.options.focus && canAdd.value) entryElement()?.focus();
+});
 
 watch([() => props.control.path, () => props.control.data, disabled], () => {
   draft.value = '';
@@ -155,15 +201,13 @@ function addDraft() {
   add(draftValue.value);
 }
 
-function choose(event: Event) {
-  const select = event.currentTarget as HTMLSelectElement;
-  const choice = choices.value.find(({ id }) => id === select.value);
+function choose(id: unknown) {
+  const choice = choices.value.find((item) => item.id === id);
   if (choice) add(choice.value);
-  select.value = '';
 }
 
 function handleKey(event: KeyboardEvent) {
-  if (event.isComposing || event.key !== 'Enter') return;
+  if (finite.value || event.isComposing || event.key !== 'Enter') return;
   event.preventDefault();
   addDraft();
 }
@@ -180,7 +224,7 @@ async function remove(token: Token, event: MouseEvent) {
   const { index } = token;
   emit('change', [...values.value.slice(0, index), ...values.value.slice(index + 1)]);
   await nextTick();
-  if (!button.isConnected || button.disabled) entry.value?.focus();
+  if (!button.isConnected || button.disabled) entryElement()?.focus();
 }
 
 async function clearAll() {
@@ -188,7 +232,7 @@ async function clearAll() {
   clear();
   draft.value = '';
   await nextTick();
-  (entry.value?.disabled ? field.value : entry.value)?.focus();
+  (canAdd.value ? entryElement() : field.value)?.focus();
 }
 
 function blur(event: FocusEvent) {
@@ -236,16 +280,9 @@ function blur(event: FocusEvent) {
   color: var(--jsonforms-chip-error, #b91c1c);
 }
 
-.jsonforms-chip-entry input,
-.jsonforms-chip-entry select {
+.jsonforms-chip-editor {
   flex: 1;
   min-inline-size: min(10rem, 100%);
-  width: auto;
-  min-block-size: 2.25rem;
-  padding: 0.35rem 0.55rem;
-  background: var(--jsonforms-chip-surface, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
-  border-radius: var(--ant-border-radius, 0.35rem);
 }
 
 .jsonforms-chip-clear {
@@ -257,10 +294,5 @@ function blur(event: FocusEvent) {
 .jsonforms-chips:hover .jsonforms-chip-clear {
   opacity: 1;
   pointer-events: auto;
-}
-
-input:disabled,
-select:disabled {
-  opacity: 0.6;
 }
 </style>

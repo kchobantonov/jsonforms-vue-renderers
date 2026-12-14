@@ -32,6 +32,7 @@ export { default as ChipsField } from './components/ChipsField.vue';
 
 export { default as ArrayChoiceFeedback } from './components/ArrayChoiceFeedback.vue';
 export type { ArrayChoiceButtons } from './components/arrayChoiceButtons';
+export type { ChipEntryProps } from './components/chipEntry';
 export { useArrayChoiceFeedback } from '@chobantonov/jsonforms-vue-renderer-common';
 
 export {

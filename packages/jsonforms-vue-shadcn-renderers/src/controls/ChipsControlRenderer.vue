@@ -1,7 +1,12 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
     <ChipsField
-      v-bind="{ control, options: appliedOptions, buttons: arrayChoiceButtons }"
+      v-bind="{
+        control,
+        options: appliedOptions,
+        buttons: arrayChoiceButtons,
+        entryComponent: ChipEntry,
+      }"
       v-on="{ change: onChange, focus: handleFocus, blur: handleBlur }"
     />
   </ControlWrapper>
@@ -14,6 +19,7 @@ import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from 
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 
+import ChipEntry from './ChipEntry.vue';
 import { arrayChoiceButtons } from './arrayChoiceButtons';
 
 const props = defineProps(rendererProps<ControlElement>());

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mountTemplateForm } from './template-composition.mjs';
 import schema from '@chobantonov/jsonforms-extended-spec/examples/array-choices/schema.json' with { type: 'json' };
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/array-choices/uischema.json' with { type: 'json' };
 import data from '@chobantonov/jsonforms-extended-spec/examples/array-choices/data.json' with { type: 'json' };
@@ -46,8 +47,8 @@ export async function testChips(page, tag) {
   const form = page.locator(tag).last();
   const tags = form.getByRole('textbox', { name: properties.tags.title });
   const scans = form.getByRole('textbox', { name: properties.scans.title });
-  const labels = form.getByRole('combobox', { name: properties.labels.title });
-  const bounded = form.getByRole('combobox', { name: properties.bonded.title });
+  const labels = finiteChipEntry(form, tag, 'labels', properties.labels.title);
+  const bounded = finiteChipEntry(form, tag, 'bonded', properties.bonded.title);
 
   await scans.fill('A-117');
   assert.deepEqual(await form.evaluate((el) => el.chipChanges?.scans ?? el.data.scans), data.scans);
@@ -82,16 +83,23 @@ export async function testChips(page, tag) {
   await invalid.click();
   await assertChips(form, 'tags', data.tags);
 
-  await labels.selectOption({ label: 'Heavy' });
+  await chooseChip(page, labels, tag, 'Heavy');
   await assertChips(form, 'labels', ['Fragile', 'Legacy label', 'Heavy']);
-  assert.ok(await labels.getByRole('option', { name: 'Fragile', exact: true }).isDisabled());
+  await labels.press('ArrowDown');
+  const duplicate = chipOption(page, tag, 'Fragile');
+  await duplicate.waitFor();
+  assert.equal(await duplicate.getAttribute('aria-disabled'), 'true');
+  await page.keyboard.press('Escape');
   await form.getByRole('button', { name: 'Remove Legacy label', exact: true }).click();
   await assertChips(form, 'labels', ['Fragile', 'Heavy']);
-  assert.equal(await labels.getByRole('option', { name: 'Legacy label' }).count(), 0);
+  await labels.press('ArrowDown');
+  await chipOption(page, tag, 'Fragile').waitFor();
+  assert.equal(await chipOption(page, tag, 'Legacy label').count(), 0);
+  await page.keyboard.press('Escape');
 
   assert.ok(await form.getByRole('button', { name: 'Remove Dover', exact: true }).isDisabled());
-  await bounded.selectOption({ label: 'Hull' });
-  await bounded.selectOption({ label: 'Tilbury' });
+  await chooseChip(page, bounded, tag, 'Hull');
+  await chooseChip(page, bounded, tag, 'Tilbury');
   await assertChips(form, 'bonded', ['Dover', 'Hull', 'Tilbury']);
   assert.ok(await bounded.isDisabled());
   await form.evaluate((el) => {
@@ -102,19 +110,76 @@ export async function testChips(page, tag) {
   await form.evaluate((el) => {
     el.readonly = true;
   });
-  await page.waitForFunction(
-    (el) => {
-      const fields = [
-        ...el.shadowRoot.querySelectorAll(
-          '.jsonforms-chip-entry input, .jsonforms-chip-entry select',
-        ),
-      ];
-      return fields.length === 4 && fields.every((field) => field.disabled);
-    },
-    await form.elementHandle(),
-  );
+  for (const field of ['tags', 'scans', 'labels', 'bonded']) {
+    const entry = form.locator(`[id="#/properties/${field}-input"]`);
+    await entry.and(form.locator(':disabled, [aria-disabled="true"]')).waitFor();
+  }
   assert.equal(await form.getByRole('button', { name: /^Remove / }).count(), 0);
   await form.evaluate((el) => el.remove());
+  await testChipsInBrowserDialog(page, tag);
+}
+
+async function testChipsInBrowserDialog(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          codes: {
+            type: 'array',
+            title: 'Codes',
+            items: { type: 'string', enum: ['A', 'B'] },
+          },
+        },
+      },
+    },
+    data: [{ codes: ['A'] }],
+    uischema: {
+      type: 'Control',
+      scope: '#',
+      options: {
+        table: true,
+        columnDefs: [{ field: 'codes' }],
+        cells: {
+          codes: {
+            summary: { type: 'Label', text: 'Codes' },
+            detail: { type: 'Control', scope: '#', options: { variant: 'chips' } },
+          },
+        },
+      },
+    },
+  });
+  try {
+    await form.getByRole('button', { name: 'Edit Codes' }).press('Enter');
+    const dialog = form.getByRole('dialog', { name: 'Edit Codes' });
+    await dialog.locator('.jsonforms-chip-editor select').selectOption({ label: 'B' });
+    await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    assert.deepEqual(await form.evaluate((el) => el.latestData), [{ codes: ['A', 'B'] }]);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+function finiteChipEntry(form, tag, field, label) {
+  return tag.endsWith('vuetify')
+    ? form.locator(`input[id="#/properties/${field}-input"][role="combobox"]`)
+    : form.getByRole('combobox', { name: label });
+}
+
+function chipOption(page, tag, label) {
+  if (tag.endsWith('antdv')) {
+    return page
+      .locator('.ant-select-dropdown:visible .ant-select-item-option')
+      .filter({ hasText: new RegExp(`^${label}$`) });
+  }
+  return page.getByRole('option', { name: label, exact: true });
+}
+
+async function chooseChip(page, field, tag, label) {
+  await field.press('ArrowDown');
+  await chipOption(page, tag, label).click();
 }
 
 async function assertChips(form, field, expected) {
