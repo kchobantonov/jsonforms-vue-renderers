@@ -681,6 +681,7 @@ async function testArrayChoices(page, tag) {
 async function testCollectionPanels(page, tag) {
   await testArrayPanel(page, tag);
   await testCollectionItemValidation(page, tag);
+  if (collectionsOnly) await testAdditionalPropertyPagination(page, tag);
   console.log(`Verified ${tag} collection panels and item validation`);
 }
 

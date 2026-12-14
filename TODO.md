@@ -20,6 +20,7 @@ behavioral contract and keep this file up to date with measured results.
 - [x] Apply the shared `arrayTable` delete policy in the three ordinary table renderers. The focused table tests verify native dialog cancellation and focus, stale target rejection, policy precedence for a zero value, and the minimum item count.
 - [x] Apply the shared delete policy to expandable arrays and ListWithDetail, preserve the active item after moving or deleting a neighboring row, and select a newly added list item. Run the focused Chromium checks with `node scripts/webcomponents.test.mjs --collections-only`.
 - [x] Resize the ListWithDetail panes by keyboard and pointer in all three Vue families. The same Chromium checks verify that the selected editor and pane ratio survive responsive stacking and that read-only forms still allow resizing.
+- [x] Use each Vue library's buttons and size selector for collection pagination. The focused `--tables-only`, `--collections-only`, and `--tuples-only` Chromium runs verify the shared pager in ordinary tables, Vuetify AG Grid, expandable arrays, ListWithDetail, additional properties, and tuple tails.
 - [x] Share the Ant Design Vue and shadcn-vue demo host, editor models, settings state, and responsive panes. Verify the affected demos in direct Vue and Web Component modes with `node scripts/webcomponents.test.mjs --demo-workspace-only`.
 - [x] Use Ant Design Vue Collapse for structured mixed values in tree and nested layouts. The focused `node scripts/webcomponents.test.mjs --antdv-mixed-only` run verifies independent type selection and keyboard disclosure, retained tree state, and locked-open panels.
 - [x] Use native Select for mixed values in Ant Design Vue and shadcn-vue. The focused `node scripts/webcomponents.test.mjs --mixed-selectors-only` run verifies numeric type intent, destructive confirmation, clearability, required validation, keyboard focus, and both structured layouts.
@@ -51,7 +52,7 @@ the same reproduction in both sibling workspaces when a discrepancy appears.
 Record the versions and observed behavior. Ask for clarification when the
 spec leaves the expected behavior unclear.
 
-- [x] Pin the published `@chobantonov/jsonforms-extended-spec@1.2.0`. Load the original Numeric Controls schema, UI schema, data, config, and translations in every demo. Test the registered fixture and locale changes in each catalog.
+- [x] Pin the published `@chobantonov/jsonforms-extended-spec@1.3.0`. Load the original Numeric Controls schema, UI schema, data, config, and translations in every demo. Test the registered fixture and locale changes in each catalog.
 - [x] Connect the published browser-applicable behavior vectors to the renderer harness. Vue tests directly load 87 of the 88 published vectors. Chromium loads 66 and package tests load 32, with eleven shared. The count includes the six cases loaded by the conditional layout and template loops. The remaining vector tests styling hooks on a non-HTML canvas. These browser DOM renderers exercise Section 5.7's HTML behavior through the styling placement and interpolation vectors. Use the capability matrix for the scope of each verified behavior.
 - [ ] Build a per-family capability matrix from the spec, implementation guide, renderer selection rules, and behavior vectors. Use supported, partial, unsupported, and not verified as evidence-based states.
 - [x] Establish `jsonforms-vue-renderer-common` for base renderer behavior shared across families, `jsonforms-vue-extended-renderers` for extended features, and `jsonforms-vue-demo-common` for demo fixtures and shared shell state. Track the remaining presentation work below.
@@ -96,8 +97,8 @@ spec leaves the expected behavior unclear.
   confirmation dialog. Portable layout takes the adapter's layout and item
   components, and group regions take its disclosure button.
 - For remaining shared templates, move interactive presentation into the
-  renderer family or accept it through an explicit slot. Audit collection
-  pagination and row-detail dialogs, recursive tree actions, password
+  renderer family or accept it through an explicit slot. Audit row-detail
+  dialogs, recursive tree actions, password
   reveal, calendar and duration controls, and tuple editors in that order.
   Keep CSS for behavior such as resizing and intrinsic spacer dimensions.
   Plain HTML renderers and library-independent structural components can

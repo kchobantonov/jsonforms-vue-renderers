@@ -14,7 +14,11 @@
     >
       <slot />
       <template #details>
-        <div class="jsonforms-list-detail-editor"><slot name="details" /></div>
+        <div class="jsonforms-list-detail-editor">
+          <slot name="details">
+            <ListItemDetail v-if="itemDetail" v-bind="itemDetail" :class="detailClass" />
+          </slot>
+        </div>
       </template>
     </component>
   </div>
@@ -24,9 +28,17 @@
 import { getTranslator } from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
 import { computed, ref, watchEffect, type Component } from 'vue';
+import ListItemDetail from './ListItemDetail.vue';
 import RowDetailNativePanes from './RowDetailNativePanes.vue';
 
-defineProps<{ panes?: Component }>();
+defineProps<{
+  panes?: Component;
+  itemDetail?: Pick<
+    InstanceType<typeof ListItemDetail>['$props'],
+    'control' | 'index' | 'schema' | 'layout'
+  >;
+  detailClass?: string;
+}>();
 const form = useJsonForms();
 const label = computed(() => {
   const fallback = 'Resize list and details';

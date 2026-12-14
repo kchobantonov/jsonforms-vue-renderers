@@ -1,11 +1,5 @@
 <template>
-  <CollectionPager
-    v-bind="model.pagerProps.value"
-    :button="buttons"
-    @page="model.goToPage"
-    @size="model.changePageSize"
-    @issue="model.revealIssue"
-  >
+  <SharedCollectionPager v-bind="$props" :button="buttons">
     <template #size-control="{ label, value, sizes, change }">
       <label :for="sizeId">{{ label }}</label>
       <Select
@@ -16,18 +10,18 @@
         @update:value="change(Number($event))"
       />
     </template>
-  </CollectionPager>
+  </SharedCollectionPager>
 </template>
 
 <script setup lang="ts">
 import {
-  AdditionalPropertiesPager as CollectionPager,
-  type useArrayItems,
+  AdditionalPropertiesPager as SharedCollectionPager,
+  type CollectionPagerProps,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { Button, Select } from 'ant-design-vue';
 import { useId } from 'vue';
 
-defineProps<{ model: ReturnType<typeof useArrayItems> }>();
+defineProps<CollectionPagerProps>();
 const sizeId = useId();
 const buttons = { component: Button, props: { htmlType: 'button', size: 'small' } };
 </script>

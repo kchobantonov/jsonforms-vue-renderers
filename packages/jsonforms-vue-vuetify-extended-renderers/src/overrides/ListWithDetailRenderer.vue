@@ -69,7 +69,12 @@
           </VSheet>
         </template>
       </ListDetailPanes>
-      <ArrayItemPager :model="collection" />
+      <CollectionPager
+        v-bind="collection.pagerProps.value"
+        @page="collection.goToPage"
+        @size="collection.changePageSize"
+        @issue="collection.revealIssue"
+      />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="removal" />
   </VContainer>
@@ -80,7 +85,7 @@ import VSplitPanePair from '../components/VSplitPanePair.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
-import ArrayItemPager from '../components/ArrayItemPager.vue';
+import CollectionPager from '../components/CollectionPager.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ArrayPanelBody,

@@ -96,10 +96,10 @@
 </template>
 
 <script setup lang="ts">
+import CollectionPager from '../components/CollectionPager.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
-  AdditionalPropertiesPager as CollectionPager,
   TableColumnResize,
   ArrayPanelBody,
   CollectionFeedback,

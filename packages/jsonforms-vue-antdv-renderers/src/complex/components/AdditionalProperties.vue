@@ -80,7 +80,7 @@
         </div>
       </div>
     </div>
-    <AdditionalPropertiesPager
+    <CollectionPager
       class="jsonforms-property-pager"
       :page="page"
       :page-count="pageCount"
@@ -135,10 +135,10 @@
 </template>
 
 <script setup lang="ts">
+import CollectionPager from '../../components/CollectionPager.vue';
 import { useTranslator } from '@jsonforms/vue';
 import { computed, provide } from 'vue';
 import {
-  AdditionalPropertiesPager,
   AdditionalPropertyValue,
   useAdditionalProperties,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
@@ -149,6 +149,7 @@ import { IsDynamicPropertyContext } from '../../util';
 const props = defineProps<{ input: any }>();
 const FormItem = Form.Item;
 const { token } = theme.useToken();
+const propertyTitleFontSize = computed(() => `${token.value.fontSize}px`);
 const t = useTranslator();
 provide(IsDynamicPropertyContext, true);
 const control = computed(() => props.input.control.value);
@@ -213,7 +214,7 @@ const {
 
 .jsonforms-antdv-additional-properties-title {
   padding-block-end: 0.35rem;
-  font-size: 0.875rem;
+  font-size: v-bind(propertyTitleFontSize);
   font-weight: 650;
   min-width: 0;
 }

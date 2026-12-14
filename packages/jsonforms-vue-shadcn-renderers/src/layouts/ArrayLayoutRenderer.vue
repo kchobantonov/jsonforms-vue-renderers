@@ -68,7 +68,12 @@
         </AccordionItem>
       </Accordion>
       <div v-else :class="styles.arrayList.noData">{{ control.translations.noDataMessage }}</div>
-      <ArrayItemPager :model="model" />
+      <CollectionPager
+        v-bind="collection.pagerProps"
+        @page="collection.goToPage"
+        @size="collection.changePageSize"
+        @issue="collection.revealIssue"
+      />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </section>
@@ -78,7 +83,7 @@
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
-import ArrayItemPager from '../components/ArrayItemPager.vue';
+import CollectionPager from '../components/CollectionPager.vue';
 import CollectionItemAvatar from '../components/CollectionItemAvatar.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
@@ -120,7 +125,7 @@ const collection = proxyRefs(model);
 <style scoped>
 .jsonforms-shadcn-array-list {
   border: 1px solid var(--jsonforms-shadcn-border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-lg, 0.5rem);
   padding: 1rem;
 }
 .jsonforms-shadcn-array-list-toolbar {

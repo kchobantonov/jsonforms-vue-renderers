@@ -1,3 +1,8 @@
+import {
+  assertCollectionPageSize,
+  assertCollectionPageSizes,
+  changeCollectionPageSize,
+} from './collection-pager.mjs';
 import assert from 'node:assert/strict';
 import schema from '@chobantonov/jsonforms-extended-spec/examples/collection-pagination/schema.json' with { type: 'json' };
 import data from '@chobantonov/jsonforms-extended-spec/examples/collection-pagination/data.json' with { type: 'json' };
@@ -60,7 +65,7 @@ async function testOrdinaryPagination(page, tag) {
   );
 
   const size = pager(form).getByRole('combobox', { name: 'Items per page' });
-  await size.selectOption('10');
+  await changeCollectionPageSize(page, size, 10);
   await pager(form).getByText('Page 2 of 2', { exact: true }).waitFor();
   assert.equal(await rows.first().getAttribute('data-array-table-row'), '10');
   assert.equal(await rows.count(), 2);
@@ -78,7 +83,7 @@ async function testOrdinaryPagination(page, tag) {
   assert.equal(edited.length, data.applicants.length);
   assert.equal(edited[0].name, data.applicants[0].name);
 
-  await size.selectOption('5');
+  await changeCollectionPageSize(page, size, 5);
   await pager(form).getByText('Page 3 of 3', { exact: true }).waitFor();
   await pager(form).getByRole('button', { name: 'Previous page' }).click();
   await pager(form).getByText('Page 2 of 3', { exact: true }).waitFor();
@@ -117,11 +122,8 @@ async function testPageDefaults(page, tag) {
   });
   await pager(form).getByText('Page 1 of 6', { exact: true }).waitFor();
   const size = pager(form).getByRole('combobox', { name: 'Items per page' });
-  assert.equal(await size.inputValue(), '2');
-  assert.deepEqual(
-    await size.locator('option').evaluateAll((options) => options.map((option) => option.value)),
-    ['2', '4', '8'],
-  );
+  await assertCollectionPageSize(size, 2);
+  await assertCollectionPageSizes(page, size, [2, 4, 8]);
   await form.evaluate((el) => {
     el.uischema = { ...el.uischema, options: { ...el.uischema.options, pagination: false } };
   });
@@ -141,14 +143,11 @@ async function testGridPagination(page, tag) {
   await pager(form).getByText('Page 1 of 6', { exact: true }).waitFor();
   await form.locator('.ag-paging-panel').waitFor({ state: 'hidden' });
   const size = pager(form).getByRole('combobox', { name: 'Items per page' });
-  assert.deepEqual(
-    await size.locator('option').evaluateAll((options) => options.map((option) => option.value)),
-    ['2', '4', '12'],
-  );
+  await assertCollectionPageSizes(page, size, [2, 4, 12]);
   await pager(form).getByRole('button', { name: 'Next page' }).click();
   await pager(form).getByText('Page 2 of 6', { exact: true }).waitFor();
   await form.evaluate((el) => el.pagingGrid.getDisplayedRowAtIndex(2).setSelected(true));
-  await size.selectOption('4');
+  await changeCollectionPageSize(page, size, 4);
   await pager(form).getByText('Page 1 of 3', { exact: true }).waitFor();
   assert.deepEqual(
     await form.evaluate((el) =>

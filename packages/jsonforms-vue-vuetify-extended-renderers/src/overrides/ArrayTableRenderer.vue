@@ -113,12 +113,12 @@
 </template>
 
 <script setup lang="ts">
+import CollectionPager from '../components/CollectionPager.vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
-  AdditionalPropertiesPager as CollectionPager,
   ArrayTableHeader,
   ArrayPanelBody,
   CollectionFeedback,

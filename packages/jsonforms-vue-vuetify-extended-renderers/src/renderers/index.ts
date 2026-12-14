@@ -1,3 +1,4 @@
+import CollectionPager from '../components/CollectionPager.vue';
 import {
   SharedTemplateRenderer as TemplateRenderer,
   SharedSlotRenderer as SlotRenderer,
@@ -109,7 +110,12 @@ export const extraVuetifyRenderers = [
   ...presentationRenderers,
   createMarkupLabelRendererEntry(undefined, 'text-body-1'),
   ...vuetifyControlOverrides,
-  createTupleRendererEntry(TupleDetailDialog, CollectionRemoveDialog, tupleActionButtons),
+  createTupleRendererEntry(
+    TupleDetailDialog,
+    CollectionRemoveDialog,
+    tupleActionButtons,
+    CollectionPager,
+  ),
   buttonRendererEntry,
   dataProviderRendererEntry,
   dataProviderSelectRendererEntry,

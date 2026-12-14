@@ -1,3 +1,4 @@
+import { assertCollectionPageSize, changeCollectionPageSize } from './collection-pager.mjs';
 import assert from 'node:assert/strict';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 
@@ -228,9 +229,9 @@ export async function testAdditionalPropertyPagination(page, tag) {
   await first.fill('11');
   const invalid = form.getByText('Enter a value no greater than 10.', { exact: true });
   await invalid.waitFor();
-  await size.selectOption('2');
+  await changeCollectionPageSize(page, size, 2);
   const pager = form.locator('.jsonforms-property-pager');
-  assert.equal(await size.inputValue(), '1');
+  await assertCollectionPageSize(size, 1);
   await errorsOnTwo.click();
   assert.equal(await first.inputValue(), '11');
   assert.match(await pager.textContent(), /Page 1 of 3/);
@@ -245,9 +246,9 @@ export async function testAdditionalPropertyPagination(page, tag) {
   assert.equal(await errorsOnTwo.count(), 0);
 
   // Expanding the page keeps the first visible property's page and preserves all data.
-  await size.selectOption('2');
+  await changeCollectionPageSize(page, size, 2);
   await row.getByLabel('good', { exact: true }).waitFor();
-  assert.equal(await size.inputValue(), '2');
+  await assertCollectionPageSize(size, 2);
   await row.getByLabel('bad.key/~', { exact: true }).fill('6');
   await row.getByLabel('bad.key/~', { exact: true }).press('Tab');
   await waitForLabels(page, tag, { good: 2, 'bad.key/~': 6, third: 3 });

@@ -121,9 +121,9 @@
 </template>
 
 <script lang="ts">
+import CollectionPager from '../components/CollectionPager.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
-  AdditionalPropertiesPager as CollectionPager,
   ArrayPanelBody,
   CollectionFeedback,
   RowDetailActions,

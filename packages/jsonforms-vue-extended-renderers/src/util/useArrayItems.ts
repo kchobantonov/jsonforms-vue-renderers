@@ -70,6 +70,12 @@ export function useArrayItems(
   );
   const itemEditorSchema = computed(() => arrayItemEditorSchema(control.value.schema));
   const foundUISchema = computed(() => findArrayItemDetail(control.value));
+  const detailProps = computed(() => ({
+    control: control.value,
+    layout: foundUISchema.value,
+    schema: itemEditorSchema.value,
+    index: activeIndex.value,
+  }));
   const addDisabled = computed(
     () =>
       !editable.value ||
@@ -133,6 +139,7 @@ export function useArrayItems(
     select,
     itemEditorSchema,
     foundUISchema,
+    detailProps,
     addDisabled,
     removeDisabled,
     removal,

@@ -33,7 +33,8 @@
         @activate="requestDelete(Number(key), $event)"
       />
     </div>
-    <CollectionPager
+    <component
+      :is="tailPager"
       :page="page"
       :page-size="pageSize"
       :page-count="pageCount"
@@ -90,9 +91,11 @@ const props = defineProps<{
   definition: NonNullable<ReturnType<typeof tupleDefinition>>;
   positionProps: TuplePositionBinding;
   deleteDialog?: Component;
+  pager?: Component;
 }>();
 const control = computed(() => props.control);
 const definition = computed(() => props.definition);
+const tailPager = computed(() => props.pager ?? CollectionPager);
 const t = useTranslator();
 const form = useJsonForms();
 const pending = usePendingEdits(form);

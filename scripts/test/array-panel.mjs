@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import schema from '@chobantonov/jsonforms-extended-spec/examples/array-controls/schema.json' with { type: 'json' };
 import data from '@chobantonov/jsonforms-extended-spec/examples/array-controls/data.json' with { type: 'json' };
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/array-controls/uischema.json' with { type: 'json' };
+import { changeCollectionPageSize } from './collection-pager.mjs';
 import { selectOneOf } from './oneof-select.mjs';
 
 function publishedControl(name) {
@@ -361,8 +362,7 @@ async function testPaginatedItems(page, tag, list) {
     assert.equal(await editor.inputValue(), 'Entry 5');
 
     const size = pager.getByRole('combobox', { name: 'Items per page' });
-    if (tag.endsWith('-shadcn')) await size.selectOption('3');
-    else await selectOneOf(page, size, '3');
+    await changeCollectionPageSize(page, size, 3);
     await item(3).waitFor();
     assert.equal(await editor.inputValue(), 'Entry 5');
 

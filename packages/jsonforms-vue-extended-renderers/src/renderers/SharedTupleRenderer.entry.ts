@@ -18,6 +18,7 @@ export function createTupleRendererEntry(
   dialog: Component,
   deleteDialog?: Component,
   actions?: TupleActionButtons,
+  pager?: Component,
 ): JsonFormsRendererRegistryEntry {
   return {
     tester: tupleTester,
@@ -26,7 +27,7 @@ export function createTupleRendererEntry(
       setup(props) {
         provide(TupleDialogSurface, dialog);
         if (actions) provide(TupleActionSurface, actions);
-        return () => h(SharedTupleRenderer, { ...props, deleteDialog });
+        return () => h(SharedTupleRenderer, { ...props, deleteDialog, pager });
       },
     }),
   };

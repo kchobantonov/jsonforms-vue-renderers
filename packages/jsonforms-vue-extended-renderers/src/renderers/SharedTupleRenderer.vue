@@ -27,6 +27,7 @@
         :definition="definition"
         :position-props="positionProps"
         :delete-dialog="deleteDialog"
+        :pager="pager"
       />
     </template>
     <p v-if="control.errors" role="alert" class="jsonforms-tuple-error">{{ control.errors }}</p>
@@ -49,6 +50,7 @@ import { tupleDefinition } from '@chobantonov/jsonforms-vue-renderer-common';
 const props = defineProps({
   ...rendererProps<ControlElement>(),
   deleteDialog: [Object, Function] as PropType<Component>,
+  pager: [Object, Function] as PropType<Component>,
 });
 const { control, handleChange } = useJsonFormsControl(props as RendererProps<ControlElement>);
 const t = useTranslator();

@@ -75,7 +75,12 @@
         </CollapsePanel>
       </Collapse>
       <Empty v-else :class="styles.arrayList.noData" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
-      <ArrayItemPager :model="model" />
+      <CollectionPager
+        v-bind="collection.pagerProps"
+        @page="collection.goToPage"
+        @size="collection.changePageSize"
+        @issue="collection.revealIssue"
+      />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </Card>
@@ -85,7 +90,7 @@
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
-import ArrayItemPager from '../components/ArrayItemPager.vue';
+import CollectionPager from '../components/CollectionPager.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   useArrayItems,

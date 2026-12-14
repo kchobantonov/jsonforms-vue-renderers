@@ -71,7 +71,12 @@
         <VContainer v-if="length === 0" :class="style.noData">{{
           control.translations.noDataMessage
         }}</VContainer>
-        <ArrayItemPager :model="collection" />
+        <CollectionPager
+          v-bind="collection.pagerProps.value"
+          @page="collection.goToPage"
+          @size="collection.changePageSize"
+          @issue="collection.revealIssue"
+        />
       </ArrayPanelBody>
     </VCardText>
     <VCardActions v-if="$slots.actions" class="pb-8" v-bind="vuetifyProps('v-card-actions')">
@@ -85,7 +90,7 @@
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
-import ArrayItemPager from '../components/ArrayItemPager.vue';
+import CollectionPager from '../components/CollectionPager.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ArrayPanelBody,

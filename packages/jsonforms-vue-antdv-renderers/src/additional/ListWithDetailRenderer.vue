@@ -35,7 +35,11 @@
         :class="styles.listWithDetail.noData"
         :image="Empty.PRESENTED_IMAGE_SIMPLE"
       />
-      <ListDetailPanes v-else>
+      <ListDetailPanes
+        v-else
+        :item-detail="collection.detailProps"
+        :detail-class="styles.listWithDetail.itemContent"
+      >
         <div class="jsonforms-antdv-list-with-detail-list" role="list">
           <div
             v-for="index in collection.visibleIndices"
@@ -78,23 +82,13 @@
             />
           </div>
         </div>
-        <template #details>
-          <div :class="styles.listWithDetail.itemContent">
-            <DispatchRenderer
-              v-if="collection.activeIndex !== undefined"
-              :schema="collection.itemEditorSchema"
-              :uischema="collection.foundUISchema"
-              :path="composePaths(control.path, `${collection.activeIndex}`)"
-              :enabled="control.enabled"
-              :readonly="control.readonly"
-              :renderers="control.renderers"
-              :cells="control.cells"
-            />
-            <strong v-else>{{ control.translations.noSelection }}</strong>
-          </div>
-        </template>
       </ListDetailPanes>
-      <ArrayItemPager :model="model" />
+      <CollectionPager
+        v-bind="collection.pagerProps"
+        @page="collection.goToPage"
+        @size="collection.changePageSize"
+        @issue="collection.revealIssue"
+      />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </Card>
@@ -104,9 +98,8 @@
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
-import ArrayItemPager from '../components/ArrayItemPager.vue';
+import CollectionPager from '../components/CollectionPager.vue';
 import {
-  ExtendedDispatchRenderer as DispatchRenderer,
   ListDetailPanes,
   useArrayItems,
   ArrayPanelBody,

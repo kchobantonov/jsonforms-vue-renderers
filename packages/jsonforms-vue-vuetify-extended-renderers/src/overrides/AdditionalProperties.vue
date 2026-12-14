@@ -51,7 +51,7 @@
       </div>
     </div>
 
-    <AdditionalPropertiesPager
+    <CollectionPager
       class="jsonforms-property-pager"
       :page="page"
       :page-count="pageCount"
@@ -110,8 +110,8 @@
 </template>
 
 <script setup lang="ts">
+import CollectionPager from '../components/CollectionPager.vue';
 import {
-  AdditionalPropertiesPager,
   AdditionalPropertyValue,
   useAdditionalProperties,
 } from '@chobantonov/jsonforms-vue-extended-renderers';

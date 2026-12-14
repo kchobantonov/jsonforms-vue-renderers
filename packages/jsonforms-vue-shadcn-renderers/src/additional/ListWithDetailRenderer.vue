@@ -29,7 +29,12 @@
       <div v-if="collection.dataLength === 0" :class="styles.listWithDetail.noData">
         {{ control.translations.noDataMessage }}
       </div>
-      <ListDetailPanes v-else :panes="RowDetailSplitter">
+      <ListDetailPanes
+        v-else
+        :panes="RowDetailSplitter"
+        :item-detail="collection.detailProps"
+        :detail-class="styles.listWithDetail.itemContent"
+      >
         <div class="jsonforms-shadcn-list-with-detail-list" role="list">
           <div
             v-for="index in collection.visibleIndices"
@@ -67,23 +72,13 @@
             />
           </div>
         </div>
-        <template #details>
-          <div :class="styles.listWithDetail.itemContent">
-            <DispatchRenderer
-              v-if="collection.activeIndex !== undefined"
-              :schema="collection.itemEditorSchema"
-              :uischema="collection.foundUISchema"
-              :path="composePaths(control.path, `${collection.activeIndex}`)"
-              :enabled="control.enabled"
-              :readonly="control.readonly"
-              :renderers="control.renderers"
-              :cells="control.cells"
-            />
-            <strong v-else>{{ control.translations.noSelection }}</strong>
-          </div>
-        </template>
       </ListDetailPanes>
-      <ArrayItemPager :model="model" />
+      <CollectionPager
+        v-bind="collection.pagerProps"
+        @page="collection.goToPage"
+        @size="collection.changePageSize"
+        @issue="collection.revealIssue"
+      />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </section>
@@ -94,10 +89,9 @@ import RowDetailSplitter from '../complex/RowDetailSplitter.vue';
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
-import ArrayItemPager from '../components/ArrayItemPager.vue';
+import CollectionPager from '../components/CollectionPager.vue';
 import CollectionItemAvatar from '../components/CollectionItemAvatar.vue';
 import {
-  ExtendedDispatchRenderer as DispatchRenderer,
   ListDetailPanes,
   useArrayItems,
   ArrayPanelBody,
