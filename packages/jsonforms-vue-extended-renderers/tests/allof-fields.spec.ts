@@ -8,6 +8,7 @@ it('projects the required keys and preserves both constraints on a nested field'
   const schema: JsonSchema7 = {
     definitions: {
       limit: {
+        readOnly: true,
         properties: { item: { properties: { count: upper }, required: ['count'] } },
         required: ['item'],
       },
@@ -17,6 +18,7 @@ it('projects the required keys and preserves both constraints on a nested field'
   };
   const view = allOfFields(schema, schema);
   expect(view).toMatchObject({
+    readOnly: true,
     required: ['item'],
     properties: {
       item: {

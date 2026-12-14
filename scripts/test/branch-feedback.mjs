@@ -25,6 +25,7 @@ export async function testBranchFeedback(page, tag) {
   await testAbsentAnyOf(page, tag);
   await testAllOfLayout(page, tag);
   await testCombinedConjuncts(page, tag);
+  await testObjectConjunctPermissions(page, tag);
   const scalarUI = (validateActiveBranch) => ({
     type: 'Control',
     scope: '#',
@@ -150,6 +151,95 @@ export async function testBranchFeedback(page, tag) {
     await assertDocument(page, fixture, publishedData);
   } finally {
     await fixture.evaluate((el) => el.remove());
+  }
+}
+
+async function testObjectConjunctPermissions(page, tag) {
+  const ui = { type: 'Control', scope: '#/properties/contact' };
+  const initial = { contact: { name: 'Ada', email: 'a@example.com', city: 'Rome' } };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      definitions: {
+        address: {
+          type: 'object',
+          readOnly: true,
+          properties: { city: { type: 'string' } },
+        },
+      },
+      properties: {
+        contact: {
+          type: 'object',
+          properties: { name: { type: 'string' } },
+          allOf: [
+            { type: 'object', properties: { email: { type: 'string' } } },
+            { $ref: '#/definitions/address' },
+          ],
+        },
+      },
+    },
+    uischema: ui,
+    config: { separateReadonlyFromDisabled: true },
+    data: initial,
+  });
+  const fields = form.getByRole('textbox');
+  try {
+    await assertObjectEditors(fields, false);
+    await form.evaluate((el, uischema) => {
+      el.uischema = {
+        ...uischema,
+        options: {
+          detail: {
+            type: 'VerticalLayout',
+            elements: ['city', 'email', 'name'].map((field) => ({
+              type: 'Control',
+              scope: '#/properties/' + field,
+            })),
+          },
+        },
+      };
+    }, ui);
+    await form.getByRole('textbox', { name: 'City' }).waitFor();
+    assert.equal(await fields.first().inputValue(), initial.contact.city);
+    await assertObjectEditors(fields, false);
+
+    await form.evaluate((el) => {
+      const detail = el.uischema.options.detail;
+      const [city, ...remaining] = detail.elements;
+      el.uischema = {
+        ...el.uischema,
+        options: {
+          detail: {
+            ...detail,
+            elements: [{ ...city, options: { readonly: false } }, ...remaining],
+          },
+        },
+      };
+    });
+    assert.equal(await fields.first().isEditable(), true);
+    assert.equal(await fields.nth(1).isEditable(), false);
+
+    await form.evaluate((el) => {
+      el.config = { separateReadonlyFromDisabled: true, readonly: false };
+    });
+    await assertObjectEditors(fields, true);
+
+    await form.evaluate((el) => {
+      el.readonly = true;
+    });
+    await assertObjectEditors(fields, false);
+    await assertDocument(page, form, initial);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function assertObjectEditors(fields, editable) {
+  await fields.nth(2).waitFor();
+  assert.equal(await fields.count(), 3);
+  for (const input of await fields.all()) {
+    assert.equal(await input.isEnabled(), true);
+    assert.equal(await input.isEditable(), editable);
   }
 }
 

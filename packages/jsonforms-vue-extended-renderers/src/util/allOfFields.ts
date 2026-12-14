@@ -67,11 +67,12 @@ function projectFields(
     }
     part.required?.forEach((name) => required.add(name));
   }
-  if (byName.size === 0 && required.size === 0) return schema;
+  const annotations = conjunctiveAnnotations([...parts]);
+  if (byName.size === 0 && required.size === 0) return { ...schema, ...annotations } as JsonSchema;
 
   const visited = new Set([...ancestors, ...parts]);
   const properties = Object.fromEntries(
     Array.from(byName, ([name, fields]) => [name, fieldSchema(fields, root, visited)]),
   );
-  return { ...schema, properties, required: [...required] } as JsonSchema;
+  return { ...schema, ...annotations, properties, required: [...required] } as JsonSchema;
 }
