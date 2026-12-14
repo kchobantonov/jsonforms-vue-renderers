@@ -123,6 +123,7 @@ const tuplesOnly = process.argv.includes('--tuples-only');
 const arrayChoicesOnly = process.argv.includes('--array-choices-only');
 const layoutsOnly = process.argv.includes('--layouts-only');
 const oneOfOnly = process.argv.includes('--oneof-only');
+const branchFeedbackOnly = process.argv.includes('--branch-feedback-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
@@ -132,6 +133,7 @@ const focusedRendererSuite = [
   [collectionsOnly, testCollectionPanels],
   [layoutsOnly, testLayouts],
   [oneOfOnly, testOneOfDropdown],
+  [branchFeedbackOnly, testBranchFeedback],
 ].find(([enabled]) => enabled)?.[1];
 const focusedSpec =
   sliderOnly ||

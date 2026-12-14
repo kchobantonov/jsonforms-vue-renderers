@@ -22,6 +22,7 @@ async function assertDocument(page, form, expectedData, valid = true) {
 }
 
 export async function testBranchFeedback(page, tag) {
+  await testAbsentAnyOf(page, tag);
   const scalarUI = (validateActiveBranch) => ({
     type: 'Control',
     scope: '#',
@@ -40,6 +41,8 @@ export async function testBranchFeedback(page, tag) {
   try {
     const short = scalar.getByRole('tab', { name: 'Short text', exact: true });
     const long = scalar.getByRole('tab', { name: 'Long text', exact: true });
+    await long.waitFor();
+    assert.equal(await long.getAttribute('aria-selected'), 'true');
     await short.click();
     await scalar
       .getByText(branchLengthMessage)
@@ -145,5 +148,64 @@ export async function testBranchFeedback(page, tag) {
     await assertDocument(page, fixture, publishedData);
   } finally {
     await fixture.evaluate((el) => el.remove());
+  }
+}
+
+async function testAbsentAnyOf(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      required: ['contact'],
+      properties: {
+        contact: {
+          anyOf: [
+            {
+              type: 'object',
+              title: 'Email',
+              required: ['email'],
+              properties: { email: { type: 'string', title: 'Email address' } },
+            },
+            {
+              type: 'object',
+              title: 'Phone',
+              required: ['phone'],
+              properties: { phone: { title: 'Phone number', type: 'string' } },
+            },
+          ],
+        },
+      },
+    },
+    uischema: { type: 'Control', scope: '#/properties/contact', label: 'Contact' },
+    data: {},
+  });
+  try {
+    const phone = form.getByRole('tab', { name: 'Phone', exact: true });
+    const phoneField = form.getByRole('textbox', { name: 'Phone number' });
+    await phone.waitFor();
+    assert.equal(await form.locator('[role="tab"][aria-selected="true"]').count(), 0);
+    assert.equal(await form.getByRole('textbox').count(), 0);
+    await form.getByText(/required/i).waitFor();
+    assert.deepEqual(await form.evaluate((element) => element.latestData), {});
+
+    const populated = { contact: { phone: '555-1234' } };
+    await form.evaluate((element, data) => {
+      element.data = data;
+    }, populated);
+    await phoneField.waitFor();
+    assert.equal(await phoneField.inputValue(), populated.contact.phone);
+    assert.equal(await phone.getAttribute('aria-selected'), 'true');
+    await assertDocument(page, form, populated);
+
+    await form.evaluate((element) => {
+      element.data = {};
+    });
+    await phoneField.waitFor({ state: 'hidden' });
+    assert.equal(await form.locator('[role="tab"][aria-selected="true"]').count(), 0);
+    await form.getByRole('tab', { name: 'Email', exact: true }).click();
+    await form.getByRole('textbox', { name: 'Email address' }).waitFor();
+    assert.deepEqual(await form.evaluate((element) => element.latestData), {});
+    assert.equal(await form.getByRole('dialog').count(), 0);
+  } finally {
+    await form.evaluate((element) => element.remove());
   }
 }
