@@ -92,3 +92,4 @@ export {
   categorizationAccordionTester,
   useCategorySelection,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+export { useSplitPanePair } from './useSplitPanePair';

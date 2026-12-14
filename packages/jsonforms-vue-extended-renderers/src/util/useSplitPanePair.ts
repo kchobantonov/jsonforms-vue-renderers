@@ -1,0 +1,70 @@
+import { ref, watchEffect, type ComponentPublicInstance, type Ref } from 'vue';
+
+interface SplitPanePairOptions {
+  label: string;
+  enabled: boolean;
+  minSize: number;
+  maxSize: number;
+}
+
+export function useSplitPanePair(
+  splitter: Ref<ComponentPublicInstance | null | undefined>,
+  initialSize: number,
+  options: () => SplitPanePairOptions,
+) {
+  const size = ref(initialSize);
+  const divider = ref<HTMLElement>();
+
+  watchEffect((onCleanup) => {
+    const root = splitter.value?.$el;
+    if (!(root instanceof HTMLElement)) return;
+
+    const findDivider = () => {
+      divider.value =
+        root.querySelector<HTMLElement>(':scope > .splitpanes__splitter') ?? undefined;
+    };
+    const observer = new MutationObserver(findDivider);
+    observer.observe(root, { childList: true });
+    findDivider();
+    onCleanup(() => {
+      observer.disconnect();
+      divider.value = undefined;
+    });
+  });
+
+  watchEffect(() => {
+    const handle = divider.value;
+    if (!handle) return;
+    const { label, enabled, minSize, maxSize } = options();
+    handle.tabIndex = enabled ? 0 : -1;
+    handle.hidden = !enabled;
+    handle.setAttribute('role', 'separator');
+    handle.setAttribute('aria-label', label);
+    handle.setAttribute('aria-orientation', 'vertical');
+    handle.setAttribute('aria-valuemin', String(minSize));
+    handle.setAttribute('aria-valuemax', String(maxSize));
+    handle.setAttribute('aria-valuenow', String(Math.round(size.value)));
+  });
+
+  function rememberSize(panes: { size: number }[]) {
+    if (options().enabled && panes.length === 2) size.value = panes[0].size;
+  }
+
+  function resizeWithKeyboard(event: KeyboardEvent) {
+    const handle = divider.value;
+    const { enabled, minSize, maxSize } = options();
+    if (!handle || event.target !== handle || !enabled) return;
+    const step = getComputedStyle(handle).direction === 'rtl' ? -3 : 3;
+    const sizes: Record<string, number> = {
+      ArrowLeft: size.value - step,
+      ArrowRight: size.value + step,
+      Home: minSize,
+      End: maxSize,
+    };
+    if (!Object.prototype.hasOwnProperty.call(sizes, event.key)) return;
+    event.preventDefault();
+    size.value = Math.min(maxSize, Math.max(minSize, sizes[event.key]));
+  }
+
+  return { size, rememberSize, resizeWithKeyboard };
+}

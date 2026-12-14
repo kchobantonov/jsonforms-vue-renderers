@@ -1009,7 +1009,7 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
   await page.goto(`${origin}#/examples/main?drawer=false&use-webcomponent=${webcomponent}`);
   await page.reload();
   const split = page.locator('.demo-splitter');
-  const divider = split.locator('.splitpanes__splitter, [data-slot="resizable-handle"]');
+  const divider = split.getByRole('separator', { name: /^Resize form and data/ });
   await divider.waitFor();
   const dataPane = split.locator('.demo-splitter-data');
   const editor = dataPane.locator('.monaco-editor');
@@ -1021,9 +1021,12 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
     await tabs.getByRole('tab', { name: /^Demo and Data/ }).press('ArrowRight');
     assert.equal(await schemaTab.getAttribute('aria-selected'), 'true');
     await schemaTab.press('ArrowLeft');
-    const before = await divider.getAttribute('aria-valuenow');
-    await divider.press('ArrowRight');
-    assert.notEqual(await divider.getAttribute('aria-valuenow'), before);
+  }
+  const before = Number(await divider.getAttribute('aria-valuenow'));
+  await divider.press('ArrowRight');
+  assert.ok(Number(await divider.getAttribute('aria-valuenow')) > before);
+  if (tag.endsWith('-antdv')) {
+    await testAntdvSplitterDirection(page, divider, split.locator('.demo-splitter-main'), dataPane);
   }
   await page.setViewportSize({ width: 640, height: 880 });
   await divider.waitFor({ state: 'hidden' });
@@ -1035,6 +1038,20 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Read-only', exact: true }).click();
   await page.waitForFunction(() => window.location.hash.includes('read-only=true'));
+}
+
+async function testAntdvSplitterDirection(page, divider, formPane, dataPane) {
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  await settings.click();
+  await drawer.getByRole('switch', { name: 'RTL direction' }).click();
+  await drawer.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await drawer.waitFor({ state: 'hidden' });
+  assert.ok((await formPane.boundingBox()).x > (await dataPane.boundingBox()).x);
+
+  const before = Number(await divider.getAttribute('aria-valuenow'));
+  await divider.press('ArrowLeft');
+  assert.ok(Number(await divider.getAttribute('aria-valuenow')) > before);
 }
 
 async function testSplitEditorActions(page, pane, editor) {

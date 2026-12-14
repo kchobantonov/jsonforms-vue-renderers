@@ -18,14 +18,8 @@
 </template>
 
 <script setup lang="ts">
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watchEffect,
-  type ComponentPublicInstance,
-} from 'vue';
+import { useSplitPanePair } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useTemplateRef, type ComponentPublicInstance } from 'vue';
 import VPane from './VPane.vue';
 import VSplitpanes from './VSplitpanes.vue';
 
@@ -41,54 +35,17 @@ const props = withDefaults(
   }>(),
   { split: true },
 );
-const size = ref(props.initialSize);
-const canResize = computed(() => props.split && !props.stacked);
-const splitter = ref<ComponentPublicInstance>();
-const divider = ref<HTMLElement>();
-let observer: MutationObserver | undefined;
-
-onMounted(() => {
-  const root: HTMLElement = splitter.value?.$el;
-  const findDivider = () => {
-    divider.value = root.querySelector<HTMLElement>(':scope > .splitpanes__splitter') ?? undefined;
-  };
-  findDivider();
-  observer = new MutationObserver(findDivider);
-  observer.observe(root, { childList: true });
-});
-onBeforeUnmount(() => observer?.disconnect());
-
-watchEffect(() => {
-  const handle = divider.value;
-  if (!handle) return;
-  handle.tabIndex = canResize.value ? 0 : -1;
-  handle.hidden = !canResize.value;
-  handle.setAttribute('role', 'separator');
-  handle.setAttribute('aria-label', props.label);
-  handle.setAttribute('aria-orientation', 'vertical');
-  handle.setAttribute('aria-valuemin', String(props.minSize));
-  handle.setAttribute('aria-valuemax', String(props.maxSize));
-  handle.setAttribute('aria-valuenow', String(Math.round(size.value)));
-});
-
-function rememberSize(panes: { size: number }[]) {
-  if (canResize.value && panes.length === 2) size.value = panes[0].size;
-}
-
-function resizeWithKeyboard(event: KeyboardEvent) {
-  const handle = divider.value;
-  if (!handle || event.target !== handle || !canResize.value) return;
-  const step = getComputedStyle(handle).direction === 'rtl' ? -3 : 3;
-  const sizes: Record<string, number> = {
-    ArrowLeft: size.value - step,
-    ArrowRight: size.value + step,
-    Home: props.minSize,
-    End: props.maxSize,
-  };
-  if (!Object.prototype.hasOwnProperty.call(sizes, event.key)) return;
-  event.preventDefault();
-  size.value = Math.max(props.minSize, Math.min(props.maxSize, sizes[event.key]));
-}
+const splitter = useTemplateRef<ComponentPublicInstance>('splitter');
+const { size, rememberSize, resizeWithKeyboard } = useSplitPanePair(
+  splitter,
+  props.initialSize,
+  () => ({
+    label: props.label,
+    enabled: props.split && !props.stacked,
+    minSize: props.minSize,
+    maxSize: props.maxSize,
+  }),
+);
 </script>
 
 <style scoped>
