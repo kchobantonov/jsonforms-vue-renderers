@@ -871,7 +871,11 @@ async function testDemoSpec13(page, origin, tag, webcomponent) {
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await field.getByRole('button', { name: 'Accept', exact: true }).click();
   await field.getByRole('img', { name: 'Saved signature' }).waitFor();
+  await testEmbeddedJsonExample(page, origin, tag, webcomponent);
+}
 
+async function testEmbeddedJsonExample(page, origin, tag, webcomponent) {
+  const mode = `?drawer=false&use-webcomponent=${webcomponent}`;
   await page.goto(`${origin}?fixture=embedded-json#/examples/spec-code-editor${mode}`);
   await page.getByRole('tab', { name: 'JSON string', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Server configuration', exact: true });
@@ -881,6 +885,11 @@ async function testDemoSpec13(page, origin, tag, webcomponent) {
   await editor.locator('.squiggly-warning, .squiggly-error').first().waitFor();
   await testEmbeddedJsonCompletions(page, editor);
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+export async function testDemoMonaco(page, origin, tag, webcomponent) {
+  await testMonacoExample(page, origin, tag, webcomponent);
+  await testEmbeddedJsonExample(page, origin, tag, webcomponent);
 }
 
 async function testWorkspaceFormDocument(page, origin, tag, webcomponent) {

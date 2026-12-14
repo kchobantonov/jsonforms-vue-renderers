@@ -21,6 +21,7 @@ import {
 import {
   testDemoHosts,
   testDemoNavigation,
+  testDemoMonaco,
   testDemoSpec13,
   testRecursiveTreeExample,
   testDemoWorkspace,
@@ -130,6 +131,7 @@ const focusedDemoShell = [
 const shadcnWorkspaceOnly = process.argv.includes('--shadcn-workspace-only');
 const navigationOnly = process.argv.includes('--navigation-only');
 const spec13Only = process.argv.includes('--spec-1.3-only');
+const monacoOnly = process.argv.includes('--monaco-only');
 const sliderOnly = process.argv.includes('--slider-only');
 const tablesOnly = process.argv.includes('--tables-only');
 const tuplesOnly = process.argv.includes('--tuples-only');
@@ -172,6 +174,7 @@ const focusedRendererSuite = [
 const focusedSpec =
   sliderOnly ||
   spec13Only ||
+  monacoOnly ||
   tablesOnly ||
   tuplesOnly ||
   !!focusedRendererSuite ||
@@ -548,7 +551,15 @@ async function testTemporalPickers(page, tag) {
   await testTemporalClearing(page, tag);
 }
 
-async function testFocusedSpec(page, tag) {
+async function testFocusedSpec(page, tag, baseUrl) {
+  if (monacoOnly) {
+    await testMonacoThemes(page, tag);
+    await testMonacoDiagnostics(page, tag);
+    await testMonacoJsonString(page, tag);
+    await testMonacoWorkerAssets(page, baseUrl);
+    console.log(`Verified ${tag} Monaco themes, diagnostics, embedded JSON, and workers`);
+    return;
+  }
   if (mixedFamily || mixedSelectorsOnly) {
     await testMixedNumericControl(page, tag);
     await testMixedSelection(page, tag);
@@ -611,7 +622,7 @@ async function testElementStartup(page, baseUrl, tag, browser) {
   await page.goto(baseUrl);
   await page.waitForFunction((tag) => customElements.get(tag), tag);
   if (focusedSpec) {
-    await testFocusedSpec(page, tag);
+    await testFocusedSpec(page, tag, baseUrl);
     if (tablesOnly) {
       await withTouchPage(browser, baseUrl, tag, (touchPage) =>
         testCompositeSummaryTouch(touchPage, tag),
@@ -858,6 +869,7 @@ try {
     const focusedDemo = [
       [navigationOnly, testDemoNavigation],
       [spec13Only, testDemoSpec13],
+      [monacoOnly, testDemoMonaco],
       [recursiveTreeOnly, testRecursiveTreeExample],
       [passwordOnly, testPasswordExample],
       [durationOnly, testDurationExample],

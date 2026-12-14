@@ -681,7 +681,10 @@ CSS warnings stay local, and correcting CSS clears its summary. Two editors
 can publish against the same form path. Changing language, opting out, and
 unmounting retract only the affected summary. The host can replace its server
 errors while the editor summaries remain active. A focused component test
-checks the missing-store diagnostic for direct Vue hosts.
+checks the missing-store diagnostic for direct Vue hosts. A rejected worker
+request keeps the form invalid with a translated validation error. The next
+edit retries diagnostics. The regression covers stale failures, preservation
+of host errors, and recovery.
 
 ### Portable row and column sizing
 

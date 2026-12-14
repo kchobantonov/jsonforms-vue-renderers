@@ -14,6 +14,8 @@ export interface MonacoDiagnosticsTarget {
   formValidatesJson: boolean;
 }
 
+type DiagnosticResult = { language: string } & ({ count: number } | { failed: true });
+
 export function resolveMonacoDiagnosticsTarget(
   control: {
     path: string;
@@ -45,8 +47,7 @@ function observeDiagnostics(
   monaco: typeof Monaco,
   instance: Monaco.editor.IStandaloneCodeEditor,
   target: MonacoDiagnosticsTarget,
-  publish: (result?: { language: string; count: number }) => void,
-  reportFailure: (failed: boolean) => void,
+  publish: (result?: DiagnosticResult) => void,
   reportPending: (pending: boolean) => void,
 ) {
   let generation = 0;
@@ -58,7 +59,6 @@ function observeDiagnostics(
     generation += 1;
     clearTimeout(timer);
     publish();
-    reportFailure(false);
     reportPending(false);
   };
   const schedule = () => {
@@ -83,7 +83,8 @@ function observeDiagnostics(
         },
         () => {
           if (generation !== current) return;
-          reportFailure(true);
+          pending.dispose();
+          publish({ language, failed: true });
           reportPending(false);
         },
       );
@@ -111,36 +112,60 @@ function observeDiagnostics(
   };
 }
 
+function diagnosticPath(path: string) {
+  return path
+    ? '/' +
+        path
+          .split('.')
+          .map((key) => key.replace(/~/g, '~0').replace(/\//g, '~1'))
+          .join('/')
+    : '';
+}
+
+function diagnosticError(
+  path: string,
+  result: DiagnosticResult,
+  translate?: ReturnType<typeof useTranslator>,
+) {
+  const instancePath = diagnosticPath(path);
+  const { language } = result;
+  if ('failed' in result) {
+    const fallback = 'Code could not be validated. Edit the field to retry.';
+    return {
+      instancePath,
+      schemaPath: '',
+      keyword: 'editor.validationUnavailable',
+      params: { source: 'monaco', language },
+      message: translate?.value('editor.validationFailed', fallback) ?? fallback,
+    };
+  }
+  const { count } = result;
+  if (!count) return undefined;
+  const key = count === 1 ? 'editor.languageError' : 'editor.languageErrors';
+  const fallback = `Code contains ${count} ${count === 1 ? 'error' : 'errors'}. Review the marked locations in the editor.`;
+  return {
+    instancePath,
+    schemaPath: '',
+    keyword: 'editor.language',
+    params: { source: 'monaco', language, errorCount: count },
+    message: (translate?.value(key, fallback) ?? fallback).replace(/\{count\}/g, String(count)),
+  };
+}
+
 export function useMonacoFormDiagnostics(
   target: () => MonacoDiagnosticsTarget | undefined,
   runtime: () => typeof Monaco | undefined,
   instance: () => Monaco.editor.IStandaloneCodeEditor | undefined,
 ) {
   const t = useTranslator(true);
-  const result = shallowRef<{ language: string; count: number }>();
-  const failure = shallowRef(false);
+  const result = shallowRef<DiagnosticResult>();
+  const failure = computed(() => !!result.value && 'failed' in result.value);
   const pending = shallowRef(false);
   const errors = computed(() => {
     const path = target()?.path;
-    if (path === undefined || !result.value?.count) return [];
-    const { language, count } = result.value;
-    const key = count === 1 ? 'editor.languageError' : 'editor.languageErrors';
-    const fallback = `Code contains ${count} ${count === 1 ? 'error' : 'errors'}. Review the marked locations in the editor.`;
-    return [
-      {
-        instancePath: path
-          ? '/' +
-            path
-              .split('.')
-              .map((key) => key.replace(/~/g, '~0').replace(/\//g, '~1'))
-              .join('/')
-          : '',
-        schemaPath: '',
-        keyword: 'editor.language',
-        params: { source: 'monaco', language, errorCount: count },
-        message: (t?.value(key, fallback) ?? fallback).replace(/\{count\}/g, String(count)),
-      },
-    ];
+    if (path === undefined || !result.value) return [];
+    const error = diagnosticError(path, result.value, t);
+    return error ? [error] : [];
   });
   const connected = useOwnedAdditionalErrors(errors, pending);
   watchUIDiagnostics(() => {
@@ -178,7 +203,6 @@ export function useMonacoFormDiagnostics(
           editor,
           { path, skipJsonParseErrors: !!skip, formValidatesJson: !!formValidatesJson },
           (value) => (result.value = value),
-          (failed) => (failure.value = failed),
           (value) => (pending.value = value),
         ),
       );

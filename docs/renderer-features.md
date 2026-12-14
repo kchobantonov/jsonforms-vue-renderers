@@ -253,7 +253,9 @@ option.
 Set `options.propagateErrors` on a code control or
 `config.jsonformsExtended.propagateErrors` on the form to publish a single
 summary of Monaco language errors per editor. A control can override the form
-setting with `false`. Warnings stay in the editor. The web components already
+setting with `false`. Warnings stay in the editor. If the language service
+fails, the control reports an `editor.validationUnavailable` validation error
+and retries on the next edit. The web components already
 provide the form-owned error store. Direct Vue hosts can use
 `provideAdditionalErrors` in the parent of `<JsonForms>`. Bind the returned
 `additionalErrors` and wrapped middleware to the form, and use
