@@ -146,7 +146,7 @@ import {
   createDemoExamples,
   useDemoEditorTabs,
   useDemoWorkspaceForm,
-  useLocalStorage,
+  useDemoViewPreferences,
   useDemoColorMode,
   downloadEmbeddedFormDocument,
   parseEmbeddedFormDocument,
@@ -209,8 +209,7 @@ const EditorPanel = defineComponent({
   },
 });
 
-const locale = useLocalStorage<string>('antdv-example-locale', 'en');
-const mode = useLocalStorage<'system' | 'light' | 'dark'>('antdv-example-mode', 'system');
+const { locale, mode, layout } = useDemoViewPreferences('antdv');
 const rtl = ref(false);
 const readonly = useHistoryHashQuery<boolean>('read-only', false);
 const formOnly = useHistoryHashQuery<boolean>('form-only', false);
@@ -219,7 +218,6 @@ const sidebarOpen = useDemoDrawer();
 const compact = useDemoMediaQuery('(max-width: 700px)');
 const header = ref<InstanceType<typeof DemoHeader>>();
 const validationMode = ref<ValidationMode>('ValidateAndShow');
-const layout = useLocalStorage<'' | 'demo-and-data'>('antdv-example-layout', '');
 const activeTab = useDemoActiveTab();
 const settingsOpen = ref(false);
 const modalOpen = computed(

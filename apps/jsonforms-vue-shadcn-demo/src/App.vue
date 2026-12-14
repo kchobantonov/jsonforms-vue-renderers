@@ -95,7 +95,7 @@ import {
   useDemoEditorTabs,
   demoEditorTabs,
   useDemoWorkspaceForm,
-  useLocalStorage,
+  useDemoViewPreferences,
   useDemoColorMode,
   downloadEmbeddedFormDocument,
   parseEmbeddedFormDocument,
@@ -123,15 +123,13 @@ import DemoSidebar from './components/DemoSidebar.vue';
 import DemoWorkspace from './components/DemoWorkspace.vue';
 import EditorPanel from './components/EditorPanel.vue';
 
-const locale = useLocalStorage<string>('shadcn-example-locale', 'en');
-const mode = useLocalStorage<'system' | 'light' | 'dark'>('shadcn-example-mode', 'system');
+const { locale, mode, layout } = useDemoViewPreferences('shadcn');
 const rtl = ref(false);
 const readonly = useHistoryHashQuery<boolean>('read-only', false);
 const formOnly = useHistoryHashQuery<boolean>('form-only', false);
 const useWebComponent = useHistoryHashQuery<boolean>('use-webcomponent', false);
 const sidebarOpen = useDemoDrawer();
 const validationMode = ref<ValidationMode>('ValidateAndShow');
-const layout = useLocalStorage<'' | 'demo-and-data'>('shadcn-example-layout', '');
 const activeTab = useDemoActiveTab();
 const settingsOpen = ref(false);
 watch(formOnly, (value) => {

@@ -172,6 +172,7 @@ async function testFieldVariant(page) {
   await expectDrawerClosed(page, drawer, trigger);
   assert.equal(await field.getAttribute('data-variant-test'), 'same-input');
   assert.equal(await field.inputValue(), value);
+  assert.equal(await page.evaluate(() => localStorage.getItem('vuetify-example-variant')), '""');
 }
 
 export async function testVuetifyShell(page, origin, tag, webcomponent) {

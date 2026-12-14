@@ -6,7 +6,12 @@ export * from './app/editorValue';
 export * from './examples';
 export * from './app/formDocument';
 export * from './app/formElementInputs';
-export { useLocalStorage } from './app/localStorage';
+export {
+  isDemoLocale,
+  useDemoPreference,
+  useDemoViewPreferences,
+  type DemoPreferenceStorage,
+} from './app/preferenceStorage';
 export * from './i18n';
 export { useDemoColorMode } from './app/useDemoColorMode';
 export { useDemoMediaQuery } from './app/useDemoMediaQuery';
