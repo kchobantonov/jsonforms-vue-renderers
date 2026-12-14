@@ -1,7 +1,7 @@
 <template>
   <div class="jsonforms-tuple-complex">
     <div v-if="label" class="jsonforms-tuple-complex-label">{{ label }}</div>
-    <div class="jsonforms-tuple-complex-summary">
+    <div ref="summaryElement" class="jsonforms-tuple-complex-summary">
       <span>{{ summary }}</span>
       <span v-if="error" class="jsonforms-tuple-error" role="img" :aria-label="error" :title="error"
         >⚠</span
@@ -65,7 +65,7 @@ import {
 } from '@jsonforms/core';
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import isEqual from 'lodash/isEqual';
-import { computed, inject, nextTick, ref, shallowRef, watch } from 'vue';
+import { computed, inject, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { permitsEmptyTupleValue, tupleDetails, tupleValueSummary } from '../util/tupleDetails';
 import TupleAction from './TupleAction.vue';
 import TupleDetailDraft from './TupleDetailDraft.vue';
@@ -90,7 +90,7 @@ const emit = defineEmits<{ dismiss: [] }>();
 const form = useJsonForms();
 const t = useTranslator();
 const dialogSurface = inject(TupleDialogSurface, NativeTupleDialog);
-let trigger: HTMLElement | undefined;
+const summaryElement = useTemplateRef('summaryElement');
 const detailContent = ref<HTMLDivElement>();
 const editor = ref<InstanceType<typeof TupleDetailDraft>>();
 type DetailSession = { id: symbol; path: string; value: unknown };
@@ -159,9 +159,8 @@ const canClear = computed(() => {
   );
 });
 
-function open(event: MouseEvent) {
+function open() {
   if (!props.enabled || editorSession.value) return;
-  trigger = event.currentTarget as HTMLElement;
   const target = { id: Symbol(), path: props.path, value: props.value };
   session.value = target;
   editorSession.value = target;
@@ -184,7 +183,7 @@ async function finishClose() {
   if (session.value) return;
   editorSession.value = undefined;
   await nextTick();
-  trigger?.focus({ preventScroll: true });
+  summaryElement.value?.querySelector('button')?.focus({ preventScroll: true });
 }
 
 function clear() {

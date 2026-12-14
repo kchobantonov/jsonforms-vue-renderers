@@ -54,12 +54,17 @@
     >
       <p>{{ removal.confirmation.value.message }}</p>
       <div class="jsonforms-tuple-dialog-actions">
-        <button type="button" autofocus @click="cancelDelete">
+        <component
+          :is="confirmationButton"
+          v-bind="cancelButtonProps"
+          autofocus
+          @click="cancelDelete"
+        >
           {{ removal.confirmation.value.cancel }}
-        </button>
-        <button type="button" @click="confirmDelete">
+        </component>
+        <component :is="confirmationButton" v-bind="acceptButtonProps" @click="confirmDelete">
           {{ removal.confirmation.value.accept }}
-        </button>
+        </component>
       </div>
     </dialog>
   </section>
@@ -67,13 +72,14 @@
 
 <script setup lang="ts">
 import { useJsonForms, useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
-import { computed, nextTick, ref, shallowRef, watch, type Component } from 'vue';
+import { computed, inject, nextTick, ref, shallowRef, watch, type Component } from 'vue';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import CollectionPager from './CollectionPager.vue';
 import TupleAction from './TupleAction.vue';
 import TuplePosition from './TuplePosition.vue';
 import type { TuplePositionBinding } from '../util/tupleLayout';
+import { TupleActionSurface } from '../util/tupleDialog';
 import {
   containsRemovalGuard,
   useCollectionPages,
@@ -136,6 +142,11 @@ const containsGuard = computed(() =>
 const addError = ref('');
 const tailRegion = ref<HTMLElement>();
 const fallbackDialog = ref<HTMLDialogElement>();
+const actionButtons = inject(TupleActionSurface, undefined);
+const confirmation = actionButtons?.confirmation;
+const confirmationButton = confirmation ? (actionButtons?.component ?? 'button') : 'button';
+const cancelButtonProps = confirmation?.cancel ?? { type: 'button' };
+const acceptButtonProps = confirmation?.accept ?? { type: 'button' };
 // Only a browser dialog can join the top layer above another browser modal.
 const nativeDeleteDialog = computed(() =>
   tailRegion.value?.closest('dialog') ? undefined : props.deleteDialog,

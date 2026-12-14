@@ -112,6 +112,7 @@ import {
   testContainsRemoval,
   testTupleControls,
   testTupleDialect,
+  testTupleExample,
   testTuplePositionLayouts,
   testTupleComplexDetails,
 } from './test/tuples.mjs';
@@ -855,6 +856,7 @@ try {
       [recursiveTreeOnly, testRecursiveTreeExample],
       [passwordOnly, testPasswordExample],
       [durationOnly, testDurationExample],
+      [tuplesOnly, testTupleExample],
     ].find(([enabled]) => enabled)?.[1];
     await testDemoHosts(browser, measureCoverage ? browserHits : undefined, focusedDemo);
   }

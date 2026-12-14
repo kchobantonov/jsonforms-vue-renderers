@@ -20,6 +20,11 @@ export interface TupleActionButtons {
   component: Component;
   props: Record<TupleActionKind, Record<string, unknown>>;
   icons?: Record<TupleActionKind, Component>;
+  tooltip?: Component;
+  confirmation?: {
+    cancel: Record<string, unknown>;
+    accept: Record<string, unknown>;
+  };
 }
 
 export const TupleActionSurface: InjectionKey<TupleActionButtons> = Symbol(

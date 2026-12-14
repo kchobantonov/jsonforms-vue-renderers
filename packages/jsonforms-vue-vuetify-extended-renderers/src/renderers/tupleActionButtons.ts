@@ -1,5 +1,7 @@
 import type { TupleActionButtons } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { VBtn } from 'vuetify/components';
+import ActionTooltip from '../components/ActionTooltip.vue';
+import { detailButtons } from '../components/rowDetailButtons';
 
 const iconButton = { type: 'button', size: 'small', variant: 'text' };
 
@@ -10,4 +12,6 @@ export const tupleActionButtons = {
     delete: { ...iconButton, icon: '$delete', color: 'error' },
     edit: { ...iconButton, icon: '$edit' },
   },
+  tooltip: ActionTooltip,
+  confirmation: { cancel: detailButtons.cancel, accept: detailButtons.remove },
 } satisfies TupleActionButtons;

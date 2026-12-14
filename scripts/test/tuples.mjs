@@ -10,12 +10,42 @@ const tupleIconButtons = {
 };
 
 async function expectTupleIconButton(button, tag, label) {
-  assert.equal(await button.getAttribute('title'), label);
+  assert.equal(await button.getAttribute('aria-label'), label);
   assert.equal(
     await button.evaluate((el, selector) => el.matches(selector), tupleIconButtons[tag]),
     true,
   );
   await button.locator('svg, .v-icon').waitFor();
+}
+
+function tupleTooltip(root, tag, label) {
+  if (tag.endsWith('vuetify')) {
+    return root
+      .getByRole('tooltip')
+      .and(root.locator('.v-overlay--active'))
+      .filter({ hasText: label });
+  }
+  const tooltip = tag.endsWith('shadcn')
+    ? root.locator('[data-slot="tooltip-content"]')
+    : root.getByRole('tooltip');
+  return tooltip.filter({ hasText: label });
+}
+
+export async function testTupleExample(page, url, tag, webcomponent) {
+  await page.setViewportSize({ width: 420, height: 880 });
+  await page.goto(
+    `${url}#/examples/spec-tuple-control?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  await page.getByText('Missing and trailing values', { exact: true }).click();
+  const inspection = page.getByRole('group', { name: 'Inspection record' });
+  const add = inspection.getByRole('button', { name: 'Add item', exact: true });
+  await expectTupleIconButton(add, tag, 'Add item');
+  await add.hover();
+  await tupleTooltip(page, tag, 'Add item').waitFor();
+  await add.press('Enter');
+  const remove = inspection.getByRole('button', { name: 'Delete Item 4', exact: true });
+  await remove.waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
 }
 
 export async function testTupleControls(page, tag) {
@@ -143,6 +173,8 @@ export async function testTupleControls(page, tag) {
   const inspection = form.getByRole('group', { name: 'Inspection', exact: true });
   const add = inspection.getByRole('button', { name: 'Add item' });
   await expectTupleIconButton(add, tag, 'Add item');
+  await add.hover();
+  await tupleTooltip(page, tag, 'Add item').waitFor();
   await add.press('Enter');
   await waitForTuple(page, tag, 'inspection', ['Jules', 'First', '']);
   const newItem = inspection.getByLabel('Item 3', { exact: true });
@@ -151,6 +183,11 @@ export async function testTupleControls(page, tag) {
   await waitForTuple(page, tag, 'inspection', ['Jules', 'First', 'Second']);
   const remove = inspection.getByRole('button', { name: 'Delete Item 3' });
   await expectTupleIconButton(remove, tag, 'Delete Item 3');
+  await newItem.hover();
+  await remove.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await remove.and(page.locator(':focus')).waitFor();
+  await tupleTooltip(page, tag, 'Delete Item 3').waitFor();
   const actionColor = (action) => action.evaluate((el) => getComputedStyle(el).color);
   assert.notEqual(await actionColor(add), await actionColor(remove));
   const dialog = page.getByRole('dialog', { name: 'Delete item?' });
@@ -292,14 +329,19 @@ async function testNestedTupleDelete(page, tag) {
     await form.getByRole('button', { name: 'Edit Positions' }).press('Enter');
     const editor = form.getByRole('dialog', { name: 'Edit Positions' });
     const remove = editor.getByRole('button', { name: 'Delete Item 2' });
+    await remove.hover();
+    await tupleTooltip(editor, tag, 'Delete Item 2').waitFor();
     await remove.press('Enter');
     const confirm = editor.getByRole('dialog', { name: 'Delete item?' });
     assert.equal(await confirm.evaluate((element) => element.tagName), 'DIALOG');
-    await confirm.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+    const buttonSelector = tupleIconButtons[tag].replace('.v-btn--icon', '.v-btn');
+    const cancel = confirm.getByRole('button', { name: 'Cancel', exact: true });
+    const accept = confirm.getByRole('button', { name: 'Confirm', exact: true });
+    await cancel.and(confirm.locator(buttonSelector)).press('Enter');
     await confirm.waitFor({ state: 'hidden' });
     await remove.and(page.locator(':focus')).waitFor();
     await remove.press('Enter');
-    await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await accept.and(confirm.locator(buttonSelector)).click();
     await remove.waitFor({ state: 'hidden' });
     assert.deepEqual(await form.evaluate((el) => el.latestData), initial);
     await editor.getByRole('button', { name: 'Apply', exact: true }).click();

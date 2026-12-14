@@ -98,7 +98,7 @@ spec leaves the expected behavior unclear.
   components, and group regions take its disclosure button.
 - For remaining shared templates, move interactive presentation into the
   renderer family or accept it through an explicit slot. Audit row-detail
-  dialogs and tuple editors in that order.
+  dialogs.
   Keep CSS for behavior such as resizing and intrinsic spacer dimensions.
   Plain HTML renderers and library-independent structural components can
   use semantic markup.
@@ -1166,11 +1166,12 @@ following day.
       including confirmation in plain tables and Vuetify AG Grid.
 - [x] Use the UI library's confirmation dialog for deleting trailing tuple
       items. The focused `--tuples-only` suite checks localized messages,
-      focus return, invalidation after host replacement, and the browser
-      dialog fallback within a staged composite cell editor.
-- [x] Use native, localized Add, Delete, and Edit icon buttons in tuples.
-      The focused tuple suite checks the icons, keyboard actions, destructive
-      styling, and focus return when closing an editor at 420 pixels.
+      focus return, invalidation after host replacement, and library buttons in
+      the browser dialog used within a staged composite cell editor.
+- [x] Use native, localized Add, Delete, and Edit icon buttons and tooltips in
+      tuples. The focused tuple suite checks hover and keyboard tooltips,
+      keyboard actions, and destructive styling. The standalone editors and
+      the focused tuple demo are exercised at 420 pixels.
 - [x] Verify nested composite drafts in ordinary tables and Vuetify AG Grid.
       Inner Apply updates only the outer draft. Escape and backdrop dismissal
       discard it. A pointer gesture that begins inside the dialog keeps it
