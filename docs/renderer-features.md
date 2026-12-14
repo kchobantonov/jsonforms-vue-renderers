@@ -310,6 +310,10 @@ Expandable arrays and ListWithDetail use the same policy with catalog IDs
 `arrayLayout` and `listWithDetail`. Moving or deleting an item keeps the open
 editor on the same item if it survives.
 
+ListWithDetail has a resizable divider. Drag it or use the horizontal arrow
+keys, Home, and End. Narrow containers stack the panes and restore the previous
+split when widened. Read-only forms still allow resizing.
+
 Composite table cells keep preview text selectable and give Edit its own button.
 The separate Remove button follows `clearable` and the deletion confirmation
 policy. Set `showTypeIndicator` in `cells[field]` or top-level `config` to show

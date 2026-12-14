@@ -25,7 +25,7 @@
       <div v-if="collection.dataLength === 0" :class="styles.listWithDetail.noData">
         {{ control.translations.noDataMessage }}
       </div>
-      <div v-else class="jsonforms-shadcn-list-with-detail-wrapper">
+      <ListDetailPanes v-else :panes="RowDetailSplitter">
         <div class="jsonforms-shadcn-list-with-detail-list" role="list">
           <div
             v-for="(_item, index) in collection.items"
@@ -61,31 +61,34 @@
             />
           </div>
         </div>
-
-        <div :class="styles.listWithDetail.itemContent">
-          <DispatchRenderer
-            v-if="collection.activeIndex !== undefined"
-            :schema="collection.itemEditorSchema"
-            :uischema="collection.foundUISchema"
-            :path="composePaths(control.path, `${collection.activeIndex}`)"
-            :enabled="control.enabled"
-            :readonly="control.readonly"
-            :renderers="control.renderers"
-            :cells="control.cells"
-          />
-          <strong v-else>{{ control.translations.noSelection }}</strong>
-        </div>
-      </div>
+        <template #details>
+          <div :class="styles.listWithDetail.itemContent">
+            <DispatchRenderer
+              v-if="collection.activeIndex !== undefined"
+              :schema="collection.itemEditorSchema"
+              :uischema="collection.foundUISchema"
+              :path="composePaths(control.path, `${collection.activeIndex}`)"
+              :enabled="control.enabled"
+              :readonly="control.readonly"
+              :renderers="control.renderers"
+              :cells="control.cells"
+            />
+            <strong v-else>{{ control.translations.noSelection }}</strong>
+          </div>
+        </template>
+      </ListDetailPanes>
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </section>
 </template>
 
 <script setup lang="ts">
+import RowDetailSplitter from '../complex/RowDetailSplitter.vue';
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
+  ListDetailPanes,
   useArrayItems,
   ArrayPanelBody,
   CollectionFeedback,
@@ -108,7 +111,7 @@ const props = defineProps(rendererProps<ControlElement>());
 const input = useShadcnArrayControl(
   useJsonFormsArrayControl(props as RendererProps<ControlElement>),
 );
-const { control, appliedOptions, styles, shadcnProps, childLabelForIndex, computedLabel } = input;
+const { control, styles, shadcnProps, childLabelForIndex, computedLabel } = input;
 const panel = useArrayPanelState(control);
 const collectionRoot = ref<HTMLElement>();
 const active = ref<number[]>([]);
@@ -119,7 +122,7 @@ const collection = proxyRefs(model);
 <style scoped>
 .jsonforms-shadcn-list-with-detail {
   border: 1px solid var(--jsonforms-shadcn-border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-lg, 0.5rem);
   padding: 1rem;
 }
 .jsonforms-shadcn-list-with-detail-toolbar {
@@ -134,11 +137,6 @@ const collection = proxyRefs(model);
 .jsonforms-shadcn-list-with-detail-validation {
   color: var(--jsonforms-shadcn-danger);
   font-weight: 700;
-}
-.jsonforms-shadcn-list-with-detail-wrapper {
-  display: grid;
-  grid-template-columns: minmax(15rem, 22rem) minmax(0, 1fr);
-  gap: 1rem;
 }
 .jsonforms-shadcn-list-with-detail-list {
   max-height: 24rem;
@@ -191,10 +189,5 @@ const collection = proxyRefs(model);
 .jsonforms-shadcn-list-with-detail-no-data {
   padding: 0.75rem 0;
   font-style: italic;
-}
-@media (max-width: 700px) {
-  .jsonforms-shadcn-list-with-detail-wrapper {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

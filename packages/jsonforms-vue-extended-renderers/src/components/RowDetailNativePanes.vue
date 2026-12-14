@@ -1,6 +1,11 @@
 <template>
   <div class="jsonforms-native-detail-panes" :style="{ '--detail-table-size': percentage + '%' }">
-    <div class="jsonforms-detail-table-region"><slot /></div>
+    <div
+      class="jsonforms-detail-table-region"
+      :class="{ 'jsonforms-native-detail-primary-pane': visible && !stacked }"
+    >
+      <slot />
+    </div>
     <div
       v-if="resizable"
       class="jsonforms-detail-splitter"
@@ -9,8 +14,8 @@
       :aria-label="label"
       :aria-orientation="orientation === 'bottom' ? 'horizontal' : 'vertical'"
       :aria-valuenow="Math.round(percentage)"
-      :aria-valuemin="25"
-      :aria-valuemax="75"
+      :aria-valuemin="minSize"
+      :aria-valuemax="maxSize"
       @keydown="resizeWithKeyboard"
       @pointerdown="start"
       @pointermove="move"
@@ -23,14 +28,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
-const props = defineProps<{
-  visible: boolean;
-  orientation: 'right' | 'bottom';
-  resizable: boolean;
-  label: string;
-  container?: HTMLElement;
-}>();
-const percentage = ref(60);
+import { defaultDetailPaneSizes, type DetailPaneOptions } from '../util/detailPaneOptions';
+
+const props = withDefaults(defineProps<DetailPaneOptions>(), defaultDetailPaneSizes);
+const percentage = ref(props.initialSize);
 const drag = ref<{ start: number; pointer: number; size: number; percentage: number }>();
 
 function direction() {
@@ -41,7 +42,7 @@ function direction() {
     : 1;
 }
 function setSize(next: number) {
-  percentage.value = Math.max(25, Math.min(75, next));
+  percentage.value = Math.max(props.minSize, Math.min(props.maxSize, next));
 }
 function position(event: PointerEvent) {
   return props.orientation === 'bottom' ? event.clientY : event.clientX;
@@ -71,8 +72,15 @@ function resizeWithKeyboard(event: KeyboardEvent) {
   const step = keys.indexOf(event.key);
   if (step < 0 && event.key !== 'Home' && event.key !== 'End') return;
   event.preventDefault();
-  if (event.key === 'Home') setSize(25);
-  else if (event.key === 'End') setSize(75);
+  if (event.key === 'Home') setSize(props.minSize);
+  else if (event.key === 'End') setSize(props.maxSize);
   else setSize(percentage.value + (step === 0 ? -3 : 3) * direction());
 }
 </script>
+
+<style scoped>
+.jsonforms-native-detail-primary-pane {
+  flex: 0 1 var(--detail-table-size);
+  min-inline-size: 0;
+}
+</style>

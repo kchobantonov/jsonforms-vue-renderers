@@ -201,6 +201,54 @@ async function deleteListRow(form, index) {
   await dialog.waitFor({ state: 'hidden' });
 }
 
+async function testListResize(page, tag) {
+  const form = await mount(page, tag, 'sponsors');
+  const divider = form.getByRole('separator', { name: 'Resize list and details' });
+  await divider.waitFor();
+  await form.getByText(data.sponsors[1].name, { exact: true }).first().click();
+  const editor = form.getByRole('textbox', { name: 'Name', exact: true });
+  await editor.evaluate((element) => {
+    element.dataset.testResizedList = '';
+  });
+  const retainedEditor = form.locator('[data-test-resized-list]');
+  const value = 'Sponsor name during resize';
+  await editor.fill(value);
+  const initial = Number(await divider.getAttribute('aria-valuenow'));
+  await divider.press('ArrowRight');
+  const wider = Number(await divider.getAttribute('aria-valuenow'));
+  assert.ok(wider > initial);
+  await divider.hover();
+  const { x, y, width, height } = await divider.boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2 + 64, y + height / 2, { steps: 6 });
+  await page.mouse.up();
+  const size = Number(await divider.getAttribute('aria-valuenow'));
+  assert.ok(size > wider, `Expected the pointer drag to increase ${wider}%, received ${size}%`);
+  assert.equal(await retainedEditor.inputValue(), value);
+  assert.equal(await form.evaluate((el) => el.panelData.sponsors[1].name), value);
+
+  await form.evaluate((el) => {
+    el.style.display = 'block';
+    el.style.width = '460px';
+    el.readonly = true;
+  });
+  await divider.waitFor({ state: 'hidden' });
+  assert.equal(await retainedEditor.inputValue(), value);
+  await form.evaluate((el) => {
+    el.style.width = '';
+  });
+  await divider.waitFor();
+  assert.equal(Number(await divider.getAttribute('aria-valuenow')), size);
+  assert.equal(await retainedEditor.isEditable(), false);
+  await divider.press('Home');
+  assert.equal(
+    await divider.getAttribute('aria-valuenow'),
+    await divider.getAttribute('aria-valuemin'),
+  );
+  await cleanup(form);
+}
+
 async function testGrid(page, tag) {
   const form = await mount(page, tag, 'tickets', { options: { collapsed: true } });
   await toggle(form).waitFor();
@@ -256,5 +304,6 @@ export async function testArrayPanel(page, tag) {
   await testTable(page, tag);
   await testExpandable(page, tag);
   await testList(page, tag);
+  await testListResize(page, tag);
   if (tag === 'jsonforms-vue-vuetify') await testGrid(page, tag);
 }

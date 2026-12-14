@@ -31,7 +31,7 @@
         :class="styles.listWithDetail.noData"
         :image="Empty.PRESENTED_IMAGE_SIMPLE"
       />
-      <div v-else class="jsonforms-antdv-list-with-detail-wrapper">
+      <ListDetailPanes v-else>
         <div class="jsonforms-antdv-list-with-detail-list" role="list">
           <div
             v-for="(_item, index) in collection.items"
@@ -66,21 +66,22 @@
             />
           </div>
         </div>
-
-        <div :class="styles.listWithDetail.itemContent">
-          <DispatchRenderer
-            v-if="collection.activeIndex !== undefined"
-            :schema="collection.itemEditorSchema"
-            :uischema="collection.foundUISchema"
-            :path="composePaths(control.path, `${collection.activeIndex}`)"
-            :enabled="control.enabled"
-            :readonly="control.readonly"
-            :renderers="control.renderers"
-            :cells="control.cells"
-          />
-          <strong v-else>{{ control.translations.noSelection }}</strong>
-        </div>
-      </div>
+        <template #details>
+          <div :class="styles.listWithDetail.itemContent">
+            <DispatchRenderer
+              v-if="collection.activeIndex !== undefined"
+              :schema="collection.itemEditorSchema"
+              :uischema="collection.foundUISchema"
+              :path="composePaths(control.path, `${collection.activeIndex}`)"
+              :enabled="control.enabled"
+              :readonly="control.readonly"
+              :renderers="control.renderers"
+              :cells="control.cells"
+            />
+            <strong v-else>{{ control.translations.noSelection }}</strong>
+          </div>
+        </template>
+      </ListDetailPanes>
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </Card>
@@ -91,6 +92,7 @@ import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
+  ListDetailPanes,
   useArrayItems,
   ArrayPanelBody,
   CollectionFeedback,
@@ -113,7 +115,7 @@ const props = defineProps(rendererProps<ControlElement>());
 const input = useAntdvArrayControl(
   useJsonFormsArrayControl(props as RendererProps<ControlElement>),
 );
-const { control, appliedOptions, styles, antdvProps, childLabelForIndex, computedLabel } = input;
+const { control, styles, antdvProps, childLabelForIndex, computedLabel } = input;
 const panel = useArrayPanelState(control);
 const { token } = theme.useToken();
 const listRadius = computed(() => token.value.borderRadius + 'px');
@@ -124,11 +126,6 @@ const collection = proxyRefs(model);
 </script>
 
 <style scoped>
-.jsonforms-antdv-list-with-detail-wrapper {
-  display: grid;
-  grid-template-columns: minmax(15rem, 22rem) minmax(0, 1fr);
-  gap: 1rem;
-}
 .jsonforms-antdv-list-with-detail-list {
   max-height: 24rem;
   overflow: auto;
@@ -172,10 +169,5 @@ const collection = proxyRefs(model);
 }
 .list-with-detail-item-content {
   min-width: 0;
-}
-@media (max-width: 700px) {
-  .jsonforms-antdv-list-with-detail-wrapper {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

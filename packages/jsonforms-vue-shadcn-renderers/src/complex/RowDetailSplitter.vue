@@ -4,14 +4,15 @@
       class="jsonforms-shadcn-row-splitter"
       :direction="orientation === 'bottom' ? 'vertical' : 'horizontal'"
       :keyboard-resize-by="3"
-      :style="visible ? undefined : { display: 'block', height: 'auto' }"
+      :style="visible && !stacked ? undefined : { display: 'block', height: 'auto' }"
       @layout="rememberSize"
     >
       <SplitterPanel
         ref="tablePanel"
         class="jsonforms-shadcn-row-pane jsonforms-detail-table-region"
         style="overflow: auto"
-        :min-size="25"
+        :min-size="minSize"
+        :max-size="maxSize"
         :order="1"
       >
         <slot />
@@ -29,7 +30,8 @@
         class="jsonforms-shadcn-row-pane"
         style="overflow: auto"
         :default-size="100 - tableSize"
-        :min-size="25"
+        :min-size="100 - maxSize"
+        :max-size="100 - minSize"
         :order="2"
       >
         <slot name="details" />
@@ -42,26 +44,25 @@
 import { ConfigProvider, SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui';
 import { ref, watchEffect } from 'vue';
 
-const props = defineProps<{
-  visible: boolean;
-  orientation: 'right' | 'bottom';
-  resizable: boolean;
-  label: string;
-  container?: HTMLElement;
-}>();
-const tableSize = ref(60);
+import {
+  defaultDetailPaneSizes,
+  type DetailPaneOptions,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+
+const props = withDefaults(defineProps<DetailPaneOptions>(), defaultDetailPaneSizes);
+const tableSize = ref(props.initialSize);
 const dir = ref<'ltr' | 'rtl'>('ltr');
 const tablePanel = ref<InstanceType<typeof SplitterPanel>>();
 
 function rememberSize(layout: number[]) {
-  if (layout.length === 2) tableSize.value = layout[0];
+  if (layout.length === 2 && !props.stacked) tableSize.value = layout[0];
 }
 
 function resizeToBound(event: KeyboardEvent) {
   if (event.key !== 'Home' && event.key !== 'End') return;
   // Home and End track the first pane's size in either text direction.
   event.preventDefault();
-  tablePanel.value?.resize(event.key === 'Home' ? 25 : 75);
+  tablePanel.value?.resize(event.key === 'Home' ? props.minSize : props.maxSize);
 }
 
 watchEffect((onCleanup) => {

@@ -76,6 +76,8 @@ export { useRowDetails, type RowDetailState } from '@chobantonov/jsonforms-vue-r
 export { needsDestructiveConfirmation } from '@chobantonov/jsonforms-vue-renderer-common';
 export { default as RowDetailActions } from './components/RowDetailActions.vue';
 export { default as RowDetailFrame } from './components/RowDetailFrame.vue';
+export { default as ListDetailPanes } from './components/ListDetailPanes.vue';
+export { defaultDetailPaneSizes, type DetailPaneOptions } from './util/detailPaneOptions';
 export { default as CompositeDetailDialog } from './components/CompositeDetailDialog.vue';
 export { default as ContainerValidationIndicator } from './components/ContainerValidationIndicator.vue';
 export { default as SectionDataIndicator } from './components/SectionDataIndicator.vue';
