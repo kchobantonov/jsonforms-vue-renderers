@@ -103,6 +103,8 @@
         /></PopoverContent>
       </Popover>
       <Button
+        v-if="!formOnly"
+        ref="settingsButton"
         variant="ghost"
         size="icon"
         type="button"
@@ -142,6 +144,7 @@ const mode = defineModel<'system' | 'light' | 'dark'>('mode', { required: true }
 const themeOpen = ref(false);
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput');
 const menu = useTemplateRef<InstanceType<typeof Button>>('menu');
+const settingsButton = useTemplateRef<InstanceType<typeof Button>>('settingsButton');
 
 function readFile(event: Event) {
   const input = event.target as HTMLInputElement;
@@ -150,5 +153,8 @@ function readFile(event: Event) {
   if (file) emit('importForm', file);
 }
 
-defineExpose({ focusNavigation: () => menu.value?.$el.focus() });
+defineExpose({
+  focusNavigation: () => menu.value?.$el.focus(),
+  focusSettings: () => settingsButton.value?.$el.focus(),
+});
 </script>

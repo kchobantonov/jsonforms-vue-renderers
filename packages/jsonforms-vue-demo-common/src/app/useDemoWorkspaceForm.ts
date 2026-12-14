@@ -36,6 +36,10 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   const settings = reactive({
     hideRequiredAsterisk: true,
     showUnfocusedDescription: false,
+    collapseNewItems: undefined as boolean | undefined,
+    hideArraySummaryValidation: undefined as boolean | undefined,
+    initCollapsed: undefined as boolean | undefined,
+    hideAvatar: undefined as boolean | undefined,
     restrict: true,
     trim: false,
     breakHorizontal: false,
@@ -48,12 +52,22 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   const cells = markRaw(options.cells);
   const config = computed(() => ({
     ...state.config,
-    ...settings,
+    ...Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined)),
     filterErrorKeywordsBeforeTouch: settings.filterErrorKeywordsBeforeTouch
       .split(',')
       .map((keyword) => keyword.trim())
       .filter(Boolean),
   }));
+  const arraySettings = computed(() => {
+    const { collapseNewItems, hideArraySummaryValidation, initCollapsed, hideAvatar } =
+      config.value;
+    return {
+      collapseNewItems: collapseNewItems === true,
+      hideArraySummaryValidation: hideArraySummaryValidation === true,
+      initCollapsed: initCollapsed === true,
+      hideAvatar: hideAvatar === true,
+    };
+  });
   const i18n = computed(() => {
     const translations = state.i18n?.translations ?? {};
     return {
@@ -99,5 +113,5 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
     if (example.value) state.i18n = example.value.i18n;
   });
 
-  return { ...editors, errors, settings, JsonFormsHost };
+  return { ...editors, errors, settings, arraySettings, JsonFormsHost };
 }

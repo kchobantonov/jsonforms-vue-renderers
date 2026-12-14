@@ -7,7 +7,7 @@ const form = {
   uischemas: [{ uischema: { type: 'VerticalLayout', name: 'details', elements: [] } }],
   data: { name: 'Embedded Ada' },
   i18n: { en: { title: 'Imported title' } },
-  config: { showUnfocusedDescription: true },
+  config: { showUnfocusedDescription: true, collapseNewItems: true },
 };
 
 export async function testFormDocument(page, url, webcomponent) {

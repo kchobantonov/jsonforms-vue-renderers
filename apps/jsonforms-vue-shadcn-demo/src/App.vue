@@ -71,79 +71,27 @@
       </section>
     </main>
 
-    <div v-if="settingsOpen" class="drawer-backdrop" @click.self="settingsOpen = false">
-      <aside class="settings-drawer">
-        <div class="drawer-heading">
-          <h2>Settings</h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            type="button"
-            aria-label="Close settings"
-            @click="settingsOpen = false"
-          >
-            ×
-          </Button>
-        </div>
-        <div class="settings-section">
-          <DemoThemeMode v-model="mode" />
-        </div>
-        <div class="settings-section">
-          <label for="layout">Demo layout</label>
-          <select id="layout" v-model="layout" class="search">
-            <option v-for="option in layoutOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </div>
-        <div class="settings-section">
-          <label>
-            <input v-model="rtl" type="checkbox" />
-            RTL direction
-          </label>
-        </div>
-        <div class="settings-section">
-          <label for="locale">Locale</label>
-          <select id="locale" v-model="locale" class="search">
-            <option v-for="option in localeOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </div>
-        <div class="settings-section">
-          <label for="validation">Validation</label>
-          <select id="validation" v-model="validationMode" class="search">
-            <option v-for="option in validationOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </div>
-        <RendererToggles
-          v-model:readonly="readonly"
-          :settings="settings"
-          @change="(key, value) => (settings[key] = value)"
-        />
-        <div class="settings-section">
-          <label for="filter-error-keywords">Filtered error keywords</label>
-          <Input
-            id="filter-error-keywords"
-            v-model="settings.filterErrorKeywordsBeforeTouch"
-            class="search"
-            :disabled="!settings.enableFilterErrorsBeforeTouch"
-            placeholder="required, minLength, pattern"
-          />
-        </div>
-      </aside>
-    </div>
+    <DemoSettings
+      v-if="!formOnly"
+      v-model:open="settingsOpen"
+      v-model:mode="mode"
+      v-model:layout="layout"
+      v-model:rtl="rtl"
+      v-model:locale="locale"
+      v-model:validation-mode="validationMode"
+      v-model:readonly="readonly"
+      v-model:filter-keywords="settings.filterErrorKeywordsBeforeTouch"
+      :settings="settings"
+      :array-settings="arraySettings"
+      @update-setting="(key, value) => (settings[key] = value)"
+      @restore-focus="header?.focusSettings()"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import {
   createDemoExamples,
-  demoLayoutOptions as layoutOptions,
-  demoLocaleOptions,
-  demoValidationOptions as validationOptions,
   useDemoEditorTabs,
   demoEditorTabs,
   useDemoWorkspaceForm,
@@ -165,17 +113,15 @@ import {
 } from '@chobantonov/jsonforms-vue-shadcn-extended-renderers';
 import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
-import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import type { ValidationMode } from '@jsonforms/core';
 import { computed, defineComponent, h, reactive, ref, useTemplateRef, watch } from 'vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import ShadcnVueLogo from './assets/ShadcnVueLogo.vue';
 import DemoHeader from './components/DemoHeader.vue';
+import DemoSettings from './components/DemoSettings.vue';
 import DemoSidebar from './components/DemoSidebar.vue';
-import DemoThemeMode from './components/DemoThemeMode.vue';
 import DemoWorkspace from './components/DemoWorkspace.vue';
 import EditorPanel from './components/EditorPanel.vue';
-import RendererToggles from './components/RendererToggles.vue';
 
 const locale = useLocalStorage<string>('shadcn-example-locale', 'en');
 const mode = useLocalStorage<'system' | 'light' | 'dark'>('shadcn-example-mode', 'system');
@@ -188,6 +134,9 @@ const validationMode = ref<ValidationMode>('ValidateAndShow');
 const layout = useLocalStorage<'' | 'demo-and-data'>('shadcn-example-layout', '');
 const activeTab = useDemoActiveTab();
 const settingsOpen = ref(false);
+watch(formOnly, (value) => {
+  if (value) settingsOpen.value = false;
+});
 const header = useTemplateRef<InstanceType<typeof DemoHeader>>('header');
 const exampleName = useHistoryHash('');
 const formDocumentError = ref('');
@@ -229,6 +178,7 @@ const {
   originals,
   errors,
   settings,
+  arraySettings,
   loadExample,
   applyModel: applyEditorModel,
   applyExampleAction,
@@ -340,5 +290,4 @@ watch(
   },
   { immediate: true },
 );
-const localeOptions = demoLocaleOptions();
 </script>

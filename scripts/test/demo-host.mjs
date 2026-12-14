@@ -885,7 +885,65 @@ export async function testShadcnWorkspace(page, origin, tag, webcomponent) {
   await testShadcnNavigationShell(page, origin);
   await testInferenceExample(page, origin, tag, webcomponent);
   await testFormDocument(page, origin, webcomponent);
+  await testShadcnSettings(page);
   await testWorkspacePanels(page, origin, tag, webcomponent);
+}
+
+async function testShadcnSettings(page) {
+  await page.getByRole('tab', { name: 'Demo', exact: true }).click();
+  const field = page.getByRole('textbox', { name: 'Imported name' });
+  await field.waitFor();
+  const before = await field.inputValue();
+  const trigger = page.getByRole('button', { name: 'Settings', exact: true });
+  await trigger.click();
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  await drawer.getByText('Change the demo layout and how the form is rendered.').waitFor();
+
+  const collapse = drawer.getByRole('checkbox', { name: 'Collapse new array items', exact: true });
+  assert.equal(await collapse.isChecked(), true);
+  await collapse.uncheck();
+  assert.equal(await collapse.isChecked(), false);
+  for (const name of [
+    'Hide array summary validation',
+    'Collapse arrays initially',
+    'Hide array item avatar',
+  ]) {
+    const option = drawer.getByRole('checkbox', { name, exact: true });
+    await option.check();
+    assert.equal(await option.isChecked(), true);
+  }
+  const direction = drawer.getByRole('checkbox', { name: 'RTL direction' });
+  await direction.check();
+  assert.equal(await page.locator('.app-shell').getAttribute('dir'), 'rtl');
+  await direction.uncheck();
+  const locale = drawer.getByLabel('Locale', { exact: true });
+  await locale.selectOption('de');
+  assert.equal(await locale.inputValue(), 'de');
+  await locale.selectOption('en');
+  const layout = drawer.getByLabel('Demo layout', { exact: true });
+  await layout.selectOption('demo-and-data');
+  assert.equal(await layout.inputValue(), 'demo-and-data');
+  await layout.selectOption('');
+
+  const readonly = drawer.getByRole('checkbox', { name: 'Read-only', exact: true });
+  await readonly.check();
+  await readonly.press('Escape');
+  await drawer.waitFor({ state: 'hidden' });
+  await trigger.and(page.locator(':focus')).waitFor();
+  assert.equal(await field.isEditable(), false);
+  assert.equal(await field.inputValue(), before);
+
+  await trigger.click();
+  await readonly.uncheck();
+  await drawer.getByRole('button', { name: 'Close settings' }).click();
+  await drawer.waitFor({ state: 'hidden' });
+  assert.equal(await field.isEditable(), true);
+
+  await trigger.click();
+  await drawer.waitFor();
+  await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 10, y: 100 } });
+  await drawer.waitFor({ state: 'hidden' });
+  await trigger.and(page.locator(':focus')).waitFor();
 }
 
 async function testShadcnNavigationShell(page, origin) {

@@ -24,11 +24,15 @@ import { Checkbox } from '@jsonforms-vue-shadcn-ui/checkbox';
 
 const rendererToggles = [
   { key: 'hideRequiredAsterisk', label: 'Hide required asterisk' },
-  { key: 'showUnfocusedDescription', label: 'Show descriptions' },
-  { key: 'restrict', label: 'Restrict max length/items' },
+  { key: 'showUnfocusedDescription', label: 'Show unfocused description' },
+  { key: 'restrict', label: 'Restrict' },
+  { key: 'collapseNewItems', label: 'Collapse new array items' },
+  { key: 'hideArraySummaryValidation', label: 'Hide array summary validation' },
+  { key: 'initCollapsed', label: 'Collapse arrays initially' },
+  { key: 'hideAvatar', label: 'Hide array item avatar' },
   { key: 'trim', label: 'Trim text values' },
   { key: 'breakHorizontal', label: 'Break horizontal layouts' },
-  { key: 'enableFilterErrorsBeforeTouch', label: 'Filter errors before touch' },
+  { key: 'enableFilterErrorsBeforeTouch', label: 'Enable filter errors before touch' },
   { key: 'allowAdditionalPropertiesIfMissing', label: 'Allow additional properties by default' },
   { key: 'hideCheckboxLabel', label: 'Hide checkbox labels' },
 ] as const;
