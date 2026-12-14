@@ -35,7 +35,8 @@
         <component
           :is="actionButton ?? 'button'"
           v-if="showRemove"
-          v-bind="actionProps ?? { type: 'button' }"
+          v-bind="removeButtonProps"
+          data-composite-remove
           :class="{ 'jsonforms-composite-action-fallback': !actionButton }"
           :aria-label="removeName"
           :title="removeName"
@@ -103,8 +104,13 @@ const props = defineProps<{
   frame: Component;
   actionButton?: Component;
   actionProps?: Record<string, unknown>;
+  removeActionProps?: Record<string, unknown>;
   detailButtons?: RowDetailButtons;
 }>();
+const removeButtonProps = computed(() => ({
+  ...(props.actionProps ?? { type: 'button' }),
+  ...props.removeActionProps,
+}));
 const {
   canOpen,
   detail,

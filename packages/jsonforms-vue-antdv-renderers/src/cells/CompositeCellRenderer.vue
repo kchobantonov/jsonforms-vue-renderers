@@ -5,6 +5,7 @@
     :detail-buttons="detailButtons"
     :action-button="Button"
     :action-props="{ type: 'text', size: 'small', htmlType: 'button' }"
+    :remove-action-props="{ danger: true }"
   >
     <template #edit-icon><EditOutlined aria-hidden="true" /></template>
     <template #remove-icon><CloseOutlined aria-hidden="true" /></template>

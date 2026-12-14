@@ -645,7 +645,8 @@ async function testFocusedSpec(page, tag) {
     await testTablePagination(page, tag);
     await testTableRowDetails(page, tag);
     await testCompositeDialogActions(page, tag);
-    console.log(`Verified ${tag} table columns, row details, and composite dialogs`);
+    await testCompositeSummary(page, tag);
+    console.log(`Verified ${tag} table columns, row details, composite cells, and dialogs`);
     return;
   }
   await testSliderContract(page, tag);
@@ -658,6 +659,24 @@ async function testFocusedSpec(page, tag) {
   );
 }
 
+async function withTouchPage(browser, baseUrl, tag, run) {
+  const touchPage = await browser.newPage({
+    viewport: { width: 420, height: 900 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const errors = [];
+  touchPage.on('pageerror', (error) => errors.push(error.message));
+  try {
+    await touchPage.goto(baseUrl);
+    await touchPage.waitForFunction((tag) => customElements.get(tag), tag);
+    await run(touchPage);
+    assert.deepEqual(errors, []);
+  } finally {
+    await touchPage.close();
+  }
+}
+
 async function testElementStartup(page, baseUrl, tag, browser) {
   if (measureCoverage) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   if (!fontsOnly && !focusedSpec) await testManualElement(page, baseUrl, tag);
@@ -665,6 +684,11 @@ async function testElementStartup(page, baseUrl, tag, browser) {
   await page.waitForFunction((tag) => customElements.get(tag), tag);
   if (focusedSpec) {
     await testFocusedSpec(page, tag);
+    if (tablesOnly) {
+      await withTouchPage(browser, baseUrl, tag, (touchPage) =>
+        testCompositeSummaryTouch(touchPage, tag),
+      );
+    }
     return true;
   }
   await testWebComponentFonts(page, tag);
@@ -851,21 +875,11 @@ async function testElement(root, tag, browser) {
       );
       mergeLineHits(browserHits, hits);
     }
-    const touchPage = await browser.newPage({
-      viewport: { width: 420, height: 900 },
-      hasTouch: true,
-      isMobile: true,
-    });
-    touchPage.on('pageerror', (error) => errors.push(error.message));
-    try {
-      await touchPage.goto(baseUrl);
-      await touchPage.waitForFunction((tag) => customElements.get(tag), tag);
+    await withTouchPage(browser, baseUrl, tag, async (touchPage) => {
       await testCompositeSummaryTouch(touchPage, tag);
       await testChoiceClearingTouch(touchPage, tag);
       await testChoiceCardsTouch(touchPage, tag);
-    } finally {
-      await touchPage.close();
-    }
+    });
     const unavailablePage = await browser.newPage();
     unavailablePage.on('pageerror', (error) => errors.push(error.message));
     try {

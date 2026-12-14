@@ -5,6 +5,7 @@
     :detail-buttons="detailButtons"
     :action-button="Button"
     :action-props="{ type: 'button', variant: 'ghost', size: 'icon-xs' }"
+    :remove-action-props="{ variant: 'destructive' }"
   >
     <template #edit-icon><PencilIcon aria-hidden="true" /></template>
     <template #remove-icon><XIcon aria-hidden="true" /></template>

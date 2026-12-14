@@ -1159,6 +1159,9 @@ following day.
       dialogs, with destructive styling for Remove. The focused tables run
       also checks localized hover and keyboard hints, confirmation, and
       commit and discard behavior in all three families and Vuetify AG Grid.
+- [x] Use destructive theme styling for the compact composite cell Remove
+      icon. The focused table checks cover hover, keyboard focus and touch,
+      including confirmation in plain tables and Vuetify AG Grid.
 - [x] Verify nested composite drafts in ordinary tables and Vuetify AG Grid.
       Inner Apply updates only the outer draft. Escape and backdrop dismissal
       discard it. A pointer gesture that begins inside the dialog keeps it

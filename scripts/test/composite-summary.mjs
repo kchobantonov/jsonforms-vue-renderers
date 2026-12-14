@@ -152,7 +152,14 @@ async function testVariant(page, tag, grid) {
     'jsonforms-vue-vuetify': '.v-btn',
   }[tag];
   assert.equal(await edit.and(cell.locator(nativeAction)).count(), 1);
-  assert.equal(await remove.and(cell.locator(nativeAction)).count(), 1);
+  const destructiveAction = {
+    'jsonforms-vue-antdv': '.ant-btn-dangerous',
+    'jsonforms-vue-shadcn': '.jsonforms-shadcn-button-danger',
+    'jsonforms-vue-vuetify': '.text-error',
+  }[tag];
+  assert.equal(await remove.and(cell.locator(nativeAction + destructiveAction)).count(), 1);
+  const color = (action) => action.evaluate((el) => getComputedStyle(el).color);
+  assert.notEqual(await color(edit), await color(remove));
   await form.evaluate((el) => {
     el.config = { ...el.config, hideArraySummaryValidation: true };
   });
@@ -200,10 +207,12 @@ async function testVariant(page, tag, grid) {
   assert.equal(await button(row(3), 'Remove Contact').count(), 0);
   await page.mouse.move(1, 1);
   const initialOpacity = await page.evaluate(() =>
-    matchMedia('(hover: none)').matches ? '1' : '0',
+    matchMedia('(hover: none), (any-pointer: coarse)').matches ? '1' : '0',
   );
   assert.equal(await actions.evaluate((el) => getComputedStyle(el).opacity), initialOpacity);
 
+  await edit.focus();
+  assert.equal(await actions.evaluate((el) => getComputedStyle(el).opacity), '1');
   await preview.click();
   assert.equal(await form.getByRole('dialog').count(), 0);
   await selectPreview(page, preview);
@@ -223,7 +232,7 @@ async function testVariant(page, tag, grid) {
   await cell.locator('[data-composite-type]').waitFor();
   assert.equal(await first.locator('[data-composite-type]').count(), 2);
   const count = await form.evaluate((el) => el.changes.length);
-  await remove.click();
+  await remove.press('Enter');
   const confirm = form.getByRole('dialog', { name: 'Delete this value?' });
   await confirm.waitFor();
   assert.equal(await confirm.evaluate((el) => getComputedStyle(el).borderTopStyle), 'solid');

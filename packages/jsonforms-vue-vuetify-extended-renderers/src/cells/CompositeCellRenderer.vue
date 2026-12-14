@@ -5,6 +5,7 @@
     :detail-buttons="detailButtons"
     :action-button="VBtn"
     :action-props="{ type: 'button', icon: true, variant: 'text', size: 'x-small' }"
+    :remove-action-props="{ color: 'error' }"
   >
     <template #edit-icon><VIcon icon="mdi-pencil" size="small" aria-hidden="true" /></template>
     <template #remove-icon><VIcon icon="mdi-close" size="small" aria-hidden="true" /></template>
