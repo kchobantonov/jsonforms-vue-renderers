@@ -6,12 +6,9 @@ import { type AppStore } from '../store';
 import { watch } from 'vue';
 import { createVuetifyOptions } from './options';
 
-function createVuetifyInstance(appStore: AppStore) {
-  return createVuetify(createVuetifyOptions(appStore));
-}
-
 export default function buildVuetify(appStore: AppStore) {
-  const vuetify = createVuetifyInstance(appStore);
+  // The element's defaults provider applies the current defaults, including removals.
+  const vuetify = createVuetify({ ...createVuetifyOptions(appStore), defaults: {} });
 
   watch(
     () => appStore.locale,

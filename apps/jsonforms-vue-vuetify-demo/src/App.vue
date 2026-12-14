@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, markRaw, ref, watch, type InjectionKey, type Ref } from 'vue';
+import { computed, inject, markRaw, ref, watch } from 'vue';
 import ExampleAppBar from './components/ExampleAppBar.vue';
 import ExampleDrawer from './components/ExampleDrawer.vue';
 import ExampleSettings from './components/ExampleSettings.vue';
@@ -9,7 +9,7 @@ import HomeView from './views/HomeView.vue';
 
 import { getLightDarkTheme } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
 import { useMediaQuery } from '@vueuse/core';
-import { useTheme, type DefaultsInstance } from 'vuetify';
+import { useTheme } from 'vuetify';
 import { useAppStore } from './store';
 import { resolveRendererConfig } from './store/rendererConfig';
 import { parseEmbeddedFormDocument } from '@chobantonov/jsonforms-vue-demo-common';
@@ -62,22 +62,6 @@ const exportForm = () => {
   }
 };
 
-const appKey = ref(1);
-const DefaultsSymbol: InjectionKey<Ref<DefaultsInstance>> = Symbol.for('vuetify:defaults');
-
-const vuetifyDefaults = inject(DefaultsSymbol);
-
-watch(
-  () => vuetifyDefaults,
-  () => {
-    // force app refresh on vuetifyDefaults changes
-    appKey.value = appKey.value + 1;
-  },
-  {
-    deep: true,
-  },
-);
-
 watch(
   () => appStore.formOnly,
   (formOnly) => {
@@ -106,7 +90,7 @@ watch(
 <template>
   <v-locale-provider :rtl="appStore.rtl" :locale="appStore.jsonforms.locale">
     <v-theme-provider :theme="appStore.theme">
-      <v-app :key="appKey">
+      <v-app>
         <example-app-bar
           ref="appBar"
           :can-export="Boolean(example)"

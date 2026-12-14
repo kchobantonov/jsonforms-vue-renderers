@@ -32,13 +32,12 @@ import {
   ref,
   shallowReactive,
   shallowRef,
-  unref,
   watch,
   type InjectionKey,
   type Ref,
   type ShallowRef,
 } from 'vue';
-import type { DefaultsInstance, VuetifyOptions } from 'vuetify';
+import type { VuetifyOptions } from 'vuetify';
 import MonacoEditor from '../components/MonacoEditor.vue';
 import JsonFormsVuetifyWrapper from '../components/JsonFormsVuetifyWrapper.vue';
 import {
@@ -479,16 +478,32 @@ const handleAction = (action: Action) => {
   }
 };
 
-const DefaultsSymbol: InjectionKey<Ref<DefaultsInstance>> = Symbol.for('vuetify:defaults');
-
 const IconSymbol: InjectionKey<VuetifyOptions['icons']> = Symbol.for('vuetify:icons');
 
-const vuetifyDefaults = inject(DefaultsSymbol);
 const vuetifyIcons = inject(IconSymbol);
+
+const fieldComponents = [
+  'VField',
+  'VTextField',
+  'VCombobox',
+  'VSelect',
+  'VAutocomplete',
+  'VTextarea',
+  'VMonacoEditor',
+  'VNumberInput',
+  'VDateInput',
+];
+const fieldDefaults = computed(() =>
+  appStore.variant
+    ? Object.fromEntries(
+        fieldComponents.map((component) => [component, { variant: appStore.variant }]),
+      )
+    : {},
+);
 
 const vuetifyOptions = computed(() => {
   return {
-    defaults: unref(vuetifyDefaults),
+    defaults: { VCheckbox: { color: 'primary' }, ...fieldDefaults.value },
     blueprint: appStore.blueprint,
     icons: {
       defaultSet: vuetifyIcons?.defaultSet,
@@ -503,7 +518,7 @@ const vuetifyOptions = computed(() => {
 const vuetifyConfig = computed<VuetifyConfig>(() => ({
   theme: appStore.theme,
   rtl: appStore.rtl,
-  defaults: {},
+  defaults: fieldDefaults.value,
 }));
 
 const wrapperProps = computed(() => ({

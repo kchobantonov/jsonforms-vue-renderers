@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
+import { selectOneOf } from './oneof-select.mjs';
 import { replaceJson } from './mixed-json.mjs';
 import { testFormDocument } from './form-document.mjs';
 
@@ -150,9 +151,34 @@ async function testConfigSettings(page) {
   await hint.waitFor();
 }
 
+async function testFieldVariant(page) {
+  const field = page.getByRole('textbox', { name: 'Imported name', exact: true });
+  const trigger = page.getByRole('button', { name: 'Settings', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  const selector = drawer.getByRole('combobox', { name: 'Field variant' });
+  const variant = (name) =>
+    field.locator(`xpath=ancestor::*[contains(@class,"v-field--variant-${name}")]`);
+
+  await variant('outlined').waitFor();
+  const value = await field.inputValue();
+  await field.evaluate((input) => (input.dataset.variantTest = 'same-input'));
+  await trigger.click();
+
+  await selectOneOf(page, selector, 'Filled');
+  await variant('filled').waitFor();
+  await selectOneOf(page, selector, 'Regular');
+  await variant('underlined').waitFor();
+  await drawer.getByRole('button', { name: 'Close settings' }).click();
+  await expectDrawerClosed(page, drawer, trigger);
+  assert.equal(await field.getAttribute('data-variant-test'), 'same-input');
+  assert.equal(await field.inputValue(), value);
+}
+
 export async function testVuetifyShell(page, origin, tag, webcomponent) {
+  await page.addInitScript(() => localStorage.setItem('vuetify-example-variant', 'outlined'));
   await testNavigation(page, origin, webcomponent);
   await testFormDocument(page, origin, webcomponent);
   await testSettings(page, tag, webcomponent);
   await testConfigSettings(page);
+  await testFieldVariant(page);
 }

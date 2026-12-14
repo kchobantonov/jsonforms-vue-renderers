@@ -324,7 +324,6 @@ const darkModeValue = computed({
     <v-divider />
 
     <v-container>
-      <v-row><v-col>Variants</v-col></v-row>
       <v-row>
         <v-col>
           <v-select
@@ -332,6 +331,7 @@ const darkModeValue = computed({
             persistent-hint
             dense
             v-model="appStore.variant"
+            label="Field variant"
             :items="variants"
             item-title="text"
             item-value="value"

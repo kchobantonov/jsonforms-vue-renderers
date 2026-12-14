@@ -53,41 +53,6 @@ function toBlueprint(value: string): Blueprint {
 }
 
 function createVuetifyInstance(appStore: ReturnType<typeof useAppStore>) {
-  const defaults = appStore.variant
-    ? {
-        VField: {
-          variant: appStore.variant,
-        },
-        VTextField: {
-          variant: appStore.variant,
-        },
-        VCombobox: {
-          variant: appStore.variant,
-        },
-        VSelect: {
-          variant: appStore.variant,
-        },
-        VAutocomplete: {
-          variant: appStore.variant,
-        },
-        VTextarea: {
-          variant: appStore.variant,
-        },
-        VMonacoEditor: {
-          variant: appStore.variant,
-        },
-        VNumberInput: {
-          variant: appStore.variant,
-        },
-        VDateInput: {
-          variant: appStore.variant,
-        },
-        VCheckbox: { color: 'primary' },
-      }
-    : {
-        VCheckbox: { color: 'primary' },
-      };
-
   let defaultTheme = appStore.theme;
   const themeNames = ['light', 'dark', 'system', ...Object.keys(themes ?? {})];
 
@@ -128,7 +93,7 @@ function createVuetifyInstance(appStore: ReturnType<typeof useAppStore>) {
       defaultTheme: defaultTheme,
       themes: themes,
     },
-    defaults: defaults,
+    defaults: { VCheckbox: { color: 'primary' } },
   });
 }
 
@@ -140,66 +105,6 @@ export default function buildVuetify() {
     () => appStore.jsonforms.locale,
     (locale: string) => {
       vuetify.locale.current.value = locale;
-    },
-  );
-
-  // Watch for changes in the variant and update Vuetify
-  watch(
-    () => appStore.variant,
-    (variant: string, oldVariant: string) => {
-      if (variant !== oldVariant) {
-        if (variant) {
-          vuetify.defaults.value = {
-            ...vuetify.defaults.value,
-            VField: {
-              ...vuetify.defaults.value?.VField,
-              variant: variant,
-            },
-            VTextField: {
-              ...vuetify.defaults.value?.VTextField,
-              variant: variant,
-            },
-            VCombobox: {
-              ...vuetify.defaults.value?.VCombobox,
-              variant: variant,
-            },
-            VSelect: {
-              ...vuetify.defaults.value?.VSelect,
-              variant: variant,
-            },
-            VAutocomplete: {
-              ...vuetify.defaults.value?.VAutocomplete,
-              variant: variant,
-            },
-            VTextarea: {
-              ...vuetify.defaults.value?.VTextarea,
-              variant: variant,
-            },
-            VMonacoEditor: {
-              ...vuetify.defaults.value?.VTextarea,
-              variant: variant,
-            },
-            VNumberInput: {
-              ...vuetify.defaults.value?.VNumberInput,
-              variant: variant,
-            },
-            VDateInput: {
-              ...vuetify.defaults.value?.VDateInput,
-              variant: variant,
-            },
-          };
-        } else {
-          delete vuetify.defaults.value?.VField?.variant;
-          delete vuetify.defaults.value?.VTextField?.variant;
-          delete vuetify.defaults.value?.VCombobox?.variant;
-          delete vuetify.defaults.value?.VSelect?.variant;
-          delete vuetify.defaults.value?.VAutocomplete?.variant;
-          delete vuetify.defaults.value?.VTextarea?.variant;
-          delete vuetify.defaults.value?.VMonacoEditor?.variant;
-          delete vuetify.defaults.value?.VNumberInput?.variant;
-          delete vuetify.defaults.value?.VDateInput?.variant;
-        }
-      }
     },
   );
 
