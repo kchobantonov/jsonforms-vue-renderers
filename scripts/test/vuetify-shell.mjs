@@ -191,9 +191,9 @@ async function testWorkspaceSplit(page, origin, webcomponent) {
   );
   await page.reload();
   const split = page.locator('.example-workspace-split');
-  const form = split.locator('.example-workspace-form');
-  const data = split.locator('.example-workspace-data');
-  const handle = split.locator(':scope > .splitpanes__splitter');
+  const form = split.locator('.splitpanes__pane').first();
+  const data = split.locator('.splitpanes__pane').nth(1);
+  const handle = split.getByRole('separator', { name: 'Resize form and data panes', exact: true });
   await data.getByRole('button', { name: 'Reload Data', exact: true }).waitFor();
   await data.getByRole('button', { name: 'Apply Data', exact: true }).waitFor();
   await page.waitForFunction(() => !window.location.hash.includes('active-tab=data'));
@@ -202,6 +202,13 @@ async function testWorkspaceSplit(page, origin, webcomponent) {
   assert.ok(formBounds.width > dataBounds.width * 2.5);
   assert.ok(formBounds.x < dataBounds.x);
 
+  assert.equal(await handle.getAttribute('tabindex'), '0');
+  assert.equal(await handle.getAttribute('aria-valuenow'), '75');
+  await handle.press('Home');
+  assert.equal(await handle.getAttribute('aria-valuenow'), '20');
+  await handle.press('End');
+  assert.equal(await handle.getAttribute('aria-valuenow'), '80');
+
   const divider = await handle.boundingBox();
   await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2);
   await page.mouse.down();
@@ -209,11 +216,14 @@ async function testWorkspaceSplit(page, origin, webcomponent) {
     steps: 8,
   });
   await page.mouse.up();
-  await page.waitForFunction(() => {
-    const form = document.querySelector('.example-workspace-form');
-    const data = document.querySelector('.example-workspace-data');
+  const workspace = await split.elementHandle();
+  await page.waitForFunction((root) => {
+    const [form, data] = root.querySelectorAll(
+      '.jsonforms-vuetify-split-pane-pair > .splitpanes__pane',
+    );
     return form.getBoundingClientRect().width < data.getBoundingClientRect().width;
-  });
+  }, workspace);
+  await workspace.dispose();
 
   const settings = page.getByRole('button', { name: 'Settings', exact: true });
   const drawer = page.getByRole('dialog', { name: 'Settings' });
@@ -222,6 +232,9 @@ async function testWorkspaceSplit(page, origin, webcomponent) {
   await drawer.getByRole('button', { name: 'Close settings' }).click();
   await expectDrawerClosed(page, drawer, settings);
   assert.ok((await form.boundingBox()).x > (await data.boundingBox()).x);
+  const beforeRtlResize = Number(await handle.getAttribute('aria-valuenow'));
+  await handle.press('ArrowLeft');
+  assert.ok(Number(await handle.getAttribute('aria-valuenow')) > beforeRtlResize);
 
   await page.setViewportSize({ width: 640, height: 880 });
   await handle.waitFor({ state: 'hidden' });

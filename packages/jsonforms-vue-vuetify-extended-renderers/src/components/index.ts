@@ -14,4 +14,5 @@ export const VMonacoEditor = async (): Promise<DefineComponent<MonacoEditorProps
   return VMonacoEditor as unknown as DefineComponent<MonacoEditorProps>;
 };
 export { default as VSplitpanes } from './VSplitpanes.vue';
+export { default as VSplitPanePair } from './VSplitPanePair.vue';
 export { default as VPane } from './VPane.vue';

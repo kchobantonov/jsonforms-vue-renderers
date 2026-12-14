@@ -1,42 +1,32 @@
 <template>
-  <VSplitpanes
-    class="example-workspace-split"
-    :class="{ 'is-stacked': narrow }"
-    :horizontal="narrow"
-  >
-    <VPane class="example-workspace-form" :size="showData ? 75 : 100" :min-size="20">
+  <div class="example-workspace-split">
+    <VSplitPanePair
+      label="Resize form and data panes"
+      :split="showData"
+      :initial-size="75"
+      :min-size="20"
+      :max-size="80"
+      :stacked="narrow"
+    >
       <slot />
-    </VPane>
-    <VPane v-if="showData" class="example-workspace-data" :size="25" :min-size="20">
-      <slot name="data" />
-    </VPane>
-  </VSplitpanes>
+      <template #details>
+        <slot name="data" />
+      </template>
+    </VSplitPanePair>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { VSplitPanePair } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
 import { useDisplay } from 'vuetify';
-import { VPane, VSplitpanes } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
 
 defineProps<{ showData: boolean }>();
 const { smAndDown: narrow } = useDisplay();
 </script>
 
 <style scoped>
-.example-workspace-split {
+.example-workspace-split :deep(.jsonforms-vuetify-split-pane-pair > .splitpanes__pane) {
   height: auto;
-}
-
-.example-workspace-split :deep(> .splitpanes__pane) {
-  height: auto;
-  min-width: 0;
   overflow: visible;
-}
-
-.example-workspace-split :deep(> .splitpanes__splitter) {
-  z-index: 2;
-}
-
-.example-workspace-split.is-stacked :deep(> .splitpanes__splitter) {
-  display: none;
 }
 </style>

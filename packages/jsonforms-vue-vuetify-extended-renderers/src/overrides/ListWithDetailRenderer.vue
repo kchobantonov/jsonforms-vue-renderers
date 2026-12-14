@@ -28,7 +28,7 @@
       <VRow v-if="length === 0" :class="style.noData"
         ><VCol>{{ control.translations.noDataMessage }}</VCol></VRow
       >
-      <ListDetailPanes v-else :panes="ListDetailSplitter">
+      <ListDetailPanes v-else :panes="VSplitPanePair">
         <VList v-model:selected="selection">
           <VVirtualScroll :items="items" :item-height="64" :height="Math.min(length * 64, 384)">
             <template #default="{ index }">
@@ -69,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import ListDetailSplitter from '../components/ListDetailSplitter.vue';
+import VSplitPanePair from '../components/VSplitPanePair.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
