@@ -22,6 +22,7 @@ import {
   testDemoNavigation,
   testDemoSpec13,
   testDemoWorkspace,
+  testShadcnWorkspace,
   testMixedDemo,
 } from './test/demo-host.mjs';
 import { testTemporalDate } from './test/temporal-date.mjs';
@@ -115,6 +116,7 @@ import {
 const packed = process.argv.includes('--packed');
 const demosOnly = process.argv.includes('--demos');
 const demoWorkspaceOnly = process.argv.includes('--demo-workspace-only');
+const shadcnWorkspaceOnly = process.argv.includes('--shadcn-workspace-only');
 const navigationOnly = process.argv.includes('--navigation-only');
 const spec13Only = process.argv.includes('--spec-1.3-only');
 const sliderOnly = process.argv.includes('--slider-only');
@@ -978,7 +980,9 @@ async function testWebComponents(browser) {
 
 const browser = await chromium.launch();
 try {
-  if (demoWorkspaceOnly) {
+  if (shadcnWorkspaceOnly) {
+    await testDemoHosts(browser, undefined, testShadcnWorkspace, ['shadcn']);
+  } else if (demoWorkspaceOnly) {
     await testDemoHosts(browser, undefined, testDemoWorkspace, ['antdv', 'shadcn']);
   } else if (demosOnly && (vuetifyMixedOnly || mixedSelectorsOnly)) {
     await testDemoHosts(
@@ -995,7 +999,8 @@ try {
         : undefined;
     await testDemoHosts(browser, measureCoverage ? browserHits : undefined, focusedDemo);
   }
-  if (!demosOnly && !navigationOnly && !demoWorkspaceOnly) await testWebComponents(browser);
+  if (!demosOnly && !navigationOnly && !demoWorkspaceOnly && !shadcnWorkspaceOnly)
+    await testWebComponents(browser);
 } finally {
   await browser.close();
 }

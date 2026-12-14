@@ -327,32 +327,14 @@ main.no-sidebar {
 }
 
 .tabs-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0;
   padding: 1.25rem 1rem 0;
-  border-bottom: 1px solid var(--border);
 }
 
-.tabs-list button:first-child {
+.tabs-list [role='tab']:first-child {
   margin-inline-end: auto;
 }
 
-.tabs-list button {
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0.55rem 0.75rem;
-}
-
-.tabs-list button.active {
-  border-color: var(--brand);
-  color: var(--text);
-}
-
-.tabs-list button:has(.demo-tab-validation) {
+.tabs-list [role='tab']:has(.demo-tab-validation) {
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;

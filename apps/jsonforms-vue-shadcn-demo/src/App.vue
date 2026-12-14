@@ -119,7 +119,7 @@
         <div>
           <h1>JSON Forms shadcn-vue</h1>
           <p>
-            Headless renderer suite for JSON Forms 3.8 with shadcn-vue primitives, advanced layouts,
+            Headless renderer suite for JSON Forms 3.9 with shadcn-vue primitives, advanced layouts,
             templates, actions, and web component support.
           </p>
           <button class="button primary large" type="button" @click="openExample('main')">
@@ -137,79 +137,28 @@
           <JsonFormsHost />
         </div>
 
-        <div v-else class="demo-tabs">
-          <div class="tabs-list">
-            <template v-for="tab in allTabs" :key="tab.key">
-              <Tooltip v-if="tab.key === 'demo' && errors.length">
-                <TooltipTrigger>
-                  <button
-                    type="button"
-                    :class="{ active: activeTab === tab.key }"
-                    @click="activeTab = tab.key"
-                  >
-                    <span>{{ layout === 'demo-and-data' ? 'Demo and Data' : tab.label }}</span>
-                    <span class="demo-tab-validation" :aria-label="`${errors.length} errors`">
-                      <IconAlertCircle />
-                      <span class="demo-tab-validation-badge">{{ errors.length }}</span>
-                    </span>
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <div class="demo-validation-tooltip">
-                    <strong>Validation Errors</strong>
-                    <span
-                      v-for="(message, index) in validationMessages"
-                      :key="`${message}-${index}`"
-                    >
-                      {{ message }}
-                    </span>
-                  </div>
-                </TooltipContent>
-              </Tooltip>
-              <button
-                v-else
-                type="button"
-                :class="{ active: activeTab === tab.key }"
-                @click="activeTab = tab.key"
-              >
-                {{ tab.key === 'demo' && layout === 'demo-and-data' ? 'Demo and Data' : tab.label }}
-              </button>
-            </template>
-          </div>
-
-          <template v-if="activeTab === 'demo'">
-            <DemoSplitter v-if="layout === 'demo-and-data'" :rtl="rtl">
-              <DemoPanel />
-              <template #data>
-                <EditorPanel
-                  :model-value="readModel('data')"
-                  @update:model-value="updateModel('data', $event)"
-                  title="Data"
-                  :dark="dark"
-                  :error="editorErrors.data"
-                  @reload="reloadModel('data')"
-                  @apply="applyModel('data')"
-                />
-              </template>
-            </DemoSplitter>
-            <div v-else class="panel demo-panel">
-              <DemoPanel />
-            </div>
+        <DemoWorkspace
+          v-else
+          v-model="activeTab"
+          :tabs="visibleEditorTabs"
+          :layout="layout"
+          :rtl="rtl"
+          :error-count="errors.length"
+          :messages="validationMessages"
+        >
+          <template #demo><DemoPanel /></template>
+          <template #editor="{ tab }">
+            <EditorPanel
+              :model-value="readModel(tab.key)"
+              @update:model-value="updateModel(tab.key, $event)"
+              :title="tab.label"
+              :dark="dark"
+              :error="editorErrors[tab.key]"
+              @reload="reloadModel(tab.key)"
+              @apply="applyModel(tab.key)"
+            />
           </template>
-
-          <EditorPanel
-            v-for="tab in visibleEditorTabs"
-            v-show="activeTab === tab.key"
-            :key="tab.key"
-            :model-value="readModel(tab.key)"
-            @update:model-value="updateModel(tab.key, $event)"
-            :title="tab.label"
-            :dark="dark"
-            :error="editorErrors[tab.key]"
-            @reload="reloadModel(tab.key)"
-            @apply="applyModel(tab.key)"
-          />
-        </div>
+        </DemoWorkspace>
       </section>
     </main>
 
@@ -292,8 +241,6 @@
 
 <script setup lang="ts">
 import {
-  MonacoEditor,
-  DemoSplitter,
   createDemoExamples,
   demoLayoutOptions as layoutOptions,
   demoLocaleOptions,
@@ -321,48 +268,13 @@ import {
 import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 import type { ValidationMode } from '@jsonforms/core';
 import { computed, defineComponent, h, reactive, ref, watch } from 'vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import ShadcnVueLogo from './assets/ShadcnVueLogo.vue';
+import DemoWorkspace from './components/DemoWorkspace.vue';
+import EditorPanel from './components/EditorPanel.vue';
 import RendererToggles from './components/RendererToggles.vue';
-
-const EditorPanel = defineComponent({
-  props: {
-    title: { type: String, required: true },
-    modelValue: { type: String, required: true },
-    dark: Boolean,
-    error: String,
-  },
-  emits: ['update:modelValue', 'reload', 'apply'],
-  setup(props, { emit }) {
-    return () =>
-      h('div', { class: 'editor-panel panel' }, [
-        h('div', { class: 'editor-heading' }, [
-          h('h2', props.title),
-          h('div', { class: 'action-row' }, [
-            h(
-              'button',
-              { class: 'button', type: 'button', onClick: () => emit('reload') },
-              'Reload',
-            ),
-            h(
-              'button',
-              { class: 'button primary', type: 'button', onClick: () => emit('apply') },
-              'Apply',
-            ),
-          ]),
-        ]),
-        props.error ? h('p', { role: 'alert' }, props.error) : null,
-        h(MonacoEditor, {
-          modelValue: props.modelValue,
-          dark: props.dark,
-          'onUpdate:modelValue': (value: string) => emit('update:modelValue', value),
-        }),
-      ]);
-  },
-});
 
 const createIcon = (name: string, paths: string[]) =>
   defineComponent({
@@ -387,11 +299,6 @@ const createIcon = (name: string, paths: string[]) =>
   });
 
 const IconMenu = createIcon('IconMenu', ['M4 6h16', 'M4 12h16', 'M4 18h16']);
-const IconAlertCircle = createIcon('IconAlertCircle', [
-  'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
-  'M12 8v4',
-  'M12 16h.01',
-]);
 const IconPanels = createIcon('IconPanels', ['M3 3h18v18H3z', 'M9 3v18', 'M9 9h12']);
 const IconGithub = createIcon('IconGithub', [
   'M9 19c-5 1.5-5-2.5-7-3',
@@ -447,7 +354,6 @@ const filteredExamples = computed(() => {
 });
 const dark = useDemoColorMode(mode);
 const visibleEditorTabs = useDemoEditorTabs(layout, activeTab);
-const allTabs = computed(() => [{ key: 'demo', label: 'Demo' }, ...visibleEditorTabs.value]);
 
 const webComponentCustomStyle = `
   .jsonforms-shadcn-webcomponent {

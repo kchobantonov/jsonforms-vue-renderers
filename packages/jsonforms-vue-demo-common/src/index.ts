@@ -9,6 +9,7 @@ export * from './app/formElementInputs';
 export { useLocalStorage } from './app/localStorage';
 export * from './i18n';
 export { useDemoColorMode } from './app/useDemoColorMode';
+export { useDemoMediaQuery } from './app/useDemoMediaQuery';
 export { demoEditorTabs } from './app/useDemoEditorModels';
 export { useDemoWorkspaceForm } from './app/useDemoWorkspaceForm';
 export {

@@ -878,6 +878,16 @@ async function testDemoWorkspace(page, origin, tag, webcomponent) {
   await testButtonExample(page, origin, tag, webcomponent);
   await testFormDocument(page, origin, webcomponent);
   await testDemoSpec13(page, origin, tag, webcomponent);
+  await testWorkspacePanels(page, origin, tag, webcomponent);
+}
+
+export async function testShadcnWorkspace(page, origin, tag, webcomponent) {
+  await testInferenceExample(page, origin, tag, webcomponent);
+  await testFormDocument(page, origin, webcomponent);
+  await testWorkspacePanels(page, origin, tag, webcomponent);
+}
+
+async function testWorkspacePanels(page, origin, tag, webcomponent) {
   await page.evaluate(
     (key) => {
       localStorage.setItem(key, JSON.stringify('demo-and-data'));
@@ -885,14 +895,27 @@ async function testDemoWorkspace(page, origin, tag, webcomponent) {
     `${tag.replace('jsonforms-vue-', '')}-example-layout`,
   );
   await page.goto(`${origin}#/examples/main?drawer=false&use-webcomponent=${webcomponent}`);
+  await page.reload();
   const split = page.locator('.demo-splitter');
-  const divider = split.locator('.splitpanes__splitter');
+  const divider = split.locator('.splitpanes__splitter, [data-slot="resizable-handle"]');
   await divider.waitFor();
   await split.locator('.demo-splitter-data .monaco-editor').waitFor();
+  if (tag.endsWith('-shadcn')) {
+    const tabs = page.getByRole('tablist', { name: 'Example workspace' });
+    const schemaTab = tabs.getByRole('tab', { name: 'Schema', exact: true });
+    await tabs.getByRole('tab', { name: /^Demo and Data/ }).press('ArrowRight');
+    assert.equal(await schemaTab.getAttribute('aria-selected'), 'true');
+    await schemaTab.press('ArrowLeft');
+    const before = await divider.getAttribute('aria-valuenow');
+    await divider.press('ArrowRight');
+    assert.notEqual(await divider.getAttribute('aria-valuenow'), before);
+  }
   await page.setViewportSize({ width: 640, height: 880 });
   await divider.waitFor({ state: 'hidden' });
-  assert.ok(await split.locator('.demo-splitter-main').isVisible());
-  assert.ok(await split.locator('.demo-splitter-data').isVisible());
+  const main = await split.locator('.demo-splitter-main').boundingBox();
+  const data = await split.locator('.demo-splitter-data').boundingBox();
+  assert.ok(main && data);
+  assert.ok(data.y >= main.y + main.height - 1);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Read-only', exact: true }).click();
   await page.waitForFunction(() => window.location.hash.includes('read-only=true'));
