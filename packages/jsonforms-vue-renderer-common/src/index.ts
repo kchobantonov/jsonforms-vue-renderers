@@ -64,6 +64,7 @@ export * from './mixed/mixed';
 export * from './mixed/mixedJsonDraft';
 export * from './mixed/mixedPresentation';
 export * from './mixed/mixedSelection';
+export * from './mixed/useMixedControl';
 export * from './mixed/mixedTreeValue';
 export * from './mixed/recursiveTree';
 export * from './mixed/recursiveTreeNavigation';

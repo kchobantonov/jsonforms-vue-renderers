@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { markRaw, nextTick } from 'vue';
 import { antdvCells, antdvRenderers } from '../../src/renderers';
 
+import MixedTypeSelect from '../../src/complex/components/MixedTypeSelect.vue';
+
 const schema = {
   type: ['string', 'object', 'array'],
   properties: { name: { type: 'string' } },
@@ -24,12 +26,10 @@ describe('MixedRenderer', () => {
     });
 
     const selectType = async (type: 'object' | 'array') => {
-      const select = wrapper.get('select');
-      const option = select
-        .findAll('option')
-        .find((entry) => entry.text().toLowerCase().includes(type));
+      const selector = wrapper.getComponent(MixedTypeSelect);
+      const option = selector.props('items').find((entry) => entry.label.toLowerCase() === type);
       expect(option).toBeDefined();
-      await select.setValue(option!.attributes('value'));
+      selector.vm.$emit('change', option!.value);
       await nextTick();
     };
 

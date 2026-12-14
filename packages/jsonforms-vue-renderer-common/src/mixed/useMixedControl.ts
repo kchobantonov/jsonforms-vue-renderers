@@ -1,0 +1,159 @@
+import type { JsonSchema } from '@jsonforms/core';
+import { useJsonForms, useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
+import { computed, nextTick, type ComputedRef, type Ref } from 'vue';
+import {
+  createMixedRenderInfos,
+  mixedTreeDetail,
+  toMixedTreeNodeId,
+  useMixedFrame,
+  useMixedTree,
+} from './mixed';
+import { useMixedSelection } from './mixedSelection';
+
+export interface MixedTypeSelectProps {
+  id: string;
+  label: string;
+  value: string;
+  items: Array<{ value: string; label: string }>;
+  required?: boolean;
+  clearable?: boolean;
+  disabled?: boolean;
+  invalid?: boolean;
+}
+
+export interface MixedTypeSelectEvents {
+  change: [value: string];
+  focus: [];
+  blur: [];
+}
+
+type MixedControlBinding = ReturnType<typeof useJsonFormsControl>;
+
+interface MixedControlOptions extends Pick<MixedControlBinding, 'control' | 'handleChange'> {
+  schema: () => JsonSchema;
+  computedLabel: ComputedRef<string>;
+  clearable: () => boolean;
+  restrict: () => boolean;
+  mixedRoot: Readonly<Ref<HTMLElement | null>>;
+}
+
+export function useMixedControl(options: MixedControlOptions) {
+  const { control, computedLabel, handleChange, mixedRoot } = options;
+  const jsonforms = useJsonForms();
+  const t = useTranslator();
+
+  const { collapsible, expanded, openForTypeChange } = useMixedFrame(control);
+
+  const mixedRenderInfos = computed(() =>
+    createMixedRenderInfos(
+      options.schema(),
+      control.value.schema,
+      control.value.rootSchema,
+      control.value.uischema,
+      control.value.path,
+      jsonforms.uischemas || [],
+    ),
+  );
+
+  const {
+    valueType,
+    selected,
+    canClear,
+    needsConfirmation,
+    selectType,
+    confirmTypeChange,
+    cancelTypeChange,
+  } = useMixedSelection({
+    control,
+    branches: mixedRenderInfos,
+    clearable: options.clearable,
+    formData: () => jsonforms.core?.data,
+    handleChange,
+    onChange: (type) => {
+      activeNodeId.value = toMixedTreeNodeId(control.value.path);
+      if (type === null) {
+        void nextTick(() =>
+          mixedRoot.value
+            ?.querySelector<HTMLElement>('[data-mixed-type-select] [role="combobox"]')
+            ?.focus(),
+        );
+      } else if (type === 'object' || type === 'array') {
+        openForTypeChange();
+      }
+    },
+  });
+
+  const selectValue = computed(() => selected.value?.label ?? '');
+  const mixedTypeOptions = computed(() =>
+    mixedRenderInfos.value.map((info) => ({
+      value: info.label,
+      label: t.value(info.label, info.label),
+    })),
+  );
+  const schema = computed(() => selected.value?.schema);
+  const resolvedSchema = computed(() => selected.value?.resolvedSchema);
+  const uischema = computed(() => selected.value?.uischema);
+  const isComplexSelected = computed(
+    () => resolvedSchema.value?.type === 'array' || resolvedSchema.value?.type === 'object',
+  );
+  const hideDispatch = computed(
+    () => resolvedSchema.value?.type === 'null' && control.value.data === null,
+  );
+  const tree = useMixedTree({
+    control,
+    computedLabel,
+    resolvedSchema,
+    valueType,
+    handleChange,
+    restrict: options.restrict,
+    validator: () => jsonforms.core?.ajv,
+    translate: () => t.value,
+  });
+  const { activeNodeId, isNestedComplexType, selectedNode, showPrimitivesInTree, showTreeView } =
+    tree;
+  const detail = computed(() => mixedTreeDetail(selectedNode.value, selected.value));
+  const primitiveToggleLabel = computed(() =>
+    showPrimitivesInTree.value
+      ? t.value('mixed.hidePrimitives', 'Hide primitive values')
+      : t.value('mixed.showPrimitives', 'Show primitive values'),
+  );
+  const showStructuredPanel = computed(
+    () =>
+      showTreeView.value ||
+      (isComplexSelected.value && !!schema.value && !!uischema.value && !isNestedComplexType.value),
+  );
+  const showPrimitiveInline = computed(
+    () =>
+      !!schema.value &&
+      !!uischema.value &&
+      !hideDispatch.value &&
+      !showTreeView.value &&
+      !isNestedComplexType.value &&
+      !isComplexSelected.value,
+  );
+  const displayLabel = computed(
+    () => control.value.label ?? computedLabel.value.replace(/ \*$/, ''),
+  );
+
+  return {
+    ...tree,
+    collapsible,
+    expanded,
+    canClear,
+    needsConfirmation,
+    confirmTypeChange,
+    cancelTypeChange,
+    selectValue,
+    selected,
+    mixedTypeOptions,
+    schema,
+    uischema,
+    hideDispatch,
+    detail,
+    primitiveToggleLabel,
+    showPrimitiveInline,
+    showStructuredPanel,
+    displayLabel,
+    handleSelectChange: (value: string) => selectType(value || null),
+  };
+}

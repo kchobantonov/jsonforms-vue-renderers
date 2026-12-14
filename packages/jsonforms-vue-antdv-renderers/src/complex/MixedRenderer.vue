@@ -1,15 +1,13 @@
 <template>
-  <div v-if="control.visible" class="jsonforms-antdv-mixed">
+  <div v-if="control.visible" ref="mixedRoot" class="jsonforms-antdv-mixed">
     <div
       v-if="!showStructuredPanel"
       class="jsonforms-antdv-mixed-selector-row"
       :class="{ 'jsonforms-antdv-mixed-selector-row-inline': showPrimitiveInline }"
     >
-      <MixedTypeSelector
+      <MixedTypeSelect
         :id="`${control.id}-input-selector`"
-        field-class="jsonforms-antdv-mixed-selector-field"
-        label-class="jsonforms-antdv-control-label"
-        select-class="jsonforms-antdv-native-select jsonforms-antdv-mixed-selector"
+        class="jsonforms-antdv-mixed-selector-field"
         :label="displayLabel"
         :value="selectValue"
         :items="mixedTypeOptions"
@@ -71,11 +69,9 @@
       <CollapsePanel key="value" :show-arrow="collapsible" @keydown.space="activateCollapseHeader">
         <template #header>
           <div @click.stop @keypress.stop>
-            <MixedTypeSelector
+            <MixedTypeSelect
               :id="`${control.id}${showTreeView ? '-tree' : ''}-input-selector`"
-              field-class="jsonforms-antdv-mixed-selector-field jsonforms-antdv-mixed-structured-selector"
-              label-class="jsonforms-antdv-control-label"
-              select-class="jsonforms-antdv-native-select jsonforms-antdv-mixed-selector"
+              class="jsonforms-antdv-mixed-selector-field jsonforms-antdv-mixed-structured-selector"
               :label="displayLabel"
               :value="selectValue"
               :items="mixedTypeOptions"
@@ -219,7 +215,6 @@ import type { ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
-  useJsonForms,
   useJsonFormsControl,
   useTranslator,
   type RendererProps,
@@ -228,22 +223,17 @@ import {
   MixedTreeDetail,
   MixedTreeIcon,
   MixedTypeConfirmation,
-  MixedTypeSelector,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  createMixedRenderInfos,
   flattenMixedTree,
-  mixedTreeDetail,
-  toMixedTreeNodeId,
-  useMixedFrame,
-  useMixedSelection,
-  useMixedTree,
+  useMixedControl,
   type MixedTreeNode,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { Button, Collapse, CollapsePanel, Input, Modal, Tree, theme } from 'ant-design-vue';
-import { computed, onBeforeUnmount, provide, ref } from 'vue';
+import { computed, useTemplateRef, onBeforeUnmount, provide, ref } from 'vue';
 import MixedTreeTitle from './components/MixedTreeTitle.vue';
 import { activateCollapseHeader } from '../layouts/common';
+import MixedTypeSelect from './components/MixedTypeSelect.vue';
 import { IsDynamicPropertyContext, useAntdvControl } from '../util';
 
 interface AntdvTreeNode {
@@ -255,7 +245,7 @@ interface AntdvTreeNode {
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
-const jsonforms = useJsonForms();
+const mixedRoot = useTemplateRef<HTMLElement>('mixedRoot');
 const t = useTranslator();
 const { token } = theme.useToken();
 
@@ -263,60 +253,25 @@ provide(IsDynamicPropertyContext, true);
 
 const { control, appliedOptions, clearable, computedLabel, handleBlur, handleFocus, handleChange } =
   input;
-const { collapsible, expanded, openForTypeChange } = useMixedFrame(control);
-
-const mixedRenderInfos = computed(() =>
-  createMixedRenderInfos(
-    props.schema,
-    control.value.schema,
-    control.value.rootSchema,
-    control.value.uischema,
-    control.value.path,
-    jsonforms.uischemas || [],
-  ),
-);
-
 const {
-  valueType,
-  selected,
+  collapsible,
+  expanded,
   canClear,
   needsConfirmation,
-  selectType,
   confirmTypeChange,
   cancelTypeChange,
-} = useMixedSelection({
-  control,
-  branches: mixedRenderInfos,
-  clearable: () => clearable.value,
-  formData: () => jsonforms.core?.data,
-  handleChange,
-  onChange: (type) => {
-    activeNodeId.value = toMixedTreeNodeId(control.value.path);
-    if (type === 'object' || type === 'array') {
-      openForTypeChange();
-    }
-  },
-});
-
-const selectValue = computed(() =>
-  selected.value ? String(mixedRenderInfos.value.indexOf(selected.value)) : '',
-);
-const mixedTypeOptions = computed(() =>
-  mixedRenderInfos.value.map((info, index) => ({
-    value: String(index),
-    label: t.value(info.label, info.label),
-  })),
-);
-const schema = computed(() => selected.value?.schema);
-const resolvedSchema = computed(() => selected.value?.resolvedSchema);
-const uischema = computed(() => selected.value?.uischema);
-const isComplexSelected = computed(
-  () => resolvedSchema.value?.type === 'array' || resolvedSchema.value?.type === 'object',
-);
-const hideDispatch = computed(
-  () => resolvedSchema.value?.type === 'null' && control.value.data === null,
-);
-const {
+  selectValue,
+  selected,
+  mixedTypeOptions,
+  schema,
+  uischema,
+  hideDispatch,
+  detail,
+  primitiveToggleLabel,
+  showPrimitiveInline,
+  showStructuredPanel,
+  displayLabel,
+  handleSelectChange,
   activeNodeId,
   cancelDelete,
   cancelRename,
@@ -340,37 +295,15 @@ const {
   treeNodes,
   treeSearch,
   updateIsolatedNode,
-} = useMixedTree({
+} = useMixedControl({
   control,
   computedLabel,
-  resolvedSchema,
-  valueType,
   handleChange,
+  mixedRoot,
+  schema: () => props.schema,
+  clearable: () => clearable.value,
   restrict: () => appliedOptions.value.restrict !== false,
-  validator: () => jsonforms.core?.ajv,
-  translate: () => t.value,
 });
-const detail = computed(() => mixedTreeDetail(selectedNode.value, selected.value));
-const primitiveToggleLabel = computed(() =>
-  showPrimitivesInTree.value
-    ? t.value('mixed.hidePrimitives', 'Hide primitive values')
-    : t.value('mixed.showPrimitives', 'Show primitive values'),
-);
-const showStructuredPanel = computed(
-  () =>
-    showTreeView.value ||
-    (isComplexSelected.value && !!schema.value && !!uischema.value && !isNestedComplexType.value),
-);
-const showPrimitiveInline = computed(
-  () =>
-    !!schema.value &&
-    !!uischema.value &&
-    !hideDispatch.value &&
-    !showTreeView.value &&
-    !isNestedComplexType.value &&
-    !isComplexSelected.value,
-);
-const displayLabel = computed(() => control.value.label ?? computedLabel.value.replace(/ \*$/, ''));
 
 const toAntdvTreeData = (nodes: MixedTreeNode[]): AntdvTreeNode[] =>
   nodes.map((node) => ({
@@ -475,14 +408,6 @@ const nudgeSplitter = (amount: number) => {
 };
 
 onBeforeUnmount(stopSplitterDrag);
-
-function handleSelectChange(value: string) {
-  if (value === '') selectType(null);
-  else {
-    const type = mixedRenderInfos.value[Number(value)]?.label;
-    if (type) selectType(type);
-  }
-}
 </script>
 
 <style scoped>
@@ -511,33 +436,6 @@ function handleSelectChange(value: string) {
   min-width: 0;
 }
 
-.jsonforms-antdv-control-label {
-  color: rgb(31 41 55);
-  font-size: 0.92rem;
-  font-weight: 650;
-}
-
-.jsonforms-antdv-control-label[data-required='true']::after {
-  content: ' *';
-  color: #dc2626;
-}
-
-.jsonforms-antdv-input,
-.jsonforms-antdv-native-select {
-  width: 100%;
-  min-height: 2.35rem;
-  border: 1px solid #d9d9d9;
-  border-radius: 6px;
-  background: #ffffff;
-  color: rgb(17 24 39);
-  font: inherit;
-  padding: 0.45rem 0.65rem;
-}
-
-.jsonforms-antdv-mixed-selector {
-  max-width: 18rem;
-}
-
 .jsonforms-antdv-mixed-tree-search {
   width: 100%;
   max-width: none;
@@ -546,29 +444,6 @@ function handleSelectChange(value: string) {
 .jsonforms-antdv-control-error {
   color: v-bind('token.colorError');
   font-size: v-bind('token.fontSizeSM + "px"');
-}
-
-.jsonforms-antdv-button {
-  min-height: 2.25rem;
-  border: 1px solid #d9d9d9;
-  border-radius: 6px;
-  background: #ffffff;
-  color: rgb(17 24 39);
-  cursor: pointer;
-  font: inherit;
-  padding: 0.4rem 0.75rem;
-}
-
-.jsonforms-antdv-button-danger {
-  border-color: #dc2626;
-  color: #dc2626;
-}
-
-.jsonforms-antdv-button:disabled,
-.jsonforms-antdv-input:disabled,
-.jsonforms-antdv-native-select:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }
 
 .jsonforms-antdv-mixed-panel {
@@ -583,7 +458,7 @@ function handleSelectChange(value: string) {
   column-gap: 0.75rem;
 }
 
-.jsonforms-antdv-mixed-structured-selector :deep(label) {
+.jsonforms-antdv-mixed-structured-selector > :deep(label) {
   order: 1;
 }
 

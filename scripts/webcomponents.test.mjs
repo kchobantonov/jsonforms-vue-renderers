@@ -67,6 +67,7 @@ import { testChoiceClearing, testChoiceClearingTouch } from './test/choice-clear
 import { testChoiceGroups } from './test/choice-groups.mjs';
 import { testChoiceIdentity, testChoiceSearch } from './test/choice-identity.mjs';
 import { testMixedSelection } from './test/mixed-selection.mjs';
+import { selectOneOf } from './test/oneof-select.mjs';
 import { testMixedJson } from './test/mixed-json.mjs';
 import { testMonacoWorkerAssets } from './test/monaco-workers.mjs';
 import { testMonacoDiagnostics, testMonacoJsonString } from './test/monaco-diagnostics.mjs';
@@ -118,7 +119,9 @@ const sliderOnly = process.argv.includes('--slider-only');
 const tablesOnly = process.argv.includes('--tables-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
-const focusedSpec = sliderOnly || spec13Only || tablesOnly || collectionsOnly || antdvMixedOnly;
+const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
+const focusedSpec =
+  sliderOnly || spec13Only || tablesOnly || collectionsOnly || antdvMixedOnly || mixedSelectorsOnly;
 const fontsOnly = process.argv.includes('--fonts-only');
 const measureCoverage = process.argv.includes('--coverage');
 assert.ok(!(packed && measureCoverage), 'Collect browser coverage from workspace builds');
@@ -206,16 +209,10 @@ async function testMixedNumericControl(page, tag) {
   );
 
   const form = page.locator(tag).last();
-  const editor = form.locator('input[aria-invalid]');
+  const editor = form.locator('input[aria-invalid]:not([role="combobox"])');
   await editor.waitFor();
-  async function selectType(type) {
-    if (await form.locator('select').count()) {
-      await form.locator('select').selectOption({ label: type });
-      return;
-    }
-    await form.getByRole('combobox', { name: 'Quantity' }).press('Enter');
-    await page.getByRole('option', { name: type, exact: true }).click();
-  }
+  const selector = form.getByRole('combobox', { name: 'Quantity' });
+  const selectType = (type) => selectOneOf(page, selector, type);
   await selectType('number');
   assert.equal(await editor.inputValue(), String(input.data));
   await editor.fill(String(expected.data));
@@ -619,7 +616,8 @@ async function testDurationCell(page, tag, grid = false) {
 }
 
 async function testFocusedSpec(page, tag) {
-  if (antdvMixedOnly) {
+  if (antdvMixedOnly || mixedSelectorsOnly) {
+    await testMixedNumericControl(page, tag);
     await testMixedSelection(page, tag);
     await testMixedTree(page, tag);
     await testMixedLayout(page, tag);
@@ -887,6 +885,7 @@ async function testWebComponents(browser) {
       .at(-1)
       .replace(/-webcomponent$/, '');
     if (antdvMixedOnly && tag !== 'jsonforms-vue-antdv') continue;
+    if (mixedSelectorsOnly && tag === 'jsonforms-vue-vuetify') continue;
     if (!packed) {
       await testElement(join(directory, 'dist'), tag, browser);
       continue;
