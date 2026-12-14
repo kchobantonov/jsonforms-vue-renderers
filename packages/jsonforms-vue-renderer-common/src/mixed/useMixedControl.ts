@@ -42,6 +42,14 @@ export function useMixedControl(options: MixedControlOptions) {
   const jsonforms = useJsonForms();
   const t = useTranslator();
 
+  function focusSelector() {
+    void nextTick(() => {
+      mixedRoot.value
+        ?.querySelector<HTMLElement>('[data-mixed-type-select] :is(input, button)[role="combobox"]')
+        ?.focus();
+    });
+  }
+
   const { collapsible, expanded, openForTypeChange } = useMixedFrame(control);
 
   const mixedRenderInfos = computed(() =>
@@ -72,11 +80,7 @@ export function useMixedControl(options: MixedControlOptions) {
     onChange: (type) => {
       activeNodeId.value = toMixedTreeNodeId(control.value.path);
       if (type === null) {
-        void nextTick(() =>
-          mixedRoot.value
-            ?.querySelector<HTMLElement>('[data-mixed-type-select] [role="combobox"]')
-            ?.focus(),
-        );
+        focusSelector();
       } else if (type === 'object' || type === 'array') {
         openForTypeChange();
       }
@@ -140,6 +144,7 @@ export function useMixedControl(options: MixedControlOptions) {
     collapsible,
     expanded,
     canClear,
+    focusSelector,
     needsConfirmation,
     confirmTypeChange,
     cancelTypeChange,
@@ -154,6 +159,6 @@ export function useMixedControl(options: MixedControlOptions) {
     showPrimitiveInline,
     showStructuredPanel,
     displayLabel,
-    handleSelectChange: (value: string) => selectType(value || null),
+    handleSelectChange: (value: string | null) => selectType(value || null),
   };
 }

@@ -22,6 +22,7 @@ import {
   testDemoNavigation,
   testDemoSpec13,
   testDemoWorkspace,
+  testMixedDemo,
 } from './test/demo-host.mjs';
 import { testTemporalDate } from './test/temporal-date.mjs';
 import { testTemporalClearing } from './test/temporal-clearing.mjs';
@@ -120,8 +121,15 @@ const tablesOnly = process.argv.includes('--tables-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
+const vuetifyMixedOnly = process.argv.includes('--vuetify-mixed-only');
 const focusedSpec =
-  sliderOnly || spec13Only || tablesOnly || collectionsOnly || antdvMixedOnly || mixedSelectorsOnly;
+  sliderOnly ||
+  spec13Only ||
+  tablesOnly ||
+  collectionsOnly ||
+  antdvMixedOnly ||
+  mixedSelectorsOnly ||
+  vuetifyMixedOnly;
 const fontsOnly = process.argv.includes('--fonts-only');
 const measureCoverage = process.argv.includes('--coverage');
 assert.ok(!(packed && measureCoverage), 'Collect browser coverage from workspace builds');
@@ -616,12 +624,13 @@ async function testDurationCell(page, tag, grid = false) {
 }
 
 async function testFocusedSpec(page, tag) {
-  if (antdvMixedOnly || mixedSelectorsOnly) {
+  if (antdvMixedOnly || mixedSelectorsOnly || vuetifyMixedOnly) {
     await testMixedNumericControl(page, tag);
     await testMixedSelection(page, tag);
     await testMixedTree(page, tag);
     await testMixedLayout(page, tag);
     await testMixedLayout(page, tag, 'tree');
+    await testUnrestrictedArray(page, tag);
     console.log(`Verified ${tag} mixed selection and structured panels`);
     return;
   }
@@ -885,7 +894,7 @@ async function testWebComponents(browser) {
       .at(-1)
       .replace(/-webcomponent$/, '');
     if (antdvMixedOnly && tag !== 'jsonforms-vue-antdv') continue;
-    if (mixedSelectorsOnly && tag === 'jsonforms-vue-vuetify') continue;
+    if (vuetifyMixedOnly && tag !== 'jsonforms-vue-vuetify') continue;
     if (!packed) {
       await testElement(join(directory, 'dist'), tag, browser);
       continue;
@@ -908,6 +917,8 @@ const browser = await chromium.launch();
 try {
   if (demoWorkspaceOnly) {
     await testDemoHosts(browser, undefined, testDemoWorkspace, ['antdv', 'shadcn']);
+  } else if (demosOnly && vuetifyMixedOnly) {
+    await testDemoHosts(browser, undefined, testMixedDemo, ['vuetify']);
   } else if (demosOnly || measureCoverage || navigationOnly) {
     const focusedDemo = navigationOnly
       ? testDemoNavigation

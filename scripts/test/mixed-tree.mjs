@@ -17,6 +17,7 @@ function expandMixedTreeRow(tree, page, family, title) {
 
 export async function testMixedTree(page, tag) {
   if (tag === 'jsonforms-vue-antdv') await testAntdvMixedPanel(page, tag);
+  if (tag === 'jsonforms-vue-vuetify') await testVuetifyMixedPanel(page, tag);
   await testFilterRecovery(page, tag);
   await testMixedTreeConjunctiveProperties(page, tag);
   await testSelectedValueClearing(page, tag);
@@ -392,6 +393,42 @@ async function testAntdvMixedPanel(page, tag) {
     assert.equal(await header.getAttribute('aria-expanded'), 'true');
     assert.equal(await disclosure.count(), 0);
     assert.ok(await selector.isEnabled());
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testVuetifyMixedPanel(page, tag) {
+  const form = await mountTree(page, tag);
+  const header = form.locator('.jsonforms-vuetify-mixed-header');
+  const selector = header.getByRole('combobox', { name: 'Payload', exact: true });
+  const toggle = (name) => header.getByRole('button', { name: `${name} editor`, exact: true });
+  const search = form.getByPlaceholder('Search tree...');
+  try {
+    await search.fill('customer');
+    const selectBox = await selector.boundingBox();
+    const labelBox = await header.locator('label').boundingBox();
+    const disclosureBox = await toggle('Collapse').boundingBox();
+    assert.ok(selectBox.x + selectBox.width <= labelBox.x);
+    assert.ok(labelBox.x + labelBox.width <= disclosureBox.x);
+
+    await toggle('Collapse').press('Space');
+    await search.waitFor({ state: 'hidden' });
+    await selector.press('Enter');
+    await page.getByRole('option', { name: 'string', exact: true }).waitFor();
+    await selector.press('Escape');
+    assert.equal(await toggle('Expand').getAttribute('aria-expanded'), 'false');
+
+    await toggle('Expand').press('Enter');
+    await search.waitFor();
+    assert.equal(await search.inputValue(), 'customer');
+    await form.evaluate((element) => {
+      element.uischema = { ...element.uischema, options: { collapsible: false } };
+      element.readonly = true;
+    });
+    await toggle('Collapse').waitFor({ state: 'detached' });
+    assert.ok(await search.isVisible());
+    assert.equal(await search.inputValue(), 'customer');
   } finally {
     await form.evaluate((element) => element.remove());
   }

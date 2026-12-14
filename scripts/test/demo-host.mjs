@@ -332,6 +332,11 @@ async function testMixedTreeFilterExample(page, tag) {
   }
 }
 
+export async function testMixedDemo(page, url, tag, webcomponent) {
+  await testBranchFeedbackExample(page, url, tag, webcomponent);
+  await testMixedTreeFilterExample(page, tag);
+}
+
 async function testRecursiveTreeExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=recursive-tree#/examples/spec-recursive-tree?drawer=false&use-webcomponent=${webcomponent}`,
@@ -940,8 +945,7 @@ export async function testDemoHosts(browser, hits, focused, families = demoFamil
           }
           await testOneOfExample(page, origin, tag, webcomponent);
           await collect();
-          await testBranchFeedbackExample(page, origin, tag, webcomponent);
-          await testMixedTreeFilterExample(page, tag);
+          await testMixedDemo(page, origin, tag, webcomponent);
           await collect();
           await testRecursiveTreeExample(page, origin, tag, webcomponent);
           await collect();

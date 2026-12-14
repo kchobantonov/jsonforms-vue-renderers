@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { waitForOneOfLabel } from './oneof-select.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 
 const schema = {
@@ -39,17 +40,12 @@ async function checkMixedItem(page, tag, value) {
   // The first array item is already expanded. Its mixed editor starts collapsed.
   const selector = itemType(form).filter({ visible: true }).first();
   await selector.waitFor();
-  const type = await selector.evaluate((element) =>
-    element instanceof HTMLSelectElement
-      ? element.selectedOptions[0]?.textContent.trim()
-      : element
-          .closest('.v-select')
-          ?.querySelector('.v-select__selection-text')
-          ?.textContent.trim(),
+  await waitForOneOfLabel(
+    form.locator('[data-mixed-type-select]').first(),
+    Array.isArray(value) ? 'array' : 'object',
   );
-  assert.equal(type?.toLowerCase(), Array.isArray(value) ? 'array' : 'object');
   const expand = tag.endsWith('antdv')
-    ? form.locator('details.jsonforms-antdv-mixed-tree-panel > summary')
+    ? form.locator('.jsonforms-antdv-mixed-tree-panel .ant-collapse-expand-icon').first()
     : form.getByRole('button', { name: 'Expand editor', exact: true });
   await expand.click();
   await form.getByPlaceholder('Search tree...').waitFor();
@@ -72,7 +68,6 @@ async function checkArrayActions(page, tag) {
   await form.getByRole('button', { name: 'Add to Flexible values button', exact: true }).click();
   await assertData(page, form, [second, first, {}]);
   await form.getByRole('button', { name: 'Delete button', exact: true }).last().click();
-  if (tag.endsWith('vuetify')) await form.getByRole('button', { name: 'Yes', exact: true }).click();
   await assertData(page, form, [second, first]);
   await removeForm(form);
 }

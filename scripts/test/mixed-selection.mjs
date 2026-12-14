@@ -51,7 +51,7 @@ export async function testMixedSelection(page, tag) {
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await readValue(), null);
   await form.evaluate((element) => element.remove());
-  if (!tag.endsWith('-vuetify')) await testMixedSelectorClearing(page, tag);
+  await testMixedSelectorClearing(page, tag);
 }
 
 async function testMixedSelectorClearing(page, tag) {
@@ -101,6 +101,12 @@ async function testMixedSelectorClearing(page, tag) {
       ),
     );
     assert.equal(await selector.getAttribute('aria-invalid'), 'true');
+    if (tag.endsWith('-vuetify')) {
+      const inputWidth = await selector.evaluate(
+        (input) => input.closest('.v-field').getBoundingClientRect().width,
+      );
+      assert.ok(Math.abs(inputWidth - (await form.boundingBox()).width) < 20);
+    }
 
     await selectOneOf(page, selector, 'object');
     await form.getByPlaceholder('Search tree...').waitFor();
