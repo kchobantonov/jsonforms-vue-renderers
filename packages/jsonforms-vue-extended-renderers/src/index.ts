@@ -102,6 +102,7 @@ export {
 } from './util/arrayItemDetail';
 export { useArrayItems } from './util/useArrayItems';
 export { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
+export { default as GroupItems } from './components/GroupItems.vue';
 export { default as GroupRegions } from './components/GroupRegions.vue';
 
 export { createRecursiveTreeRendererEntry } from './renderers/RecursiveTreeRenderer.entry';

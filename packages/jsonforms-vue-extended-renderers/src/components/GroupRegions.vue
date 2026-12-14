@@ -27,15 +27,12 @@
     </div>
     <div :id="group.contentId" :hidden="group.collapsed.value">
       <div v-if="placement.body.length" data-group-region="body">
-        <div
-          v-for="{ element, index } in placement.body"
-          :key="layout.path + '-' + index"
-          :class="itemClass"
-          :style="itemStyle(element, index)"
-          :data-part="normalizeLayoutPart(element.options?.part)"
-        >
-          <DispatchRenderer v-bind="childProps(element)" />
-        </div>
+        <GroupItems
+          :layout="layout"
+          :items="placement.body"
+          :item-style="itemStyle"
+          :item-class="itemClass"
+        />
       </div>
       <div v-if="placement.footer" data-group-region="footer">
         <DispatchRenderer v-bind="childProps(placement.footer)" />
@@ -49,8 +46,9 @@ import type { Layout, LayoutProps, UISchemaElement } from '@jsonforms/core';
 import { DispatchRenderer } from '@jsonforms/vue';
 import { toRef } from 'vue';
 import { useGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
-import { normalizeLayoutPart, useGroupItemSizing, type useGroupState } from '../util/layoutState';
+import { useGroupItemSizing, type useGroupState } from '../util/layoutState';
 import ContainerValidationIndicator from './ContainerValidationIndicator.vue';
+import GroupItems from './GroupItems.vue';
 import SectionDataIndicator from './SectionDataIndicator.vue';
 
 const props = defineProps<{

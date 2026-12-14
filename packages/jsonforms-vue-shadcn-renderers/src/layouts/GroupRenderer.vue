@@ -54,45 +54,30 @@
       >
     </FieldLegend>
     <div :id="group.contentId" :hidden="group.collapsed.value">
-      <div
-        v-for="{ element, index, part } in slots"
-        :key="input.layout.value.path + '-' + index"
-        :class="input.styles.group.item"
-        :data-part="part"
-        :style="itemStyle(element, index)"
-      >
-        <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
-      </div>
+      <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
     </div>
   </FieldSet>
 </template>
 
 <script setup lang="ts">
 import { type Layout } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsLayout,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { ChevronDownIcon, ChevronRightIcon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   ContainerValidationIndicator,
+  GroupItems,
   GroupRegions,
   SectionDataIndicator,
   useGroupState,
-  useLayoutSlots,
-  useGroupItemSizing,
+  useGroupItems,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { FieldLegend, FieldSet } from '@jsonforms-vue-shadcn-ui/field';
 import { useShadcnLayout } from '../util';
-import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Layout>());
 const input = useShadcnLayout(useJsonFormsLayout(props as RendererProps<Layout>));
-const slots = useLayoutSlots(input.layout);
-const itemStyle = useGroupItemSizing(input.layout, slots);
+const itemProps = useGroupItems(input.layout);
 const group = useGroupState(input.layout, input.appliedOptions);
 </script>

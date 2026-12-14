@@ -189,6 +189,14 @@ export function useGroupItemSizing(
     resolveLayoutItem(element, index, sizing.value).style;
 }
 
+export function useGroupItems<T extends { uischema: Layout; path: string; config?: unknown }>(
+  layout: Ref<T>,
+) {
+  const slots = useLayoutSlots(layout);
+  const itemStyle = useGroupItemSizing(layout, slots);
+  return computed(() => ({ layout: layout.value, items: slots.value, itemStyle }));
+}
+
 export const useHorizontalLayout = (layout: Ref<{ uischema: Layout; path: string }>) => {
   const slots = useLayoutSlots(layout);
   return computed(() => {

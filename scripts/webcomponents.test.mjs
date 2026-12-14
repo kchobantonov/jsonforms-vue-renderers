@@ -129,7 +129,7 @@ const vuetifyMixedOnly = process.argv.includes('--vuetify-mixed-only');
 const focusedRendererSuite = [
   [arrayChoicesOnly, testArrayChoices],
   [collectionsOnly, testCollectionPanels],
-  [layoutsOnly, testLayoutParts],
+  [layoutsOnly, testLayouts],
 ].find(([enabled]) => enabled)?.[1];
 const focusedSpec =
   sliderOnly ||
@@ -633,6 +633,11 @@ async function testDurationCell(page, tag, grid = false) {
   assert.deepEqual(await form.evaluate((el) => el.durationState.data), [{ elapsed: 'P120M' }]);
 }
 
+async function testLayouts(page, tag) {
+  await testGroupRegions(page, tag);
+  await testLayoutParts(page, tag);
+}
+
 async function testTuples(page, tag) {
   await testTupleControls(page, tag);
   await testTupleDialect(page, tag);
@@ -813,8 +818,7 @@ async function testElement(root, tag, browser) {
     await testRuleIsolation(page, tag);
     await testValidatorTransforms(page, tag);
     await testComputedDefaults(page, tag);
-    await testGroupRegions(page, tag);
-    await testLayoutParts(page, tag);
+    await testLayouts(page, tag);
     await testTableSummaries(page, tag);
     await testTablePagination(page, tag);
     await testTableColumns(page, tag);

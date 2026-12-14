@@ -332,7 +332,7 @@ async function checkGroupCollapseDefaults(page, tag, withRegion) {
     label: 'Account',
     options: { collapsible: true, showDataIndicator: true },
     elements: [
-      { type: 'Control', scope: '#/properties/notes' },
+      { type: 'Control', scope: '#/properties/notes', options: { part: 'notes-slot' } },
       ...(withRegion ? [{ type: 'Label', slot: 'header', text: 'Account' }] : []),
     ],
   };
@@ -365,6 +365,15 @@ async function checkGroupCollapseDefaults(page, tag, withRegion) {
   async function expectState(expanded) {
     await disclosure.and(form.locator(`[aria-expanded="${expanded}"]`)).waitFor();
     await notes.waitFor({ state: expanded ? 'visible' : 'hidden' });
+    if (expanded) {
+      assert.equal(
+        await notes.evaluate((input) =>
+          input.parentElement.closest('[data-part]')?.getAttribute('data-part'),
+        ),
+        'notes-slot',
+      );
+      assert.equal(await notes.getAttribute('data-part'), null);
+    }
   }
 
   try {

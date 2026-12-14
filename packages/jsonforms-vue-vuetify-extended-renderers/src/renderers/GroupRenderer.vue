@@ -37,12 +37,7 @@
       </VExpansionPanelTitle>
       <VExpansionPanelText eager>
         <div>
-          <DispatchRenderer
-            v-for="{ element, index } in slots"
-            :style="itemStyle(element, index)"
-            :key="layout.path + '-' + index"
-            v-bind="childProps(element)"
-          />
+          <GroupItems v-bind="itemProps" />
         </div>
       </VExpansionPanelText>
     </VExpansionPanel>
@@ -63,26 +58,17 @@
       <SectionDataIndicator v-if="group.hasData.value" />
       <ContainerValidationIndicator :element="layout.uischema" :path="layout.path" />
     </VCardTitle>
-    <VCardText
-      v-for="{ element, index, part } in slots"
-      :key="layout.path + '-' + index"
-      :class="styles.group.item"
-      v-bind="vuetifyProps(`v-card-text[${index}]`)"
-      :data-part="part"
-      :style="itemStyle(element, index)"
-    >
-      <DispatchRenderer v-bind="childProps(element)" />
-    </VCardText>
+    <GroupItems
+      v-bind="itemProps"
+      :item-component="VCardText"
+      :item-class="styles.group.item"
+      :item-props="cardItemProps"
+    />
   </VCard>
 </template>
 <script setup lang="ts">
-import type { Layout, UISchemaElement } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsLayout,
-  type RendererProps,
-} from '@jsonforms/vue';
+import type { Layout } from '@jsonforms/core';
+import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
 import {
   VBtn,
@@ -97,11 +83,11 @@ import {
 import { computed } from 'vue';
 import {
   ContainerValidationIndicator,
+  GroupItems,
   GroupRegions,
   SectionDataIndicator,
   useGroupState,
-  useLayoutSlots,
-  useGroupItemSizing,
+  useGroupItems,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 const props = defineProps(rendererProps<Layout>());
@@ -109,8 +95,7 @@ const { layout, appliedOptions, styles, vuetifyProps } = useVuetifyLayout(
   useJsonFormsLayout(props as RendererProps<Layout>),
 );
 const group = useGroupState(layout, appliedOptions);
-const slots = useLayoutSlots(layout);
-const itemStyle = useGroupItemSizing(layout, slots);
+const itemProps = useGroupItems(layout);
 const showCollapse = computed(() => layout.value.visible && group.collapsible.value);
 const showCard = computed(() => layout.value.visible);
 const groupLabel = computed(() => layout.value.label || 'Group');
@@ -124,10 +109,7 @@ const groupClasses = computed(() => [
   bare.value && styles.group.bare,
   appliedOptions.value.alignLeft && styles.group.alignLeft,
 ]);
-function childProps(uischema: UISchemaElement) {
-  const { schema, path, enabled, readonly, renderers, cells } = layout.value;
-  return { schema, uischema, path, enabled, readonly, renderers, cells };
-}
+const cardItemProps = (index: number) => vuetifyProps(`v-card-text[${index}]`);
 </script>
 
 <style scoped>
