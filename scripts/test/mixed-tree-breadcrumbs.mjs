@@ -34,6 +34,10 @@ export async function testMixedTreeBreadcrumbs(page, tag) {
     await tree.getByText('a.b', { exact: true }).click();
     const textbox = detail.getByRole('textbox');
     await textbox.waitFor();
+    const selector = detail.getByRole('combobox', { name: 'Value type', exact: true });
+    await selector.waitFor();
+    const type = detail.locator('.jsonforms-mixed-fixed-type');
+    await type.getByText('string', { exact: true }).filter({ visible: true }).first().waitFor();
     assert.equal(await textbox.inputValue(), 'Retained value');
     assert.equal(await current.textContent(), 'a.b');
     assert.equal(await current.getByRole('img').count(), 0);
@@ -48,11 +52,13 @@ export async function testMixedTreeBreadcrumbs(page, tag) {
     assert.equal(await item.getByRole('img').count(), 0);
     await item.press('Enter');
     await current.filter({ hasText: /^Item 0$/ }).waitFor();
+    await type.getByText('object', { exact: true }).filter({ visible: true }).first().waitFor();
 
     const root = path.getByRole('link', { name: 'Root', exact: true });
     await root.press('Enter');
     await rootIcon.waitFor();
     assert.equal(await path.getByRole('link').count(), 0);
+    assert.equal(await selector.count(), 0);
     assert.equal(page.url(), url);
   } finally {
     await form.evaluate((element) => element.remove());

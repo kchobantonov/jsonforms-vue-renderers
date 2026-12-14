@@ -161,7 +161,11 @@
                   :dynamic-property-context="IsDynamicPropertyContext"
                   content-class="jsonforms-shadcn-mixed-content"
                   @navigate="mixed.selectSegments"
-                />
+                >
+                  <template #type-selector="{ selector }">
+                    <MixedTypeSelect v-bind="selector" compact />
+                  </template>
+                </MixedTreeDetail>
               </MixedTreeViewport>
             </ResizablePanel>
           </ResizablePanelGroup>

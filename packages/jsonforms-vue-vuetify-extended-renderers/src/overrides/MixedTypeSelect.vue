@@ -8,7 +8,8 @@
         data-mixed-type-select
         :editor="VSelect"
         :id="id"
-        :label="nested ? undefined : label"
+        :label="nested || compact ? undefined : label"
+        :aria-label="$attrs['aria-label'] ?? label"
         :model-value="modelValue"
         @update:model-value="emit('update:modelValue', $event)"
       />
@@ -49,6 +50,7 @@ defineProps<{
   label: string;
   modelValue: string | null;
   nested: boolean;
+  compact?: boolean;
   errors?: string;
   description?: string;
 }>();

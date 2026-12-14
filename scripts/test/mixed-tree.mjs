@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import { mountTemplateForm } from './template-composition.mjs';
+import { testMixedTreeFixedTypes } from './mixed-tree-fixed-types.mjs';
 import { testMixedTreeBreadcrumbs } from './mixed-tree-breadcrumbs.mjs';
 import { testMixedNestedNavigation } from './mixed-tree-navigation.mjs';
 import { testMixedTreeViewports } from './mixed-tree-viewports.mjs';
@@ -25,6 +26,7 @@ export async function testMixedTree(page, tag) {
   await testMixedTreeViewports(page, tag);
   await testMixedNestedNavigation(page, tag);
   await testMixedTreeBreadcrumbs(page, tag);
+  await testMixedTreeFixedTypes(page, tag);
   await testMixedTreeConjunctiveProperties(page, tag);
   await testSelectedValueClearing(page, tag);
   const isAntdv = tag.endsWith('antdv');
@@ -795,7 +797,7 @@ async function testSelectedValueClearing(page, tag) {
 
     await expandMixedTreeRow(tree, page, family, 'list');
     await select('Item 0');
-    const item = detail.locator('input:visible');
+    const item = detail.locator('input:not([role="combobox"]):visible');
     await item.fill('');
     await detail.getByText('Enter a complete number.', { exact: true }).waitFor();
     assert.deepEqual((await current()).list, [3]);

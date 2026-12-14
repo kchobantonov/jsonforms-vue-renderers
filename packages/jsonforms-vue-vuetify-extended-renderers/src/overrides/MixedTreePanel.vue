@@ -52,7 +52,22 @@
         :update-node="updateIsolatedNode"
         :dynamic-property-context="IsDynamicPropertyContext"
         @navigate="selectSegments"
-      />
+      >
+        <template #type-selector="{ selector }">
+          <MixedTypeSelect
+            :id="selector.id"
+            :items="selector.items"
+            :label="selector.label"
+            :disabled="selector.disabled"
+            compact
+            :model-value="selector.value"
+            item-title="label"
+            :nested="false"
+            density="compact"
+            hide-details
+          />
+        </template>
+      </MixedTreeDetail>
     </MixedTreeViewport>
   </div>
 </template>
@@ -74,6 +89,7 @@ import { ref } from 'vue';
 import { VTextField } from 'vuetify/components';
 import MixedTreeBreadcrumbs from './MixedTreeBreadcrumbs.vue';
 import MixedTreeRow from './MixedTreeRow.vue';
+import MixedTypeSelect from './MixedTypeSelect.vue';
 
 const props = defineProps<{
   tree: ReturnType<typeof useMixedTree>;

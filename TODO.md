@@ -28,6 +28,7 @@ behavioral contract and keep this file up to date with measured results.
 - [x] Bound the mixed tree and detail viewports in all three families. The focused `--mixed-selectors-only` lane checks independent keyboard scrolling, horizontal tree overflow, and responsive stacking while preserving the detail value.
 - [x] Put a native View icon beside nested mixed selectors. The focused browser checks verify label placement, keyboard navigation to object and array editors, and type changes on the selected node. The published demo fixture also exercises navigation to a dynamic array property.
 - [x] Add native breadcrumbs to the three mixed-value detail panes. The focused browser checks verify keyboard navigation to ancestors, an icon-only root, literal property names, array item labels, and a non-interactive current segment.
+- [x] Show the resolved type for single-type selections in mixed-value detail panes. The focused browser lane checks references, literal names, fixed nulls, and the compact selector layout on desktop and narrow screens.
 - [ ] Resolve the remaining Fallow complexity and duplication findings with focused behavior checks.
 
 ## 2. Establish release and development checks

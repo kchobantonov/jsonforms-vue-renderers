@@ -31,4 +31,7 @@ const label = computed(() =>
   overflow: auto;
   overscroll-behavior: contain;
 }
+.jsonforms-mixed-tree-viewport[data-mixed-pane='detail'] {
+  container: jsonforms-mixed-detail / inline-size;
+}
 </style>

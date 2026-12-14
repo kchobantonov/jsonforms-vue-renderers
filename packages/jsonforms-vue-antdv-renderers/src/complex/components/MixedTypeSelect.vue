@@ -1,6 +1,11 @@
 <template>
   <div data-mixed-type-select>
-    <label class="jsonforms-antdv-control-label" :data-required="required" :for="id">
+    <label
+      v-if="!compact"
+      class="jsonforms-antdv-control-label"
+      :data-required="required"
+      :for="id"
+    >
       {{ label }}
     </label>
     <MixedTypeSelectRow>
@@ -53,7 +58,12 @@ import ClearableTextField from '../../controls/ClearableTextField.vue';
 const { token } = theme.useToken();
 
 const props = defineProps<
-  MixedTypeSelectProps & { nested?: boolean; errors?: string; description?: string }
+  MixedTypeSelectProps & {
+    nested?: boolean;
+    compact?: boolean;
+    errors?: string;
+    description?: string;
+  }
 >();
 const select = useTemplateRef('select');
 watchPostEffect(() => {

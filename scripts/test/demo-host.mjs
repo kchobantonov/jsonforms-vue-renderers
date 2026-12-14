@@ -335,6 +335,11 @@ async function testMixedTreeFilterExample(page, tag) {
         }),
       );
     }
+    assert.equal(
+      await detail.evaluate((element) => getComputedStyle(element).containerName),
+      'jsonforms-mixed-detail',
+    );
+
     await search.fill('');
     await detail
       .getByRole('navigation', { name: 'Value path', exact: true })

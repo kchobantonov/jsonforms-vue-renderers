@@ -6,7 +6,7 @@
     @update:model-value="!$event && emit('cancel')"
     @after-leave="emit('after-leave')"
   >
-    <VCard :title="title">
+    <VCard :title="title" @keydown.esc.stop.prevent="emit('cancel')">
       <VCardText>{{ message }}</VCardText>
       <VCardActions>
         <VSpacer />

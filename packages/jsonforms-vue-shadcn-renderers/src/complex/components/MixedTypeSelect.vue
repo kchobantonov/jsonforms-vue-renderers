@@ -1,6 +1,11 @@
 <template>
   <div data-mixed-type-select :class="{ 'structured-select': structured }">
-    <label class="jsonforms-shadcn-control-label" :data-required="required" :for="id">
+    <label
+      v-if="!compact"
+      class="jsonforms-shadcn-control-label"
+      :data-required="required"
+      :for="id"
+    >
       {{ label }}
     </label>
     <MixedTypeSelectRow>
@@ -17,6 +22,7 @@
         >
           <SelectTrigger
             :id="id"
+            :aria-label="label"
             :aria-invalid="invalid || undefined"
             @focus="emit('focus')"
             @blur="emit('blur')"
@@ -78,6 +84,7 @@ defineProps<
   MixedTypeSelectProps & {
     structured?: boolean;
     nested?: boolean;
+    compact?: boolean;
     errors?: string;
     description?: string;
   }
