@@ -69,7 +69,7 @@
             @model-updated="modelUpdated($event.api)"
             @viewport-changed="highlight"
             @cell-clicked="selectGridRow"
-            :rowData="control.data"
+            :rowData="gridRows"
             v-bind="gridOptions"
             :rowSelection="rowSelection"
             @grid-ready="onGridReady"
@@ -143,6 +143,7 @@ import { useGridTablePages } from '../util/gridTablePages';
 import TableDetailFrame from '../components/TableDetailFrame.vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import { gridDetailColumn, useGridRowDetails } from '../util/gridRowDetails';
+import { gridRowValue, useGridRows } from '../util/gridRows';
 import { useGridRowRemoval } from '../util/useGridRowRemoval';
 import {
   fileColumnOptions,
@@ -173,7 +174,6 @@ import type {
   CellRendererSelectorResult,
   ColDef,
   FilterChangedEvent,
-  GetRowIdFunc,
   GridApi,
   GridOptions,
   GridReadyEvent,
@@ -185,7 +185,6 @@ import type {
 } from 'ag-grid-community';
 import isEqual from 'lodash/isEqual';
 import startCase from 'lodash/startCase';
-import uniqueId from 'lodash/uniqueId';
 import {
   computed,
   defineComponent,
@@ -194,7 +193,6 @@ import {
   nextTick,
   ref,
   shallowRef,
-  toRaw,
   toValue,
   watch,
   type ComputedRef,
@@ -216,45 +214,6 @@ import {
 } from 'vuetify/components';
 
 type ArrayControl = ReturnType<typeof mapStateToArrayControlProps>;
-
-const objectRow = (row: unknown): object | undefined =>
-  typeof row === 'object' && row !== null ? toRaw(row) : undefined;
-
-function useObjectRowIds(rows: () => unknown) {
-  let ids = new WeakMap<object, string>();
-  const getId = (row: object) => {
-    const id = ids.get(row) ?? uniqueId();
-    ids.set(row, id);
-    return id;
-  };
-
-  watch(
-    rows,
-    (next, previous) => {
-      const previousIds = ids;
-      ids = new WeakMap<object, string>();
-      if (!Array.isArray(next)) return;
-
-      // JSON Forms replaces an edited row. Keep its grid node when the previous
-      // row disappeared and the new row occupies its position.
-      const sameLength = Array.isArray(previous) && next.length === previous.length;
-      const existingRows = new Set(next.map(objectRow));
-      next.forEach((value, index) => {
-        const row = objectRow(value);
-        if (!row) return;
-        const oldRow = sameLength ? objectRow(previous[index]) : undefined;
-        const movedId = oldRow && !existingRows.has(oldRow) ? previousIds.get(oldRow) : undefined;
-        ids.set(row, previousIds.get(row) ?? movedId ?? uniqueId());
-      });
-    },
-    { flush: 'sync' },
-  );
-
-  return (value: unknown) => {
-    const row = objectRow(value);
-    return row ? getId(row) : String(value);
-  };
-}
 
 function resolveCellSchema(
   control: Pick<ArrayControl, 'schema' | 'rootSchema'>,
@@ -344,7 +303,7 @@ const AgGridArrayControlRenderer = defineComponent({
     const input = useVuetifyArrayControl(useJsonFormsArrayControl(props));
     const form = useJsonForms();
     const hostContext = inject(LabelInterpolationContextKey, undefined);
-    const objectRowId = useObjectRowIds(() => input.control.value.data);
+    const { gridRows, getRowId } = useGridRows(() => input.control.value.data);
 
     const gridApi = shallowRef<GridApi | null>(null);
     const gridHost = ref<HTMLElement>();
@@ -414,6 +373,34 @@ const AgGridArrayControlRenderer = defineComponent({
       { flush: 'post' },
     );
 
+    const gridValueOptions = (
+      defaults: ColDef | undefined,
+      rowBound: boolean,
+      summary: ReturnType<typeof labelCellSummary>,
+    ): ColDef => {
+      if (!summary) {
+        return rowBound
+          ? { valueGetter: defaults?.valueGetter ?? (({ data }) => gridRowValue(data)) }
+          : {};
+      }
+      return {
+        filter: defaults?.filter ?? 'agTextColumnFilter',
+        valueGetter:
+          defaults?.valueGetter ??
+          (({ data, node }) => {
+            if (!node || node.sourceRowIndex < 0) return '';
+            return labelSummaryText(
+              form,
+              summary,
+              composePaths(input.control.value.path, String(node.sourceRowIndex)),
+              gridRowValue(data),
+              toValue(hostContext),
+              evaluator.value,
+            );
+          }),
+      };
+    };
+
     const columnDefs = computed<GridColumn[]>(() => {
       const defaults = baseGridOptions.value.defaultColDef;
       const columnControl = {
@@ -425,7 +412,7 @@ const AgGridArrayControlRenderer = defineComponent({
         const { scope, ...native } = column;
         if (!isFormColumn(column, schema.value)) return native;
         const { field } = column;
-        const rowBound = scope === '#';
+        const rowBound = scope === '#' || field === '';
         const cellSchema = resolveCellSchema(columnControl, rowBound ? '' : field);
         const cellUi = resolveTableCellUiSchema(columnControl, field, rowBound);
         const summary = labelCellSummary(cellUi.options?.summary);
@@ -443,30 +430,12 @@ const AgGridArrayControlRenderer = defineComponent({
                 component: 'DispatchCellRenderer',
                 params: { propertyName: field, rowBound, control: input.control },
               };
-        const summaryOptions: ColDef = summary
-          ? {
-              filter: defaults?.filter ?? 'agTextColumnFilter',
-              valueGetter:
-                defaults?.valueGetter ??
-                (({ data, node }) => {
-                  if (!node || node.sourceRowIndex < 0) return '';
-                  return labelSummaryText(
-                    form,
-                    summary,
-                    composePaths(input.control.value.path, String(node.sourceRowIndex)),
-                    data,
-                    toValue(hostContext),
-                    evaluator.value,
-                  );
-                }),
-            }
-          : {};
         return {
           headerName: cellSchema.title ?? startCase(field),
           autoHeight: true,
           editable: defaults?.editable ?? false,
           ...(file && fileColumnOptions(defaults)),
-          ...summaryOptions,
+          ...gridValueOptions(defaults, rowBound, summary),
           ...rendererDefaults(native, defaults, cellRendererSelector, !!summary),
           ...native,
         };
@@ -481,11 +450,6 @@ const AgGridArrayControlRenderer = defineComponent({
     });
     const gridOptions = computed<GridOptions>(() => {
       const { rowData: _rowData, ...baseOptions } = baseGridOptions.value;
-      const getRowId: GetRowIdFunc | undefined =
-        schema.value.type === 'object' || schema.value.type === 'array'
-          ? ({ data }) => objectRowId(data)
-          : undefined;
-
       return {
         ...baseOptions,
         ...gridProps.value,
@@ -506,7 +470,7 @@ const AgGridArrayControlRenderer = defineComponent({
         },
         components: { ...components, ...baseOptions.components },
         suppressRowDrag: baseOptions.suppressRowDrag || suppressRowDrag.value,
-        getRowId: getRowId,
+        getRowId,
       };
     });
 
@@ -601,6 +565,7 @@ const AgGridArrayControlRenderer = defineComponent({
       dataLength,
       icons,
       gridOptions,
+      gridRows,
       selectedIndexes,
       removal,
       requestRowRemoval,

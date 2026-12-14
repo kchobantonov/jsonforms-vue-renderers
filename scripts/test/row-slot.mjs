@@ -73,9 +73,112 @@ async function checkRowSlots(page, tag, agGrid) {
 export async function testRowSlots(page, tag) {
   await checkRowSlots(page, tag, false);
   await checkReplacedRowDraft(page, tag, false);
+  await checkEditorIdentity(page, tag, false);
   if (tag === 'jsonforms-vue-vuetify') {
     await checkRowSlots(page, tag, true);
     await checkReplacedRowDraft(page, tag, true);
+    await checkEditorIdentity(page, tag, true);
+  }
+}
+
+async function checkEditorIdentity(page, tag, agGrid) {
+  const text = { type: 'string', minLength: 3 };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        name: text,
+        words: { type: 'array', items: text },
+        rows: { type: 'array', items: { type: 'object', properties: { name: text } } },
+      },
+    },
+    data: { name: 'aZ', words: ['aZ', 'aZ'], rows: [{ name: 'aZ' }, { name: 'aZ' }] },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Control', scope: '#/properties/name', options: { placeholder: 'Name' } },
+        ...[
+          ['words', { field: '', headerName: 'Word' }],
+          ['rows', { field: 'name' }],
+        ].map(([field, column]) => ({
+          type: 'Control',
+          scope: `#/properties/${field}`,
+          options: {
+            ...(agGrid ? { variant: 'ag-grid' } : { table: true }),
+            columnDefs: [column],
+            cells: { [column.field]: { placeholder: field } },
+          },
+        })),
+      ],
+    },
+  });
+  try {
+    const host = await form.elementHandle();
+    for (const [placeholder, path] of [
+      ['Name', '/name'],
+      ['rows', '/rows/0/name'],
+      ['words', '/words/0'],
+    ]) {
+      const editor = form.getByPlaceholder(placeholder, { exact: true }).first();
+      await editor.focus();
+      await editor.evaluate((input) => input.setSelectionRange(1, 1));
+      const original = await editor.elementHandle();
+      for (const [key, value, caret] of [
+        ['b', 'abZ', 2],
+        ['Backspace', 'aZ', 1],
+        ['c', 'acZ', 2],
+      ]) {
+        await page.keyboard.press(key);
+        await page.waitForFunction(
+          ({ el, path, value }) => {
+            const parts = path.slice(1).split('/');
+            const committed = parts.reduce((entry, key) => entry?.[key], el.latestData);
+            return committed === value && el.latestValidity?.pending === false;
+          },
+          { el: host, path, value },
+        );
+        assert.equal(
+          await original.evaluate((input) => input.getRootNode().activeElement === input),
+          true,
+          `${tag} ${agGrid ? 'grid' : 'table'} ${path} lost its editor or focus`,
+        );
+        assert.deepEqual(
+          await original.evaluate((input) => [
+            input.value,
+            input.selectionStart,
+            input.selectionEnd,
+          ]),
+          [value, caret, caret],
+        );
+        assert.equal(
+          await form.evaluate(
+            (el, path) =>
+              el.latestErrors.some(
+                (error) => error.instancePath === path && error.keyword === 'minLength',
+              ),
+            path,
+          ),
+          value.length < 3,
+        );
+      }
+    }
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      name: 'acZ',
+      words: ['acZ', 'aZ'],
+      rows: [{ name: 'acZ' }, { name: 'aZ' }],
+    });
+    if (agGrid) {
+      await form.getByRole('columnheader', { name: 'Word', exact: true }).click();
+      const firstDisplayed = form
+        .locator('.ag-row[row-index="0"]')
+        .getByPlaceholder('words', { exact: true });
+      assert.equal(await firstDisplayed.inputValue(), 'aZ');
+      await firstDisplayed.fill('edited');
+      await firstDisplayed.press('Tab');
+      assert.deepEqual(await form.evaluate((el) => el.latestData.words), ['acZ', 'edited']);
+    }
+  } finally {
+    await form.evaluate((element) => element.remove());
   }
 }
 
