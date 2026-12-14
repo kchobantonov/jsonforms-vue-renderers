@@ -15,13 +15,15 @@
       <!-- Place custom content inside <div slot="form-header"></div> within <jsonforms-vue-shadcn> to fill this slot -->
     </SlotElement>
 
-    <ResolvedJsonForms
-      part="json-forms"
-      :state="state"
-      @change="onChange"
-      @validity-change="$emit('validity-change', $event)"
-      @handle-action="onHandleAction"
-    />
+    <ConfigProvider :dir="rtlEnabled ? 'rtl' : 'ltr'">
+      <ResolvedJsonForms
+        part="json-forms"
+        :state="state"
+        @change="onChange"
+        @validity-change="$emit('validity-change', $event)"
+        @handle-action="onHandleAction"
+      />
+    </ConfigProvider>
 
     <SlotElement name="form-footer">
       <!-- Place custom content inside <div slot="form-footer"></div> within <jsonforms-vue-shadcn> to fill this slot -->
@@ -50,6 +52,7 @@ import {
 } from '@chobantonov/jsonforms-vue-shadcn-extended-renderers';
 import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import type { ValidationMode } from '@jsonforms/core';
+import { ConfigProvider } from 'reka-ui';
 import {
   computed,
   markRaw,

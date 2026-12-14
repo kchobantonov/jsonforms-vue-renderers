@@ -195,15 +195,7 @@ async function testFilterRecovery(page, tag) {
       const desktopTree = await tree.boundingBox();
       assert.ok((await detail.boundingBox()).x >= desktopTree.x + desktopTree.width - 1);
       await splitter.press('ArrowRight');
-      const desktopPane = await tree.elementHandle();
-      try {
-        await page.waitForFunction(
-          ({ pane, width }) => pane.getBoundingClientRect().width > width + 1,
-          { pane: desktopPane, width: desktopTree.width },
-        );
-      } finally {
-        await desktopPane.dispose();
-      }
+      await waitForWiderTree(page, tree, desktopTree.width);
       const resizedWidth = (await tree.boundingBox()).width;
       await page.setViewportSize({ ...viewport, width: 420 });
       await splitter.waitFor({ state: 'hidden' });
@@ -336,7 +328,7 @@ export async function testMixedLayout(page, tag, localLayout) {
   const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
   assert.equal(await tree.count(), localLayout === 'tree' ? 1 : 0);
   assert.equal(await input.inputValue(), 'authored title');
-  if (family === 'vuetify' && localLayout === 'tree') await testResponsiveSplit(page, form, input);
+  if (localLayout === 'tree') await testResponsiveSplit(page, form, input);
   await input.fill('edited title');
   await input.press('Tab');
   await page.waitForFunction(
@@ -458,10 +450,30 @@ async function testVuetifyMixedPanel(page, tag) {
 
 async function testResponsiveSplit(page, form, input) {
   const divider = form.getByRole('separator', { name: 'Resize tree pane' });
-  assert.equal(await divider.getAttribute('aria-valuenow'), '28');
+  const tree = form.locator('[data-mixed-pane="tree"]');
+  const detail = form.locator('[data-mixed-pane="detail"]');
+  await divider.waitFor();
+  const before = await tree.boundingBox();
   await divider.press('ArrowRight');
-  assert.equal(await divider.getAttribute('aria-valuenow'), '33');
+  await waitForWiderTree(page, tree, before.width);
 
+  await form.evaluate((element) => (element.rtl = true));
+  const rtlTree = await tree.boundingBox();
+  assert.ok(rtlTree.x > (await detail.boundingBox()).x);
+  await divider.press('ArrowLeft');
+  await waitForWiderTree(page, tree, rtlTree.width);
+
+  await divider.hover();
+  const resized = await tree.boundingBox();
+  const handle = await divider.boundingBox();
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y, { steps: 5 });
+  await page.mouse.up();
+  await waitForWiderTree(page, tree, resized.width);
+
+  await form.evaluate((element) => (element.rtl = false));
   const viewport = page.viewportSize();
   await page.setViewportSize({ ...viewport, width: 560 });
   try {
@@ -469,6 +481,18 @@ async function testResponsiveSplit(page, form, input) {
     assert.equal(await input.isVisible(), true);
   } finally {
     await page.setViewportSize(viewport);
+  }
+}
+
+async function waitForWiderTree(page, tree, width) {
+  const pane = await tree.elementHandle();
+  try {
+    await page.waitForFunction(
+      ({ pane, width }) => pane.getBoundingClientRect().width > width + 1,
+      { pane, width },
+    );
+  } finally {
+    await pane.dispose();
   }
 }
 

@@ -130,7 +130,10 @@
                 </div>
               </MixedTreeViewport>
             </ResizablePanel>
-            <ResizableHandle class="jsonforms-shadcn-mixed-splitter" />
+            <ResizableHandle
+              class="jsonforms-shadcn-mixed-splitter"
+              :aria-label="t('mixed.resize', 'Resize tree pane')"
+            />
             <ResizablePanel>
               <MixedTreeViewport pane="detail" class="jsonforms-shadcn-mixed-detail-pane">
                 <MixedTreeBreadcrumbs :items="mixed.breadcrumbs" @navigate="mixed.selectSegments" />

@@ -1,92 +1,94 @@
 <template>
-  <div class="app-shell" :class="{ 'app-dark': dark }" :dir="rtl ? 'rtl' : 'ltr'">
-    <DemoHeader
-      ref="header"
-      v-model:sidebar-open="sidebarOpen"
-      v-model:form-only="formOnly"
-      v-model:use-web-component="useWebComponent"
-      v-model:mode="mode"
-      :dark="dark"
-      :has-example="!home"
-      @home="exampleName = ''"
-      @import-form="importForm"
-      @export-form="exportForm"
-      @settings="settingsOpen = true"
-    />
+  <ConfigProvider :dir="rtl ? 'rtl' : 'ltr'">
+    <div class="app-shell" :class="{ 'app-dark': dark }" :dir="rtl ? 'rtl' : 'ltr'">
+      <DemoHeader
+        ref="header"
+        v-model:sidebar-open="sidebarOpen"
+        v-model:form-only="formOnly"
+        v-model:use-web-component="useWebComponent"
+        v-model:mode="mode"
+        :dark="dark"
+        :has-example="!home"
+        @home="exampleName = ''"
+        @import-form="importForm"
+        @export-form="exportForm"
+        @settings="settingsOpen = true"
+      />
 
-    <p v-if="formDocumentError" role="alert">{{ formDocumentError }}</p>
-    <DemoSidebar
-      v-if="!formOnly"
-      v-model:open="sidebarOpen"
-      :examples="examples"
-      :active-example="exampleName"
-      @select="openExample"
-      @restore-focus="header?.focusNavigation()"
-    />
+      <p v-if="formDocumentError" role="alert">{{ formDocumentError }}</p>
+      <DemoSidebar
+        v-if="!formOnly"
+        v-model:open="sidebarOpen"
+        :examples="examples"
+        :active-example="exampleName"
+        @select="openExample"
+        @restore-focus="header?.focusNavigation()"
+      />
 
-    <main :class="{ 'form-only': formOnly, 'no-sidebar': !sidebarOpen || formOnly }">
-      <section v-if="home" class="hero">
-        <div class="hero-logo"><ShadcnVueLogo /></div>
-        <div>
-          <h1>JSON Forms shadcn-vue</h1>
-          <p>More Forms. Less Code.</p>
-          <Button type="button" @click="openExample('main')">Open Demo</Button>
-        </div>
-      </section>
+      <main :class="{ 'form-only': formOnly, 'no-sidebar': !sidebarOpen || formOnly }">
+        <section v-if="home" class="hero">
+          <div class="hero-logo"><ShadcnVueLogo /></div>
+          <div>
+            <h1>JSON Forms shadcn-vue</h1>
+            <p>More Forms. Less Code.</p>
+            <Button type="button" @click="openExample('main')">Open Demo</Button>
+          </div>
+        </section>
 
-      <div
-        v-else-if="formOnly && currentExample"
-        class="form-card standalone"
-        :key="currentExample.name"
-      >
-        <JsonFormsHost />
-      </div>
-
-      <section v-else-if="currentExample" class="workspace">
-        <div class="workspace-title">
-          <h1>{{ currentExample.label }}</h1>
-        </div>
-
-        <DemoWorkspace
-          v-model="activeTab"
-          :tabs="visibleEditorTabs"
-          :layout="layout"
-          :rtl="rtl"
-          :error-count="errors.length"
-          :messages="validationMessages"
+        <div
+          v-else-if="formOnly && currentExample"
+          class="form-card standalone"
+          :key="currentExample.name"
         >
-          <template #demo><DemoPanel /></template>
-          <template #editor="{ tab }">
-            <EditorPanel
-              :model-value="readModel(tab.key)"
-              @update:model-value="updateModel(tab.key, $event)"
-              :title="tab.label"
-              :dark="dark"
-              :error="editorErrors[tab.key]"
-              @reload="reloadModel(tab.key)"
-              @apply="applyModel(tab.key)"
-            />
-          </template>
-        </DemoWorkspace>
-      </section>
-    </main>
+          <JsonFormsHost />
+        </div>
 
-    <DemoSettings
-      v-if="!formOnly"
-      v-model:open="settingsOpen"
-      v-model:mode="mode"
-      v-model:layout="layout"
-      v-model:rtl="rtl"
-      v-model:locale="locale"
-      v-model:validation-mode="validationMode"
-      v-model:readonly="readonly"
-      v-model:filter-keywords="settings.filterErrorKeywordsBeforeTouch"
-      :settings="settings"
-      :array-settings="arraySettings"
-      @update-setting="(key, value) => (settings[key] = value)"
-      @restore-focus="header?.focusSettings()"
-    />
-  </div>
+        <section v-else-if="currentExample" class="workspace">
+          <div class="workspace-title">
+            <h1>{{ currentExample.label }}</h1>
+          </div>
+
+          <DemoWorkspace
+            v-model="activeTab"
+            :tabs="visibleEditorTabs"
+            :layout="layout"
+            :rtl="rtl"
+            :error-count="errors.length"
+            :messages="validationMessages"
+          >
+            <template #demo><DemoPanel /></template>
+            <template #editor="{ tab }">
+              <EditorPanel
+                :model-value="readModel(tab.key)"
+                @update:model-value="updateModel(tab.key, $event)"
+                :title="tab.label"
+                :dark="dark"
+                :error="editorErrors[tab.key]"
+                @reload="reloadModel(tab.key)"
+                @apply="applyModel(tab.key)"
+              />
+            </template>
+          </DemoWorkspace>
+        </section>
+      </main>
+
+      <DemoSettings
+        v-if="!formOnly"
+        v-model:open="settingsOpen"
+        v-model:mode="mode"
+        v-model:layout="layout"
+        v-model:rtl="rtl"
+        v-model:locale="locale"
+        v-model:validation-mode="validationMode"
+        v-model:readonly="readonly"
+        v-model:filter-keywords="settings.filterErrorKeywordsBeforeTouch"
+        :settings="settings"
+        :array-settings="arraySettings"
+        @update-setting="(key, value) => (settings[key] = value)"
+        @restore-focus="header?.focusSettings()"
+      />
+    </div>
+  </ConfigProvider>
 </template>
 
 <script setup lang="ts">
@@ -114,6 +116,7 @@ import {
 import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import type { ValidationMode } from '@jsonforms/core';
+import { ConfigProvider } from 'reka-ui';
 import { computed, defineComponent, h, reactive, ref, useTemplateRef, watch } from 'vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import ShadcnVueLogo from './assets/ShadcnVueLogo.vue';
