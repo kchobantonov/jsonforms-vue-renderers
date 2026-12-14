@@ -604,7 +604,11 @@ editor enables the function provider for the next validation, and revoking
 permission prevents it from filling a replacement model. The web-component
 test also checks a function default in a schema rule on detached data.
 Chromium verified query precedence, hash fallback, and missing parameters for
-`searchParams` without script permission in all three families.
+`searchParams` without script permission in all three families. A generated form
+also retains stored values across URL changes and initializes a replacement
+model using the current URL without recompiling its schema. Clearing an ordinary
+field lets the validator apply the current URL default again. Date providers
+accept formatted output and both spellings of the subtraction operation.
 
 ### Monaco palettes
 

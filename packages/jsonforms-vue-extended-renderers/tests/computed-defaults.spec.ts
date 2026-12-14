@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import dynamicDefaults from 'ajv-keywords/dist/definitions/dynamicDefaults.js';
 import { createAjv } from '../src/core/validate';
 import { runWithValidatorPolicy } from '../src/core/validatorPolicy';
 
@@ -100,6 +101,10 @@ it('continues assigning date, time, calendar and native plugin defaults without 
     dynamicDefaults: {
       date: { func: 'date', args: { date, duration: 'P1D' } },
       time: { func: 'time', args: { date, duration: 'PT1H', op: 'substract' } },
+      shifted: {
+        func: 'date',
+        args: { date, duration: 'P1D', op: 'subtract', format: 'YYYY/MM/DD' },
+      },
       datetime: { func: 'datetime', args: { date } },
       month: { func: 'dateUnit', args: { date, unit: 'month' } },
       random: { func: 'randomint', args: { max: 1 } },
@@ -112,11 +117,39 @@ it('continues assigning date, time, calendar and native plugin defaults without 
   expect(data).toEqual({
     date: '2025-02-16',
     time: '06:30:10.000',
+    shifted: '2025/02/14',
     datetime: date,
     month: 1,
     random: 0,
   });
   expect(report).not.toHaveBeenCalled();
+});
+
+it('keeps renderer providers local to their validator', () => {
+  const builtin = dynamicDefaults.DEFAULTS.date;
+  const ajv = createAjv();
+  const validate = ajv.compile({
+    type: 'object',
+    dynamicDefaults: { day: { func: 'date', args: { date: '2025-02-15' } } },
+  });
+  const data = {};
+  expect(validate(data)).toBe(true);
+  expect(data).toEqual({ day: '2025-02-15' });
+  expect(dynamicDefaults.DEFAULTS.date).toBe(builtin);
+});
+
+it('assigns a default to a missing own property with a name shared by the prototype', () => {
+  const validate = createAjv().compile({
+    type: 'object',
+    dynamicDefaults: { toString: { func: 'date', args: { date: '2025-02-15' } } },
+  });
+  const data = {};
+  expect(validate(data)).toBe(true);
+  expect(Object.hasOwn(data, 'toString')).toBe(true);
+  expect(data).toEqual({ toString: '2025-02-15' });
+  const existing = { toString: 'Kept' };
+  expect(validate(existing)).toBe(true);
+  expect(existing).toEqual({ toString: 'Kept' });
 });
 
 it('reports an unavailable browser provider without making the form invalid', () => {

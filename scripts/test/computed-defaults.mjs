@@ -93,4 +93,81 @@ export async function testComputedDefaults(page, tag) {
   });
   assert.equal(await page.evaluate(() => window.defaultProviderCalls), allowedCalls);
   await form.evaluate((el) => el.remove());
+  await testGeneratedDefaults(page, tag);
+}
+
+async function testGeneratedDefaults(page, tag) {
+  const url = page.url();
+  await replaceLocation(page, '?defaultSource=query#/form?defaultSource=ignored');
+  const form = await mountTemplateForm(page, tag, {
+    data: {},
+    schema: {
+      type: 'object',
+      properties: {
+        source: { type: 'string', title: 'Source' },
+        opensOn: { type: 'string', title: 'Opens on' },
+        confirmed: { type: 'boolean', title: 'Confirmed', default: false },
+      },
+      dynamicDefaults: {
+        source: { func: 'searchParams', args: { param: 'defaultSource' } },
+        opensOn: {
+          func: 'date',
+          args: { date: '2025-02-15', duration: 'P1D', op: 'subtract', format: 'YYYY/MM/DD' },
+        },
+      },
+    },
+  });
+  try {
+    const source = form.getByRole('textbox', { name: 'Source', exact: true });
+    await source.waitFor();
+    assert.equal(await source.inputValue(), 'query');
+    assert.equal(
+      await form.getByRole('textbox', { name: 'Opens on', exact: true }).inputValue(),
+      '2025/02/14',
+    );
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      confirmed: false,
+      source: 'query',
+      opensOn: '2025/02/14',
+    });
+
+    await replaceLocation(page, '#/form?defaultSource=current');
+    await form.getByRole('checkbox', { name: 'Confirmed', exact: true }).check();
+    assert.equal(await source.inputValue(), 'query');
+    assert.equal(await form.evaluate((el) => el.latestData.confirmed), true);
+    await source.fill('Edited');
+    await source.press('Tab');
+    await sourceValue(form, 'Edited');
+    await form.evaluate((el) => (el.data = {}));
+    await sourceValue(form, 'current');
+    assert.equal(await source.inputValue(), 'current');
+
+    await replaceLocation(page, '?defaultSource=after-clear');
+    await source.fill('');
+    await source.press('Tab');
+    await sourceValue(form, 'after-clear');
+    assert.equal(await source.inputValue(), 'after-clear');
+  } finally {
+    await form.evaluate((el) => el.remove());
+    await replaceLocation(page, url);
+  }
+}
+
+function replaceLocation(page, suffix) {
+  return page.evaluate((value) => {
+    // Keep the running application and validator while changing the current URL.
+    const url = new URL(value, `${location.origin}${location.pathname}`);
+    history.replaceState(history.state, '', url);
+  }, suffix);
+}
+
+async function sourceValue(form, value) {
+  const host = await form.elementHandle();
+  try {
+    await form
+      .page()
+      .waitForFunction(([el, source]) => el.latestData?.source === source, [host, value]);
+  } finally {
+    await host.dispose();
+  }
 }

@@ -26,6 +26,7 @@ import {
   testDemoWorkspace,
   testShadcnWorkspace,
   testMixedDemo,
+  testInferenceExample,
 } from './test/demo-host.mjs';
 import { testTemporalDate } from './test/temporal-date.mjs';
 import { testTemporalClearing } from './test/temporal-clearing.mjs';
@@ -141,6 +142,8 @@ const durationOnly = process.argv.includes('--duration-only');
 const scalarCompositionOnly = process.argv.includes('--scalar-composition-only');
 const readonlyOnly = process.argv.includes('--readonly-only');
 const recursiveTreeOnly = process.argv.includes('--recursive-tree-only');
+const defaultsOnly = process.argv.includes('--defaults-only');
+const inferenceOnly = process.argv.includes('--inference-only');
 const passwordOnly = process.argv.includes('--password-only');
 const inputAdornmentsOnly = process.argv.includes('--input-adornments-only');
 const collectionsOnly = process.argv.includes('--collections-only');
@@ -161,6 +164,8 @@ const focusedRendererSuite = [
   [scalarCompositionOnly, testScalarComposition],
   [readonlyOnly, testReadonlyValidity],
   [recursiveTreeOnly, testRecursiveTree],
+  [defaultsOnly, testComputedDefaults],
+  [inferenceOnly, testSchemaInference],
   [passwordOnly, testPasswordControls],
   [inputAdornmentsOnly, testInputAdornments],
 ].find(([enabled]) => enabled)?.[1];
@@ -857,6 +862,7 @@ try {
       [passwordOnly, testPasswordExample],
       [durationOnly, testDurationExample],
       [tuplesOnly, testTupleExample],
+      [inferenceOnly, testInferenceExample],
     ].find(([enabled]) => enabled)?.[1];
     await testDemoHosts(browser, measureCoverage ? browserHits : undefined, focusedDemo);
   }

@@ -42,119 +42,61 @@ export const dynamic = (args: Record<string, unknown> | undefined) => {
   };
 };
 
-export const searchParams = (args: any) => {
-  if (typeof window === 'undefined') {
-    return () =>
+type ProviderArgs = Record<string, unknown> | undefined;
+
+function stringArg(args: ProviderArgs, key: string) {
+  const value = args?.[key];
+  return typeof value === 'string' && value ? value : undefined;
+}
+
+export const searchParams = (args: ProviderArgs) => {
+  const name = stringArg(args, 'param');
+  return () => {
+    if (typeof window === 'undefined') {
       reportProviderIssue(
         'validator.providerUnavailable',
         'The searchParams computed default requires a browser URL.',
       );
-  }
-  let paramName: string | undefined = undefined;
-  if (args?.param && typeof args.param === 'string') {
-    paramName = args?.param;
-  }
-
-  const url: URL = new URL(window.location.href);
-  const params: URLSearchParams = url.searchParams;
-
-  let result: string | undefined = undefined;
-  if (paramName) {
-    if (params.has(paramName)) {
-      result = params.get(paramName)!;
-    } else {
-      // try from the hash #
-      const hash = url.hash;
-      const index = hash.indexOf('?');
-      if (index > 0 && index < hash.length - 1) {
-        const hashSearchParams = new URLSearchParams(hash.substring(index + 1));
-        if (hashSearchParams.has(paramName)) {
-          result = hashSearchParams.get(paramName)!;
-        }
-      }
+      return;
     }
-  }
-
-  return () => result;
+    if (!name) return;
+    const url = new URL(window.location.href);
+    const queryValue = url.searchParams.get(name);
+    if (queryValue !== null) return queryValue;
+    const start = url.hash.indexOf('?');
+    if (start >= 0) return new URLSearchParams(url.hash.slice(start + 1)).get(name) ?? undefined;
+  };
 };
 
-export const datetimeOffset = (args: any) => {
-  const dateTime = nowOffset(args);
-  let result: string | undefined = undefined;
+function temporal(defaultFormat: string) {
+  return (args: ProviderArgs) => {
+    const date = nowOffset(args);
+    const result = date.isValid()
+      ? date.local().format(stringArg(args, 'format') ?? defaultFormat)
+      : undefined;
+    return () => result;
+  };
+}
 
-  if (dateTime.isValid()) {
-    const datetimeLocalFormat = 'YYYY-MM-DDTHH:mm:ss.SSS';
+export const datetimeOffset = temporal('YYYY-MM-DDTHH:mm:ss.SSS');
+export const timeOffset = temporal('HH:mm:ss.SSS');
+export const dateOffset = temporal('YYYY-MM-DD');
 
-    result = dateTime.local().format(datetimeLocalFormat);
-  }
-
-  return () => result;
-};
-
-export const timeOffset = (args: any) => {
-  const dateTime = nowOffset(args);
-  let result: string | undefined = undefined;
-
-  if (dateTime.isValid()) {
-    const datetimeLocalFormat = 'HH:mm:ss.SSS';
-
-    result = dateTime.local().format(datetimeLocalFormat);
-  }
-
-  return () => result;
-};
-
-export const dateOffset = (args: any) => {
+export const dateUnit = (args: ProviderArgs) => {
   const date = nowOffset(args);
-  let result: string | undefined = undefined;
-
-  if (date.isValid()) {
-    result = date.local().format('YYYY-MM-DD');
-  }
-
+  const unit = (stringArg(args, 'unit') ?? 'millisecond') as UnitType;
+  const result = date.isValid() ? date.local().get(unit) : undefined;
   return () => result;
 };
 
-export const dateUnit = (args: any) => {
-  const date = nowOffset(args);
-  let result: number | undefined = undefined;
-
-  if (date.isValid()) {
-    let unit: UnitType = 'millisecond';
-    if (args?.unit && typeof args.unit === 'string') {
-      unit = args?.unit;
-    }
-
-    result = date.local().get(unit);
-  }
-
-  return () => result;
-};
-
-const nowOffset = (args: any) => {
-  let duration: string | undefined = undefined;
-  if (args?.duration && typeof args.duration === 'string') {
-    duration = args?.duration;
-  }
-  let date: string | Date | undefined = new Date();
-  if (args?.date && typeof args.date === 'string') {
-    if (args.date !== 'now') {
-      // only assign if not the string now
-      date = args?.date;
-    }
-  }
-  let operation: 'add' | 'substract' = 'add';
-  if (args?.op && args.op === 'substract') {
-    operation = 'substract';
-  }
-
-  let dateObj = dayjs(date);
-
-  if (dateObj.isValid() && duration) {
-    const offset = dayjs.duration(duration);
-
-    dateObj = operation == 'add' ? dateObj.add(offset) : dateObj.subtract(offset);
-  }
-
-  return dateObj;
-};
+function nowOffset(args: ProviderArgs) {
+  const supplied = stringArg(args, 'date');
+  const date = dayjs(supplied === 'now' ? undefined : supplied);
+  const duration = stringArg(args, 'duration');
+  if (!date.isValid() || !duration) return date;
+  const offset = dayjs.duration(duration);
+  const operation = stringArg(args, 'op');
+  return operation === 'subtract' || operation === 'substract'
+    ? date.subtract(offset)
+    : date.add(offset);
+}

@@ -48,7 +48,7 @@ function serveDemo(root) {
   );
 }
 
-async function testInferenceExample(page, url, tag, webcomponent) {
+export async function testInferenceExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}#/examples/spec-json-inference?drawer=false&use-webcomponent=${webcomponent}`,
   );

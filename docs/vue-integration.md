@@ -177,3 +177,13 @@ without script permission. For direct `<JsonForms>` hosts using the shared
 validator, pass `withValidatorPolicy(() => config.value)` as middleware so
 permission follows the current form. Pass an existing middleware as its second
 argument when needed.
+
+### Computed default timing
+
+The Vue validator registers providers per Ajv instance. `date`, `time`, and
+`datetime` accept an ISO duration offset, `op: "subtract"` or `"substract"`,
+and a Day.js `format`. Date and time providers, including `dateUnit`, capture
+their clock value when Ajv compiles the schema. `searchParams` reads the current
+browser URL when validation initializes a missing field. It checks the query
+before the hash query and preserves explicitly empty parameters. A missing
+parameter leaves the field absent. Existing values survive URL changes.
