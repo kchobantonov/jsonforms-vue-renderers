@@ -32,7 +32,7 @@
               <VExpansionPanel
                 v-for="index in visibleIndices"
                 :value="index"
-                :key="control.path + '-' + length + '-' + index"
+                :key="index"
                 :class="style.item"
               >
                 <VRow no-gutters align="center">
@@ -145,7 +145,7 @@ if (length.value && !(panel.initial.value ?? appliedOptions.value.initCollapsed)
 const expanded = computed({
   get: () => active.value[0],
   set: (index: number | undefined) => {
-    active.value = index == null ? [] : [index];
+    void collection.select(index ?? undefined);
   },
 });
 const panelsProps = computed(() => ({

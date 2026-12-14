@@ -29,7 +29,7 @@
         ><VCol>{{ control.translations.noDataMessage }}</VCol></VRow
       >
       <ListDetailPanes v-else :panes="VSplitPanePair">
-        <VList v-model:selected="selection">
+        <VList :selected="selection" @update:selected="collection.select($event[0])">
           <VVirtualScroll
             ref="list"
             :items="visibleIndices"

@@ -33,7 +33,7 @@
         <div class="jsonforms-shadcn-list-with-detail-list" role="list">
           <div
             v-for="index in collection.visibleIndices"
-            :key="`${control.path}-${collection.dataLength}-${index}`"
+            :key="index"
             role="listitem"
             :class="[
               styles.listWithDetail.item,

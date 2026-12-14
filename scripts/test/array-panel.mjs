@@ -441,6 +441,67 @@ async function testArrayItemLabels(page, tag) {
   }
 }
 
+async function testReplacedItems(page, tag, list) {
+  const collection = list ? 'sponsors' : 'announcements';
+  const property = list ? 'name' : 'text';
+  const form = await mount(page, tag, collection, {
+    options: { collapsed: true, collapsible: false },
+    data: {
+      [collection]: ['Before', 'Selected'].map((value) => ({
+        ...data[collection][0],
+        [property]: value,
+      })),
+    },
+  });
+  const editor = form
+    .getByRole('textbox', { name: list ? 'Name' : 'Text', exact: true })
+    .filter({ visible: true });
+  try {
+    await form.locator('[data-array-item="1"]').click();
+    await editor.fill('Saved selection');
+    await editor.press('Tab');
+    assert.equal(await editor.inputValue(), 'Saved selection');
+
+    await editor.evaluate((input, key) => {
+      const host = input.getRootNode().host;
+      input.focus();
+      input.value = 'Draft before reorder';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      const current = host.panelData;
+      host.data = { ...current, [key]: current[key].toReversed() };
+    }, collection);
+    await form.locator('[data-array-item="0"]').getByText('Saved selection').waitFor();
+    const retained = editor.and(form.locator('input[value="Saved selection"]'));
+    await retained.waitFor();
+
+    await retained.evaluate(
+      (input, { collection, property }) => {
+        const host = input.getRootNode().host;
+        input.focus();
+        input.value = 'Draft before replacement';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        const replacement = JSON.parse(JSON.stringify(host.panelData));
+        replacement[collection][1][property] = 'Host replacement';
+        host.data = replacement;
+      },
+      { collection, property },
+    );
+    await editor.first().waitFor({ state: 'hidden' });
+    await form.locator('[data-array-item="0"]').click();
+    assert.equal(await editor.inputValue(), 'Saved selection');
+    assert.deepEqual(
+      await form.evaluate(
+        (element, { collection, property }) =>
+          element.panelData[collection].map((item) => item[property]),
+        { collection, property },
+      ),
+      ['Saved selection', 'Host replacement'],
+    );
+  } finally {
+    await cleanup(form);
+  }
+}
+
 export async function testArrayPanel(page, tag) {
   await testTable(page, tag);
   await testExpandable(page, tag);
@@ -449,5 +510,7 @@ export async function testArrayPanel(page, tag) {
   await testPaginatedItems(page, tag, false);
   await testPaginatedItems(page, tag, true);
   await testArrayItemLabels(page, tag);
+  await testReplacedItems(page, tag, false);
+  await testReplacedItems(page, tag, true);
   if (tag === 'jsonforms-vue-vuetify') await testGrid(page, tag);
 }

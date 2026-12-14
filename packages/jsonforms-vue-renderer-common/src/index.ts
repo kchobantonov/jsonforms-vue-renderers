@@ -11,6 +11,7 @@ export {
   type UIDiagnostic,
 } from './validation/uiDiagnostics';
 export * from './collections/arrayChoiceFeedback';
+export { useArrayItemIdentity } from './collections/arrayItemIdentity';
 export { useArrayItemLabel } from './collections/arrayItemLabel';
 export * from './collections/arrayTablePages';
 export { useArrayTableControl } from './collections/useArrayTableControl';

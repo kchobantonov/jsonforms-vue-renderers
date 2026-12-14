@@ -309,6 +309,9 @@ minimum item count.
 Expandable arrays and ListWithDetail use the same policy with catalog IDs
 `arrayLayout` and `listWithDetail`. Moving or deleting an item keeps the open
 editor on the same item if it survives.
+When the host replaces array data, the editor follows a uniquely retained
+object reference. If the replacement cannot establish the item's identity,
+its editor closes and any pending draft for that item is cancelled.
 
 ListWithDetail has a resizable divider. Drag it or use the horizontal arrow
 keys, Home, and End. Narrow containers stack the panes and restore the previous

@@ -116,7 +116,8 @@ const active = ref<number[]>(
 const expandedItems = computed({
   get: () => active.value.map(String),
   set: (value: string | number | (string | number)[] | undefined) => {
-    active.value = value === undefined ? [] : (Array.isArray(value) ? value : [value]).map(Number);
+    const key = Array.isArray(value) ? value[0] : value;
+    model.activeKey.value = key;
   },
 });
 const model = useArrayItems(

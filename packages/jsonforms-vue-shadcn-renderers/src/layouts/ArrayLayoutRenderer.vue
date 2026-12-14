@@ -31,7 +31,7 @@
       >
         <AccordionItem
           v-for="index in collection.visibleIndices"
-          :key="`${control.path}-${collection.dataLength}-${index}`"
+          :key="index"
           :value="`${index}`"
           :class="styles.arrayList.item"
         >

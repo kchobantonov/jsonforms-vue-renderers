@@ -1,11 +1,12 @@
 import {
   isControlEditable,
   useArrayCollectionPages,
+  useArrayItemIdentity,
   useArrayRowRemoval,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { createDefaultValue, type ArrayTranslations, type JsonSchema7 } from '@jsonforms/core';
 import type { useJsonFormsArrayControl } from '@jsonforms/vue';
-import { computed, nextTick, watch, type Ref } from 'vue';
+import { computed, nextTick, type Ref } from 'vue';
 import { arrayItemEditorSchema, findArrayItemDetail } from './arrayItemDetail';
 
 type ArrayBinding = ReturnType<typeof useJsonFormsArrayControl>;
@@ -26,13 +27,24 @@ export function useArrayItems(
   const items = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
   const dataLength = computed(() => items.value.length);
   const activeIndex = computed(() => active.value[0]);
-  const select = (index?: number) => {
-    active.value = index === undefined ? [] : [index];
-  };
+  const path = computed(() => control.value.path);
+  const identity = useArrayItemIdentity(path, active);
+  async function select(index?: number) {
+    if (index === activeIndex.value) return;
+    const scope = path.value;
+    const target = index === undefined ? undefined : identity.target(index);
+    if (!(await identity.settle()) || scope !== path.value) return;
+    if (!target) {
+      active.value = [];
+      return;
+    }
+    const current = identity.locate(target);
+    if (current !== undefined) active.value = [current];
+  }
   const activeKey = computed({
     get: () => activeIndex.value?.toString() ?? '',
     set: (value: string | number | undefined) => {
-      select(value === '' || value === undefined ? undefined : Number(value));
+      void select(value === '' || value === undefined ? undefined : Number(value));
     },
   });
   const pages = useArrayCollectionPages(control, false, revealItem, expand);
@@ -40,7 +52,7 @@ export function useArrayItems(
   async function revealItem(name: string) {
     const index = Number(name);
     const scope = control.value.path;
-    select(index);
+    active.value = [index];
     scrollToItem?.(pages.visibleIndices.value.indexOf(index));
     await nextTick();
     if (control.value.path !== scope) return;
@@ -65,18 +77,6 @@ export function useArrayItems(
       (appliedOptions.value.restrict === true &&
         dataLength.value >= (control.value.arraySchema?.maxItems ?? Infinity)),
   );
-  watch(dataLength, (length) => {
-    if (active.value.some((index) => index >= length)) {
-      active.value = active.value.filter((index) => index < length);
-    }
-  });
-  watch(
-    () => control.value.path,
-    () => {
-      active.value = [];
-    },
-  );
-
   const removal = useArrayRowRemoval(
     control,
     appliedOptions,
@@ -84,10 +84,10 @@ export function useArrayItems(
     (path, indices) => {
       if (!input.removeItems) return;
       const [removed] = indices;
-      active.value = active.value
+      const selection = active.value
         .filter((index) => index !== removed)
         .map((index) => (index > removed ? index - 1 : index));
-      input.removeItems(path, indices)();
+      identity.change(input.removeItems(path, indices), selection);
     },
     catalog,
     focusFallback,
@@ -98,26 +98,27 @@ export function useArrayItems(
     if (addDisabled.value) return;
     const index = dataLength.value;
     const { path, schema, rootSchema } = control.value;
-    input.addItem(path, createDefaultValue(schema, rootSchema))();
-    if (catalog === 'listWithDetail' || !appliedOptions.value.collapseNewItems) {
-      active.value = [index];
-    }
+    const selection =
+      catalog === 'listWithDetail' || !appliedOptions.value.collapseNewItems
+        ? [index]
+        : active.value;
+    identity.change(input.addItem(path, createDefaultValue(schema, rootSchema)), selection);
   }
 
-  function move(index: number, direction: -1 | 1) {
-    const next = index + direction;
+  async function move(index: number, direction: -1 | 1) {
     const moveItem = direction < 0 ? input.moveUp : input.moveDown;
-    if (
-      !editable.value ||
-      !moveItem ||
-      ![index, next].every((item) => item >= 0 && item < dataLength.value)
-    )
-      return;
-    active.value = active.value.map((item) => {
-      if (item === index) return next;
-      return item === next ? index : item;
+    if (!editable.value || !moveItem) return;
+    const target = identity.target(index);
+    if (!(await identity.settle()) || !editable.value) return;
+    const current = identity.locate(target);
+    if (current === undefined) return;
+    const next = current + direction;
+    if (next < 0 || next >= dataLength.value) return;
+    const selection = active.value.map((item) => {
+      if (item === current) return next;
+      return item === next ? current : item;
     });
-    moveItem(control.value.path, index)();
+    identity.change(moveItem(path.value, current), selection);
   }
 
   return {
