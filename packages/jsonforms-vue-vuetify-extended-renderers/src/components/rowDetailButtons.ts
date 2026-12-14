@@ -17,6 +17,7 @@ export const detailButtons = {
   trigger: { type: 'button', size: 'small', variant: 'outlined' },
   cancel: { type: 'button', variant: 'text' },
   apply: { type: 'button', color: 'primary', variant: 'flat' },
+  remove: { type: 'button', color: 'error', variant: 'text' },
   header: {
     props: { type: 'button', icon: true, variant: 'text', size: 'small' },
     maximize: windowIcon('window_maximize'),

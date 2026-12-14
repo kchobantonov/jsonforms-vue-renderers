@@ -7,6 +7,7 @@ export const detailButtons = {
   trigger: { type: 'button', size: 'sm', variant: 'outline' },
   cancel: { type: 'button', variant: 'outline' },
   apply: { type: 'button' },
+  remove: { type: 'button', variant: 'destructive' },
   header: {
     props: { type: 'button', variant: 'ghost', size: 'icon-xs' },
     maximize: Maximize2Icon,

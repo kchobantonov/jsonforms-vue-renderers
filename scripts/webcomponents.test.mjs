@@ -644,7 +644,8 @@ async function testFocusedSpec(page, tag) {
     await testTableColumns(page, tag);
     await testTablePagination(page, tag);
     await testTableRowDetails(page, tag);
-    console.log(`Verified ${tag} table columns and row details`);
+    await testCompositeDialogActions(page, tag);
+    console.log(`Verified ${tag} table columns, row details, and composite dialogs`);
     return;
   }
   await testSliderContract(page, tag);

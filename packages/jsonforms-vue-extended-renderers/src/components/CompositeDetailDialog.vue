@@ -29,55 +29,40 @@
       @confirm="acceptDiscard"
     />
     <template #actions>
-      <button
+      <DetailDialogAction
         v-if="showClear"
-        type="button"
-        class="jsonforms-detail-button"
+        kind="clear"
+        :buttons="detailButtons"
+        :label="actionLabel('emptyLabel', 'composite.empty', 'Clear')"
+        :hint="clearTooltip"
         :disabled="!canClear || !!confirmation"
-        :title="clearTooltip"
-        :aria-description="clearTooltip"
-        @click="discard('clear')"
-      >
-        {{ actionLabel('emptyLabel', 'composite.empty', 'Clear') }}
-        <span class="jsonforms-detail-tooltip" aria-hidden="true">{{ clearTooltip }}</span>
-      </button>
-      <button
+        @activate="discard('clear')"
+      />
+      <DetailDialogAction
         v-if="showRemove"
-        type="button"
-        class="jsonforms-detail-button"
-        data-destructive
+        kind="remove"
+        :buttons="detailButtons"
+        :label="actionLabel('removeLabel', 'composite.remove', 'Remove')"
+        :hint="removeTooltip"
         :disabled="!canMutate || !!confirmation"
-        :title="removeTooltip"
-        :aria-description="removeTooltip"
-        @click="discard('remove')"
-      >
-        {{ actionLabel('removeLabel', 'composite.remove', 'Remove') }}
-        <span class="jsonforms-detail-tooltip" aria-hidden="true">{{ removeTooltip }}</span>
-      </button>
-      <button
-        type="button"
-        class="jsonforms-detail-button"
-        data-detail-cancel
-        :title="cancelTooltip"
-        :aria-description="cancelTooltip"
-        @click="close"
-      >
-        {{ actionLabel('cancelLabel', 'composite.cancel', 'Cancel') }}
-        <span class="jsonforms-detail-tooltip" aria-hidden="true">{{ cancelTooltip }}</span>
-      </button>
-      <button
+        @activate="discard('remove')"
+      />
+      <DetailDialogAction
+        kind="cancel"
+        :buttons="detailButtons"
+        :label="actionLabel('cancelLabel', 'composite.cancel', 'Cancel')"
+        :hint="cancelTooltip"
+        @activate="close"
+      />
+      <DetailDialogAction
         v-if="!readonly"
-        type="button"
-        class="jsonforms-detail-button"
-        data-primary
+        kind="apply"
+        :buttons="detailButtons"
+        :label="actionLabel('okLabel', 'composite.apply', 'Apply')"
+        :hint="applyTooltip"
         :disabled="stale || applying || !!confirmation"
-        :title="applyTooltip"
-        :aria-description="applyTooltip"
-        @click="apply"
-      >
-        {{ actionLabel('okLabel', 'composite.apply', 'Apply') }}
-        <span class="jsonforms-detail-tooltip" aria-hidden="true">{{ applyTooltip }}</span>
-      </button>
+        @activate="apply"
+      />
     </template>
   </CollectionDetailDialog>
 </template>
@@ -98,6 +83,7 @@ import {
 
 import { permitsEmptyTupleValue } from '../util/tupleDetails';
 import CollectionDetailDialog from './CollectionDetailDialog.vue';
+import DetailDialogAction from './DetailDialogAction.vue';
 import MixedTypeConfirmation from './MixedTypeConfirmation.vue';
 import TupleDetailDraft from './TupleDetailDraft.vue';
 import type { RowDetailButtons } from './rowDetailButtons';

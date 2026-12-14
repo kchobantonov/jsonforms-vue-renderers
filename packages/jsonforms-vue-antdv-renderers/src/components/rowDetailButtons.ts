@@ -7,6 +7,7 @@ export const detailButtons = {
   trigger: { htmlType: 'button', size: 'small' },
   cancel: { htmlType: 'button' },
   apply: { htmlType: 'button', type: 'primary' },
+  remove: { htmlType: 'button', danger: true },
   header: {
     props: { htmlType: 'button', type: 'text', shape: 'circle', size: 'small' },
     maximize: FullscreenOutlined,

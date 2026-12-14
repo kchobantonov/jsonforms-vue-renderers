@@ -1155,6 +1155,10 @@ following day.
       in cell and whole-row dialogs. Chromium verifies keyboard activation,
       draft retention through maximize and restore, and focus return after
       Close in the three standalone elements, including Vuetify AG Grid.
+- [x] Use native Clear, Remove, Cancel, and Apply buttons in composite cell
+      dialogs, with destructive styling for Remove. The focused tables run
+      also checks localized hover and keyboard hints, confirmation, and
+      commit and discard behavior in all three families and Vuetify AG Grid.
 - [x] Verify nested composite drafts in ordinary tables and Vuetify AG Grid.
       Inner Apply updates only the outer draft. Escape and backdrop dismissal
       discard it. A pointer gesture that begins inside the dialog keeps it

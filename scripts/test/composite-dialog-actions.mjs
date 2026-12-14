@@ -48,6 +48,16 @@ async function mount(page, tag, { grid, ...overrides } = {}) {
 
 const button = (root, name) => root.getByRole('button', { name, exact: true });
 const action = (dialog, name) => button(dialog.locator(':scope > footer'), name);
+const nativeButtons = {
+  'jsonforms-vue-antdv': 'button.ant-btn',
+  'jsonforms-vue-shadcn': 'button[data-slot="button"]',
+  'jsonforms-vue-vuetify': 'button.v-btn',
+};
+const destructiveButtons = {
+  'jsonforms-vue-antdv': '.ant-btn-dangerous',
+  'jsonforms-vue-shadcn': '.jsonforms-shadcn-button-danger',
+  'jsonforms-vue-vuetify': '.text-error',
+};
 const confirmation = (form) => form.getByRole('dialog', { name: 'Delete this value?' });
 const changes = (form) => form.evaluate((element) => element.changes);
 const cleanup = (form) => form.evaluate((element) => element.remove());
@@ -69,6 +79,9 @@ async function testPublishedCancel(page, tag, grid) {
   const before = await changes(form);
   try {
     const dialog = await open(form, 'Address');
+    for (const name of ['Cancel', 'Apply']) {
+      await action(dialog, name).and(dialog.locator(nativeButtons[tag])).waitFor();
+    }
     const city = dialog.getByRole('textbox', { name: 'City', exact: true });
     assert.equal(await city.inputValue(), input.data.city);
     await city.fill(edit.city);
@@ -92,17 +105,25 @@ async function testClear(page, tag, grid) {
   const form = await mount(page, tag, { grid });
   const before = await changes(form);
   const dialog = await open(form, 'Phone numbers');
-  const clear = action(dialog, 'Clear');
+  const clear = action(dialog, 'Clear').and(dialog.locator(nativeButtons[tag]));
   assert.equal(await action(dialog, 'Remove').count(), 0);
+  const cancel = action(dialog, 'Cancel');
+  await cancel.hover();
   await clear.press('Shift+Tab');
   await page.keyboard.press('Tab');
-  const tooltip = clear.locator('.jsonforms-detail-tooltip');
+  const tooltip = dialog.locator('[data-detail-action="clear"] .jsonforms-detail-tooltip');
   await tooltip.waitFor();
   assert.equal(await tooltip.textContent(), 'Clear contents, keeping the object or array.');
   assert.equal(
     await clear.getAttribute('aria-description'),
     'Clear contents, keeping the object or array.',
   );
+  await page.keyboard.press('Tab');
+  await tooltip.waitFor({ state: 'hidden' });
+  await cancel.blur();
+  await clear.hover();
+  await tooltip.waitFor();
+  assert.equal(await dialog.locator('.jsonforms-detail-tooltip:visible').count(), 1);
   await clear.click();
   const confirm = confirmation(form);
   await confirm.waitFor();
@@ -146,7 +167,9 @@ async function testRemove(page, tag) {
   const before = await changes(form);
   const dialog = await open(form, 'Address');
   assert.equal(await action(dialog, 'Clear').count(), 0);
-  const unset = action(dialog, 'Unset address');
+  const unset = action(dialog, 'Unset address').and(
+    dialog.locator(nativeButtons[tag] + destructiveButtons[tag]),
+  );
   assert.equal(await unset.getAttribute('data-destructive'), '');
   await unset.click();
   const confirm = confirmation(form);
