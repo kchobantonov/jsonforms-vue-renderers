@@ -45,26 +45,31 @@ export const applyControlValueOptions = (
   appliedOptions: Record<string, any> | undefined,
   previous?: unknown,
 ) => {
-  if (typeof value !== 'string') {
-    return value;
-  }
+  if (typeof value !== 'string') return value;
 
-  let nextValue = appliedOptions?.trim ? value.trim() : value;
-  if (
-    appliedOptions?.restrict &&
-    Number.isInteger(schema?.maxLength) &&
-    (schema?.maxLength ?? -1) >= 0
-  ) {
-    const characters = Array.from(nextValue);
-    const previousText =
-      typeof previous === 'string' ? (appliedOptions.trim ? previous.trim() : previous) : '';
-    const maxLength = schema!.maxLength!;
-    if (characters.length > maxLength && characters.length >= Array.from(previousText).length) {
-      nextValue = characters.slice(0, maxLength).join('');
-    }
-  }
-  return nextValue;
+  const trim = appliedOptions?.trim;
+  const next = trimControlText(value, trim);
+  const limit = schema?.maxLength;
+  if (!appliedOptions?.restrict || !validTextLimit(limit)) return next;
+
+  const previousText = typeof previous === 'string' ? previous : '';
+  return limitCodePoints(next, trimControlText(previousText, trim), limit);
 };
+
+function trimControlText(value: string, enabled: unknown) {
+  return enabled ? value.trim() : value;
+}
+
+function validTextLimit(limit: number | undefined): limit is number {
+  return limit !== undefined && Number.isInteger(limit) && limit >= 0;
+}
+
+function limitCodePoints(next: string, previous: string, limit: number) {
+  const characters = Array.from(next);
+  // Let the user shorten an imported value even if one edit does not fix it.
+  if (characters.length <= limit || characters.length < Array.from(previous).length) return next;
+  return characters.slice(0, limit).join('');
+}
 
 export const useControlAppliedOptions = <
   T extends { config: any; uischema: UISchemaElement },

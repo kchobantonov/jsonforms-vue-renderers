@@ -29,17 +29,18 @@ export function parseNumericInput(text: string, integer: boolean): NumericParseR
   }
   const value = Number(input);
   if (!Number.isFinite(value)) return { kind: 'invalid', reason: 'finite' };
-  const original = decimalParts(input);
-  const represented = decimalParts(String(value));
-  if (
-    (Number.isInteger(value) && !Number.isSafeInteger(value)) ||
-    original.coefficient !== represented.coefficient ||
-    original.exponent !== represented.exponent
-  ) {
-    return { kind: 'invalid', reason: 'precision' };
-  }
+  if (!hasExactPrecision(input, value)) return { kind: 'invalid', reason: 'precision' };
   if (integer && !Number.isInteger(value)) return { kind: 'invalid', reason: 'integer' };
   return { kind: 'value', value };
+}
+
+function hasExactPrecision(input: string, value: number) {
+  if (Number.isInteger(value) && !Number.isSafeInteger(value)) return false;
+  const original = decimalParts(input);
+  const represented = decimalParts(String(value));
+  return (
+    original.coefficient === represented.coefficient && original.exponent === represented.exponent
+  );
 }
 
 export function numericStep(schema: JsonSchema, explicit: unknown, integer: boolean) {
@@ -85,23 +86,34 @@ export function numericBounds(schema: JsonSchema) {
   };
 }
 
+function blocksBound(
+  bound: { limit: number; exclusive: boolean },
+  next: number,
+  current: unknown,
+  outside: (value: number, limit: number) => boolean,
+) {
+  const violates = (value: number) =>
+    outside(value, bound.limit) || (bound.exclusive && value === bound.limit);
+  if (!violates(next)) return false;
+  const improves =
+    typeof current === 'number' &&
+    Number.isFinite(current) &&
+    violates(current) &&
+    outside(current, next);
+  return !improves;
+}
+
 /** Allow strict improvement when an incoming value already violates a bound. */
 export function numericBoundViolation(schema: JsonSchema, next: number, current: unknown) {
   const minimum = effectiveBound(schema.minimum, schema.exclusiveMinimum, true);
   const maximum = effectiveBound(schema.maximum, schema.exclusiveMaximum, false);
-  const previous = typeof current === 'number' && Number.isFinite(current) ? current : undefined;
-  const below = (value: number) =>
-    minimum && (minimum.exclusive ? value <= minimum.limit : value < minimum.limit);
-  const above = (value: number) =>
-    maximum && (maximum.exclusive ? value >= maximum.limit : value > maximum.limit);
-
-  if (minimum && below(next) && !(previous !== undefined && below(previous) && next > previous)) {
+  if (minimum && blocksBound(minimum, next, current, (value, limit) => value < limit)) {
     return {
       key: minimum.exclusive ? 'exclusiveMinimum' : 'minimum',
       limit: minimum.limit,
     } as const;
   }
-  if (maximum && above(next) && !(previous !== undefined && above(previous) && next < previous)) {
+  if (maximum && blocksBound(maximum, next, current, (value, limit) => value > limit)) {
     return {
       key: maximum.exclusive ? 'exclusiveMaximum' : 'maximum',
       limit: maximum.limit,

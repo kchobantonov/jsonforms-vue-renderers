@@ -27,23 +27,27 @@ function requiresDocument(value: unknown, seen = new WeakSet<object>()): boolean
   );
 }
 
+function containsMinimumSchema(ajv: Ajv, schema: JsonSchema) {
+  const { contains, minContains } = schema as JsonSchema7 & { minContains?: number };
+  if (contains === undefined) return;
+  const minimum = ajv.getKeyword('minContains') ? minContains : undefined;
+  if (minimum === 0) return;
+
+  const constraint: JsonSchema7 & { minContains?: number } = { type: 'array', contains };
+  if (minimum !== undefined) constraint.minContains = minimum;
+  return constraint;
+}
+
 export function containsTransitionGuard(
   ajv: Ajv | undefined,
   schema: JsonSchema | undefined,
   rootSchema: JsonSchema | undefined,
 ) {
   if (!ajv || !schema) return;
-  const { contains, minContains } = schema as JsonSchema7 & { minContains?: number };
-  if (contains === undefined || requiresDocument(rootSchema ?? schema)) return;
-  const supportsMinimum = !!ajv.getKeyword('minContains');
-  if (supportsMinimum && minContains === 0) return;
-
-  const constraint = {
-    type: 'array',
-    contains,
-    ...(supportsMinimum && minContains !== undefined ? { minContains } : {}),
-  } as JsonSchema;
-  const validate = branchValidator(ajv, constraint, rootSchema ?? schema);
+  const constraint = containsMinimumSchema(ajv, schema);
+  const context = rootSchema ?? schema;
+  if (!constraint || requiresDocument(context)) return;
+  const validate = branchValidator(ajv, constraint, context);
   if (!validate || ('$async' in validate && validate.$async)) return;
 
   return (before: readonly unknown[], after: readonly unknown[]) =>
