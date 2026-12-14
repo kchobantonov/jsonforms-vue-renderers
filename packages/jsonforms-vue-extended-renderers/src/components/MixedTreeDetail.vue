@@ -7,6 +7,8 @@
       v-if="showValue && node.needsIsolatedEditor"
       :node="node"
       :root-schema="rootSchema"
+      :uischema="registeredDetail"
+      :registry-path="registryPath"
       :update-node="updateNode"
       @navigate="emit('navigate', $event)"
     />
@@ -14,7 +16,7 @@
       v-else-if="showValue"
       :class="contentClass"
       :schema="detail.schema"
-      :uischema="detail.uischema"
+      :uischema="registeredDetail ?? detail.uischema"
       :path="detail.path"
       :renderers="renderers"
       :cells="cells"
@@ -27,6 +29,7 @@
 <script setup lang="ts">
 import {
   UPDATE_DATA,
+  findUISchema,
   type CoreActions,
   type JsonFormsCellRendererRegistryEntry,
   type JsonFormsRendererRegistryEntry,
@@ -89,6 +92,20 @@ const inlineType = computed(() => {
 
 const cancelEdits = providePendingEditScope();
 const form = useJsonForms();
+const registryPath = computed(() =>
+  props.node.needsIsolatedEditor
+    ? [props.detail.path, ...props.node.segments].filter(Boolean).join('.')
+    : props.detail.path,
+);
+const registeredDetail = computed(() => {
+  if (!props.node.segments.length || !form.uischemas?.length) return undefined;
+  const schema = resolveMixedSchema(props.detail.schema, props.rootSchema);
+  // The mixed renderer looks up the active type after resolving its branch.
+  if (isMixedValueSchema(schema)) return undefined;
+  const fallback = props.detail.uischema;
+  const ui = findUISchema(form.uischemas, schema, '#', registryPath.value, () => fallback);
+  return ui === fallback ? undefined : ui;
+});
 const navigation = inject(MixedTreeNavigationContextSymbol, undefined);
 if (navigation) {
   provide(MixedTreeNavigationContextSymbol, {

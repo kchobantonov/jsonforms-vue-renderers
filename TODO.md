@@ -284,6 +284,11 @@ and rename rules at the actual owning object. Isolated value writes recheck
 these permissions before clearing an exact key. Package tests cover prefix
 items and minimum array lengths contributed by different branches.
 
+Mixed-tree selection uses the resolved node schema and full instance path to
+find registered details. The browser fixture covers declared and patterned
+properties, array items, and recursive map values. It also edits a recursive
+map value through its registered detail when the key contains a dot.
+
 The selected editor applies the same key-retention policy through ordinary
 core paths and through isolated editors for literal keys. Text clears to an
 empty string, a boolean can clear to false, and a numeric clear keeps an

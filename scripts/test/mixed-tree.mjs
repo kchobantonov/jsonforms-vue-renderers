@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import { mountTemplateForm } from './template-composition.mjs';
 import { testMixedTreeFixedTypes } from './mixed-tree-fixed-types.mjs';
+import { testMixedTreeRegisteredDetails } from './mixed-tree-registered-details.mjs';
 import { testMixedTreeBreadcrumbs } from './mixed-tree-breadcrumbs.mjs';
 import { testMixedNestedNavigation } from './mixed-tree-navigation.mjs';
 import { testMixedTreeViewports } from './mixed-tree-viewports.mjs';
@@ -27,6 +28,7 @@ export async function testMixedTree(page, tag) {
   await testMixedNestedNavigation(page, tag);
   await testMixedTreeBreadcrumbs(page, tag);
   await testMixedTreeFixedTypes(page, tag);
+  await testMixedTreeRegisteredDetails(page, tag);
   await testMixedTreeConjunctiveProperties(page, tag);
   await testSelectedValueClearing(page, tag);
   const isAntdv = tag.endsWith('antdv');

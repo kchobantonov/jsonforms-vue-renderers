@@ -1,9 +1,10 @@
 import type { JsonSchema } from '@jsonforms/core';
 import { useJsonForms, useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
-import { computed, nextTick, type ComputedRef, type Ref } from 'vue';
+import { computed, inject, nextTick, type ComputedRef, type Ref } from 'vue';
 import {
   createMixedRenderInfos,
   mixedTreeDetail,
+  MixedTreeNavigationContextSymbol,
   toMixedTreeNodeId,
   useMixedFrame,
   useMixedTree,
@@ -41,6 +42,7 @@ export function useMixedControl(options: MixedControlOptions) {
   const { control, computedLabel, handleChange, mixedRoot } = options;
   const jsonforms = useJsonForms();
   const t = useTranslator();
+  const navigation = inject(MixedTreeNavigationContextSymbol, undefined);
 
   function focusSelector() {
     void nextTick(() => {
@@ -59,7 +61,10 @@ export function useMixedControl(options: MixedControlOptions) {
       control.value.rootSchema,
       control.value.uischema,
       control.value.path,
-      jsonforms.uischemas || [],
+      jsonforms.uischemas ?? [],
+      navigation?.selectedDetailPath?.() === control.value.path
+        ? navigation?.selectedDetailRegistryTarget?.()
+        : undefined,
     ),
   );
 

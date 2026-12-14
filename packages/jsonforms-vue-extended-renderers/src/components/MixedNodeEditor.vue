@@ -3,7 +3,7 @@
     :value="node.data"
     :schema="node.control.schema"
     :root-schema="rootSchema"
-    :uischema="uischema"
+    :uischema="props.uischema ?? fallbackUiSchema"
     :readonly="node.control.readonly || !node.control.enabled"
     :retain-value="node.isDynamicProperty || node.isArrayItem"
     :update="update"
@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-import type { ControlElement, JsonSchema } from '@jsonforms/core';
+import type { ControlElement, JsonSchema, UISchemaElement } from '@jsonforms/core';
 import { computed, provide } from 'vue';
 import {
   MixedTreeNavigationContextSymbol,
@@ -22,12 +22,14 @@ import IsolatedValueEditor from './IsolatedValueEditor.vue';
 const props = defineProps<{
   node: MixedTreeNode;
   rootSchema: JsonSchema;
+  registryPath: string;
+  uischema?: UISchemaElement;
   updateNode: (nodeId: string, previous: unknown, value: unknown) => boolean;
 }>();
 const emit = defineEmits<{ navigate: [segments: string[]] }>();
 const label = computed(() => props.node.label);
 const isArrayItem = computed(() => props.node.isArrayItem);
-const uischema = computed<ControlElement>(() => ({
+const fallbackUiSchema = computed<ControlElement>(() => ({
   type: 'Control',
   scope: '#',
   label: label.value,
@@ -36,6 +38,11 @@ const uischema = computed<ControlElement>(() => ({
 
 provide(MixedTreeNavigationContextSymbol, {
   selectedDetailPath: () => '',
+  // Isolating the schema can rewrite its references and remove its resource ID.
+  selectedDetailRegistryTarget: () => ({
+    schema: props.node.control.schema,
+    path: props.registryPath,
+  }),
   selectPath: (path) =>
     emit('navigate', [...props.node.segments, ...(path ? path.split('.') : [])]),
 });

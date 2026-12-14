@@ -107,6 +107,7 @@ export interface MixedTreeBreadcrumb {
 export interface MixedTreeNavigationContext {
   active?: () => boolean;
   selectedDetailPath?: () => string | undefined;
+  selectedDetailRegistryTarget?: () => { schema: JsonSchema; path: string } | undefined;
   selectPath: (path: string) => void;
 }
 
@@ -237,7 +238,11 @@ export const createMixedRenderInfos = (
   control: ControlElement,
   path: string,
   uischemas: JsonFormsUISchemaRegistryEntry[],
+  registryTarget?: { schema: JsonSchema; path: string },
 ): SchemaRenderInfo[] => {
+  const registryPath = registryTarget?.path ?? path;
+  const schemaForRegistry = (type: JsonSchema['type'], dispatchSchema: JsonSchema) =>
+    registryTarget ? { ...registryTarget.schema, type } : dispatchSchema;
   const resolvedInputSchema =
     (schema as unknown) === true
       ? ({ type: jsonDataTypes } as JsonSchema)
@@ -302,9 +307,9 @@ export const createMixedRenderInfos = (
     const fallback = createControlElement(scope);
     const uischema = findUISchema(
       uischemas,
-      dispatchSchema,
+      schemaForRegistry(schemaForType.type, dispatchSchema),
       control.scope,
-      path,
+      registryPath,
       () => fallback,
       schemaControl,
       rootSchema,
