@@ -54,6 +54,7 @@ export { useMonacoMessages } from './util/monacoMessages';
 export { withValidatorPolicy } from './core/validatorPolicy';
 
 export { default as CompositeCellContent } from './components/CompositeCellContent.vue';
+export { scalarCompositionCellEntry } from './components/ScalarCompositionCell.entry';
 export { default as TableLabelSummary } from './components/TableLabelSummary.vue';
 export {
   labelCellSummary,

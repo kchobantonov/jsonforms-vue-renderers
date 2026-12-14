@@ -7,6 +7,7 @@ import {
   isConditionalObjectControl,
   isDurationControl,
   isFileArrayControl,
+  scalarCompositionCellEntry,
   scalarCompositionRendererEntry,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
@@ -107,6 +108,7 @@ export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
       and(
         optionIs('table', true),
         or(
+          (ui, schema, context) => scalarCompositionCellEntry.tester(ui, schema, context) >= 0,
           (ui) => ui.type === 'Control' && !!labelCellSummary(ui.options?.summary),
           and(
             or(hasOption('detail'), optionIs('tableCell', true)),

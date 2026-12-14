@@ -12,6 +12,7 @@ export { default as OneOfEnumCellRenderer } from './OneOfEnumCellRenderer.vue';
 export { default as TextCellRenderer } from './TextCellRenderer.vue';
 export { default as TimeCellRenderer } from './TimeCellRenderer.vue';
 
+import { scalarCompositionCellEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { booleanCellRendererEntry } from './BooleanCellRenderer.entry';
 import { booleanToggleCellRendererEntry } from './BooleanToggleCellRenderer.entry';
 import { dateCellRendererEntry } from './DateCellRenderer.entry';
@@ -26,6 +27,7 @@ import { textCellRendererEntry } from './TextCellRenderer.entry';
 import { timeCellRendererEntry } from './TimeCellRenderer.entry';
 
 export const cellRenderers = [
+  scalarCompositionCellEntry,
   booleanToggleCellRendererEntry,
   numberFormatCellRendererEntry,
   oneOfEnumCellRendererEntry,

@@ -26,6 +26,7 @@ export {
   useShadcnCell,
 } from './common';
 
+import { scalarCompositionCellEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { booleanCellRendererEntry } from './BooleanCellRenderer.entry';
 import { compositeCellRendererEntry } from './CompositeCellRenderer.entry';
 import { dateCellRendererEntry } from './DateCellRenderer.entry';
@@ -38,6 +39,7 @@ import { textCellRendererEntry } from './TextCellRenderer.entry';
 import { timeCellRendererEntry } from './TimeCellRenderer.entry';
 
 export const cellRenderers = [
+  scalarCompositionCellEntry,
   oneOfEnumCellRendererEntry,
   enumCellRendererEntry,
   integerCellRendererEntry,

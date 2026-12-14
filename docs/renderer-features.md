@@ -377,6 +377,11 @@ the enclosing document, alternative branches, or reference scopes that
 cannot be isolated. The check also defers to validation if the validator
 changes the values during the probe.
 
+Table cells that resolve to one scalar editor use the matching input from
+the renderer family's cell registry. The editor uses applicable bounds and
+read-only annotations from `allOf`. Bounds from `anyOf` and `oneOf` stay with
+the form validator, and the cell reports their validation feedback.
+
 Clear inside a table cell or tuple-position dialog keeps the object or array
 in place. With restriction enabled, the button checks the edited container's
 own structural bounds, including matching minimums in array schemas. Draft 7

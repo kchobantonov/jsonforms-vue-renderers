@@ -198,7 +198,7 @@ async function testMonacoExample(page, url, tag, webcomponent) {
   assert.equal(await input.evaluate((el) => el.getRootNode().activeElement === el), true);
 }
 
-async function testTableDetailExample(page, url, tag, webcomponent) {
+export async function testTableDetailExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=details#/examples/spec-table-row-details?drawer=false&use-webcomponent=${webcomponent}`,
   );

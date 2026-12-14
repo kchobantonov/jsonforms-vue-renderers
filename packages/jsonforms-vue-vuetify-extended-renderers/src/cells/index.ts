@@ -1,5 +1,6 @@
 export { default as NullCellRenderer } from './NullCellRenderer.vue';
 export { nullCellRendererEntry } from './NullCellRenderer.entry';
+import { scalarCompositionCellEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { nullCellRendererEntry } from './NullCellRenderer.entry';
 export { default as BooleanCellRenderer } from './BooleanCellRenderer.vue';
 export { default as CompositeCellRenderer } from './CompositeCellRenderer.vue';
@@ -39,6 +40,7 @@ import { oneOfEnumCellRendererEntry } from './OneOfEnumCellRenderer.entry';
 import { textCellRendererEntry } from './TextCellRenderer.entry';
 import { timeCellRendererEntry } from './TimeCellRenderer.entry';
 export const vuetifyExtendedCells = [
+  scalarCompositionCellEntry,
   fileCellRendererEntry,
   colorCellRendererEntry,
   nullCellRendererEntry,

@@ -20,6 +20,7 @@ import {
 } from './test/browser-coverage.mjs';
 import {
   testDemoHosts,
+  testTableDetailExample,
   testDemoNavigation,
   testDemoMonaco,
   testDemoSpec13,
@@ -95,6 +96,7 @@ import { testMixedTreeRenameComposition } from './test/mixed-tree-rename.mjs';
 import { testTreeContainsRemoval } from './test/tree-contains.mjs';
 import { testRecursiveTuple } from './test/recursive-tuple.mjs';
 import { testRecursiveRenameComposition } from './test/recursive-rename.mjs';
+import { testScalarCompositionCells } from './test/scalar-cells.mjs';
 import { testTemporalClock, testTemporalDateTime } from './test/temporal-clock.mjs';
 import { testPendingAction, testTableTextClear, testTextTable } from './test/text.mjs';
 import { testReadonlyValidity } from './test/readonly-validity.mjs';
@@ -166,7 +168,9 @@ const containsOnly = process.argv.includes('--contains-only');
 const compositeEmptyOnly = process.argv.includes('--composite-empty-only');
 const recursiveTupleOnly = process.argv.includes('--recursive-tuple-only');
 const recursiveRenameOnly = process.argv.includes('--recursive-rename-only');
+const scalarCellsOnly = process.argv.includes('--scalar-cells-only');
 const focusedRendererSuite = [
+  [scalarCellsOnly, testScalarCompositionCells],
   [recursiveRenameOnly, testRecursiveRenameComposition],
   [recursiveTupleOnly, testRecursiveTuple],
   [compositeEmptyOnly, testCompositeEmptyDialect],
@@ -612,6 +616,7 @@ async function testFocusedSpec(page, tag, baseUrl) {
     await testTableColumns(page, tag);
     await testTablePagination(page, tag);
     await testTableRowDetails(page, tag);
+    await testScalarCompositionCells(page, tag);
     await testCompositeDialogActions(page, tag);
     await testCompositeEmptyDialect(page, tag);
     await testCompositeSummary(page, tag);
@@ -780,6 +785,7 @@ async function testElement(root, tag, browser) {
     await testRecursiveObject(page, tag);
     await testSchemaResources(page, tag);
     await testTextTable(page, tag);
+    await testScalarCompositionCells(page, tag);
     await testTableTextClear(page, tag);
     if (tag.endsWith('vuetify')) await testTableTextClear(page, tag, true);
     await testMaskedStrings(page, tag);
@@ -905,6 +911,7 @@ try {
       [spec13Only, testDemoSpec13],
       [monacoOnly, testDemoMonaco],
       [recursiveTreeOnly, testRecursiveTreeExample],
+      [tablesOnly, testTableDetailExample],
       [passwordOnly, testPasswordExample],
       [durationOnly, testDurationExample],
       [tuplesOnly, testTupleExample],
