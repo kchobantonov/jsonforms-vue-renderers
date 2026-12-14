@@ -15,21 +15,15 @@
           @remove="requestDelete"
         />
       </ul>
-      <form v-if="rename" class="jsonforms-recursive-rename" @submit.prevent="submitRename">
-        <label :for="nameId">{{ translate('tree.renameNode', 'Rename node') }}</label>
-        <input
-          :id="nameId"
-          ref="nameInput"
-          v-model="name"
-          :aria-invalid="!!renameError"
-          :aria-describedby="renameError ? nameId + '-error' : undefined"
-        />
-        <p v-if="renameError" :id="nameId + '-error'" role="alert">{{ renameError }}</p>
-        <button type="submit">{{ translate('confirm.accept', 'Confirm') }}</button>
-        <button type="button" @click="rename = undefined">
-          {{ translate('confirm.decline', 'Cancel') }}
-        </button>
-      </form>
+      <RecursiveRenameForm
+        v-if="rename"
+        :id="nameId"
+        ref="renameForm"
+        v-model="name"
+        :error="renameError"
+        @submit="submitRename"
+        @cancel="rename = undefined"
+      />
     </nav>
     <div class="jsonforms-recursive-detail">
       <DispatchRenderer v-bind="editor" :key="selected.path" />
@@ -38,6 +32,9 @@
       v-if="deletion"
       :id="nameId + '-delete'"
       operation="delete"
+      :button="widgets?.button"
+      :cancel-props="widgets?.buttonProps.action"
+      :confirm-props="widgets?.buttonProps.danger"
       @cancel="deletion = undefined"
       @confirm="confirmDelete"
     />
@@ -61,6 +58,7 @@ import {
   type Component,
   type PropType,
 } from 'vue';
+import RecursiveRenameForm from '../components/RecursiveRenameForm.vue';
 import RecursiveTreeRow from '../components/RecursiveTreeRow.vue';
 import MixedTypeConfirmation from '../components/MixedTypeConfirmation.vue';
 import {
@@ -75,17 +73,20 @@ import {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
 import { recursiveTreeRegistry } from '../util/recursiveTreeRegistry';
+import { recursiveTreeWidgets, type RecursiveTreeWidgets } from '../util/recursiveTreeWidgets';
 
 const props = defineProps({
   ...rendererProps<ControlElement>(),
   arrayRenderer: { type: [Object, Function] as PropType<Component>, required: true },
+  widgets: Object as PropType<RecursiveTreeWidgets>,
 });
+provide(recursiveTreeWidgets, props.widgets);
 const { control, handleChange } = useJsonFormsControl(props);
 const form = useJsonForms();
 const pending = usePendingEdits(form);
 const translate = useTranslator();
 const nameId = useId();
-const nameInput = useTemplateRef('nameInput');
+const renameForm = useTemplateRef('renameForm');
 const options = computed(() => recursiveTreeOptions(control.value.uischema));
 const nodes = computed(() => {
   const { data, schema, rootSchema, path, label } = control.value;
@@ -129,7 +130,6 @@ const rename = shallowRef<RecursiveNode>();
 const deletion = shallowRef<RecursiveNode>();
 const name = ref('');
 const renameError = ref('');
-
 async function settleEdits() {
   return !pending.pending.value || (await pending.resolve());
 }
@@ -187,7 +187,7 @@ async function beginRename(node: RecursiveNode) {
   name.value = typeof value === 'string' ? value : '';
   renameError.value = '';
   await nextTick();
-  nameInput.value?.select();
+  renameForm.value?.select();
 }
 
 function submitRename() {
@@ -197,9 +197,7 @@ function submitRename() {
     rename.value = undefined;
     return;
   }
-  const core = form.core;
-  const validate = core?.ajv && branchValidator(core.ajv, target.nameSchema!, core.schema);
-  if (!name.value.trim() || (core?.ajv && (!validate || !validate(name.value)))) {
+  if (!name.value.trim() || !validName(target, name.value)) {
     renameError.value = translate.value('tree.invalidName', 'Enter a valid name.');
     return;
   }
@@ -209,6 +207,13 @@ function submitRename() {
     [options.value!.labelProperty]: name.value,
   });
   rename.value = undefined;
+}
+
+function validName(target: RecursiveNode, value: string) {
+  const core = form.core;
+  if (!core?.ajv) return true;
+  const validate = branchValidator(core.ajv, target.nameSchema!, core.schema);
+  return Boolean(validate?.(value));
 }
 
 async function requestDelete(node: RecursiveNode) {
@@ -252,24 +257,8 @@ function confirmDelete() {
   padding: 0;
   margin: 0;
 }
-.jsonforms-recursive-rename button {
-  font: inherit;
-  cursor: pointer;
-}
 .jsonforms-recursive-detail {
   flex: 2 1 20rem;
   min-inline-size: 0;
-}
-.jsonforms-recursive-rename {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  padding-block: 0.5rem;
-}
-.jsonforms-recursive-rename input {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  border: 1px solid currentColor;
 }
 </style>

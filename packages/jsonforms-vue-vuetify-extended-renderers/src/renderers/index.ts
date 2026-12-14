@@ -19,6 +19,7 @@ import {
   uiTypeIs,
 } from '@jsonforms/core';
 import { extendedVuetifyRenderers, mixedRendererEntry } from '@jsonforms/vue-vuetify';
+import { VBtn, VTextField } from 'vuetify/components';
 import GroupRenderer from './GroupRenderer.vue';
 import VuetifyHorizontalColumnsRenderer from './HorizontalColumnsRenderer.vue';
 import NativeLayoutSlots from '../overrides/NativeLayoutSlots.vue';
@@ -81,7 +82,17 @@ import { entry as agGridArrayControlRendererEntry } from './AgGridArrayControlRe
 const categorization = and(isCategorization, categorizationHasCategory);
 
 export const extraVuetifyRenderers = [
-  createRecursiveTreeRendererEntry(ArrayLayoutValidationRenderer),
+  createRecursiveTreeRendererEntry(ArrayLayoutValidationRenderer, {
+    button: VBtn,
+    buttonProps: {
+      action: { type: 'button', variant: 'text', size: 'small' },
+      link: { type: 'button', variant: 'plain', size: 'small' },
+      danger: { type: 'button', variant: 'text', size: 'small', color: 'error' },
+      submit: { type: 'submit', color: 'primary', size: 'small' },
+    },
+    input: VTextField,
+    inputProps: { density: 'compact', hideDetails: true },
+  }),
   {
     tester: rankWith(5, and(uiTypeIs('ListWithDetail'), or(isObjectArray, isUnrestrictedArray))),
     renderer: ListWithDetailRenderer,

@@ -98,8 +98,8 @@ spec leaves the expected behavior unclear.
   components, and group regions take its disclosure button.
 - For remaining shared templates, move interactive presentation into the
   renderer family or accept it through an explicit slot. Audit row-detail
-  dialogs, recursive tree actions, password
-  reveal, calendar and duration controls, and tuple editors in that order.
+  dialogs, recursive tree navigation, password reveal, calendar and duration
+  controls, and tuple editors in that order.
   Keep CSS for behavior such as resizing and intrinsic spacer dimensions.
   Plain HTML renderers and library-independent structural components can
   use semantic markup.
@@ -970,7 +970,8 @@ React Ant Design, React shadcn, and Svelte shadcn agree at 420px.
 
 The published Recursive tree fixture is available with its original branch
 registry and English and Bulgarian catalogs. Its Tree editor uses the shared
-node navigator and retains the native child collection controls. Chromium
+node navigator with each family's buttons, child links, and rename input. It
+retains the native child collection controls. Chromium
 checks that adding a child leaves the branch unset, choosing Folder starts with
 an empty child list, renaming preserves siblings, removing a selected node
 returns to its parent, and a stale confirmation leaves a replacement child

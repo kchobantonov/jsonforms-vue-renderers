@@ -1,20 +1,31 @@
 <template>
-  <li :style="{ '--node-depth': node.depth }" data-recursive-node>
-    <button
-      type="button"
+  <li :style="{ '--node-depth': node.depth }" :class="{ native: !widgets }" data-recursive-node>
+    <component
+      :is="widgets?.button ?? 'button'"
+      v-bind="widgets?.buttonProps.action ?? { type: 'button' }"
       class="jsonforms-recursive-node"
       :aria-current="selected ? 'true' : undefined"
       @click="emit('select', node.path)"
     >
       {{ node.label }}
-    </button>
+    </component>
     <ContainerValidationIndicator :element="element" :path="node.path" kind="item" />
-    <button v-if="rename" type="button" @click="emit('rename', node)">
+    <component
+      v-if="rename"
+      :is="widgets?.button ?? 'button'"
+      v-bind="widgets?.buttonProps.action ?? { type: 'button' }"
+      @click="emit('rename', node)"
+    >
       {{ translate('mixed.rename', 'Rename') }}
-    </button>
-    <button v-if="remove" type="button" @click="emit('remove', node)">
+    </component>
+    <component
+      v-if="remove"
+      :is="widgets?.button ?? 'button'"
+      v-bind="widgets?.buttonProps.danger ?? { type: 'button' }"
+      @click="emit('remove', node)"
+    >
       {{ translate('mixed.delete', 'Delete') }}
-    </button>
+    </component>
   </li>
 </template>
 
@@ -22,7 +33,9 @@
 import type { UISchemaElement } from '@jsonforms/core';
 import { useTranslator } from '@jsonforms/vue';
 import type { RecursiveNode } from '@chobantonov/jsonforms-vue-renderer-common';
+import { inject } from 'vue';
 import ContainerValidationIndicator from './ContainerValidationIndicator.vue';
+import { recursiveTreeWidgets } from '../util/recursiveTreeWidgets';
 
 defineProps<{
   node: RecursiveNode;
@@ -37,6 +50,7 @@ const emit = defineEmits<{
   remove: [node: RecursiveNode];
 }>();
 const translate = useTranslator();
+const widgets = inject(recursiveTreeWidgets, undefined);
 </script>
 
 <style scoped>
@@ -47,18 +61,24 @@ li {
   gap: 0.25rem;
   padding-inline-start: min(calc(var(--node-depth) * 0.75rem), 30%);
 }
-button {
+.native button {
   font: inherit;
   color: inherit;
   border: 1px solid transparent;
   background: transparent;
-  border-radius: 0.25rem;
   padding: 0.25rem 0.4rem;
   cursor: pointer;
 }
 .jsonforms-recursive-node {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  height: auto;
+  white-space: normal;
   overflow-wrap: anywhere;
   text-align: start;
+}
+.jsonforms-recursive-node :deep(.v-btn__content) {
+  white-space: normal;
 }
 [aria-current='true'] {
   background: color-mix(in srgb, currentColor 10%, transparent);

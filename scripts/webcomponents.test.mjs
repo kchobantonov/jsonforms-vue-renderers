@@ -136,6 +136,7 @@ const branchFeedbackOnly = process.argv.includes('--branch-feedback-only');
 const temporalOnly = process.argv.includes('--temporal-only');
 const scalarCompositionOnly = process.argv.includes('--scalar-composition-only');
 const readonlyOnly = process.argv.includes('--readonly-only');
+const recursiveTreeOnly = process.argv.includes('--recursive-tree-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const conditionalFieldsOnly = process.argv.includes('--conditional-fields-only');
 const mixedFamily = ['antdv', 'shadcn', 'vuetify'].find((family) =>
@@ -152,6 +153,7 @@ const focusedRendererSuite = [
   [temporalOnly, testTemporalPickers],
   [scalarCompositionOnly, testScalarComposition],
   [readonlyOnly, testReadonlyValidity],
+  [recursiveTreeOnly, testRecursiveTree],
 ].find(([enabled]) => enabled)?.[1];
 const focusedSpec =
   sliderOnly ||

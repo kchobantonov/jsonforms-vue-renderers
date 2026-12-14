@@ -7,6 +7,8 @@ export { default as VerticalLayoutRenderer } from './VerticalLayoutRenderer.vue'
 export { default as ArrayLayoutRenderer } from './ArrayLayoutRenderer.vue';
 
 import { createRecursiveTreeRendererEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import ArrayLayoutRenderer from './ArrayLayoutRenderer.vue';
 import { arrayLayoutRendererEntry } from './ArrayLayoutRenderer.entry';
 import { categorizationRendererEntry } from './CategorizationRenderer.entry';
@@ -18,7 +20,16 @@ import { layoutRendererEntry } from './layoutRenderer.entry';
 import { verticalLayoutRendererEntry } from './VerticalLayoutRenderer.entry';
 
 export const layoutRenderers = [
-  createRecursiveTreeRendererEntry(ArrayLayoutRenderer),
+  createRecursiveTreeRendererEntry(ArrayLayoutRenderer, {
+    button: Button,
+    buttonProps: {
+      action: { type: 'button', variant: 'ghost', size: 'sm' },
+      link: { type: 'button', variant: 'link', size: 'sm' },
+      danger: { type: 'button', variant: 'destructive', size: 'sm' },
+      submit: { type: 'submit', size: 'sm' },
+    },
+    input: Input,
+  }),
   arrayLayoutRendererEntry,
   categorizationStepperRendererEntry,
   categorizationRendererEntry,

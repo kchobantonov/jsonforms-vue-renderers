@@ -1,16 +1,23 @@
 <template>
-  <button type="button" class="jsonforms-recursive-child-link" @click="navigation?.select(path)">
+  <component
+    :is="widgets?.button ?? 'button'"
+    v-bind="widgets?.buttonProps.link ?? { type: 'button' }"
+    :class="{ 'jsonforms-recursive-child-link': !widgets }"
+    @click="navigation?.select(path)"
+  >
     {{ navigation?.label(path) }}
-  </button>
+  </component>
 </template>
 
 <script setup lang="ts">
 import { rendererProps } from '@jsonforms/vue';
 import { inject } from 'vue';
 import { recursiveTreeNavigation } from '@chobantonov/jsonforms-vue-renderer-common';
+import { recursiveTreeWidgets } from '../util/recursiveTreeWidgets';
 
 defineProps(rendererProps());
 const navigation = inject(recursiveTreeNavigation);
+const widgets = inject(recursiveTreeWidgets, undefined);
 </script>
 
 <style scoped>

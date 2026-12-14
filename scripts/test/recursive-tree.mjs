@@ -9,6 +9,7 @@ import depthData from '@chobantonov/jsonforms-extended-spec/examples/tree-max-de
 import depthUi from '@chobantonov/jsonforms-extended-spec/examples/tree-max-depth/uischema.json' with { type: 'json' };
 import depthRegistry from '@chobantonov/jsonforms-extended-spec/examples/tree-max-depth/uischemas.json' with { type: 'json' };
 import depthConfig from '@chobantonov/jsonforms-extended-spec/examples/tree-max-depth/config.json' with { type: 'json' };
+import { selectOneOf } from './oneof-select.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 
 const branchLayouts = (registry) =>
@@ -45,8 +46,14 @@ export async function testRecursiveTree(page, tag) {
       has: page.getByRole('button', { name: label, exact: true }),
     });
   const node = (label) => row(label).getByRole('button', { name: label, exact: true });
+  const [buttonSelector, inputSelector] = tag.endsWith('antdv')
+    ? ['.ant-btn', '.ant-input']
+    : tag.endsWith('shadcn')
+      ? ['[data-slot="button"]', '[data-slot="input"]']
+      : ['.v-btn', '.v-text-field input'];
   try {
     await node('Documents').waitFor();
+    await node('Documents').and(tree.locator(buttonSelector)).waitFor();
     assert.deepEqual(await form.evaluate((el) => el.latestData), data);
     assert.equal(await nav.locator('[data-recursive-node]').count(), 4);
     assert.equal(await detail.getByRole('textbox', { name: 'Name', exact: true }).count(), 1);
@@ -59,20 +66,28 @@ export async function testRecursiveTree(page, tag) {
       'Archive',
     );
     // The native inline collection opens only a navigation link for its child.
-    await detail.getByRole('button', { name: 'notes.txt', exact: true }).click();
+    await detail
+      .getByRole('button', { name: 'notes.txt', exact: true })
+      .and(detail.locator(buttonSelector))
+      .click();
     assert.equal(
       await detail.getByRole('textbox', { name: 'Content', exact: true }).inputValue(),
       'Saved notes',
     );
     assert.equal(await node('notes.txt').getAttribute('aria-current'), 'true');
 
-    await row('notes.txt').getByRole('button', { name: 'Rename' }).click();
-    const rename = nav.getByRole('textbox', { name: 'Rename node' });
+    await row('notes.txt')
+      .getByRole('button', { name: 'Rename' })
+      .and(nav.locator(buttonSelector))
+      .click();
+    const rename = nav
+      .getByRole('textbox', { name: 'Rename node' })
+      .and(nav.locator(inputSelector));
     await rename.fill('');
-    await nav.getByRole('button', { name: 'Confirm' }).click();
+    await nav.getByRole('button', { name: 'Confirm' }).and(nav.locator(buttonSelector)).click();
     await nav.getByRole('alert').getByText('Enter a valid name.').waitFor();
     await rename.fill('rev.txt');
-    await nav.getByRole('button', { name: 'Confirm' }).click();
+    await rename.press('Enter');
     await node('rev.txt').waitFor();
     assert.deepEqual(
       await form.evaluate((el) => el.latestData.populated.children[0]),
@@ -101,8 +116,7 @@ export async function testRecursiveTree(page, tag) {
     ]);
     await detail.getByRole('button', { name: '1', exact: true }).click();
     const select = detail.getByRole('combobox', { name: 'Kind' });
-    assert.equal(await select.inputValue(), '');
-    await select.selectOption({ label: 'Folder' });
+    await selectOneOf(page, select, 'Folder');
     await change(
       page,
       form,
