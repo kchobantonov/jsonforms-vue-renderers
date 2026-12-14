@@ -1,5 +1,8 @@
 import { computed, shallowRef, watch, type Ref } from 'vue';
+import type { JsonSchema } from '@jsonforms/core';
+import type { Ajv } from 'ajv';
 import { usePendingEdits } from '../interaction/pendingEdits';
+import { schemaConjunction } from '../objects/schemaConjunction';
 import type { createMaskFormat } from './maskFormat';
 
 type TextEditTarget = {
@@ -14,6 +17,12 @@ type TextEditTarget = {
 type TextOptions = { restrict?: boolean; trim?: boolean };
 type TextElement = HTMLInputElement | HTMLTextAreaElement;
 type Snapshot = { text: string; start: number | null; end: number | null };
+
+export function maximumStringLength(schema: JsonSchema, root: JsonSchema, validator?: Ajv) {
+  const { fragments } = schemaConjunction(schema, root, validator);
+  const limit = Math.min(Infinity, ...fragments.map((part) => part.maxLength ?? Infinity));
+  return Number.isFinite(limit) ? limit : undefined;
+}
 
 function textElement(event: Event): TextElement | undefined {
   const element = event.target;

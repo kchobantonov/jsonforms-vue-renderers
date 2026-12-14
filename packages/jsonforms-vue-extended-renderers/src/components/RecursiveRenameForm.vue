@@ -3,8 +3,7 @@
     ref="renameForm"
     class="jsonforms-recursive-rename"
     :class="{ native: !widgets }"
-    @compositionstart="composing = true"
-    @compositionend="composing = false"
+    v-bind="text.events"
     @keydown.esc="escape"
     @submit.prevent="submit"
   >
@@ -12,7 +11,7 @@
     <input
       v-if="!widgets"
       :id="id"
-      v-model="name"
+      v-model="displayedName"
       :aria-invalid="!!error"
       :aria-describedby="error ? id + '-error' : undefined"
     />
@@ -36,12 +35,12 @@
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
+import { useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import { computed, inject, useTemplateRef } from 'vue';
 import { recursiveTreeWidgets } from '../util/recursiveTreeWidgets';
 
-defineProps<{ id: string; error: string }>();
+const props = defineProps<{ id: string; error: string; restrict: boolean; maxLength?: number }>();
 const name = defineModel<string>({ required: true });
-const composing = defineModel<boolean>('composing', { required: true });
 const emit = defineEmits<{ submit: []; cancel: [] }>();
 const widgets = inject(recursiveTreeWidgets, undefined);
 const button = widgets?.button ?? 'button';
@@ -49,13 +48,34 @@ const submitProps = widgets?.buttonProps.submit ?? { type: 'submit' };
 const cancelProps = widgets?.buttonProps.action ?? { type: 'button' };
 const translate = useTranslator();
 const renameForm = useTemplateRef('renameForm');
+const text = useTextInput(
+  computed(() => ({
+    path: props.id,
+    data: name.value,
+    schema: { maxLength: props.maxLength },
+    enabled: true,
+    readonly: false,
+  })),
+  computed(() => ({ restrict: props.restrict })),
+  () => {},
+  (value) => {
+    name.value = value;
+  },
+);
+const displayedName = computed({
+  get: () => text.value.value,
+  set: (value) => {
+    name.value = value;
+  },
+});
+const composing = computed(() => text.draftText.value !== undefined);
 
 const renameInputProps = computed(() => {
   const model = widgets?.inputModel ?? 'modelValue';
   return {
     ...widgets?.inputProps,
-    [model]: name.value,
-    [`onUpdate:${model}`]: (value: string) => (name.value = value),
+    [model]: displayedName.value,
+    [`onUpdate:${model}`]: (value: string) => (displayedName.value = value),
   };
 });
 
@@ -74,7 +94,7 @@ function select() {
   renameForm.value?.querySelector('input')?.select();
 }
 
-defineExpose({ select });
+defineExpose({ composing, select });
 </script>
 
 <style scoped>

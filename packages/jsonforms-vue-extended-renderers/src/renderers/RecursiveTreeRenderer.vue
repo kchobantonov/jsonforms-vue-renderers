@@ -25,7 +25,8 @@
         :id="nameId"
         ref="renameForm"
         v-model="name"
-        v-model:composing="renameComposing"
+        :restrict="restrict"
+        :max-length="renameMaximum"
         :error="renameError"
         @submit="submitRename"
         @cancel="cancelRename"
@@ -72,6 +73,7 @@ import MixedTypeConfirmation from '../components/MixedTypeConfirmation.vue';
 import {
   branchValidator,
   containsRemovalGuard,
+  maximumStringLength,
   positionalArrayDefinition,
   needsDestructiveConfirmation,
   usePendingEdits,
@@ -149,15 +151,18 @@ const rename = shallowRef<RecursiveNode>();
 const deletion = shallowRef<RecursiveNode>();
 const name = ref('');
 const renameError = ref('');
-const renameComposing = ref(false);
 const renameTarget = computed(() => {
   const target = rename.value && current(rename.value);
   return target && canRename(target) ? target : undefined;
 });
+const renameMaximum = computed(() => {
+  const schema = renameTarget.value?.nameSchema;
+  return schema && maximumStringLength(schema, control.value.rootSchema, form.core?.ajv);
+});
 watchEffect(() => {
   if (rename.value && !renameTarget.value) cancelRename();
 });
-pending.register({ cancel: cancelRename, isBlocked: () => renameComposing.value });
+pending.register({ cancel: cancelRename });
 const restrict = computed(() => {
   const { config, uischema } = control.value;
   return (uischema.options?.restrict ?? config?.restrict) !== false;
@@ -264,13 +269,12 @@ async function beginRename(node: RecursiveNode) {
 }
 
 function cancelRename() {
-  renameComposing.value = false;
   rename.value = undefined;
 }
 
 function submitRename() {
   const target = renameTarget.value;
-  if (!target || renameComposing.value) return;
+  if (!target || renameForm.value?.composing) return;
   if (!name.value.trim() || !validName(target, name.value)) {
     renameError.value = translate.value('tree.invalidName', 'Enter a valid name.');
     return;

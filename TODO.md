@@ -1008,6 +1008,9 @@ Recursive Rename preserves text composition across all three libraries.
 Chromium checks that submission and form actions wait for composition to
 finish, the completed name preserves sibling data, and replacing the node
 discards the old draft. Escape cancels an ordinary rename.
+The shared text-input guard measures rename limits in Unicode code points,
+including local references and `allOf`. An overlong imported name remains
+editable, and shortening it is allowed even if it still exceeds the limit.
 
 The default Ajv factories support anonymous self-references in Draft 7 and
 Draft 2020-12. A temporary registration handles Ajv’s `addUsedSchema: false`

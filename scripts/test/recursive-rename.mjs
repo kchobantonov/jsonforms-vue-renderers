@@ -5,7 +5,10 @@ import { finishComposition, startComposition, watchReadAction } from './text.mjs
 const labelSchema = { type: 'string', minLength: 2 };
 const childSchema = {
   type: 'object',
-  properties: { name: labelSchema, active: { type: 'boolean' } },
+  properties: {
+    name: { ...labelSchema, allOf: [{ $ref: '#/definitions/nameLimit' }] },
+    active: { type: 'boolean' },
+  },
 };
 const original = { tree: { name: 'Root', children: [{ name: 'Child', active: true }] } };
 
@@ -13,6 +16,7 @@ export async function testRecursiveRenameComposition(page, tag) {
   const form = await mountTemplateForm(page, tag, {
     schema: {
       type: 'object',
+      definitions: { nameLimit: { maxLength: 5 } },
       properties: {
         tree: {
           type: 'object',
@@ -50,7 +54,10 @@ export async function testRecursiveRenameComposition(page, tag) {
   try {
     const read = await watchReadAction(form);
     await rename('Child');
-    await startComposition(editor, '仮入力');
+    await editor.fill('😀abcd');
+    await editor.fill('😀abcde');
+    assert.equal(await editor.inputValue(), '😀abcd');
+    await startComposition(editor, '仮入力文字列');
     await editor.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
     await editor.evaluate((input) => input.form.requestSubmit());
     await editor.waitFor({ timeout: 5000 });
@@ -60,7 +67,7 @@ export async function testRecursiveRenameComposition(page, tag) {
       button.click();
       await new Promise(requestAnimationFrame);
     });
-    assert.equal(await editor.inputValue(), '仮入力');
+    assert.equal(await editor.inputValue(), '仮入力文字列');
     assert.deepEqual(await current(), original);
     assert.equal(await read.received(), undefined);
 
@@ -90,6 +97,24 @@ export async function testRecursiveRenameComposition(page, tag) {
     });
     await editor.waitFor({ state: 'hidden' });
     assert.deepEqual(await current(), original);
+
+    const imported = { tree: { ...original.tree, children: [{ name: 'Imported', active: true }] } };
+    await form.evaluate((element, data) => {
+      element.readonly = false;
+      element.data = data;
+    }, imported);
+    await rename('Imported');
+    assert.equal(await editor.inputValue(), 'Imported');
+    await editor.fill('Longer');
+    assert.equal(await editor.inputValue(), 'Longer');
+    await form.evaluate((element) => {
+      element.config = { restrict: false };
+    });
+    await editor.fill('Unrestricted draft');
+    assert.equal(await editor.inputValue(), 'Unrestricted draft');
+    await confirm.click();
+    await nav.getByRole('alert').getByText('Enter a valid name.').waitFor();
+    assert.deepEqual(await current(), imported);
   } finally {
     await form.evaluate((element) => element.remove());
   }
