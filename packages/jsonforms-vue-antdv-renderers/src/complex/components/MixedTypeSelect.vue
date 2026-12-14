@@ -23,6 +23,7 @@
           :options="items"
           :status="invalid ? 'error' : undefined"
           :value="value === '' ? undefined : value"
+          :get-popup-container="popupContainer"
           style="width: 100%"
           @update:value="emit('change', $event as string)"
           @focus="emit('focus')"
@@ -68,6 +69,11 @@ const props = defineProps<
   }
 >();
 const select = useTemplateRef('select');
+const popupContainer = computed(() => {
+  const root = select.value?.$el as HTMLElement | undefined;
+  const dialog = root?.closest('dialog');
+  return dialog ? () => dialog : undefined;
+});
 const emit = defineEmits<MixedTypeSelectEvents & { navigate: [] }>();
 const t = useTranslator();
 const viewLabel = computed(() => t.value('mixed.viewInTree', 'View in tree'));

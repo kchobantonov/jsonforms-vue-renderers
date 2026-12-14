@@ -38,6 +38,8 @@ import { computed, onBeforeUnmount, onMounted, ref, type Component } from 'vue';
 const props = defineProps<{
   id: string;
   operation?: 'branchChange' | 'delete';
+  titleText?: string;
+  messageText?: string;
   button?: Component;
   cancelProps?: Record<string, unknown>;
   confirmProps?: Record<string, unknown>;
@@ -59,11 +61,15 @@ const messages = {
   },
 };
 const operation = computed(() => props.operation ?? 'typeChange');
-const title = computed(() =>
-  translate.value(`confirm.${operation.value}.title`, messages[operation.value].title),
+const title = computed(
+  () =>
+    props.titleText ??
+    translate.value(`confirm.${operation.value}.title`, messages[operation.value].title),
 );
-const message = computed(() =>
-  translate.value(`confirm.${operation.value}.message`, messages[operation.value].message),
+const message = computed(
+  () =>
+    props.messageText ??
+    translate.value(`confirm.${operation.value}.message`, messages[operation.value].message),
 );
 const dialog = ref<HTMLDialogElement>();
 
@@ -80,7 +86,7 @@ onBeforeUnmount(() => {
   max-inline-size: min(28rem, calc(100vw - 2rem));
   padding: 1.25rem;
   border: 1px solid currentColor;
-  border-radius: 0.5rem;
+  border-radius: var(--ant-border-radius, 0.5rem);
   background: var(--jsonforms-card-surface, rgb(var(--v-theme-surface, 255, 255, 255)));
   color: var(--jsonforms-card-foreground, rgb(var(--v-theme-on-surface, 28, 28, 28)));
   font: inherit;
@@ -91,7 +97,7 @@ onBeforeUnmount(() => {
 }
 
 .jsonforms-mixed-confirmation h2 {
-  font-size: 1.125rem;
+  font-size: var(--ant-font-size-lg, 1.125rem);
   font-weight: 600;
 }
 
@@ -107,7 +113,7 @@ onBeforeUnmount(() => {
   background: transparent;
   color: inherit;
   border: 1px solid currentColor;
-  border-radius: 0.25rem;
+  border-radius: var(--ant-border-radius, 0.25rem);
   cursor: pointer;
 }
 </style>

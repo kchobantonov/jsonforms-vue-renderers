@@ -348,7 +348,15 @@ async function testMixedTreeFilterExample(page, tag) {
       .getByRole('link', { name: 'Root', exact: true })
       .press('Enter');
     await detail.getByRole('button', { name: 'View in tree', exact: true }).press('Enter');
-    await detail.getByRole('combobox', { name: /milestones/i }).waitFor();
+    const selector = detail.getByRole('combobox', { name: /milestones/i });
+    await selector.waitFor();
+    await detail.locator('input[value="Portland"]').waitFor();
+    await selectOneOf(page, selector, 'string');
+    const confirmation = page.getByRole('dialog', { name: 'Change value type?' });
+    assert.notEqual(await confirmation.evaluate((el) => el.tagName), 'DIALOG');
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).press('Escape');
+    await confirmation.waitFor({ state: 'hidden' });
+    await selector.and(page.locator(':focus')).waitFor();
     await detail.locator('input[value="Portland"]').waitFor();
   } finally {
     await page.setViewportSize(viewport);

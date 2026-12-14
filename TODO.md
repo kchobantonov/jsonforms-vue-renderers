@@ -1316,7 +1316,11 @@ previous expansion without remounting the detail editor.
 
 Mixed-tree delete dialogs warn when a populated object or array's nested
 content will be removed. The warning uses `mixed.deleteNested` and the
-operation still follows the configured confirmation policy. The Chromium
+operation still follows the configured confirmation policy. Root mixed type
+changes and tree deletes use the renderer family's dialog. Inside a staged
+cell editor, a browser dialog keeps the confirmation above the outer modal
+and uses the renderer family's action buttons. The type selector regains
+focus after dismissal. The Chromium
 fixture checks the warning, cancellation, and the confirmed removal in each
 family. The package tests also cover an `always` policy for empty and scalar
 values and a `never` policy for a populated item.

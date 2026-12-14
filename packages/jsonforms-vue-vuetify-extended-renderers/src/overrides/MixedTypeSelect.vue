@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div ref="root">
     <VLabel v-if="!compact && label" :for="id">{{ label }}</VLabel>
     <MixedTypeSelectRow>
       <!-- @vue-generic {string} -->
@@ -12,6 +12,7 @@
         :aria-label="$attrs['aria-label'] ?? label"
         :aria-describedby="description || errors ? `${id}-feedback` : undefined"
         :model-value="modelValue"
+        :menu-props="menuProps($attrs.menuProps ?? $attrs['menu-props'])"
         @update:model-value="emit('update:modelValue', $event)"
       />
       <template v-if="$slots.value" #value><slot name="value" /></template>
@@ -40,7 +41,7 @@
 <script setup lang="ts">
 import { MixedTypeSelectRow } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useTranslator } from '@jsonforms/vue';
-import { computed } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { VBtn, VLabel, VMessages, VSelect, VTooltip } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
 
@@ -57,4 +58,12 @@ defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string | null]; navigate: [] }>();
 const t = useTranslator();
 const viewLabel = computed(() => t.value('mixed.viewInTree', 'View in tree'));
+const root = useTemplateRef('root');
+type MenuProps = InstanceType<typeof VSelect>['$props']['menuProps'];
+
+function menuProps(value: unknown): MenuProps {
+  const options = value as MenuProps;
+  const dialog = root.value?.closest('dialog');
+  return dialog ? { ...options, attach: dialog } : options;
+}
 </script>

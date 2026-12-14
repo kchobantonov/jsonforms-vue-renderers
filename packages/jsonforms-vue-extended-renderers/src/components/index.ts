@@ -22,6 +22,7 @@ export { default as CellFeedbackFrame } from './CellFeedbackFrame.vue';
 export { useCellErrorFeedback } from './useCellErrorFeedback';
 
 export { default as MixedTypeConfirmation } from './MixedTypeConfirmation.vue';
+export { default as MixedConfirmationDialogs } from './MixedConfirmationDialogs.vue';
 export { default as MixedNodeEditor } from './MixedNodeEditor.vue';
 export { default as MixedTreeDetail } from './MixedTreeDetail.vue';
 export { default as MixedTypeSelectRow } from './MixedTypeSelectRow.vue';

@@ -3,6 +3,12 @@ import { activateClear, waitForClearVisibility } from './clear-button.mjs';
 import { selectOneOf } from './oneof-select.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 
+const libraryButton = {
+  'jsonforms-vue-antdv': '.ant-btn',
+  'jsonforms-vue-shadcn': '[data-slot="button"]',
+  'jsonforms-vue-vuetify': '.v-btn',
+};
+
 export async function testMixedSelection(page, tag) {
   await page.evaluate((tag) => {
     const form = document.createElement(tag);
@@ -36,9 +42,14 @@ export async function testMixedSelection(page, tag) {
   assert.equal(await readValue(), false);
   await selectType('string');
   await dialog.waitFor();
+  assert.notEqual(await dialog.evaluate((el) => el.tagName), 'DIALOG');
   assert.equal(await readValue(), false);
-  await dialog.getByRole('button', { name: 'Cancel' }).press('Escape');
+  await dialog
+    .getByRole('button', { name: 'Cancel' })
+    .and(dialog.locator(libraryButton[tag]))
+    .press('Escape');
   await dialog.waitFor({ state: 'hidden' });
+  await selector.and(page.locator(':focus')).waitFor();
   assert.equal(await readValue(), false);
 
   await selectType('string');
@@ -55,10 +66,70 @@ export async function testMixedSelection(page, tag) {
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await readValue(), null);
   await form.evaluate((element) => element.remove());
+  await testMixedConfirmationInCell(page, tag);
   await testMixedPrimitivePresentation(page, tag);
   await testMixedDescriptions(page, tag);
   await testMixedSelectorAccessibility(page, tag);
   await testMixedSelectorClearing(page, tag);
+}
+
+async function testMixedConfirmationInCell(page, tag) {
+  const initial = [{ setting: { value: 'keep' } }];
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { setting: { type: ['string', 'object'], title: 'Setting' } },
+      },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#',
+      options: {
+        table: true,
+        columnDefs: [{ field: 'setting' }],
+        cells: {
+          setting: {
+            summary: { type: 'Label', text: 'Setting' },
+            detail: {
+              type: 'Control',
+              scope: '#',
+              label: 'Setting',
+              options: { confirmation: { typeChange: 'always', delete: 'always' } },
+            },
+          },
+        },
+      },
+    },
+    data: initial,
+  });
+  const committed = () => form.evaluate((el) => el.latestData);
+  try {
+    await form.getByRole('button', { name: 'Edit Setting' }).press('Enter');
+    const editor = form.getByRole('dialog', { name: 'Edit Setting' });
+    const selector = editor.getByRole('combobox', { name: 'Setting', exact: true }).first();
+    await selector.waitFor();
+    const confirm = editor.getByRole('dialog', { name: 'Change value type?' });
+    await selectOneOf(page, selector, 'string');
+    assert.equal(await confirm.evaluate((el) => el.tagName), 'DIALOG');
+    await confirm
+      .getByRole('button', { name: 'Cancel' })
+      .and(confirm.locator(libraryButton[tag]))
+      .press('Escape');
+    await selector.and(page.locator(':focus')).waitFor();
+    assert.deepEqual(await committed(), initial);
+
+    await selectOneOf(page, selector, 'string');
+    await confirm.getByRole('button', { name: 'Confirm' }).click();
+    await confirm.waitFor({ state: 'hidden' });
+    assert.deepEqual(await committed(), initial);
+    await editor.getByRole('button', { name: 'Apply', exact: true }).click();
+    await editor.waitFor({ state: 'hidden' });
+    assert.deepEqual(await committed(), [{ setting: '' }]);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 async function testMixedSelectorAccessibility(page, tag) {

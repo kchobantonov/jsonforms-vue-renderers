@@ -1,5 +1,5 @@
 <template>
-  <div :class="{ 'structured-select': structured }">
+  <div ref="root" :class="{ 'structured-select': structured }">
     <label
       v-if="showLabel"
       class="jsonforms-shadcn-control-label"
@@ -32,7 +32,7 @@
           >
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent v-bind="contentProps">
             <SelectItem v-for="item in items" :key="item.value" :value="item.value">
               {{ item.label }}
             </SelectItem>
@@ -84,7 +84,7 @@ import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { FieldDescription, FieldError } from '@jsonforms-vue-shadcn-ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 import { EyeIcon } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import ClearableField from '../../controls/ClearableField.vue';
 
 const props = defineProps<
@@ -97,6 +97,11 @@ const props = defineProps<
   }
 >();
 const showLabel = computed(() => !props.compact && !!props.label);
+const root = useTemplateRef('root');
+const contentProps = computed(() => {
+  const modal = root.value?.closest('dialog');
+  return modal ? { position: 'popper', collisionBoundary: [modal] } : {};
+});
 const feedbackId = computed(
   () =>
     props.describedBy ?? (props.description || props.errors ? `${props.id}-feedback` : undefined),
@@ -109,6 +114,7 @@ const viewLabel = computed(() => t.value('mixed.viewInTree', 'View in tree'));
 <style scoped>
 .structured-select {
   display: grid;
+  flex: 1 1 18rem;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) auto;
 }

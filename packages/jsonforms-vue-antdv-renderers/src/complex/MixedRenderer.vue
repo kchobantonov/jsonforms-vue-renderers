@@ -30,27 +30,13 @@
       </template>
     </MixedTypeSelect>
 
-    <MixedTypeConfirmation
-      v-if="needsConfirmation"
-      :id="`${control.id}-type-confirmation`"
-      @confirm="confirmTypeChange"
-      @cancel="cancelTypeChange"
+    <MixedConfirmationDialogs
+      :id="control.id"
+      :scope="mixedRoot"
+      :surface="MixedConfirmationDialog"
+      :buttons="detailButtons"
+      :model="mixed"
     />
-
-    <Modal
-      v-if="needsDeleteConfirmation"
-      :open="true"
-      :get-container="false"
-      :title="t('confirm.delete.title', 'Delete value?')"
-      :ok-text="t('confirm.accept', 'Confirm')"
-      :cancel-text="t('confirm.decline', 'Cancel')"
-      :ok-button-props="{ danger: true }"
-      @ok="confirmDelete"
-      @cancel="cancelDelete"
-    >
-      {{ deleteConfirmationMessage }}
-    </Modal>
-
     <Collapse
       v-if="showStructuredPanel"
       :active-key="expanded ? ['value'] : []"
@@ -137,22 +123,19 @@
 
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
-import {
-  rendererProps,
-  useJsonFormsControl,
-  useTranslator,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   MixedTreeDetail,
   MixedTreeSplitPane,
   MixedTreeViewport,
-  MixedTypeConfirmation,
+  MixedConfirmationDialogs,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
-import { Button, Collapse, CollapsePanel, Modal, theme } from 'ant-design-vue';
+import { Collapse, CollapsePanel, theme } from 'ant-design-vue';
 import { computed, useTemplateRef, provide } from 'vue';
+import MixedConfirmationDialog from './components/MixedConfirmationDialog.vue';
+import { detailButtons } from '../components/rowDetailButtons';
 import MixedTreeBreadcrumbs from './components/MixedTreeBreadcrumbs.vue';
 import MixedTreeNavigator from './components/MixedTreeNavigator.vue';
 import { activateCollapseHeader } from '../layouts/common';
@@ -162,7 +145,6 @@ import { IsDynamicPropertyContext, useAntdvControl } from '../util';
 const props = defineProps(rendererProps<ControlElement>());
 const input = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 const mixedRoot = useTemplateRef<HTMLElement>('mixedRoot');
-const t = useTranslator();
 const { token } = theme.useToken();
 
 provide(IsDynamicPropertyContext, true);
@@ -180,9 +162,6 @@ const {
   collapsible,
   expanded,
   canClear,
-  needsConfirmation,
-  confirmTypeChange,
-  cancelTypeChange,
   selectValue,
   selected,
   mixedTypeOptions,
@@ -195,10 +174,6 @@ const {
   selectorPresentation,
   handleSelectChange,
   breadcrumbs,
-  cancelDelete,
-  confirmDelete,
-  deleteConfirmationMessage,
-  needsDeleteConfirmation,
   isNestedComplexType,
   selectedNode,
   selectSegments,

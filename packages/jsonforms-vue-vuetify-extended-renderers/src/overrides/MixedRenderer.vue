@@ -49,30 +49,27 @@
     </MixedTypeSelect>
     <DispatchRenderer v-if="mixed.showSelectedStructure" v-bind="branchProps" />
 
-    <MixedConfirmationDialog
-      :open="mixed.needsConfirmation"
-      operation="typeChange"
-      @confirm="mixed.confirmTypeChange"
-      @cancel="mixed.cancelTypeChange"
-      @after-leave="mixed.focusSelector"
-    />
-    <MixedConfirmationDialog
-      :open="mixed.needsDeleteConfirmation"
-      operation="delete"
-      :message="mixed.deleteConfirmationMessage"
-      @confirm="mixed.confirmDelete"
-      @cancel="mixed.cancelDelete"
+    <MixedConfirmationDialogs
+      :id="control.id"
+      :scope="mixedRoot"
+      :surface="MixedConfirmationDialog"
+      :buttons="detailButtons"
+      :model="model"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ExtendedDispatchRenderer as DispatchRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  MixedConfirmationDialogs,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { IsDynamicPropertyContext, useVuetifyControl } from '@jsonforms/vue-vuetify';
 import { computed, provide, reactive, useTemplateRef } from 'vue';
+import { detailButtons } from '../components/rowDetailButtons';
 import MixedConfirmationDialog from './MixedConfirmationDialog.vue';
 import MixedExpansionPanel from './MixedExpansionPanel.vue';
 import MixedTypeSelect from './MixedTypeSelect.vue';

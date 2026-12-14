@@ -30,30 +30,13 @@
       </template>
     </MixedTypeSelect>
 
-    <MixedTypeConfirmation
-      v-if="mixed.needsConfirmation"
-      :id="`${control.id}-type-confirmation`"
-      @confirm="mixed.confirmTypeChange"
-      @cancel="mixed.cancelTypeChange"
+    <MixedConfirmationDialogs
+      :id="control.id"
+      :scope="mixedRoot"
+      :surface="MixedConfirmationDialog"
+      :buttons="detailButtons"
+      :model="tree"
     />
-
-    <Dialog :open="mixed.needsDeleteConfirmation" @update:open="!$event && mixed.cancelDelete()">
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{{ t('confirm.delete.title', 'Delete value?') }}</DialogTitle>
-          <DialogDescription>{{ mixed.deleteConfirmationMessage }}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" @click="mixed.cancelDelete">
-            {{ t('confirm.decline', 'Cancel') }}
-          </Button>
-          <Button type="button" variant="destructive" @click="mixed.confirmDelete">
-            {{ t('confirm.accept', 'Confirm') }}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-
     <MixedExpansionPanel
       v-if="mixed.showStructuredPanel"
       v-model="mixed.expanded"
@@ -152,24 +135,17 @@ import {
   ExtendedDispatchRenderer as DispatchRenderer,
   MixedTreeDetail,
   MixedTreeViewport,
-  MixedTypeConfirmation,
+  MixedConfirmationDialogs,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
 import { reactive, useTemplateRef, provide } from 'vue';
-import { Button } from '@jsonforms-vue-shadcn-ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@jsonforms-vue-shadcn-ui/dialog';
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from '@jsonforms-vue-shadcn-ui/resizable';
+import MixedConfirmationDialog from './components/MixedConfirmationDialog.vue';
+import { detailButtons } from '../components/rowDetailButtons';
 import MixedExpansionPanel from './components/MixedExpansionPanel.vue';
 import MixedTreeBreadcrumbs from './components/MixedTreeBreadcrumbs.vue';
 import MixedTreeNavigator from './components/MixedTreeNavigator.vue';
