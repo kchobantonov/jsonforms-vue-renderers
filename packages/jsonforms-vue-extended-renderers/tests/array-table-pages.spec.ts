@@ -26,6 +26,9 @@ it('uses the whole scoped or local pagination setting and preserves an authored 
     resolveArrayPagination(true, { jsonformsExtended: { array: { pagination: false } } }),
   ).toBe(true);
   expect(resolveArrayPagination(undefined, { pagination: false })).toBe(true);
+  expect(resolveArrayPagination(undefined, undefined, false)).toBe(false);
+  expect(resolveArrayPagination(undefined, config, false)).toEqual(configured);
+  expect(resolveArrayPagination(true, undefined, false)).toBe(true);
 });
 
 it('keeps a blocked draft on its page and rejects navigation to a replaced collection', async () => {

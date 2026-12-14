@@ -84,3 +84,4 @@ export * from './controls/controlOptions';
 export { useChoiceCards } from './composition/useChoiceCards';
 export { useOneOfSelection, useOneOfSelectorFocus } from './composition/useOneOfSelection';
 export { oneOfDropdownTester } from './composition/oneOfDropdownTester';
+export { useArrayCollectionPages } from './collections/arrayCollectionPages';

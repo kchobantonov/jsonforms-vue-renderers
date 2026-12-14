@@ -335,7 +335,7 @@ expandable arrays, ListWithDetail, and Vuetify AG Grid. Set
 `options.collapsible` to enable the toggle and `options.collapsed` to start
 closed. Collapse leaves the actions and validation visible and preserves the
 mounted body. In expandable arrays, the same initial setting applies
-independently to item expansion. Tables and AG Grid can open the panel and
+independently to item expansion. Collection renderers can open the panel and
 navigate to the first invalid item from the validation notice.
 In Vuetify, `options.variant: "ag-grid"` also selects the grid for finite
 choices and unrestricted items. Unrestricted values open the mixed editor
@@ -345,7 +345,10 @@ The **Spec · Collection Pagination** demo uses the shared table footer.
 Set `options.pagination` to `false`, `true`, or an object with `pageSize`
 and `pageSizeOptions`. The whole element setting overrides
 `config.jsonformsExtended.array.pagination`. Tables and AG Grid default to
-five rows per page. AG Grid can override enablement, size and choices
+five rows per page. Expandable arrays and ListWithDetail start unpaginated
+and show a footer when pagination is enabled. Page changes preserve the
+selected ListWithDetail editor, and Add reveals the new item's page.
+AG Grid can override enablement, size and choices
 independently through `agGridOptions` and uses the same footer.
 When an AG Grid column filter or quick filter would hide a newly added
 row, Add clears those filters to reveal it.

@@ -6,11 +6,15 @@ export type CollectionPagination = boolean | { pageSize?: number; pageSizeOption
 
 const defaultPageSizes = [5, 10, 25, 50];
 
-export function resolveArrayPagination(local: unknown, config: unknown): CollectionPagination {
+export function resolveArrayPagination(
+  local: unknown,
+  config: unknown,
+  defaultEnabled = true,
+): CollectionPagination {
   const scoped = config as { jsonformsExtended?: { array?: { pagination?: unknown } } } | undefined;
   const value = local ?? scoped?.jsonformsExtended?.array?.pagination;
   if (typeof value === 'boolean') return value;
-  return value && typeof value === 'object' ? (value as CollectionPagination) : true;
+  return value && typeof value === 'object' ? (value as CollectionPagination) : defaultEnabled;
 }
 
 export function resolvePageSize(pagination: CollectionPagination) {
@@ -45,7 +49,7 @@ export function useCollectionPages(
   pagination: ComputedRef<CollectionPagination>,
   path: ComputedRef<string>,
   settle: () => Promise<boolean>,
-  focusRow: (name: string) => void,
+  focusRow: (name: string) => void | Promise<void>,
 ) {
   const form = useJsonForms(true);
   const enabled = computed(() => pagination.value !== false);
@@ -104,7 +108,7 @@ export function useCollectionPages(
     if (!issue) return;
     page.value = issue.page;
     await nextTick();
-    if (path.value === scope) focusRow(name);
+    if (path.value === scope) await focusRow(name);
   }
 
   return {

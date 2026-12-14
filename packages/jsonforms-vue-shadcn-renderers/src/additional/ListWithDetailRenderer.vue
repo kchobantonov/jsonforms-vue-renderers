@@ -20,7 +20,11 @@
         ><PlusIcon aria-hidden="true"
       /></Button>
     </header>
-    <CollectionFeedback :control="control" />
+    <CollectionFeedback :control="control" :reveal="collection.revealFirstError">
+      <template #reveal="{ label, reveal }">
+        <Button type="button" variant="ghost" size="sm" @click="reveal">{{ label }}</Button>
+      </template>
+    </CollectionFeedback>
     <ArrayPanelBody :panel="panel">
       <div v-if="collection.dataLength === 0" :class="styles.listWithDetail.noData">
         {{ control.translations.noDataMessage }}
@@ -28,7 +32,7 @@
       <ListDetailPanes v-else :panes="RowDetailSplitter">
         <div class="jsonforms-shadcn-list-with-detail-list" role="list">
           <div
-            v-for="(_item, index) in collection.items"
+            v-for="index in collection.visibleIndices"
             :key="`${control.path}-${collection.dataLength}-${index}`"
             role="listitem"
             :class="[
@@ -79,6 +83,7 @@
           </div>
         </template>
       </ListDetailPanes>
+      <ArrayItemPager :model="model" />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </section>
@@ -89,6 +94,7 @@ import RowDetailSplitter from '../complex/RowDetailSplitter.vue';
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import ArrayItemPager from '../components/ArrayItemPager.vue';
 import CollectionItemAvatar from '../components/CollectionItemAvatar.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
@@ -114,7 +120,13 @@ const { control, styles, shadcnProps, childLabelForIndex, computedLabel } = inpu
 const panel = useArrayPanelState(control);
 const collectionRoot = ref<HTMLElement>();
 const active = ref<number[]>([]);
-const model = useArrayItems(input, 'listWithDetail', active, () => collectionRoot.value);
+const model = useArrayItems(
+  input,
+  'listWithDetail',
+  active,
+  () => collectionRoot.value,
+  panel.expand,
+);
 const collection = proxyRefs(model);
 </script>
 

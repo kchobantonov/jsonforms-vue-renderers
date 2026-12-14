@@ -1,7 +1,11 @@
-import { isControlEditable, useArrayRowRemoval } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  isControlEditable,
+  useArrayCollectionPages,
+  useArrayRowRemoval,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { createDefaultValue, type ArrayTranslations, type JsonSchema7 } from '@jsonforms/core';
 import type { useJsonFormsArrayControl } from '@jsonforms/vue';
-import { computed, watch, type Ref } from 'vue';
+import { computed, nextTick, watch, type Ref } from 'vue';
 import { arrayItemEditorSchema, findArrayItemDetail } from './arrayItemDetail';
 
 type ArrayBinding = ReturnType<typeof useJsonFormsArrayControl>;
@@ -15,6 +19,8 @@ export function useArrayItems(
   catalog: 'arrayLayout' | 'listWithDetail',
   active: Ref<number[]>,
   focusFallback: () => HTMLElement | undefined,
+  expand?: () => void,
+  scrollToItem?: (index: number) => void,
 ) {
   const { control, appliedOptions } = input;
   const items = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
@@ -29,6 +35,21 @@ export function useArrayItems(
       select(value === '' || value === undefined ? undefined : Number(value));
     },
   });
+  const pages = useArrayCollectionPages(control, false, revealItem, expand);
+
+  async function revealItem(name: string) {
+    const index = Number(name);
+    const scope = control.value.path;
+    select(index);
+    scrollToItem?.(pages.visibleIndices.value.indexOf(index));
+    await nextTick();
+    if (control.value.path !== scope) return;
+    focusFallback()
+      ?.querySelector(`[data-array-item="${index}"]`)
+      ?.closest<HTMLElement>('button, [role="button"], [role="option"]')
+      ?.focus();
+  }
+
   const editable = computed(
     () =>
       control.value.visible &&
@@ -73,7 +94,7 @@ export function useArrayItems(
   );
   const removeDisabled = computed(() => !removal.canRemoveAny.value);
 
-  function add() {
+  function addItem() {
     if (addDisabled.value) return;
     const index = dataLength.value;
     const { path, schema, rootSchema } = control.value;
@@ -100,6 +121,7 @@ export function useArrayItems(
   }
 
   return {
+    ...pages,
     items,
     dataLength,
     editable,
@@ -113,7 +135,7 @@ export function useArrayItems(
     addDisabled,
     removeDisabled,
     removal,
-    add,
+    add: () => pages.addAndReveal(addItem),
     moveUp: (index: number) => move(index, -1),
     moveDown: (index: number) => move(index, 1),
   };

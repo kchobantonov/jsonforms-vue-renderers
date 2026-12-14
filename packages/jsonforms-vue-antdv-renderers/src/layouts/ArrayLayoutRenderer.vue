@@ -22,7 +22,11 @@
         /></Button>
       </Space>
     </template>
-    <CollectionFeedback :control="control" />
+    <CollectionFeedback :control="control" :reveal="collection.revealFirstError">
+      <template #reveal="{ label, reveal }">
+        <Button type="link" html-type="button" @click="reveal">{{ label }}</Button>
+      </template>
+    </CollectionFeedback>
     <ArrayPanelBody :panel="panel">
       <Collapse
         v-if="collection.dataLength > 0"
@@ -32,7 +36,7 @@
         v-bind="antdvProps('Collapse')"
       >
         <CollapsePanel
-          v-for="(_item, index) in collection.items"
+          v-for="index in collection.visibleIndices"
           :key="`${index}`"
           :class="styles.arrayList.item"
         >
@@ -71,6 +75,7 @@
         </CollapsePanel>
       </Collapse>
       <Empty v-else :class="styles.arrayList.noData" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
+      <ArrayItemPager :model="model" />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </Card>
@@ -80,6 +85,7 @@
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import ArrayItemPager from '../components/ArrayItemPager.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   useArrayItems,
@@ -113,7 +119,13 @@ const expandedItems = computed({
     active.value = value === undefined ? [] : (Array.isArray(value) ? value : [value]).map(Number);
   },
 });
-const model = useArrayItems(input, 'arrayLayout', active, () => collectionRoot.value?.$el);
+const model = useArrayItems(
+  input,
+  'arrayLayout',
+  active,
+  () => collectionRoot.value?.$el,
+  panel.expand,
+);
 const collection = proxyRefs(model);
 </script>
 

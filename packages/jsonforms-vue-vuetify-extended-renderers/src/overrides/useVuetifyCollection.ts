@@ -1,4 +1,5 @@
 import { useArrayItems } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { useIcons, useVuetifyArrayControl } from '@jsonforms/vue-vuetify';
@@ -10,12 +11,21 @@ export function useVuetifyCollection(
   catalog: 'arrayLayout' | 'listWithDetail',
   active: Ref<number[]>,
   focusFallback: () => HTMLElement | undefined,
+  scrollToItem?: (index: number) => void,
 ) {
   const input = useVuetifyArrayControl(useJsonFormsArrayControl(props));
   const { control, appliedOptions, styles } = input;
   const icons = useIcons();
   const style = catalog === 'listWithDetail' ? styles.listWithDetail : styles.arrayList;
-  const collection = useArrayItems(input, catalog, active, focusFallback);
+  const panel = useArrayPanelState(control);
+  const collection = useArrayItems(
+    input,
+    catalog,
+    active,
+    focusFallback,
+    panel.expand,
+    scrollToItem,
+  );
 
   function itemActions(index: number): TableRowAction[] {
     const { enabled, readonly, translations } = control.value;
@@ -56,6 +66,8 @@ export function useVuetifyCollection(
   return {
     ...input,
     ...collection,
+    collection,
+    panel,
     detail: collection.foundUISchema,
     length: collection.dataLength,
     icons,

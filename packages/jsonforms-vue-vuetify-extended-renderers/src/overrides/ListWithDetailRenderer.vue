@@ -23,15 +23,20 @@
         </VToolbar>
       </VCol>
     </VRow>
-    <CollectionFeedback :control="control" />
+    <ArrayCollectionFeedback :control="control" :reveal="collection.revealFirstError" />
     <ArrayPanelBody :panel="panel">
       <VRow v-if="length === 0" :class="style.noData"
         ><VCol>{{ control.translations.noDataMessage }}</VCol></VRow
       >
       <ListDetailPanes v-else :panes="VSplitPanePair">
         <VList v-model:selected="selection">
-          <VVirtualScroll :items="items" :item-height="64" :height="Math.min(length * 64, 384)">
-            <template #default="{ index }">
+          <VVirtualScroll
+            ref="list"
+            :items="visibleIndices"
+            :item-height="64"
+            :height="Math.min(visibleIndices.length * 64, 384)"
+          >
+            <template #default="{ item: index }">
               <VListItem dense :value="index" :class="style.item">
                 <NativeCollectionItemHeading
                   :index="index"
@@ -64,6 +69,7 @@
           </VSheet>
         </template>
       </ListDetailPanes>
+      <ArrayItemPager :model="collection" />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="removal" />
   </VContainer>
@@ -72,17 +78,17 @@
 <script setup lang="ts">
 import VSplitPanePair from '../components/VSplitPanePair.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
+import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import ArrayItemPager from '../components/ArrayItemPager.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ArrayPanelBody,
-  CollectionFeedback,
   ListDetailPanes,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
-import { computed, ref, type ComponentPublicInstance } from 'vue';
+import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import {
   VCol,
   VContainer,
@@ -103,11 +109,14 @@ import { useVuetifyCollection } from './useVuetifyCollection';
 const props = defineProps(rendererProps<ControlElement>());
 const collectionRoot = ref<ComponentPublicInstance>();
 const selection = ref<number[]>([]);
+const list = useTemplateRef<InstanceType<typeof VVirtualScroll>>('list');
 const {
   control,
   appliedOptions,
   styles,
-  items,
+  visibleIndices,
+  collection,
+  panel,
   icons,
   length,
   detail,
@@ -118,8 +127,13 @@ const {
   add,
   itemActions,
   removal,
-} = useVuetifyCollection(props, 'listWithDetail', selection, () => collectionRoot.value?.$el);
+} = useVuetifyCollection(
+  props,
+  'listWithDetail',
+  selection,
+  () => collectionRoot.value?.$el,
+  (index) => list.value?.scrollToIndex(index),
+);
 const style = styles.listWithDetail;
-const panel = useArrayPanelState(control);
 const selectedIndex = computed(() => selection.value[0]);
 </script>

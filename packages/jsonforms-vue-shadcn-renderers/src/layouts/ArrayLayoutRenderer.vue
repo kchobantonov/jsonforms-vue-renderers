@@ -16,7 +16,11 @@
         <PlusIcon aria-hidden="true" />
       </Button>
     </header>
-    <CollectionFeedback :control="control" />
+    <CollectionFeedback :control="control" :reveal="collection.revealFirstError">
+      <template #reveal="{ label, reveal }">
+        <Button type="button" variant="ghost" size="sm" @click="reveal">{{ label }}</Button>
+      </template>
+    </CollectionFeedback>
     <ArrayPanelBody :panel="panel">
       <Accordion
         v-if="collection.dataLength > 0"
@@ -26,7 +30,7 @@
         :class="styles.arrayList.container"
       >
         <AccordionItem
-          v-for="(_item, index) in collection.items"
+          v-for="index in collection.visibleIndices"
           :key="`${control.path}-${collection.dataLength}-${index}`"
           :value="`${index}`"
           :class="styles.arrayList.item"
@@ -64,6 +68,7 @@
         </AccordionItem>
       </Accordion>
       <div v-else :class="styles.arrayList.noData">{{ control.translations.noDataMessage }}</div>
+      <ArrayItemPager :model="model" />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </section>
@@ -73,6 +78,7 @@
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import ArrayItemPager from '../components/ArrayItemPager.vue';
 import CollectionItemAvatar from '../components/CollectionItemAvatar.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
@@ -107,7 +113,7 @@ const active = ref<number[]>(
     ? []
     : [0],
 );
-const model = useArrayItems(input, 'arrayLayout', active, () => collectionRoot.value);
+const model = useArrayItems(input, 'arrayLayout', active, () => collectionRoot.value, panel.expand);
 const collection = proxyRefs(model);
 </script>
 

@@ -24,7 +24,11 @@
         /></Button>
       </Space>
     </template>
-    <CollectionFeedback :control="control" />
+    <CollectionFeedback :control="control" :reveal="collection.revealFirstError">
+      <template #reveal="{ label, reveal }">
+        <Button type="link" html-type="button" @click="reveal">{{ label }}</Button>
+      </template>
+    </CollectionFeedback>
     <ArrayPanelBody :panel="panel">
       <Empty
         v-if="collection.dataLength === 0"
@@ -34,7 +38,7 @@
       <ListDetailPanes v-else>
         <div class="jsonforms-antdv-list-with-detail-list" role="list">
           <div
-            v-for="(_item, index) in collection.items"
+            v-for="index in collection.visibleIndices"
             :key="`${control.path}-${collection.dataLength}-${index}`"
             role="listitem"
             :class="[
@@ -90,6 +94,7 @@
           </div>
         </template>
       </ListDetailPanes>
+      <ArrayItemPager :model="model" />
     </ArrayPanelBody>
     <CollectionRemoveDialog :removal="collection.removal" />
   </Card>
@@ -99,6 +104,7 @@
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import ArrayItemPager from '../components/ArrayItemPager.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ListDetailPanes,
@@ -125,7 +131,13 @@ const { token } = theme.useToken();
 const listRadius = computed(() => token.value.borderRadius + 'px');
 const collectionRoot = ref<ComponentPublicInstance>();
 const active = ref<number[]>([]);
-const model = useArrayItems(input, 'listWithDetail', active, () => collectionRoot.value?.$el);
+const model = useArrayItems(
+  input,
+  'listWithDetail',
+  active,
+  () => collectionRoot.value?.$el,
+  panel.expand,
+);
 const collection = proxyRefs(model);
 </script>
 

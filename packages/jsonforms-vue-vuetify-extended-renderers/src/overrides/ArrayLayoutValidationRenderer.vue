@@ -24,13 +24,13 @@
       </VToolbar>
     </VCardTitle>
     <VCardText v-bind="vuetifyProps('v-card-text')">
-      <CollectionFeedback :control="control" />
+      <ArrayCollectionFeedback :control="control" :reveal="collection.revealFirstError" />
       <ArrayPanelBody :panel="panel">
         <VContainer :class="style.container">
           <VRow class="justify-center">
             <VExpansionPanels accordion v-model="expanded" v-bind="panelsProps">
               <VExpansionPanel
-                v-for="(_, index) in items"
+                v-for="index in visibleIndices"
                 :value="index"
                 :key="control.path + '-' + length + '-' + index"
                 :class="style.item"
@@ -71,6 +71,7 @@
         <VContainer v-if="length === 0" :class="style.noData">{{
           control.translations.noDataMessage
         }}</VContainer>
+        <ArrayItemPager :model="collection" />
       </ArrayPanelBody>
     </VCardText>
     <VCardActions v-if="$slots.actions" class="pb-8" v-bind="vuetifyProps('v-card-actions')">
@@ -82,13 +83,13 @@
 
 <script setup lang="ts">
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
+import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import ArrayItemPager from '../components/ArrayItemPager.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ArrayPanelBody,
-  CollectionFeedback,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
 import { useNested } from '@jsonforms/vue-vuetify';
@@ -121,7 +122,9 @@ const {
   control,
   appliedOptions,
   styles,
-  items,
+  visibleIndices,
+  collection,
+  panel,
   icons,
   length,
   detail,
@@ -136,7 +139,6 @@ const {
 } = useVuetifyCollection(props, 'arrayLayout', active, () => collectionRoot.value?.$el);
 const style = styles.arrayList;
 useNested('array');
-const panel = useArrayPanelState(control);
 if (length.value && !(panel.initial.value ?? appliedOptions.value.initCollapsed)) {
   active.value = [0];
 }

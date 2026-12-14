@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import schema from '@chobantonov/jsonforms-extended-spec/examples/array-controls/schema.json' with { type: 'json' };
 import data from '@chobantonov/jsonforms-extended-spec/examples/array-controls/data.json' with { type: 'json' };
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/array-controls/uischema.json' with { type: 'json' };
+import { selectOneOf } from './oneof-select.mjs';
 
 function publishedControl(name) {
   return uischema.elements
@@ -312,10 +313,75 @@ async function testGrid(page, tag) {
   await cleanup(form);
 }
 
+async function testPaginatedItems(page, tag, list) {
+  const name = list ? 'sponsors' : 'announcements';
+  const property = list ? 'name' : 'text';
+  const rows = Array.from({ length: 6 }, (_, index) => ({
+    ...data[name][0],
+    [property]: `Entry ${index + 1}`,
+  }));
+  const form = await mount(page, tag, name, {
+    options: {
+      collapsed: !list,
+      collapsible: false,
+      collapseNewItems: false,
+      pagination: { pageSize: 2, pageSizeOptions: [2, 3] },
+    },
+    data: { [name]: rows },
+    errors: [
+      {
+        instancePath: `/${name}/4/${property}`,
+        keyword: 'review',
+        schemaPath: '#/review',
+        params: {},
+        message: 'Review this item',
+      },
+    ],
+  });
+  const pager = form.getByRole('navigation', { name: 'Pagination' });
+  const item = (index) => form.locator(`[data-array-item="${index}"]`);
+  const editor = form
+    .getByRole('textbox', { name: list ? 'Name' : 'Text', exact: true })
+    .filter({ visible: true });
+  try {
+    await item(1).click();
+    await editor.fill('Edited second entry');
+    await pager.getByRole('button', { name: 'Next page' }).press('Enter');
+    await item(2).waitFor();
+    await item(1).waitFor({ state: 'hidden' });
+    if (list) assert.equal(await editor.inputValue(), 'Edited second entry');
+
+    await pager.getByRole('button', { name: /Page 3.*1 error/ }).click();
+    await item(4).waitFor();
+    assert.equal(await editor.inputValue(), 'Entry 5');
+
+    const size = pager.getByRole('combobox', { name: 'Items per page' });
+    if (tag.endsWith('-shadcn')) await size.selectOption('3');
+    else await selectOneOf(page, size, '3');
+    await item(3).waitFor();
+    assert.equal(await editor.inputValue(), 'Entry 5');
+
+    await form.getByRole('button', { name: /^Add/ }).click();
+    await item(6).waitFor({ state: 'attached' });
+    assert.equal(await editor.inputValue(), '');
+    assert.equal(
+      await form.evaluate(
+        (element, key) => element.panelData[key][1].name ?? element.panelData[key][1].text,
+        name,
+      ),
+      'Edited second entry',
+    );
+  } finally {
+    await cleanup(form);
+  }
+}
+
 export async function testArrayPanel(page, tag) {
   await testTable(page, tag);
   await testExpandable(page, tag);
   await testList(page, tag);
   await testListResize(page, tag);
+  await testPaginatedItems(page, tag, false);
+  await testPaginatedItems(page, tag, true);
   if (tag === 'jsonforms-vue-vuetify') await testGrid(page, tag);
 }
