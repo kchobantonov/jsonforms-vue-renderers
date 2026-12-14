@@ -45,9 +45,7 @@
         hide-details="auto"
         autofocus
         @click.stop
-        @keydown.enter.prevent.stop="commitRename(item)"
-        @keydown.esc.prevent.stop="cancelRename"
-        @blur="commitRename(item)"
+        v-on="renameInputEvents(item)"
       />
       <span v-else class="jsonforms-vuetify-mixed-tree-label">
         <JsonTypeIcon :type="item.jsonType" />
@@ -108,12 +106,11 @@ const props = defineProps<{ tree: ReturnType<typeof useMixedTree> }>();
 const t = useTranslator();
 const {
   activeNodeId,
-  cancelRename,
-  commitRename,
   deleteNode,
   openedNodeIds,
   primitiveToggleLabel,
   renameError,
+  renameInputEvents,
   renameValue,
   renamingNodeId,
   selectSegments,

@@ -34,6 +34,7 @@ import {
 } from 'vue';
 
 import { hasNestedContent, needsDestructiveConfirmation } from '../interaction/confirmation';
+import { usePendingEdits } from '../interaction/pendingEdits';
 import {
   additionalPropertyEditorSchema,
   additionalPropertyNameError,
@@ -663,6 +664,7 @@ export const useMixedTree = (input: {
   const renamingNodeId = ref<string | null>(null);
   const renameValue = ref('');
   const renameError = ref<string | null>(null);
+  const renameComposing = ref(false);
   let renameRoot: unknown;
   let fallbackValidator: Ajv | undefined;
 
@@ -761,6 +763,7 @@ export const useMixedTree = (input: {
     nodesById,
     (nodes, previous) => {
       const rootPath = input.control.value.path;
+      if (renamingNodeId.value && !nodes.get(renamingNodeId.value)?.canRename) cancelRename();
       if (!nodes.has(activeNodeId.value)) {
         const segments = previous?.get(activeNodeId.value)?.segments.slice() ?? [];
         while (segments.length && !nodes.has(treeNodeId(rootPath, segments))) {
@@ -813,6 +816,7 @@ export const useMixedTree = (input: {
   function startRename(node: MixedTreeNode) {
     const current = nodesById.value.get(node.nodeId);
     if (!current?.canRename) return;
+    renameComposing.value = false;
     renamingNodeId.value = current.nodeId;
     renameRoot = input.control.value.data;
     renameValue.value = current.segments[current.segments.length - 1] ?? '';
@@ -821,9 +825,38 @@ export const useMixedTree = (input: {
 
   function cancelRename() {
     renamingNodeId.value = null;
+    renameComposing.value = false;
     renameRoot = undefined;
     renameValue.value = '';
     renameError.value = null;
+  }
+
+  usePendingEdits().register({
+    cancel: cancelRename,
+    isBlocked: () => renameComposing.value || !!renameError.value,
+  });
+
+  function renameInputEvents(node: MixedTreeNode) {
+    const isCurrent = () => renamingNodeId.value === node.nodeId;
+    const setComposing = (value: boolean) => {
+      if (isCurrent()) renameComposing.value = value;
+    };
+    return {
+      compositionstart: () => setComposing(true),
+      compositionend: () => setComposing(false),
+      keydown(event: KeyboardEvent) {
+        event.stopPropagation();
+        if (!isCurrent() || renameComposing.value || event.isComposing) return;
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          commitRename(node);
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          cancelRename();
+        }
+      },
+      blur: () => commitRename(node),
+    };
   }
 
   function targetFor(nodeId: string) {
@@ -849,8 +882,27 @@ export const useMixedTree = (input: {
     );
   }
 
+  function validateRename(target: NonNullable<ReturnType<typeof targetFor>>, name: string) {
+    const { parent, schemas } = target;
+    const { config, rootSchema, uischema } = input.control.value;
+    const validator = input.validator() ?? (fallbackValidator ??= createAjv());
+    const allowEmpty =
+      (uischema.options?.allowEmptyPropertyNames ?? config?.allowEmptyPropertyNames) === true;
+    for (const schema of schemas) {
+      const failure = additionalPropertyNameError(
+        name,
+        schema,
+        parent,
+        allowEmpty,
+        createPropertyNameValidator(schema, rootSchema, validator),
+        input.translate?.(),
+      );
+      if (failure) return failure;
+    }
+  }
+
   function commitRename(node: MixedTreeNode) {
-    if (renamingNodeId.value !== node.nodeId) return;
+    if (renamingNodeId.value !== node.nodeId || renameComposing.value) return;
     const target = targetFor(node.nodeId);
     const name = renameValue.value;
     if (!target?.node.canRename || target.root !== renameRoot || target.key === name) {
@@ -858,23 +910,12 @@ export const useMixedTree = (input: {
       return;
     }
 
-    const { key, parent, parentSegments, schemas } = target;
-    const { config, rootSchema, uischema } = input.control.value;
-    const validator = input.validator() ?? (fallbackValidator ??= createAjv());
-    for (const schema of schemas) {
-      const failure = additionalPropertyNameError(
-        name,
-        schema,
-        parent,
-        (uischema.options?.allowEmptyPropertyNames ?? config?.allowEmptyPropertyNames) === true,
-        createPropertyNameValidator(schema, rootSchema, validator),
-        input.translate?.(),
-      );
-      if (failure) {
-        renameError.value = failure;
-        return;
-      }
+    const error = validateRename(target, name);
+    if (error) {
+      renameError.value = error;
+      return;
     }
+    const { key, parent, parentSegments } = target;
     const updatedData = Object.fromEntries(
       Object.entries(parent).map(([entry, value]) => [entry === key ? name : entry, value]),
     );
@@ -996,6 +1037,7 @@ export const useMixedTree = (input: {
     navigationContext,
     openedNodeIds,
     renameError,
+    renameInputEvents,
     renameValue,
     renamingNodeId,
     selectedNode,

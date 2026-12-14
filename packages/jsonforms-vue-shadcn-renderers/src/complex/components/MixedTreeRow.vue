@@ -41,10 +41,7 @@
       :aria-label="t('mixed.rename', 'Rename')"
       autofocus
       @click.stop
-      @keydown.stop
-      @keydown.enter="emit('commit-rename')"
-      @keydown.esc="emit('cancel-rename')"
-      @blur="emit('commit-rename')"
+      v-on="renameInputEvents(node)"
     />
     <div class="jsonforms-shadcn-mixed-tree-actions">
       <Tooltip v-if="depth === 0">
@@ -98,7 +95,7 @@
 
 <script setup lang="ts">
 import { JsonTypeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
-import type { MixedTreeNode } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { MixedTreeNode, useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
@@ -107,6 +104,7 @@ import { computed } from 'vue';
 import { useTranslator } from '@jsonforms/vue';
 
 const props = defineProps<{
+  renameInputEvents: ReturnType<typeof useMixedControl>['renameInputEvents'];
   node: MixedTreeNode;
   depth: number;
   primitiveToggleLabel: string;
@@ -123,8 +121,6 @@ const emit = defineEmits<{
   toggle: [];
   'toggle-primitives': [];
   'start-rename': [];
-  'commit-rename': [];
-  'cancel-rename': [];
   delete: [];
 }>();
 </script>

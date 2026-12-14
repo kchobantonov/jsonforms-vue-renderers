@@ -268,6 +268,10 @@ cross-type rename preserves an incompatible value until it is edited, and that
 the new numeric control applies the intersected bounds. Both structural
 branches can be edited from the selected tree detail. The suite also verifies
 that an existing declared control shows errors from a matching pattern.
+The inline Rename input keeps IME Enter and Escape within the composition
+session. Chromium checks blur during composition, the pending form-action
+guard, committing the completed key, and discarding a draft after host
+replacement across the three libraries.
 
 Additional-property pages expose error counts through the same collection
 translation keys used in React and Svelte. The pager focuses the affected row,

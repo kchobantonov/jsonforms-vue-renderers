@@ -90,6 +90,7 @@ import {
   testVuetifyMonacoUnavailable,
 } from './test/monaco-themes.mjs';
 import { testMixedLayout, testMixedTree, testMixedTreePropertyNames } from './test/mixed-tree.mjs';
+import { testMixedTreeRenameComposition } from './test/mixed-tree-rename.mjs';
 import { testTemporalClock, testTemporalDateTime } from './test/temporal-clock.mjs';
 import { testPendingAction, testTableTextClear, testTextTable } from './test/text.mjs';
 import { testReadonlyValidity } from './test/readonly-validity.mjs';
@@ -155,7 +156,9 @@ const mixedFamily = ['antdv', 'shadcn', 'vuetify'].find((family) =>
   process.argv.includes(`--${family}-mixed-only`),
 );
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
+const mixedRenameOnly = process.argv.includes('--mixed-rename-only');
 const focusedRendererSuite = [
+  [mixedRenameOnly, testMixedTreeRenameComposition],
   [arrayChoicesOnly, testArrayChoices],
   [collectionsOnly, testCollectionPanels],
   [conditionalFieldsOnly, testConditionalFields],
@@ -566,6 +569,7 @@ async function testFocusedSpec(page, tag, baseUrl) {
     await testMixedNumericControl(page, tag);
     await testMixedSelection(page, tag);
     await testMixedTree(page, tag);
+    await testMixedTreeRenameComposition(page, tag);
     await testMixedLayout(page, tag);
     await testMixedLayout(page, tag, 'tree');
     await testUnrestrictedArray(page, tag);
@@ -738,6 +742,7 @@ async function testElement(root, tag, browser) {
     await testDeclaredPropertyPatterns(page, tag);
     await testMixedTree(page, tag);
     await testMixedTreePropertyNames(page, tag);
+    await testMixedTreeRenameComposition(page, tag);
     await testMixedLayout(page, tag);
     await testMixedLayout(page, tag, 'tree');
     await testPendingAction(page, tag);

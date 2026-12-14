@@ -16,9 +16,7 @@
       :aria-label="t('mixed.rename', 'Rename')"
       autofocus
       @click.stop
-      @keydown.stop.enter="emit('commit-rename')"
-      @keydown.stop.esc="emit('cancel-rename')"
-      @blur="emit('commit-rename')"
+      v-on="renameInputEvents(node)"
     />
     <template v-else>
       <JsonTypeIcon
@@ -85,12 +83,13 @@ import {
   EyeInvisibleOutlined,
 } from '@ant-design/icons-vue';
 import { JsonTypeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
-import type { MixedTreeNode } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { MixedTreeNode, useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
 import { Button, Input, Tooltip, theme } from 'ant-design-vue';
 import { computed } from 'vue';
 import { useTranslator } from '@jsonforms/vue';
 
 const props = defineProps<{
+  renameInputEvents: ReturnType<typeof useMixedControl>['renameInputEvents'];
   node: MixedTreeNode;
   selected: boolean;
   expanded: boolean;
@@ -105,8 +104,6 @@ const renameValue = defineModel<string>('renameValue', { required: true });
 const emit = defineEmits<{
   'toggle-primitives': [];
   'start-rename': [];
-  'commit-rename': [];
-  'cancel-rename': [];
   delete: [];
 }>();
 </script>

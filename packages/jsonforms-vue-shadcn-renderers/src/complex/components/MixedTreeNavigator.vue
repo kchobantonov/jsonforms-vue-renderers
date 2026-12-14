@@ -41,8 +41,7 @@
           @toggle="toggleNodeOpen(item.value)"
           @toggle-primitives="toggleShowPrimitives"
           @start-rename="startRename(item.value)"
-          @commit-rename="commitRename(item.value)"
-          @cancel-rename="cancelRename"
+          :rename-input-events="renameInputEvents"
           @delete="deleteNode(item.value)"
         />
       </TreeItem>
@@ -69,12 +68,11 @@ import MixedTreeRow from './MixedTreeRow.vue';
 const { mixed } = defineProps<{ mixed: ReturnType<typeof useMixedControl> }>();
 const {
   activeNodeId,
-  cancelRename,
-  commitRename,
   deleteNode,
   openedNodeIds,
   primitiveToggleLabel,
   renameError,
+  renameInputEvents,
   renameValue,
   renamingNodeId,
   selectedNode,

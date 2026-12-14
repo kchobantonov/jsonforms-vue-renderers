@@ -34,8 +34,7 @@
           :renaming="renamingNodeId === node.nodeId"
           @toggle-primitives="toggleShowPrimitives"
           @start-rename="startRename(node)"
-          @commit-rename="commitRename(node)"
-          @cancel-rename="cancelRename"
+          :rename-input-events="renameInputEvents"
           @delete="deleteNode(node)"
         />
       </template>
@@ -66,12 +65,11 @@ interface TreeNode {
 const { mixed } = defineProps<{ mixed: ReturnType<typeof useMixedControl> }>();
 const {
   activeNodeId,
-  cancelRename,
-  commitRename,
   deleteNode,
   openedNodeIds,
   primitiveToggleLabel,
   renameError,
+  renameInputEvents,
   renameValue,
   renamingNodeId,
   selectSegments,

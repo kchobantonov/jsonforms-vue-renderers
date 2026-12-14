@@ -10,6 +10,8 @@ import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
 import { selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
 import { replaceJson } from './mixed-json.mjs';
 import { mixedTreeRows } from './mixed-tree.mjs';
+import { startMixedTreeRenameComposition } from './mixed-tree-rename.mjs';
+import { finishComposition } from './text.mjs';
 import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
 import {
   testAppliedTranslations,
@@ -341,6 +343,18 @@ async function testMixedTreeFilterExample(page, tag) {
       await detail.evaluate((element) => getComputedStyle(element).containerName),
       'jsonforms-mixed-detail',
     );
+
+    const supplier = page.getByText('supplier', { exact: true });
+    await rows
+      .filter({ has: supplier })
+      .getByRole('button', { name: 'Rename', exact: true })
+      .click();
+    const rename = tree.getByRole('textbox', { name: 'Rename', exact: true });
+    await startMixedTreeRenameComposition(rename, '取引先');
+    await finishComposition(rename, '取引先');
+    await rename.press('Escape');
+    await rows.getByText('supplier', { exact: true }).waitFor();
+    assert.equal(await detail.getByRole('textbox').inputValue(), 'Cascade Supplies');
 
     await search.fill('');
     await detail
