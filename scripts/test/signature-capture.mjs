@@ -58,13 +58,13 @@ async function testSignatureTheme(page, form, field) {
   const saved = preview(field);
   await saved.waitFor();
   await saved.evaluate((image) => image.decode());
-  assert.equal(await saved.getAttribute('src'), draft);
+  const savedValue = await saved.getAttribute('src');
   assert.equal(await saved.evaluate((image) => getComputedStyle(image).mixBlendMode), 'difference');
 
   await form.evaluate((element) => {
     element.mode = 'light';
   });
-  assert.equal(await saved.getAttribute('src'), draft);
+  assert.equal(await saved.getAttribute('src'), savedValue);
   await button(field, 'Remove saved signature').click();
   await button(field, 'Tap to sign').waitFor();
 }
@@ -95,6 +95,88 @@ async function testUnavailablePreviews(form, field, key, original) {
     await update(original[key]);
     await preview(field).evaluate((image) => image.decode());
   }
+}
+
+async function startPendingExport(page, form, field) {
+  await button(field, 'Sign again').click();
+  await draw(page, field);
+  await form.evaluate((element) => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    element.signatureExport = new Promise((resolve) => {
+      HTMLCanvasElement.prototype.toBlob = function (callback, type) {
+        HTMLCanvasElement.prototype.toBlob = encode;
+        encode.call(this, (blob) => resolve({ blob, callback }), type);
+      };
+    });
+  });
+  const accept = button(field, 'Accept');
+  await accept.click();
+  await field.getByRole('status').filter({ hasText: 'Saving signature' }).waitFor();
+  assert.ok(await accept.isDisabled());
+}
+
+async function finishPendingExport(form) {
+  await form.evaluate(async (element) => {
+    const { blob, callback } = await element.signatureExport;
+    const read = FileReader.prototype.readAsDataURL;
+    let finished;
+    FileReader.prototype.readAsDataURL = function (bytes) {
+      finished = new Promise((resolve) =>
+        this.addEventListener('loadend', resolve, { once: true }),
+      );
+      read.call(this, bytes);
+    };
+    try {
+      callback(blob);
+      await Promise.resolve();
+    } finally {
+      FileReader.prototype.readAsDataURL = read;
+    }
+    await finished;
+  });
+}
+
+async function testSignatureFlushAndRebind(page, tag) {
+  const values = { original: data.savedSignature, other: data.readonlySignature };
+  const uischema = (key) => ({
+    type: 'VerticalLayout',
+    elements: [
+      { type: 'Control', scope: `#/properties/${key}`, options: { format: 'signature' } },
+      { type: 'Button', action: 'inspect', label: 'Inspect current data' },
+    ],
+  });
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { original: { type: 'string' }, other: { type: 'string' } },
+    },
+    uischema: uischema('original'),
+    data: values,
+    config,
+  });
+  const original = form.getByRole('group', { name: 'Original', exact: true });
+  await button(original, 'Sign again').click();
+  await draw(page, original);
+  await form.evaluate((element) => {
+    element.addEventListener('handle-action', ({ detail }) => {
+      element.inspectedData = (Array.isArray(detail) ? detail[0] : detail).context.data;
+    });
+  });
+  await button(form, 'Inspect current data').click();
+  assert.deepEqual(await form.evaluate((element) => element.inspectedData), values);
+  assert.ok(await button(original, 'Accept').isEnabled());
+  await button(original, 'Cancel').click();
+
+  await startPendingExport(page, form, original);
+  await form.evaluate((element, next) => {
+    element.uischema = next;
+  }, uischema('other'));
+  const other = form.getByRole('group', { name: 'Other', exact: true });
+  await preview(other).waitFor();
+  await finishPendingExport(form);
+  assert.equal(await preview(other).getAttribute('src'), values.other);
+  assert.deepEqual(await form.evaluate((element) => element.latestData), values);
+  await form.evaluate((element) => element.remove());
 }
 
 export async function testSignatureCapture(page, tag) {
@@ -158,12 +240,10 @@ export async function testSignatureCapture(page, tag) {
   await draw(page, saved);
   // Fail the exported canvas while leaving the editing canvas mounted.
   await form.evaluate((element) => {
-    const original = HTMLCanvasElement.prototype.toDataURL;
-    HTMLCanvasElement.prototype.toDataURL = () => {
-      throw new Error('Export unavailable');
-    };
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
     element.restoreExport = () => {
-      HTMLCanvasElement.prototype.toDataURL = original;
+      HTMLCanvasElement.prototype.toBlob = original;
     };
   });
   try {
@@ -198,21 +278,34 @@ export async function testSignatureCapture(page, tag) {
     255,
   ]);
 
-  await start.click();
-  await draw(page, saved);
+  await startPendingExport(page, form, saved);
   await form.evaluate((element, original) => {
     element.data = original;
   }, data);
   await start.waitFor();
+  await finishPendingExport(form);
   assert.equal(await accept.count(), 0);
   assert.equal(await preview(saved).getAttribute('src'), data[key]);
+  assert.equal(await stored(), data[key]);
+
+  await startPendingExport(page, form, saved);
+  await button(saved, 'Cancel').click();
   await start.click();
+  await draw(page, saved);
+  await finishPendingExport(form);
+  assert.ok(await accept.isEnabled());
+  assert.equal(await stored(), data[key]);
+  await button(saved, 'Cancel').click();
+
+  await startPendingExport(page, form, saved);
   await form.evaluate((element) => {
     element.readonly = true;
   });
   await preview(saved).waitFor();
+  await finishPendingExport(form);
   assert.equal(await start.count(), 0);
   assert.equal(await accept.count(), 0);
+  assert.equal(await stored(), data[key]);
   await testUnavailablePreviews(form, saved, key, data);
   await form.evaluate((element) => {
     element.config = {};
@@ -220,6 +313,35 @@ export async function testSignatureCapture(page, tag) {
   await saved.getByText('Signature preview unavailable.').waitFor();
   assert.equal(await preview(saved).count(), 0);
   assert.equal(await stored(), data[key]);
+
+  await form.evaluate((element, config) => {
+    element.config = config;
+    element.readonly = false;
+  }, config);
+  await startPendingExport(page, form, saved);
+  const detached = await form.elementHandle();
+  try {
+    await detached.evaluate((element) => element.remove());
+    await finishPendingExport(detached);
+    assert.equal(
+      await detached.evaluate((element, key) => element.latestData[key], key),
+      data[key],
+    );
+  } finally {
+    await detached.dispose();
+  }
+
+  const reloaded = await mountTemplateForm(page, tag, {
+    schema,
+    uischema,
+    data: { ...data, [key]: captured },
+    config,
+    readonly: true,
+  });
+  const reloadedPreview = preview(field(reloaded, key));
+  await reloadedPreview.evaluate((image) => image.decode());
+  assert.equal(await reloadedPreview.getAttribute('src'), captured);
+  await reloaded.evaluate((element) => element.remove());
 
   const selection = vector('session');
   const alternate = await mountTemplateForm(page, tag, {
@@ -251,6 +373,6 @@ export async function testSignatureCapture(page, tag) {
     'rgba(0, 0, 0, 0)',
   );
   await alternate.evaluate((element) => element.remove());
-  await form.evaluate((element) => element.remove());
+  await testSignatureFlushAndRebind(page, tag);
   await page.setViewportSize(viewport);
 }

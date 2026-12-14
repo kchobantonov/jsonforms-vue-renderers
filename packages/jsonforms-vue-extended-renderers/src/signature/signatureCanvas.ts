@@ -111,6 +111,20 @@ interface Point {
   y: number;
 }
 
+async function encodePng(canvas: HTMLCanvasElement): Promise<string> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('Cannot encode signature PNG');
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject(new Error('Cannot read signature PNG'));
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
 /** A fixed backing store preserves the drawing when CSS resizes the surface. */
 export function mountSignatureCanvas(
   canvas: HTMLCanvasElement,
@@ -212,7 +226,7 @@ export function mountSignatureCanvas(
       onInk(false);
     },
     exportImage() {
-      if (!pen.background) return canvas.toDataURL('image/png');
+      if (!pen.background) return encodePng(canvas);
       const image = canvas.ownerDocument.createElement('canvas');
       image.width = canvas.width;
       image.height = canvas.height;
@@ -221,7 +235,7 @@ export function mountSignatureCanvas(
       output.fillStyle = pen.background;
       output.fillRect(0, 0, image.width, image.height);
       output.drawImage(canvas, 0, 0);
-      return image.toDataURL('image/png');
+      return encodePng(image);
     },
     dispose() {
       canvas.removeEventListener('pointerdown', start);

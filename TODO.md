@@ -63,7 +63,8 @@ spec leaves the expected behavior unclear.
 - [x] Replay signature capture and embedded JSON in the built demos with `--demos --spec-1.3-only` and in all three npm tarballs with `--packed --spec-1.3-only`. The checks exercise PNG capture, cancel and clear, theme and width changes, export failure recovery, external replacement, read-only and preview policy, exact JSON string commits, and sibling Monaco schema disposal.
 - [x] Verify Monaco's `host` and `port` property suggestions in both demo host modes, the three standalone elements, and npm tarballs. Check ordinary string, file, and explicit plaintext selection with the same schema in the standalone and packed elements.
 - [x] Verify signature splitter resizing, preview aspect fitting, PNG size and decode rejection, policy rejection without value mutation, and ink option fallback in the standalone and packed elements.
-- [ ] Verify the remaining signature session transitions, including stale acceptance during external value replacement and permission changes, and the reloaded preview.
+- [x] Verify that a pending signature export is discarded after external replacement, cancellation, loss of edit permission, or disposal. Reopen a saved PNG in a new read-only form and decode the unchanged preview.
+- [x] Verify that an explicit form flush leaves a signature draft staged and that rebinding the control discards an in-flight export.
 - [ ] Complete the workspace Fallow cleanup and update the per-family capability evidence below.
 
 ## Renderer presentation follow-through

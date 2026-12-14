@@ -45,14 +45,14 @@
     </div>
     <template v-if="session">
       <span :id="`${control.id}-signature-status`" class="visually-hidden" role="status">
-        {{ message(hasInk ? 'draftReady' : 'draftEmpty') }}
+        {{ draftStatus }}
       </span>
       <div v-if="feedback" role="alert">{{ message(feedback) }}</div>
       <div class="actions">
         <slot
           name="action"
           :text="message('clearDrawing')"
-          :attrs="{ disabled: !hasInk, onClick: clear }"
+          :attrs="{ disabled: draftActionDisabled, onClick: clear }"
         />
         <div class="trailing">
           <slot
@@ -63,7 +63,7 @@
           <slot
             name="action"
             :text="message('accept')"
-            :attrs="{ disabled: !hasInk, onClick: accept }"
+            :attrs="{ disabled: draftActionDisabled, onClick: accept }"
             primary
           />
         </div>
@@ -130,6 +130,7 @@ const messages = {
   empty: ['No signature', 'Няма подпис'],
   draftReady: ['Signature draft ready', 'Черновата на подписа е готова'],
   draftEmpty: ['Signature draft is empty', 'Черновата на подписа е празна'],
+  saving: ['Saving signature', 'Запазване на подписа'],
   clearDrawing: ['Clear drawing', 'Изчисти рисунката'],
   cancel: ['Cancel', 'Отказ'],
   accept: ['Accept', 'Приеми'],
@@ -157,11 +158,16 @@ const session = shallowRef<{
   size: ReturnType<typeof signatureCanvasSize>;
 }>();
 const hasInk = ref(false);
+const accepting = ref(false);
 const feedback = ref<'drawingError' | 'exportError'>();
 const failedImage = ref<string>();
 const themedImage = ref<string>();
 let drawing: ReturnType<typeof mountSignatureCanvas>;
 
+const draftActionDisabled = computed(() => !hasInk.value || accepting.value);
+const draftStatus = computed(() =>
+  message(accepting.value ? 'saving' : hasInk.value ? 'draftReady' : 'draftEmpty'),
+);
 const editable = computed(() => props.control.enabled && !props.control.readonly);
 const policy = computed<UrlPolicy | undefined>(
   () => props.control.config?.jsonformsExtended?.security?.urlPolicy,
@@ -203,6 +209,7 @@ function ownsFocus() {
 function close() {
   const restoreFocus = ownsFocus();
   session.value = undefined;
+  accepting.value = false;
   feedback.value = undefined;
   if (restoreFocus) void nextTick(() => !session.value && focusAction('start'));
 }
@@ -230,6 +237,7 @@ function canDraw(current = session.value) {
   return (
     !!current &&
     current === session.value &&
+    root.value?.isConnected === true &&
     editable.value &&
     current.path === props.control.path &&
     Object.is(current.value, props.control.data)
@@ -237,21 +245,25 @@ function canDraw(current = session.value) {
 }
 
 function clear() {
-  if (!canDraw()) return;
+  if (accepting.value || !canDraw()) return;
   drawing?.clear();
   feedback.value = undefined;
 }
 
-function accept() {
+async function accept() {
   const current = session.value;
-  if (!canDraw(current) || !hasInk.value || !drawing) return;
+  if (draftActionDisabled.value || !canDraw(current) || !drawing) return;
+  accepting.value = true;
+  feedback.value = undefined;
   let image: string;
   try {
-    image = drawing.exportImage();
+    image = await drawing.exportImage();
     if (!isSignatureImage(image)) throw new Error('Invalid PNG export');
   } catch {
     if (canDraw(current)) feedback.value = 'exportError';
     return;
+  } finally {
+    if (session.value === current) accepting.value = false;
   }
   if (!canDraw(current)) return;
   close();
@@ -293,7 +305,7 @@ watch(
     if (!surface || !current) return;
     const controller = mountSignatureCanvas(
       surface,
-      () => canDraw(current),
+      () => !accepting.value && canDraw(current),
       (ink) => {
         hasInk.value = ink;
       },

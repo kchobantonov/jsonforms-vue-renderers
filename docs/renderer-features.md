@@ -207,8 +207,10 @@ when forwarding the change event to include the merged validation results.
 
 Set `options.format: "signature"` on a string Control to open a drawing pad.
 The renderer stores a PNG data URL after the user accepts a nonempty draft.
-Cancel or Escape restores the committed image. Clearing the pad affects the
-draft, and removing a saved image follows the field's clear policy.
+Cancel or Escape restores the committed image, even while the PNG is being
+encoded. An external value replacement or loss of edit permission also ends
+the session. Clearing the pad affects the draft, and removing a saved image
+follows the field's clear policy.
 
 Set `signaturePenColor`, `signatureBackgroundColor`, or
 `signatureStrokeWidth` in form config or the field's options. The drawing area
