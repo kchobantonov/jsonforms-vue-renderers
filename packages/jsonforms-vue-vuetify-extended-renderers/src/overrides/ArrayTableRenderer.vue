@@ -67,7 +67,7 @@
                   :class="styles.arrayList.item"
                 >
                   <td
-                    v-for="{ field: propName } in columns"
+                    v-for="{ field: propName, scope } in columns"
                     :class="{ 'jsonforms-table-fixed-cell': columnWidths.fixed.value }"
                     :key="
                       composePaths(
@@ -76,7 +76,8 @@
                       )
                     "
                   >
-                    <dispatch-renderer
+                    <component
+                      :is="cellRenderer(propName, scope)"
                       :schema="control.schema"
                       :uischema="resolveUiSchema(propName)"
                       :path="composePaths(control.path, `${index}`)"
@@ -117,6 +118,7 @@ import { detailButtons } from '../components/rowDetailButtons';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
+  ExtendedDispatchCell as DispatchCell,
   ExtendedDispatchRenderer as DispatchRenderer,
   ArrayTableHeader,
   RowDetailActions,
@@ -208,6 +210,8 @@ const columnWidths = useTableColumnWidths(
   () => actionWidth.value,
 );
 const resolveUiSchema = (field: string) => resolveTableCellUiSchema(control.value, field);
+const cellRenderer = (field: string, scope?: string) =>
+  scope === '#' || !field ? DispatchCell : DispatchRenderer;
 const title = (column: TableColumn) => tableColumnTitle(control.value.schema, column);
 
 function addButtonClick() {

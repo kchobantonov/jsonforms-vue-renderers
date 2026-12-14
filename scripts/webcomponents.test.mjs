@@ -97,6 +97,7 @@ import { testTreeContainsRemoval } from './test/tree-contains.mjs';
 import { testRecursiveTuple } from './test/recursive-tuple.mjs';
 import { testRecursiveRenameComposition } from './test/recursive-rename.mjs';
 import { testScalarCompositionCells } from './test/scalar-cells.mjs';
+import { testRowSlots } from './test/row-slot.mjs';
 import { testTemporalClock, testTemporalDateTime } from './test/temporal-clock.mjs';
 import { testPendingAction, testTableTextClear, testTextTable } from './test/text.mjs';
 import { testReadonlyValidity } from './test/readonly-validity.mjs';
@@ -169,7 +170,9 @@ const compositeEmptyOnly = process.argv.includes('--composite-empty-only');
 const recursiveTupleOnly = process.argv.includes('--recursive-tuple-only');
 const recursiveRenameOnly = process.argv.includes('--recursive-rename-only');
 const scalarCellsOnly = process.argv.includes('--scalar-cells-only');
+const rowSlotsOnly = process.argv.includes('--row-slots-only');
 const focusedRendererSuite = [
+  [rowSlotsOnly, testRowSlots],
   [scalarCellsOnly, testScalarCompositionCells],
   [recursiveRenameOnly, testRecursiveRenameComposition],
   [recursiveTupleOnly, testRecursiveTuple],
@@ -617,6 +620,7 @@ async function testFocusedSpec(page, tag, baseUrl) {
     await testTablePagination(page, tag);
     await testTableRowDetails(page, tag);
     await testScalarCompositionCells(page, tag);
+    await testRowSlots(page, tag);
     await testCompositeDialogActions(page, tag);
     await testCompositeEmptyDialect(page, tag);
     await testCompositeSummary(page, tag);
@@ -786,6 +790,7 @@ async function testElement(root, tag, browser) {
     await testSchemaResources(page, tag);
     await testTextTable(page, tag);
     await testScalarCompositionCells(page, tag);
+    await testRowSlots(page, tag);
     await testTableTextClear(page, tag);
     if (tag.endsWith('vuetify')) await testTableTextClear(page, tag, true);
     await testMaskedStrings(page, tag);

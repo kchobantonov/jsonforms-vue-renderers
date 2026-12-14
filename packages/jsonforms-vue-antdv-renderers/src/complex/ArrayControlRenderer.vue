@@ -103,6 +103,7 @@ import {
   TableColumnResize,
   ArrayPanelBody,
   CollectionFeedback,
+  ExtendedDispatchCell as DispatchCell,
   RowDetailActions,
   RowDetailFrame,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
@@ -111,12 +112,7 @@ import {
   useArrayTableControl,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import {
-  DispatchCell,
-  rendererProps,
-  useJsonFormsArrayControl,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import { Button, Empty, Space, Table, theme, type TableColumnsType } from 'ant-design-vue';
 import { computed, h, proxyRefs } from 'vue';

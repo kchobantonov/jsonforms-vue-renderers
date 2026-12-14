@@ -13,7 +13,8 @@
 
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
-import { DispatchCell, rendererProps, useJsonFormsControl } from '@jsonforms/vue';
+import { ExtendedDispatchCell as DispatchCell } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const { control } = useJsonFormsControl(props);

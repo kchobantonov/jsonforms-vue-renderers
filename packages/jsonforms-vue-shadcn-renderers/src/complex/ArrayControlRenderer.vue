@@ -99,6 +99,7 @@ import {
   ArrayTableHeader,
   ArrayPanelBody,
   CollectionFeedback,
+  ExtendedDispatchCell as DispatchCell,
   RowDetailActions,
   RowDetailFrame,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
@@ -107,12 +108,7 @@ import {
   useArrayTableControl,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import {
-  DispatchCell,
-  rendererProps,
-  useJsonFormsArrayControl,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { PlusIcon } from '@lucide/vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';

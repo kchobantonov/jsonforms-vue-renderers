@@ -55,6 +55,7 @@ export { withValidatorPolicy } from './core/validatorPolicy';
 
 export { default as CompositeCellContent } from './components/CompositeCellContent.vue';
 export { scalarCompositionCellEntry } from './components/ScalarCompositionCell.entry';
+export { ExtendedDispatchCell } from './components/ExtendedDispatchCell';
 export { default as TableLabelSummary } from './components/TableLabelSummary.vue';
 export {
   labelCellSummary,

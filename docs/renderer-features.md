@@ -381,6 +381,9 @@ Table cells that resolve to one scalar editor use the matching input from
 the renderer family's cell registry. The editor uses applicable bounds and
 read-only annotations from `allOf`. Bounds from `anyOf` and `oneOf` stay with
 the form validator, and the cell reports their validation feedback.
+When a cell edits an array element directly, clearing a string keeps its
+position with an empty string. Clearing a number leaves an empty input draft
+and retains the last committed number until a complete replacement is entered.
 
 Clear inside a table cell or tuple-position dialog keeps the object or array
 in place. With restriction enabled, the button checks the edited container's

@@ -121,7 +121,11 @@
 <script lang="ts">
 import CollectionPager from '../components/CollectionPager.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
-import { RowDetailActions, fileControlTester } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchCell as DispatchCell,
+  RowDetailActions,
+  fileControlTester,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   useArrayPanelState,
   useRowDetails,
@@ -158,7 +162,6 @@ import {
   type mapStateToArrayControlProps,
 } from '@jsonforms/core';
 import {
-  DispatchCell,
   rendererProps,
   useJsonForms,
   useJsonFormsArrayControl,

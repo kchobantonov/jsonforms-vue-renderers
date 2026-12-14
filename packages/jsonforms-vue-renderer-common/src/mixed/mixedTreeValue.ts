@@ -31,7 +31,7 @@ export function retainedValueOnClear(value: unknown, schemaType?: JsonSchema['ty
 
 export function retainMixedTreeValueOnUpdate(
   action: UpdateAction,
-  schemaType: JsonSchema['type'],
+  schemaType?: JsonSchema['type'],
 ): UpdateAction {
   return {
     ...action,
