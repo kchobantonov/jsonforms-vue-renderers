@@ -87,26 +87,12 @@
         />
       </RowDetailFrame>
     </ArrayPanelBody>
-    <Dialog :open="removal.isConfirming.value" @update:open="!$event && removal.cancelRemoval()">
-      <DialogContent @close-auto-focus="removal.restoreFocus">
-        <DialogHeader>
-          <DialogTitle>{{ removal.confirmation.value.title }}</DialogTitle>
-          <DialogDescription>{{ removal.confirmation.value.message }}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" @click="removal.cancelRemoval">
-            {{ removal.confirmation.value.cancel }}
-          </Button>
-          <Button type="button" variant="destructive" @click="removal.confirmRemoval">
-            {{ removal.confirmation.value.accept }}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <CollectionRemoveDialog :removal="removal" />
   </div>
 </template>
 
 <script setup lang="ts">
+import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
   AdditionalPropertiesPager as CollectionPager,
@@ -129,14 +115,6 @@ import {
 } from '@jsonforms/vue';
 import { PlusIcon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@jsonforms-vue-shadcn-ui/dialog';
 import {
   Table,
   TableBody,

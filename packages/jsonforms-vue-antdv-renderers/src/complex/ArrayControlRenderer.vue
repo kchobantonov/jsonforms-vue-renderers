@@ -87,24 +87,12 @@
         />
       </RowDetailFrame>
     </ArrayPanelBody>
-    <Modal
-      :open="table.removal.isConfirming.value"
-      :get-container="false"
-      :title="table.removal.confirmation.value.title"
-      :ok-text="table.removal.confirmation.value.accept"
-      :cancel-text="table.removal.confirmation.value.cancel"
-      :ok-button-props="{ danger: true }"
-      :focus-trigger-after-close="false"
-      :after-close="() => table.removal.restoreFocus()"
-      @ok="table.removal.confirmRemoval"
-      @cancel="table.removal.cancelRemoval"
-    >
-      {{ table.removal.confirmation.value.message }}
-    </Modal>
+    <CollectionRemoveDialog :removal="table.removal" />
   </div>
 </template>
 
 <script setup lang="ts">
+import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
   AdditionalPropertiesPager as CollectionPager,
@@ -125,7 +113,7 @@ import {
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { Button, Empty, Modal, Space, Table, theme, type TableColumnsType } from 'ant-design-vue';
+import { Button, Empty, Space, Table, theme, type TableColumnsType } from 'ant-design-vue';
 import { computed, h, proxyRefs } from 'vue';
 import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons-vue';
 import { useAntdvProps, useControlAppliedOptions } from '../util';

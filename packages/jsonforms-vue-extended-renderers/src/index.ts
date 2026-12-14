@@ -95,6 +95,7 @@ export {
   findArrayItemDetail,
   isUnrestrictedArray,
 } from './util/arrayItemDetail';
+export { useArrayItems } from './util/useArrayItems';
 export { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 export { default as GroupRegions } from './components/GroupRegions.vue';
 

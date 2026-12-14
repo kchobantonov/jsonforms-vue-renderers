@@ -1,5 +1,10 @@
 <template>
-  <section v-if="control.visible" :class="styles.listWithDetail.root">
+  <section
+    v-if="control.visible"
+    ref="collectionRoot"
+    tabindex="-1"
+    :class="styles.listWithDetail.root"
+  >
     <header :class="styles.listWithDetail.toolbar">
       <strong :class="styles.listWithDetail.label">{{ computedLabel }}</strong>
       <ArrayPanelToggle :panel="panel" :label="computedLabel" />
@@ -7,88 +12,62 @@
         type="button"
         size="icon"
         :class="styles.listWithDetail.addButton"
-        :disabled="addDisabled"
+        :disabled="collection.addDisabled"
         :aria-label="control.translations.addAriaLabel"
         :title="control.translations.addTooltip"
         v-bind="shadcnProps('AddButton')"
-        @click="add"
+        @click="collection.add"
         ><PlusIcon aria-hidden="true"
       /></Button>
     </header>
     <CollectionFeedback :control="control" />
     <ArrayPanelBody :panel="panel">
-      <div v-if="dataLength === 0" :class="styles.listWithDetail.noData">
+      <div v-if="collection.dataLength === 0" :class="styles.listWithDetail.noData">
         {{ control.translations.noDataMessage }}
       </div>
       <div v-else class="jsonforms-shadcn-list-with-detail-wrapper">
         <div class="jsonforms-shadcn-list-with-detail-list" role="list">
           <div
-            v-for="(_item, index) in items"
-            :key="`${control.path}-${dataLength}-${index}`"
+            v-for="(_item, index) in collection.items"
+            :key="`${control.path}-${collection.dataLength}-${index}`"
             role="listitem"
             :class="[
               styles.listWithDetail.item,
-              { 'jsonforms-shadcn-list-with-detail-item-selected': selectedIndex === index },
+              {
+                'jsonforms-shadcn-list-with-detail-item-selected': collection.activeIndex === index,
+              },
             ]"
           >
             <button
               type="button"
               class="jsonforms-shadcn-list-with-detail-select"
-              :aria-pressed="selectedIndex === index"
+              :aria-pressed="collection.activeIndex === index"
               :data-array-item="index"
-              @click="select(index)"
+              @click="collection.select(index)"
             >
               <span class="jsonforms-shadcn-list-with-detail-index">{{ index + 1 }}</span>
               <span :class="styles.listWithDetail.itemLabel">{{ childLabelForIndex(index) }}</span>
               <ContainerValidationIndicator
-                :element="foundUISchema"
+                :element="collection.foundUISchema"
                 :path="composePaths(control.path, String(index))"
                 kind="item"
               />
             </button>
-            <div class="jsonforms-shadcn-list-with-detail-actions">
-              <Button
-                v-if="appliedOptions.showSortButtons"
-                type="button"
-                variant="outline"
-                size="icon-xs"
-                :disabled="index === 0 || !isControlEditable(control)"
-                :aria-label="control.translations.upAriaLabel"
-                :title="control.translations.up"
-                @click="moveUp(index)"
-                ><ChevronUpIcon aria-hidden="true"
-              /></Button>
-              <Button
-                v-if="appliedOptions.showSortButtons"
-                type="button"
-                variant="outline"
-                size="icon-xs"
-                :disabled="index === dataLength - 1 || !isControlEditable(control)"
-                :aria-label="control.translations.downAriaLabel"
-                :title="control.translations.down"
-                @click="moveDown(index)"
-                ><ChevronDownIcon aria-hidden="true"
-              /></Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="icon-xs"
-                :disabled="removeDisabled"
-                :aria-label="control.translations.removeAriaLabel"
-                :title="control.translations.removeTooltip"
-                @click="remove(index)"
-                ><Trash2Icon aria-hidden="true"
-              /></Button>
-            </div>
+            <CollectionItemActions
+              :collection="model"
+              :index="index"
+              :classes="styles.listWithDetail"
+              action-class="jsonforms-shadcn-list-with-detail-actions"
+            />
           </div>
         </div>
 
         <div :class="styles.listWithDetail.itemContent">
           <DispatchRenderer
-            v-if="selectedIndex !== undefined"
-            :schema="itemEditorSchema"
-            :uischema="foundUISchema"
-            :path="composePaths(control.path, `${selectedIndex}`)"
+            v-if="collection.activeIndex !== undefined"
+            :schema="collection.itemEditorSchema"
+            :uischema="collection.foundUISchema"
+            :path="composePaths(control.path, `${collection.activeIndex}`)"
             :enabled="control.enabled"
             :readonly="control.readonly"
             :renderers="control.renderers"
@@ -98,30 +77,32 @@
         </div>
       </div>
     </ArrayPanelBody>
+    <CollectionRemoveDialog :removal="collection.removal" />
   </section>
 </template>
 
 <script setup lang="ts">
+import CollectionItemActions from '../components/CollectionItemActions.vue';
+import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
-  arrayItemEditorSchema,
-  findArrayItemDetail,
+  useArrayItems,
   ArrayPanelBody,
   CollectionFeedback,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
-import { composePaths, createDefaultValue, type ControlElement } from '@jsonforms/core';
+import { composePaths, type ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { ChevronDownIcon, ChevronUpIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { PlusIcon } from '@lucide/vue';
+import { proxyRefs, ref } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
-import { isControlEditable, useShadcnArrayControl } from '../util';
+import { useShadcnArrayControl } from '../util';
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useShadcnArrayControl(
@@ -129,41 +110,10 @@ const input = useShadcnArrayControl(
 );
 const { control, appliedOptions, styles, shadcnProps, childLabelForIndex, computedLabel } = input;
 const panel = useArrayPanelState(control);
-const items = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
-const dataLength = computed(() => items.value.length);
-const selectedIndex = ref<number>();
-watch(dataLength, (length) => {
-  if (selectedIndex.value !== undefined && selectedIndex.value >= length) {
-    selectedIndex.value = undefined;
-  }
-});
-const itemEditorSchema = computed(() => arrayItemEditorSchema(control.value.schema));
-const foundUISchema = computed(() => findArrayItemDetail(control.value));
-const addDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict &&
-      control.value.arraySchema?.maxItems !== undefined &&
-      dataLength.value >= control.value.arraySchema.maxItems),
-);
-const removeDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict &&
-      control.value.arraySchema?.minItems !== undefined &&
-      dataLength.value <= control.value.arraySchema.minItems),
-);
-const select = (index: number) => {
-  selectedIndex.value = index;
-};
-const add = () =>
-  input.addItem(
-    control.value.path,
-    createDefaultValue(control.value.schema, control.value.rootSchema),
-  )();
-const remove = (index: number) => input.removeItems?.(control.value.path, [index])();
-const moveUp = (index: number) => input.moveUp?.(control.value.path, index)();
-const moveDown = (index: number) => input.moveDown?.(control.value.path, index)();
+const collectionRoot = ref<HTMLElement>();
+const active = ref<number[]>([]);
+const model = useArrayItems(input, 'listWithDetail', active, () => collectionRoot.value);
+const collection = proxyRefs(model);
 </script>
 
 <style scoped>
@@ -194,7 +144,7 @@ const moveDown = (index: number) => input.moveDown?.(control.value.path, index)(
   max-height: 24rem;
   overflow: auto;
   border: 1px solid var(--jsonforms-shadcn-border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md, 0.375rem);
 }
 .jsonforms-shadcn-list-with-detail-item {
   display: flex;

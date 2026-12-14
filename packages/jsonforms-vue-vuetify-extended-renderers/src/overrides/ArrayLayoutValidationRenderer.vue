@@ -1,5 +1,11 @@
 <template>
-  <VCard v-if="control.visible" :class="style.root" v-bind="vuetifyProps('v-card')">
+  <VCard
+    v-if="control.visible"
+    ref="collectionRoot"
+    tabindex="-1"
+    :class="style.root"
+    v-bind="vuetifyProps('v-card')"
+  >
     <VCardTitle :class="style.title" v-bind="vuetifyProps('v-card-title')">
       <VToolbar flat :class="style.toolbar" v-bind="vuetifyProps('v-toolbar')">
         <VToolbarTitle :class="style.label">{{ computedLabel }}</VToolbarTitle>
@@ -12,7 +18,7 @@
             :label="control.translations.addAriaLabel"
             :tooltip="control.translations.addTooltip"
             :disabled="addDisabled"
-            @add="addAndExpand"
+            @add="add"
           />
         </slot>
       </VToolbar>
@@ -25,23 +31,28 @@
             <VExpansionPanels accordion v-model="expanded" v-bind="panelsProps">
               <VExpansionPanel
                 v-for="(_, index) in items"
+                :value="index"
                 :key="control.path + '-' + length + '-' + index"
                 :class="style.item"
               >
-                <VExpansionPanelTitle :class="[style.itemHeader, 'py-0']">
-                  <span class="jsonforms-vuetify-expansion-heading" :class="style.itemContainer">
-                    <NativeCollectionItemHeading
-                      :index="index"
-                      :element="detail"
-                      :path="composePaths(control.path, String(index))"
-                      :label="childLabelForIndex(index)"
-                      :label-class="style.itemLabel"
-                      :hide-avatar="appliedOptions.hideAvatar"
-                      active
-                    />
-                    <ArrayTableRowActions :actions="itemActions(index, requestRemoval)" />
-                  </span>
-                </VExpansionPanelTitle>
+                <VRow no-gutters align="center">
+                  <VCol>
+                    <VExpansionPanelTitle :class="[style.itemHeader, 'py-0']">
+                      <NativeCollectionItemHeading
+                        :index="index"
+                        :element="detail"
+                        :path="composePaths(control.path, String(index))"
+                        :label="childLabelForIndex(index)"
+                        :label-class="style.itemLabel"
+                        :hide-avatar="appliedOptions.hideAvatar"
+                        active
+                      />
+                    </VExpansionPanelTitle>
+                  </VCol>
+                  <VCol cols="auto">
+                    <ArrayTableRowActions :actions="itemActions(index)" />
+                  </VCol>
+                </VRow>
                 <VExpansionPanelText :class="style.itemContent">
                   <DispatchRenderer
                     :schema="itemEditorSchema"
@@ -65,46 +76,26 @@
     <VCardActions v-if="$slots.actions" class="pb-8" v-bind="vuetifyProps('v-card-actions')">
       <slot name="actions" v-bind="addSlotProps" />
     </VCardActions>
-    <VDialog
-      :model-value="pendingRemoval !== undefined"
-      max-width="600"
-      @update:model-value="dismissRemoval"
-    >
-      <VCard>
-        <VCardTitle class="text-headline-small">{{
-          control.translations.deleteDialogTitle
-        }}</VCardTitle>
-        <VCardText>{{ control.translations.deleteDialogMessage }}</VCardText>
-        <VCardActions>
-          <VSpacer />
-          <VBtn variant="text" @click="dismissRemoval(false)">{{
-            control.translations.deleteDialogDecline
-          }}</VBtn>
-          <VBtn variant="text" @click="confirmRemoval">{{
-            control.translations.deleteDialogAccept
-          }}</VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
+    <CollectionRemoveDialog :removal="removal" />
   </VCard>
 </template>
 
 <script setup lang="ts">
+import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import { ArrayPanelBody, CollectionFeedback } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
 import { useNested } from '@jsonforms/vue-vuetify';
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, type ComponentPublicInstance } from 'vue';
 import {
-  VBtn,
   VCard,
   VCardActions,
   VCardText,
   VCardTitle,
+  VCol,
   VContainer,
-  VDialog,
   VExpansionPanel,
   VExpansionPanels,
   VExpansionPanelText,
@@ -120,6 +111,8 @@ import NativeCollectionItemHeading from './NativeCollectionItemHeading.vue';
 import { useVuetifyCollection } from './useVuetifyCollection';
 
 const props = defineProps(rendererProps<ControlElement>());
+const collectionRoot = ref<ComponentPublicInstance>();
+const active = ref<number[]>([]);
 const {
   control,
   appliedOptions,
@@ -134,64 +127,38 @@ const {
   childLabelForIndex,
   addDisabled,
   add,
-  remove,
+  removal,
   itemActions,
-} = useVuetifyCollection(props);
+} = useVuetifyCollection(props, 'arrayLayout', active, () => collectionRoot.value?.$el);
 const style = styles.arrayList;
 useNested('array');
 const panel = useArrayPanelState(control);
-const expanded = ref<number | null>(
-  (panel.initial.value ?? appliedOptions.value.initCollapsed) ? null : 0,
-);
-const pendingRemoval = shallowRef<{ path: string; index: number; item: unknown }>();
+if (length.value && !(panel.initial.value ?? appliedOptions.value.initCollapsed)) {
+  active.value = [0];
+}
+const expanded = computed({
+  get: () => active.value[0],
+  set: (index: number | undefined) => {
+    active.value = index == null ? [] : [index];
+  },
+});
 const panelsProps = computed(() => ({
   flat: false,
   focusable: true,
   ...vuetifyProps('v-expansion-panels'),
 }));
 
-function addAndExpand() {
-  const index = length.value;
-  add();
-  if (!appliedOptions.value.collapseNewItems && length.value > index) expanded.value = index;
-}
 const addSlotProps = computed(() => ({
   addClass: style.addButton,
   addDisabled: addDisabled.value,
-  addClick: addAndExpand,
+  addClick: add,
   control: control.value,
   appliedOptions: appliedOptions.value,
   styles,
   icons,
 }));
-function requestRemoval(index: number) {
-  pendingRemoval.value = { path: control.value.path, index, item: control.value.data[index] };
-}
-function dismissRemoval(open: boolean) {
-  if (!open) pendingRemoval.value = undefined;
-}
-function confirmRemoval() {
-  const selected = pendingRemoval.value;
-  pendingRemoval.value = undefined;
-  if (
-    selected &&
-    selected.path === control.value.path &&
-    Object.is(selected.item, control.value.data?.[selected.index])
-  ) {
-    remove(selected.index);
-  }
-}
 </script>
 <style scoped>
-.jsonforms-vuetify-expansion-heading {
-  display: flex;
-  align-items: center;
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-.jsonforms-vuetify-expansion-heading > :first-child {
-  margin-inline-end: auto;
-}
 :deep(.v-toolbar__content) {
   padding-inline-start: 0;
 }

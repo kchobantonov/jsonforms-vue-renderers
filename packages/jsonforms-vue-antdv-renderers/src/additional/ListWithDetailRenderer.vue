@@ -1,5 +1,11 @@
 <template>
-  <Card v-if="control.visible" :class="styles.listWithDetail.root" v-bind="antdvProps('Card')">
+  <Card
+    v-if="control.visible"
+    ref="collectionRoot"
+    tabindex="-1"
+    :class="styles.listWithDetail.root"
+    v-bind="antdvProps('Card')"
+  >
     <template #title
       ><span :class="styles.listWithDetail.label">{{ computedLabel }}</span></template
     >
@@ -9,11 +15,11 @@
         <Button
           type="primary"
           :class="styles.listWithDetail.addButton"
-          :disabled="addDisabled"
+          :disabled="collection.addDisabled"
           :aria-label="control.translations.addAriaLabel"
           :title="control.translations.addTooltip"
           v-bind="antdvProps('AddButton')"
-          @click="add"
+          @click="collection.add"
           ><PlusOutlined
         /></Button>
       </Space>
@@ -21,77 +27,52 @@
     <CollectionFeedback :control="control" />
     <ArrayPanelBody :panel="panel">
       <Empty
-        v-if="dataLength === 0"
+        v-if="collection.dataLength === 0"
         :class="styles.listWithDetail.noData"
         :image="Empty.PRESENTED_IMAGE_SIMPLE"
       />
       <div v-else class="jsonforms-antdv-list-with-detail-wrapper">
         <div class="jsonforms-antdv-list-with-detail-list" role="list">
           <div
-            v-for="(_item, index) in items"
-            :key="`${control.path}-${dataLength}-${index}`"
+            v-for="(_item, index) in collection.items"
+            :key="`${control.path}-${collection.dataLength}-${index}`"
             role="listitem"
             :class="[
               styles.listWithDetail.item,
-              { 'jsonforms-antdv-list-with-detail-item-selected': selectedIndex === index },
+              {
+                'jsonforms-antdv-list-with-detail-item-selected': collection.activeIndex === index,
+              },
             ]"
           >
             <button
               type="button"
               class="jsonforms-antdv-list-with-detail-select"
               :data-array-item="index"
-              :aria-pressed="selectedIndex === index"
-              @click="select(index)"
+              :aria-pressed="collection.activeIndex === index"
+              @click="collection.select(index)"
             >
               <span class="jsonforms-antdv-list-with-detail-index">{{ index + 1 }}</span>
               <span :class="styles.listWithDetail.itemLabel">{{ childLabelForIndex(index) }}</span>
               <ContainerValidationIndicator
-                :element="foundUISchema"
+                :element="collection.foundUISchema"
                 :path="composePaths(control.path, String(index))"
                 kind="item"
               />
             </button>
-            <Space size="small">
-              <Button
-                v-if="appliedOptions.showSortButtons"
-                size="small"
-                :class="styles.listWithDetail.itemMoveUp"
-                :disabled="index === 0 || !isControlEditable(control)"
-                :aria-label="control.translations.upAriaLabel"
-                :title="control.translations.up"
-                @click="moveUp(index)"
-                ><UpOutlined
-              /></Button>
-              <Button
-                v-if="appliedOptions.showSortButtons"
-                size="small"
-                :class="styles.listWithDetail.itemMoveDown"
-                :disabled="index === dataLength - 1 || !isControlEditable(control)"
-                :aria-label="control.translations.downAriaLabel"
-                :title="control.translations.down"
-                @click="moveDown(index)"
-                ><DownOutlined
-              /></Button>
-              <Button
-                danger
-                size="small"
-                :class="styles.listWithDetail.itemDelete"
-                :disabled="removeDisabled"
-                :aria-label="control.translations.removeAriaLabel"
-                :title="control.translations.removeTooltip"
-                @click="remove(index)"
-                ><DeleteOutlined
-              /></Button>
-            </Space>
+            <CollectionItemActions
+              :collection="model"
+              :index="index"
+              :classes="styles.listWithDetail"
+            />
           </div>
         </div>
 
         <div :class="styles.listWithDetail.itemContent">
           <DispatchRenderer
-            v-if="selectedIndex !== undefined"
-            :schema="itemEditorSchema"
-            :uischema="foundUISchema"
-            :path="composePaths(control.path, `${selectedIndex}`)"
+            v-if="collection.activeIndex !== undefined"
+            :schema="collection.itemEditorSchema"
+            :uischema="collection.foundUISchema"
+            :path="composePaths(control.path, `${collection.activeIndex}`)"
             :enabled="control.enabled"
             :readonly="control.readonly"
             :renderers="control.renderers"
@@ -101,30 +82,32 @@
         </div>
       </div>
     </ArrayPanelBody>
+    <CollectionRemoveDialog :removal="collection.removal" />
   </Card>
 </template>
 
 <script setup lang="ts">
+import CollectionItemActions from '../components/CollectionItemActions.vue';
+import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
-  arrayItemEditorSchema,
-  findArrayItemDetail,
+  useArrayItems,
   ArrayPanelBody,
   CollectionFeedback,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
-import { composePaths, createDefaultValue, type ControlElement } from '@jsonforms/core';
+import { composePaths, type ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons-vue';
-import { Button, Card, Empty, Space } from 'ant-design-vue';
-import { computed, ref, watch } from 'vue';
-import { isControlEditable, useAntdvArrayControl } from '../util';
+import { PlusOutlined } from '@ant-design/icons-vue';
+import { Button, Card, Empty, Space, theme } from 'ant-design-vue';
+import { computed, proxyRefs, ref, type ComponentPublicInstance } from 'vue';
+import { useAntdvArrayControl } from '../util';
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useAntdvArrayControl(
@@ -132,41 +115,12 @@ const input = useAntdvArrayControl(
 );
 const { control, appliedOptions, styles, antdvProps, childLabelForIndex, computedLabel } = input;
 const panel = useArrayPanelState(control);
-const items = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
-const dataLength = computed(() => items.value.length);
-const selectedIndex = ref<number>();
-watch(dataLength, (length) => {
-  if (selectedIndex.value !== undefined && selectedIndex.value >= length) {
-    selectedIndex.value = undefined;
-  }
-});
-const itemEditorSchema = computed(() => arrayItemEditorSchema(control.value.schema));
-const foundUISchema = computed(() => findArrayItemDetail(control.value));
-const addDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict &&
-      control.value.arraySchema?.maxItems !== undefined &&
-      dataLength.value >= control.value.arraySchema.maxItems),
-);
-const removeDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict &&
-      control.value.arraySchema?.minItems !== undefined &&
-      dataLength.value <= control.value.arraySchema.minItems),
-);
-const select = (index: number) => {
-  selectedIndex.value = index;
-};
-const add = () =>
-  input.addItem(
-    control.value.path,
-    createDefaultValue(control.value.schema, control.value.rootSchema),
-  )();
-const remove = (index: number) => input.removeItems?.(control.value.path, [index])();
-const moveUp = (index: number) => input.moveUp?.(control.value.path, index)();
-const moveDown = (index: number) => input.moveDown?.(control.value.path, index)();
+const { token } = theme.useToken();
+const listRadius = computed(() => token.value.borderRadius + 'px');
+const collectionRoot = ref<ComponentPublicInstance>();
+const active = ref<number[]>([]);
+const model = useArrayItems(input, 'listWithDetail', active, () => collectionRoot.value?.$el);
+const collection = proxyRefs(model);
 </script>
 
 <style scoped>
@@ -179,7 +133,7 @@ const moveDown = (index: number) => input.moveDown?.(control.value.path, index)(
   max-height: 24rem;
   overflow: auto;
   border: 1px solid var(--ant-color-border, #d9d9d9);
-  border-radius: 6px;
+  border-radius: v-bind(listRadius);
 }
 .list-with-detail-item {
   display: flex;

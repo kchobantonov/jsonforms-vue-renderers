@@ -28,6 +28,9 @@ async function mount(page, tag, name, inputs = {}) {
           },
         };
       }
+      element.addEventListener('change', ({ detail }) => {
+        element.panelData = (Array.isArray(detail) ? detail[0] : detail).data;
+      });
       document.body.append(element);
     },
     { tag, schema, data, control: publishedControl(name), options, inputs },
@@ -114,7 +117,7 @@ async function testTable(page, tag) {
 }
 
 async function testExpandable(page, tag) {
-  const form = await mount(page, tag, 'announcements');
+  const form = await mount(page, tag, 'announcements', { options: { showSortButtons: true } });
   await toggle(form).waitFor();
   await body(form).waitFor({ state: 'hidden' });
   await press(form, true);
@@ -131,11 +134,33 @@ async function testExpandable(page, tag) {
   assert.equal(await retained.count(), 1);
   await press(form, true);
   assert.equal(await retained.inputValue(), data.announcements[0].text);
+  await form
+    .getByRole('button', { name: /move.*down/i })
+    .first()
+    .click();
+  await page.waitForFunction(
+    ({ tag, text }) => {
+      const form = [...document.querySelectorAll(tag)].at(-1);
+      return form.panelData?.announcements?.[1]?.text === text;
+    },
+    { tag, text: data.announcements[0].text },
+  );
+  await retained.waitFor({ state: 'hidden' });
+  const visibleEditor = editor.filter({ visible: true });
+  assert.equal(await visibleEditor.inputValue(), data.announcements[0].text);
+  await form
+    .getByRole('button', { name: /^(remove|delete)/i })
+    .last()
+    .click();
+  const dialog = form.getByRole('dialog', { name: 'Delete row?' });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await visibleEditor.inputValue(), data.announcements[0].text);
   await cleanup(form);
 }
 
 async function testList(page, tag) {
-  const form = await mount(page, tag, 'sponsors');
+  const form = await mount(page, tag, 'sponsors', { options: { showSortButtons: true } });
   await form.getByText(data.sponsors[1].name, { exact: true }).first().click();
   const name = form.getByRole('textbox', { name: 'Name', exact: true });
   await name.waitFor();
@@ -147,7 +172,33 @@ async function testList(page, tag) {
   await press(form, true);
   assert.equal(await name.getAttribute('data-test-selected'), 'true');
   assert.equal(await name.inputValue(), data.sponsors[1].name);
+  await form
+    .getByRole('button', { name: /move.*up/i })
+    .last()
+    .click();
+  assert.deepEqual(
+    await form.evaluate((el) => el.panelData.sponsors),
+    [...data.sponsors].reverse(),
+  );
+  assert.equal(await name.inputValue(), data.sponsors[1].name);
+  await deleteListRow(form, 1);
+  assert.deepEqual(await form.evaluate((el) => el.panelData.sponsors), [data.sponsors[1]]);
+  assert.equal(await name.inputValue(), data.sponsors[1].name);
+  await deleteListRow(form, 0);
+  await name.waitFor({ state: 'hidden' });
+  await form.getByRole('button', { name: /^Add/ }).click();
+  await name.waitFor();
   await cleanup(form);
+}
+
+async function deleteListRow(form, index) {
+  await form
+    .getByRole('button', { name: /^(remove|delete)/i })
+    .nth(index)
+    .click();
+  const dialog = form.getByRole('dialog', { name: 'Delete row?' });
+  await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await dialog.waitFor({ state: 'hidden' });
 }
 
 async function testGrid(page, tag) {

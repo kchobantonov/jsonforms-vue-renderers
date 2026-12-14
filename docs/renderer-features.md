@@ -306,6 +306,9 @@ Ordinary table row deletion uses `options.confirmation.delete`, then
 global confirmation default. With no configured policy, only nonempty objects
 and arrays prompt. Confirmation rechecks the row, edit permission, and the
 minimum item count.
+Expandable arrays and ListWithDetail use the same policy with catalog IDs
+`arrayLayout` and `listWithDetail`. Moving or deleting an item keeps the open
+editor on the same item if it survives.
 
 Composite table cells keep preview text selectable and give Edit its own button.
 The separate Remove button follows `clearable` and the deletion confirmation

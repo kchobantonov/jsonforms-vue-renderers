@@ -1,5 +1,11 @@
 <template>
-  <VContainer v-if="control.visible" fill-height :class="style.root">
+  <VContainer
+    v-if="control.visible"
+    ref="collectionRoot"
+    tabindex="-1"
+    fill-height
+    :class="style.root"
+  >
     <VRow>
       <VCol class="pa-0">
         <VToolbar flat :class="style.toolbar">
@@ -67,16 +73,18 @@
         </VCol>
       </VRow>
     </ArrayPanelBody>
+    <CollectionRemoveDialog :removal="removal" />
   </VContainer>
 </template>
 
 <script setup lang="ts">
+import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import { ArrayPanelBody, CollectionFeedback } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, type ComponentPublicInstance } from 'vue';
 import {
   VCol,
   VContainer,
@@ -94,6 +102,8 @@ import NativeCollectionItemHeading from './NativeCollectionItemHeading.vue';
 import { useVuetifyCollection } from './useVuetifyCollection';
 
 const props = defineProps(rendererProps<ControlElement>());
+const collectionRoot = ref<ComponentPublicInstance>();
+const selection = ref<number[]>([]);
 const {
   control,
   styles,
@@ -108,13 +118,10 @@ const {
   addDisabled,
   add,
   itemActions,
-} = useVuetifyCollection(props, true);
+  removal,
+} = useVuetifyCollection(props, 'listWithDetail', selection, () => collectionRoot.value?.$el);
 const style = styles.listWithDetail;
 const panel = useArrayPanelState(control);
-const selection = ref<number[]>([]);
 const selectedIndex = computed(() => selection.value[0]);
 const listWidth = computed(() => (appliedOptions.value.showSortButtons ? 350 : 250));
-watch(length, (size) => {
-  if (selectedIndex.value !== undefined && selectedIndex.value >= size) selection.value = [];
-});
 </script>

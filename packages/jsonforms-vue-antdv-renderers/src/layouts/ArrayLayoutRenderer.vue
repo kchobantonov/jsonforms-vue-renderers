@@ -1,5 +1,11 @@
 <template>
-  <Card v-if="control.visible" :class="styles.arrayList.root" v-bind="antdvProps('Card')">
+  <Card
+    v-if="control.visible"
+    ref="collectionRoot"
+    tabindex="-1"
+    :class="styles.arrayList.root"
+    v-bind="antdvProps('Card')"
+  >
     <template #title><span :class="styles.arrayList.title">{{ computedLabel }}</span></template>
     <template #extra>
       <Space>
@@ -7,11 +13,11 @@
         <Button
           type="primary"
           :class="styles.arrayList.addButton"
-          :disabled="addDisabled"
+          :disabled="collection.addDisabled"
           :aria-label="control.translations.addAriaLabel"
           :title="control.translations.addTooltip"
           v-bind="antdvProps('AddButton')"
-          @click="add"
+          @click="collection.add"
           ><PlusOutlined
         /></Button>
       </Space>
@@ -19,13 +25,14 @@
     <CollectionFeedback :control="control" />
     <ArrayPanelBody :panel="panel">
       <Collapse
-        v-if="dataLength > 0"
+        v-if="collection.dataLength > 0"
         v-model:active-key="expandedItems"
+        accordion
         :class="styles.arrayList.container"
         v-bind="antdvProps('Collapse')"
       >
         <CollapsePanel
-          v-for="(_item, index) in items"
+          v-for="(_item, index) in collection.items"
           :key="`${index}`"
           :class="styles.arrayList.item"
         >
@@ -34,50 +41,24 @@
               <span class="jsonforms-antdv-array-index">{{ index + 1 }}</span>
               <span :class="styles.arrayList.itemLabel">{{ childLabelForIndex(index) }}</span>
               <ContainerValidationIndicator
-                :element="foundUISchema"
+                :element="collection.foundUISchema"
                 :path="composePaths(control.path, String(index))"
                 kind="item"
               />
             </div>
           </template>
           <template #extra>
-            <Space size="small" @click.stop>
-              <Button
-                v-if="appliedOptions.showSortButtons"
-                size="small"
-                :class="styles.arrayList.itemMoveUp"
-                :disabled="index === 0 || !isControlEditable(control)"
-                :aria-label="control.translations.upAriaLabel"
-                :title="control.translations.up"
-                @click="moveUp(index)"
-                ><UpOutlined
-              /></Button>
-              <Button
-                v-if="appliedOptions.showSortButtons"
-                size="small"
-                :class="styles.arrayList.itemMoveDown"
-                :disabled="index === dataLength - 1 || !isControlEditable(control)"
-                :aria-label="control.translations.downAriaLabel"
-                :title="control.translations.down"
-                @click="moveDown(index)"
-                ><DownOutlined
-              /></Button>
-              <Button
-                danger
-                size="small"
-                :class="styles.arrayList.itemDelete"
-                :disabled="removeDisabled"
-                :aria-label="control.translations.removeAriaLabel"
-                :title="control.translations.removeTooltip"
-                @click="remove(index)"
-                ><DeleteOutlined
-              /></Button>
-            </Space>
+            <CollectionItemActions
+              :collection="model"
+              :index="index"
+              :classes="styles.arrayList"
+              @click.stop
+            />
           </template>
           <div :class="styles.arrayList.itemContent">
             <DispatchRenderer
-              :schema="itemEditorSchema"
-              :uischema="foundUISchema"
+              :schema="collection.itemEditorSchema"
+              :uischema="collection.foundUISchema"
               :path="composePaths(control.path, `${index}`)"
               :enabled="control.enabled"
               :readonly="control.readonly"
@@ -89,30 +70,32 @@
       </Collapse>
       <Empty v-else :class="styles.arrayList.noData" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
     </ArrayPanelBody>
+    <CollectionRemoveDialog :removal="collection.removal" />
   </Card>
 </template>
 
 <script setup lang="ts">
+import CollectionItemActions from '../components/CollectionItemActions.vue';
+import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
-  arrayItemEditorSchema,
-  findArrayItemDetail,
+  useArrayItems,
   ArrayPanelBody,
   CollectionFeedback,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
-import { composePaths, createDefaultValue, type ControlElement } from '@jsonforms/core';
+import { composePaths, type ControlElement } from '@jsonforms/core';
 import {
   DispatchRenderer,
   rendererProps,
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons-vue';
+import { PlusOutlined } from '@ant-design/icons-vue';
 import { Button, Card, Collapse, CollapsePanel, Empty, Space } from 'ant-design-vue';
-import { computed, ref } from 'vue';
-import { isControlEditable, useAntdvArrayControl } from '../util';
+import { computed, proxyRefs, ref, type ComponentPublicInstance } from 'vue';
+import { useAntdvArrayControl } from '../util';
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useAntdvArrayControl(
@@ -120,40 +103,20 @@ const input = useAntdvArrayControl(
 );
 const { control, appliedOptions, styles, antdvProps, childLabelForIndex, computedLabel } = input;
 const panel = useArrayPanelState(control);
-const items = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
-const dataLength = computed(() => items.value.length);
-const expandedItems = ref<string[]>(
-  (panel.initial.value ?? appliedOptions.value.initCollapsed) || dataLength.value === 0
+const collectionRoot = ref<ComponentPublicInstance>();
+const active = ref<number[]>(
+  (panel.initial.value ?? appliedOptions.value.initCollapsed) || !control.value.data?.length
     ? []
-    : ['0'],
+    : [0],
 );
-const itemEditorSchema = computed(() => arrayItemEditorSchema(control.value.schema));
-const foundUISchema = computed(() => findArrayItemDetail(control.value));
-const addDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict &&
-      control.value.arraySchema?.maxItems !== undefined &&
-      dataLength.value >= control.value.arraySchema.maxItems),
-);
-const removeDisabled = computed(
-  () =>
-    !isControlEditable(control.value) ||
-    (appliedOptions.value.restrict &&
-      control.value.arraySchema?.minItems !== undefined &&
-      dataLength.value <= control.value.arraySchema.minItems),
-);
-const add = () => {
-  const newIndex = dataLength.value;
-  input.addItem(
-    control.value.path,
-    createDefaultValue(control.value.schema, control.value.rootSchema),
-  )();
-  if (!appliedOptions.value.collapseNewItems) expandedItems.value = [`${newIndex}`];
-};
-const remove = (index: number) => input.removeItems?.(control.value.path, [index])();
-const moveUp = (index: number) => input.moveUp?.(control.value.path, index)();
-const moveDown = (index: number) => input.moveDown?.(control.value.path, index)();
+const expandedItems = computed({
+  get: () => active.value.map(String),
+  set: (value: string | number | (string | number)[] | undefined) => {
+    active.value = value === undefined ? [] : (Array.isArray(value) ? value : [value]).map(Number);
+  },
+});
+const model = useArrayItems(input, 'arrayLayout', active, () => collectionRoot.value?.$el);
+const collection = proxyRefs(model);
 </script>
 
 <style scoped>

@@ -1,50 +1,24 @@
-import {
-  arrayItemEditorSchema,
-  findArrayItemDetail,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
-import { isControlEditable } from '@chobantonov/jsonforms-vue-renderer-common';
-import { createDefaultValue, type ControlElement } from '@jsonforms/core';
+import { useArrayItems } from '@chobantonov/jsonforms-vue-extended-renderers';
+import type { ControlElement } from '@jsonforms/core';
 import { useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { useIcons, useVuetifyArrayControl } from '@jsonforms/vue-vuetify';
-import { computed } from 'vue';
+import type { Ref } from 'vue';
 import type { TableRowAction } from './ArrayTableRenderer';
 
-export function useVuetifyCollection(props: RendererProps<ControlElement>, detailList = false) {
+export function useVuetifyCollection(
+  props: RendererProps<ControlElement>,
+  catalog: 'arrayLayout' | 'listWithDetail',
+  active: Ref<number[]>,
+  focusFallback: () => HTMLElement | undefined,
+) {
   const input = useVuetifyArrayControl(useJsonFormsArrayControl(props));
   const { control, appliedOptions, styles } = input;
   const icons = useIcons();
-  const style = detailList ? styles.listWithDetail : styles.arrayList;
-  const items = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
-  const length = computed(() => items.value.length);
-  const editable = computed(() => isControlEditable(control.value));
-  const restricted = computed(() => appliedOptions.value.restrict === true);
-  const addDisabled = computed(
-    () =>
-      !editable.value ||
-      (restricted.value && length.value >= (control.value.arraySchema?.maxItems ?? Infinity)),
-  );
-  const removeDisabled = computed(
-    () =>
-      !editable.value ||
-      (restricted.value && length.value <= (control.value.arraySchema?.minItems ?? 0)),
-  );
-  const detail = computed(() => findArrayItemDetail(control.value));
-  const itemEditorSchema = computed(() => arrayItemEditorSchema(control.value.schema));
+  const style = catalog === 'listWithDetail' ? styles.listWithDetail : styles.arrayList;
+  const collection = useArrayItems(input, catalog, active, focusFallback);
 
-  function add() {
-    if (addDisabled.value) return;
-    const { path, schema, rootSchema } = control.value;
-    input.addItem(path, createDefaultValue(schema, rootSchema))();
-  }
-
-  function remove(index: number) {
-    if (!removeDisabled.value && index >= 0 && index < length.value) {
-      input.removeItems?.(control.value.path, [index])();
-    }
-  }
-
-  function itemActions(index: number, requestRemoval = remove): TableRowAction[] {
-    const { path, translations } = control.value;
+  function itemActions(index: number): TableRowAction[] {
+    const { enabled, readonly, translations } = control.value;
     const current = icons.current.value;
     const deletion: TableRowAction = {
       key: 'remove',
@@ -52,8 +26,8 @@ export function useVuetifyCollection(props: RendererProps<ControlElement>, detai
       tooltip: translations.removeTooltip,
       icon: current.itemDelete,
       className: style.itemDelete,
-      disabled: removeDisabled.value,
-      run: () => requestRemoval(index),
+      disabled: collection.removeDisabled.value,
+      run: (event) => collection.removal.requestRemoval([index], event),
     };
     if (!appliedOptions.value.showSortButtons) return [deletion];
     return [
@@ -63,8 +37,8 @@ export function useVuetifyCollection(props: RendererProps<ControlElement>, detai
         tooltip: translations.up,
         icon: current.itemMoveUp,
         className: style.itemMoveUp,
-        disabled: !editable.value || index <= 0,
-        run: () => input.moveUp?.(path, index)(),
+        disabled: !enabled || readonly || index <= 0,
+        run: () => collection.moveUp(index),
       },
       {
         key: 'down',
@@ -72,8 +46,8 @@ export function useVuetifyCollection(props: RendererProps<ControlElement>, detai
         tooltip: translations.down,
         icon: current.itemMoveDown,
         className: style.itemMoveDown,
-        disabled: !editable.value || index >= length.value - 1,
-        run: () => input.moveDown?.(path, index)(),
+        disabled: !enabled || readonly || index >= collection.dataLength.value - 1,
+        run: () => collection.moveDown(index),
       },
       deletion,
     ];
@@ -81,15 +55,10 @@ export function useVuetifyCollection(props: RendererProps<ControlElement>, detai
 
   return {
     ...input,
+    ...collection,
+    detail: collection.foundUISchema,
+    length: collection.dataLength,
     icons,
-    items,
-    length,
-    addDisabled,
-    removeDisabled,
-    detail,
-    itemEditorSchema,
-    add,
-    remove,
     itemActions,
   };
 }

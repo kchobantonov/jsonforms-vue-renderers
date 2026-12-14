@@ -4,6 +4,7 @@ import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { needsDestructiveConfirmation } from '../interaction/confirmation';
+import { usePendingEdits } from '../interaction/pendingEdits';
 import type { RowDetailState } from './rowDetails';
 
 interface RowRemoval {
@@ -17,12 +18,13 @@ interface RowRemoval {
 export function useArrayRowRemoval(
   control: Readonly<Ref<StatePropsOfArrayControl>>,
   options: Readonly<Ref<Record<string, unknown>>>,
-  detail: RowDetailState,
+  detail: Pick<RowDetailState, 'mutateRows'> | undefined,
   remove: (path: string, indices: number[]) => void,
-  catalog: 'arrayTable' | 'agGrid',
+  catalog: 'arrayTable' | 'agGrid' | 'arrayLayout' | 'listWithDetail',
   focusFallback?: () => HTMLElement | undefined,
 ) {
   const form = useJsonForms();
+  const pending = usePendingEdits(form);
   const text = (key: string, fallback: string) =>
     getTranslator()({ jsonforms: form })(key, fallback) ?? fallback;
   const confirmation = computed(() => ({
@@ -87,11 +89,16 @@ export function useArrayRowRemoval(
     if (!targetIsCurrent(target)) return;
     removing.value = true;
     try {
-      await detail.mutateRows(target.indices, (indices) => {
+      const commit = (indices: number[]) => {
         if (canRemove(indices) && (!prompted || targetIsCurrent(target))) {
           remove(target.path, indices);
         }
-      });
+      };
+      if (detail) {
+        await detail.mutateRows(target.indices, commit);
+      } else if ((await pending.resolve()) && targetIsCurrent(target)) {
+        commit(target.indices);
+      }
     } finally {
       removing.value = false;
     }
