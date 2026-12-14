@@ -25,6 +25,7 @@ behavioral contract and keep this file up to date with measured results.
 - [x] Use native Select for mixed values in Ant Design Vue and shadcn-vue. The focused `node scripts/webcomponents.test.mjs --mixed-selectors-only` run verifies numeric type intent, destructive confirmation, clearability, required validation, keyboard focus, and both structured layouts.
 - [x] Use Vuetify expansion panels and confirmation dialogs for mixed values. The focused `--vuetify-mixed-only` browser run verifies independent header controls, retained tree state, a full-width unselected field, required validation, and keyboard focus after clearing. Add `--demos` to verify the published fixture in both Vuetify demo host modes.
 - [x] Put the Show and Hide primitive values action on the mixed tree root in all three families. The focused `--mixed-selectors-only` browser lane checks the tooltip, keyboard focus, empty search results, and retained detail edits. Add `--demos` to replay the published fixture in both host modes.
+- [x] Bound the mixed tree and detail viewports in all three families. The focused `--mixed-selectors-only` lane checks independent keyboard scrolling, horizontal tree overflow, and responsive stacking while preserving the detail value.
 - [ ] Resolve the remaining Fallow complexity and duplication findings with focused behavior checks.
 
 ## 2. Establish release and development checks

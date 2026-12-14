@@ -106,59 +106,58 @@
             class="jsonforms-shadcn-mixed-tree-layout"
             direction="horizontal"
           >
-            <ResizablePanel
-              :default-size="25"
-              :min-size="15"
-              :max-size="70"
-              class="jsonforms-shadcn-mixed-tree-pane"
-            >
-              <div class="jsonforms-shadcn-mixed-tree-toolbar">
-                <Input
-                  v-model="mixed.treeSearch"
-                  class="jsonforms-shadcn-input jsonforms-shadcn-mixed-tree-search"
-                  placeholder="Search tree..."
+            <ResizablePanel :default-size="25" :min-size="15" :max-size="70">
+              <MixedTreeViewport pane="tree" class="jsonforms-shadcn-mixed-tree-pane">
+                <div class="jsonforms-shadcn-mixed-tree-toolbar">
+                  <Input
+                    v-model="mixed.treeSearch"
+                    class="jsonforms-shadcn-input jsonforms-shadcn-mixed-tree-search"
+                    placeholder="Search tree..."
+                  />
+                </div>
+                <MixedTreeRow
+                  v-for="row in mixed.treeRows"
+                  :key="row.node.nodeId"
+                  v-model:rename-value="mixed.renameValue"
+                  :node="row.node"
+                  :depth="row.depth"
+                  :primitive-toggle-label="mixed.primitiveToggleLabel"
+                  :show-primitives="mixed.showPrimitivesInTree"
+                  @toggle-primitives="mixed.toggleShowPrimitives"
+                  :active="mixed.activeNodeId === row.node.nodeId"
+                  :opened="mixed.openedNodeIds.includes(row.node.nodeId)"
+                  :filter-active="!!mixed.treeSearch.trim()"
+                  :renaming="mixed.renamingNodeId === row.node.nodeId"
+                  @toggle="mixed.toggleNodeOpen(row.node)"
+                  @select="mixed.selectSegments(row.node.segments)"
+                  @start-rename="mixed.startRename(row.node)"
+                  @commit-rename="mixed.commitRename(row.node)"
+                  @cancel-rename="mixed.cancelRename"
+                  @delete="mixed.deleteNode(row.node)"
                 />
-              </div>
-              <MixedTreeRow
-                v-for="row in mixed.treeRows"
-                :key="row.node.nodeId"
-                v-model:rename-value="mixed.renameValue"
-                :node="row.node"
-                :depth="row.depth"
-                :primitive-toggle-label="mixed.primitiveToggleLabel"
-                :show-primitives="mixed.showPrimitivesInTree"
-                @toggle-primitives="mixed.toggleShowPrimitives"
-                :active="mixed.activeNodeId === row.node.nodeId"
-                :opened="mixed.openedNodeIds.includes(row.node.nodeId)"
-                :filter-active="!!mixed.treeSearch.trim()"
-                :renaming="mixed.renamingNodeId === row.node.nodeId"
-                @toggle="mixed.toggleNodeOpen(row.node)"
-                @select="mixed.selectSegments(row.node.segments)"
-                @start-rename="mixed.startRename(row.node)"
-                @commit-rename="mixed.commitRename(row.node)"
-                @cancel-rename="mixed.cancelRename"
-                @delete="mixed.deleteNode(row.node)"
-              />
-              <div v-if="mixed.renameError" class="jsonforms-shadcn-control-error">
-                {{ mixed.renameError }}
-              </div>
+                <div v-if="mixed.renameError" class="jsonforms-shadcn-control-error">
+                  {{ mixed.renameError }}
+                </div>
+              </MixedTreeViewport>
             </ResizablePanel>
             <ResizableHandle class="jsonforms-shadcn-mixed-splitter" />
-            <ResizablePanel class="jsonforms-shadcn-mixed-detail-pane">
-              <MixedTreeDetail
-                v-if="mixed.selectedNode && mixed.detail"
-                :key="mixed.selectedNode.nodeId"
-                :node="mixed.selectedNode"
-                :detail="mixed.detail"
-                :root-value="control.data"
-                :root-schema="control.rootSchema"
-                :renderers="control.renderers"
-                :cells="control.cells"
-                :update-node="mixed.updateIsolatedNode"
-                :dynamic-property-context="IsDynamicPropertyContext"
-                content-class="jsonforms-shadcn-mixed-content"
-                @navigate="mixed.selectSegments"
-              />
+            <ResizablePanel>
+              <MixedTreeViewport pane="detail" class="jsonforms-shadcn-mixed-detail-pane">
+                <MixedTreeDetail
+                  v-if="mixed.selectedNode && mixed.detail"
+                  :key="mixed.selectedNode.nodeId"
+                  :node="mixed.selectedNode"
+                  :detail="mixed.detail"
+                  :root-value="control.data"
+                  :root-schema="control.rootSchema"
+                  :renderers="control.renderers"
+                  :cells="control.cells"
+                  :update-node="mixed.updateIsolatedNode"
+                  :dynamic-property-context="IsDynamicPropertyContext"
+                  content-class="jsonforms-shadcn-mixed-content"
+                  @navigate="mixed.selectSegments"
+                />
+              </MixedTreeViewport>
             </ResizablePanel>
           </ResizablePanelGroup>
           <DispatchRenderer
@@ -214,6 +213,7 @@ import {
 } from '@jsonforms/vue';
 import {
   MixedTreeDetail,
+  MixedTreeViewport,
   MixedTypeConfirmation,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';

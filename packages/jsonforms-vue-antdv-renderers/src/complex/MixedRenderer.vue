@@ -91,7 +91,7 @@
           class="jsonforms-antdv-mixed-tree-layout"
           :style="splitterStyle"
         >
-          <div class="jsonforms-antdv-mixed-tree-pane">
+          <MixedTreeViewport pane="tree" class="jsonforms-antdv-mixed-tree-pane">
             <div class="jsonforms-antdv-mixed-tree-toolbar">
               <Input
                 v-model:value="treeSearch"
@@ -129,7 +129,7 @@
             <div v-if="renameError" class="jsonforms-antdv-control-error">
               {{ renameError }}
             </div>
-          </div>
+          </MixedTreeViewport>
           <div
             class="jsonforms-antdv-mixed-splitter"
             role="separator"
@@ -142,7 +142,7 @@
             @keydown.left.prevent="nudgeSplitter(-5)"
             @keydown.right.prevent="nudgeSplitter(5)"
           />
-          <div class="jsonforms-antdv-mixed-detail-pane">
+          <MixedTreeViewport pane="detail" class="jsonforms-antdv-mixed-detail-pane">
             <div class="jsonforms-antdv-mixed-detail-header">
               {{ selectedNode?.title ?? computedLabel }}
             </div>
@@ -160,7 +160,7 @@
               content-class="jsonforms-antdv-mixed-content"
               @navigate="selectSegments"
             />
-          </div>
+          </MixedTreeViewport>
         </div>
         <DispatchRenderer
           v-else-if="schema && uischema"
@@ -210,6 +210,7 @@ import {
 } from '@jsonforms/vue';
 import {
   MixedTreeDetail,
+  MixedTreeViewport,
   MixedTypeConfirmation,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
@@ -468,10 +469,6 @@ onBeforeUnmount(stopSplitterDrag);
   border-radius: v-bind('token.borderRadiusLG + "px"');
   background: v-bind('token.colorBgContainer');
   padding: 0.75rem;
-}
-
-.jsonforms-antdv-mixed-tree-pane {
-  overflow: auto;
 }
 
 .jsonforms-antdv-mixed-tree {

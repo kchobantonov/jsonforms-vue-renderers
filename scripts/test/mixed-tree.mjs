@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import { mountTemplateForm } from './template-composition.mjs';
+import { testMixedTreeViewports } from './mixed-tree-viewports.mjs';
 
 const literalTree = behavior.find(({ id }) => id === 'literal-tree-selected-editor').input;
 
@@ -19,6 +20,7 @@ export async function testMixedTree(page, tag) {
   if (tag === 'jsonforms-vue-antdv') await testAntdvMixedPanel(page, tag);
   if (tag === 'jsonforms-vue-vuetify') await testVuetifyMixedPanel(page, tag);
   await testFilterRecovery(page, tag);
+  await testMixedTreeViewports(page, tag);
   await testMixedTreeConjunctiveProperties(page, tag);
   await testSelectedValueClearing(page, tag);
   const isAntdv = tag.endsWith('antdv');

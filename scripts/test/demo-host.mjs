@@ -325,10 +325,16 @@ async function testMixedTreeFilterExample(page, tag) {
     await descendants.first().waitFor({ state: 'hidden' });
     await root.getByRole('button', { name: 'Show primitive values' }).press('Space');
     await rows.getByText('supplier', { exact: true }).click();
-    const detail = page
-      .locator(`.jsonforms-${family}-mixed-detail-pane:visible`)
-      .getByRole('textbox');
-    assert.equal(await detail.inputValue(), 'Cascade Supplies');
+    const detail = page.locator(`.jsonforms-${family}-mixed-detail-pane:visible`);
+    assert.equal(await detail.getByRole('textbox').inputValue(), 'Cascade Supplies');
+    for (const pane of [tree, detail]) {
+      assert.ok(
+        await pane.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return style.overflowY === 'auto' && style.maxBlockSize !== 'none';
+        }),
+      );
+    }
   } finally {
     await page.setViewportSize(viewport);
   }

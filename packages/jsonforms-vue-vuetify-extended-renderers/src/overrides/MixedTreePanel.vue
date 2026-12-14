@@ -4,10 +4,7 @@
     class="jsonforms-vuetify-mixed-workspace"
     :style="{ '--mixed-tree-width': `${treeWidth}%` }"
   >
-    <section
-      class="jsonforms-vuetify-mixed-tree-pane"
-      :aria-label="t('mixed.treeLabel', 'Value structure')"
-    >
+    <MixedTreeViewport pane="tree" class="jsonforms-vuetify-mixed-tree-pane">
       <div class="jsonforms-vuetify-mixed-toolbar">
         <VTextField
           v-model="treeSearch"
@@ -26,7 +23,7 @@
           :tree="tree"
         />
       </ul>
-    </section>
+    </MixedTreeViewport>
     <div
       class="jsonforms-vuetify-mixed-splitter"
       role="separator"
@@ -41,7 +38,7 @@
       @keydown.left.prevent="nudge(-5)"
       @keydown.right.prevent="nudge(5)"
     />
-    <div class="jsonforms-vuetify-mixed-detail-pane">
+    <MixedTreeViewport pane="detail" class="jsonforms-vuetify-mixed-detail-pane">
       <MixedTreeDetail
         v-if="selectedNode && detail"
         :key="selectedNode.nodeId"
@@ -55,12 +52,12 @@
         :dynamic-property-context="IsDynamicPropertyContext"
         @navigate="selectSegments"
       />
-    </div>
+    </MixedTreeViewport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { MixedTreeDetail } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { MixedTreeDetail, MixedTreeViewport } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   type MixedTreeNodeControl,
   type useMixedTree,
