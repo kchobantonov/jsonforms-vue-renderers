@@ -33,9 +33,12 @@
 </template>
 
 <script setup lang="ts">
-import { useLayoutSlots } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  useLayoutSlots,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { Layout, UISchemaElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
+import { rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
 import { computed } from 'vue';
 import { useDisplay } from 'vuetify';

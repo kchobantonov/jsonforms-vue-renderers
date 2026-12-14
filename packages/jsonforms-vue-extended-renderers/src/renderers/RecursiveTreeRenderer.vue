@@ -45,14 +45,9 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import { composePaths, type ControlElement, type UISchemaElement } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonForms,
-  useJsonFormsControl,
-  useTranslator,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonForms, useJsonFormsControl, useTranslator } from '@jsonforms/vue';
 import {
   computed,
   nextTick,

@@ -23,10 +23,13 @@
 </template>
 
 <script setup lang="ts">
-import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  ContainerValidationIndicator,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type Categorization, type UISchemaElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, type RendererProps } from '@jsonforms/vue';
+import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { TabPane, Tabs } from 'ant-design-vue';
 import { h } from 'vue';
 import { useAntdvLayout } from '../util';

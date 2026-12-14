@@ -33,10 +33,13 @@
 </template>
 
 <script setup lang="ts">
-import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  ContainerValidationIndicator,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { Layout } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import { RightOutlined } from '@ant-design/icons-vue';
 import { Collapse, CollapsePanel } from 'ant-design-vue';
 import { useAntdvLayout } from '../util';

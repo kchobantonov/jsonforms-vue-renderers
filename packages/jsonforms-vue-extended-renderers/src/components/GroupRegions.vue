@@ -41,8 +41,8 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import type { Layout, LayoutProps, UISchemaElement } from '@jsonforms/core';
-import { DispatchRenderer } from '@jsonforms/vue';
 import { toRef } from 'vue';
 import { useGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useGroupItemSizing, type useGroupState } from '../util/layoutState';

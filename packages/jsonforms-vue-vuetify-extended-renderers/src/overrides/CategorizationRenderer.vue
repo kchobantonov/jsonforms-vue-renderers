@@ -30,8 +30,11 @@
 
 <script setup lang="ts">
 import type { Layout } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
-import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { rendererProps } from '@jsonforms/vue';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  ContainerValidationIndicator,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { VCol, VContainer, VRow, VTab, VTabs, VWindow, VWindowItem } from 'vuetify/components';
 import { useVuetifyCategories } from './useVuetifyCategories';
 

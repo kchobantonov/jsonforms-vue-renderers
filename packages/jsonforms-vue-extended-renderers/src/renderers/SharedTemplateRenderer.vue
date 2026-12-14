@@ -19,9 +19,9 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import type { Layout } from '@jsonforms/core';
 import {
-  DispatchRenderer,
   rendererProps,
   useDispatch,
   useJsonForms,

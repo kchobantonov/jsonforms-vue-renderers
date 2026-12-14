@@ -32,9 +32,13 @@
 </template>
 
 <script setup lang="ts">
-import { CombinatorBranch, useAnyOfBranches } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  CombinatorBranch,
+  useAnyOfBranches,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { type ControlElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import { FieldError } from '@jsonforms-vue-shadcn-ui/field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@jsonforms-vue-shadcn-ui/tabs';
 

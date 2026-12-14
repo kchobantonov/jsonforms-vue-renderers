@@ -17,8 +17,8 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import type { useOneOfSelection } from '@chobantonov/jsonforms-vue-renderer-common';
-import { DispatchRenderer } from '@jsonforms/vue';
 import type { PropType } from 'vue';
 import CombinatorBranch from './CombinatorBranch.vue';
 

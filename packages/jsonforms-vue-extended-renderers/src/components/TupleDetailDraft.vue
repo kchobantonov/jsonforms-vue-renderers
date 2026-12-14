@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import {
   UPDATE_DATA,
   coreReducer,
@@ -19,7 +20,7 @@ import {
   type JsonSchema,
   type UISchemaElement,
 } from '@jsonforms/core';
-import { DispatchRenderer, useJsonForms } from '@jsonforms/vue';
+import { useJsonForms } from '@jsonforms/vue';
 import cloneDeep from 'lodash/cloneDeep';
 import { computed, inject, provide, reactive, ref, shallowRef, toRefs } from 'vue';
 import { FormContextKey } from '../core/types';

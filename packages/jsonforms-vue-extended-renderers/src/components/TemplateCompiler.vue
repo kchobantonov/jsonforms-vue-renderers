@@ -23,6 +23,7 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import type {
   Component,
@@ -33,7 +34,7 @@ import type {
   RenderFunction,
 } from 'vue';
 import * as Vue from 'vue';
-import { DispatchRenderer, useJsonForms, type RendererProps } from '@jsonforms/vue';
+import { useJsonForms, type RendererProps } from '@jsonforms/vue';
 import type { NamedUISchemaElement } from '../core/types';
 import { useTemplateUrlPolicy } from '../util/templateUrls';
 

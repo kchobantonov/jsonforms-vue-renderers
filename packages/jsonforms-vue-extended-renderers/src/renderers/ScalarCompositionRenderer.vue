@@ -3,6 +3,7 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import {
   composePaths,
   createLabelDescriptionFrom,
@@ -14,7 +15,7 @@ import {
   type ErrorTranslator,
   type JsonSchema,
 } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonForms, useJsonFormsControl } from '@jsonforms/vue';
+import { rendererProps, useJsonForms, useJsonFormsControl } from '@jsonforms/vue';
 import type { ErrorObject } from 'ajv';
 import { computed, provide, reactive, toRaw, toRefs } from 'vue';
 import { shareErrorOwnership, sharePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';

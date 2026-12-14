@@ -1,4 +1,5 @@
 import {
+  ExtendedDispatchRenderer,
   useObjectDetail,
   withRecursiveObject,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
@@ -28,7 +29,11 @@ function nestedDetail(
 // Retain the upstream bindings, component tree, and nesting behavior.
 const renderer: Component = {
   ...ObjectRenderer,
-  components: { ...ObjectRenderer.components, AdditionalProperties },
+  components: {
+    ...ObjectRenderer.components,
+    AdditionalProperties,
+    DispatchRenderer: ExtendedDispatchRenderer,
+  },
   setup(props: Parameters<typeof upstreamSetup>[0], context: SetupContext) {
     const upstream = upstreamSetup(props, context);
     return { ...upstream, object: useObjectDetail(upstream.control) };

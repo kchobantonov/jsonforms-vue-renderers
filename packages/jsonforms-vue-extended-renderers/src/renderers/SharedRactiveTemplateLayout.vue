@@ -22,8 +22,9 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import type { LayoutProps } from '@jsonforms/core';
-import { DispatchRenderer, useJsonForms, useTranslator } from '@jsonforms/vue';
+import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import { computed, inject, markRaw, onBeforeUnmount, ref, shallowRef, watch } from 'vue';

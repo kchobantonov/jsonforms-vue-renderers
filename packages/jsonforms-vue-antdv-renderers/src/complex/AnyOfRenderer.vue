@@ -20,9 +20,13 @@
 </template>
 
 <script setup lang="ts">
-import { CombinatorBranch, useAnyOfBranches } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  CombinatorBranch,
+  useAnyOfBranches,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { type ControlElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import { Form, TabPane, Tabs } from 'ant-design-vue';
 import { useAntdvControl } from '../util';
 

@@ -37,10 +37,13 @@
 </template>
 
 <script setup lang="ts">
-import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  ContainerValidationIndicator,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type Categorization } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, type RendererProps } from '@jsonforms/vue';
+import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@jsonforms-vue-shadcn-ui/tabs';
 import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';

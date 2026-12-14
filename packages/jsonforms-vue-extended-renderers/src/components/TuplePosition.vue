@@ -30,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import {
   UPDATE_DATA,
   composePaths,
@@ -39,7 +40,7 @@ import {
   type ControlElement,
   type JsonSchema,
 } from '@jsonforms/core';
-import { DispatchRenderer, useDispatch, useJsonForms, useTranslator } from '@jsonforms/vue';
+import { useDispatch, useJsonForms, useTranslator } from '@jsonforms/vue';
 import cloneDeep from 'lodash/cloneDeep';
 import { computed, provide, shallowRef, watch } from 'vue';
 import {

@@ -73,13 +73,14 @@ import ListDetailSplitter from '../components/ListDetailSplitter.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
+  ExtendedDispatchRenderer as DispatchRenderer,
   ArrayPanelBody,
   CollectionFeedback,
   ListDetailPanes,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import { computed, ref, type ComponentPublicInstance } from 'vue';
 import {
   VCol,

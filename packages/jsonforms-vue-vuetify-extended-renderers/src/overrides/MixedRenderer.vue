@@ -67,14 +67,10 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsControl,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { IsDynamicPropertyContext, useVuetifyControl } from '@jsonforms/vue-vuetify';
 import { computed, provide, reactive, useTemplateRef } from 'vue';
 import MixedConfirmationDialog from './MixedConfirmationDialog.vue';

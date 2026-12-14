@@ -49,9 +49,10 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import { useChoiceCards } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, type RendererProps } from '@jsonforms/vue';
+import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { nextTick, useTemplateRef, type CSSProperties, type PropType } from 'vue';
 import type { ChoiceCardsAppearance } from '../components/choiceCardsAppearance';
 import CombinatorBranch from '../components/CombinatorBranch.vue';

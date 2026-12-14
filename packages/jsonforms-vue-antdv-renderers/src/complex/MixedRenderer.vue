@@ -187,13 +187,13 @@
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
 import {
-  DispatchRenderer,
   rendererProps,
   useJsonFormsControl,
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
 import {
+  ExtendedDispatchRenderer as DispatchRenderer,
   MixedTreeDetail,
   MixedTreeViewport,
   MixedTypeConfirmation,

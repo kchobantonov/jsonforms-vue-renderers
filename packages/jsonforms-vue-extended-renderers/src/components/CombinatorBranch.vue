@@ -11,8 +11,9 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import { Resolve, type JsonSchema } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonForms } from '@jsonforms/vue';
+import { rendererProps, useJsonForms } from '@jsonforms/vue';
 import { computed, provide, reactive, toRefs, type PropType } from 'vue';
 import {
   shareErrorOwnership,

@@ -92,6 +92,7 @@ import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
+  ExtendedDispatchRenderer as DispatchRenderer,
   ListDetailPanes,
   useArrayItems,
   ArrayPanelBody,
@@ -100,12 +101,7 @@ import {
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsArrayControl,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { PlusOutlined } from '@ant-design/icons-vue';
 import { Button, Card, Empty, Space, theme } from 'ant-design-vue';
 import { computed, proxyRefs, ref, type ComponentPublicInstance } from 'vue';

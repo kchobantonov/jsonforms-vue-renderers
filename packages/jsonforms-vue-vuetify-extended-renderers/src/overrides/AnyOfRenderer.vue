@@ -26,9 +26,13 @@
 </template>
 
 <script setup lang="ts">
-import { CombinatorBranch, useAnyOfBranches } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  CombinatorBranch,
+  useAnyOfBranches,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { type ControlElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps } from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import { VMessages, VTabs, VTab, VTabsWindow, VTabsWindowItem } from 'vuetify/components';
 
 const props = defineProps(rendererProps<ControlElement>());

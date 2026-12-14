@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import {
   UPDATE_DATA,
   findUISchema,
@@ -35,7 +36,7 @@ import {
   type JsonFormsRendererRegistryEntry,
   type JsonSchema,
 } from '@jsonforms/core';
-import { DispatchRenderer, useDispatch, useJsonForms, useTranslator } from '@jsonforms/vue';
+import { useDispatch, useJsonForms, useTranslator } from '@jsonforms/vue';
 import { computed, inject, provide, useId, useSlots, watch, type InjectionKey } from 'vue';
 import {
   getSchemaTypesAsArray,

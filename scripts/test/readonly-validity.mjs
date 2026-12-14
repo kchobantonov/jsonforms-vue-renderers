@@ -165,8 +165,60 @@ async function testValidityWithoutDataChange(page, tag) {
 }
 
 export async function testReadonlyValidity(page, tag) {
+  await testInheritedObjectReadonly(page, tag);
   await testReadonlySources(page, tag, false);
   await testReadonlySources(page, tag, true);
   await testQueuedPermission(page, tag);
   await testValidityWithoutDataChange(page, tag);
+}
+
+async function testInheritedObjectReadonly(page, tag) {
+  const data = { person: { name: 'Ada', note: 'Initial note' } };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        person: {
+          type: 'object',
+          readOnly: true,
+          properties: { name: { type: 'string' }, note: { type: 'string' } },
+        },
+      },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/person',
+      options: {
+        detail: {
+          type: 'Group',
+          label: 'Person',
+          elements: [
+            { type: 'Control', scope: '#/properties/name' },
+            { type: 'Control', scope: '#/properties/note', options: { readonly: false } },
+          ],
+        },
+      },
+    },
+    data,
+    config: { separateReadonlyFromDisabled: true },
+  });
+  try {
+    const name = form.getByRole('textbox', { name: 'Name', exact: true });
+    const note = form.getByRole('textbox', { name: 'Note', exact: true });
+    await name.waitFor();
+    assert.equal(await name.isEnabled(), true);
+    assert.equal(await name.isEditable(), false);
+    assert.equal(await note.isEditable(), true);
+    await note.fill('Updated note');
+    await note.press('Tab');
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      person: { ...data.person, note: 'Updated note' },
+    });
+    await form.evaluate((el) => {
+      el.readonly = true;
+    });
+    assert.equal(await note.isEditable(), false);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }

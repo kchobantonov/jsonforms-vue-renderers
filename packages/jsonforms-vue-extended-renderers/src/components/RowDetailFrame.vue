@@ -78,8 +78,8 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import type { JsonSchema } from '@jsonforms/core';
-import { DispatchRenderer } from '@jsonforms/vue';
 import {
   computed,
   onBeforeUnmount,

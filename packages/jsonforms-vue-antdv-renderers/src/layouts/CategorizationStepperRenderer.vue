@@ -33,10 +33,13 @@
 </template>
 
 <script setup lang="ts">
-import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  ContainerValidationIndicator,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type Categorization } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, type RendererProps } from '@jsonforms/vue';
+import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { Button, Steps } from 'ant-design-vue';
 import { computed, h } from 'vue';
 import { useAntdvLayout } from '../util';

@@ -26,15 +26,14 @@
 
 <script setup lang="ts">
 import { FieldGroup, Field } from '@jsonforms-vue-shadcn-ui/field';
-import { PortableLayout, useLayoutSlots } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  PortableLayout,
+  useLayoutSlots,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { hasPortableLayoutOptions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type Layout } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsLayout,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
 import { useShadcnLayout } from '../util';
 import { dispatchProps } from './common';

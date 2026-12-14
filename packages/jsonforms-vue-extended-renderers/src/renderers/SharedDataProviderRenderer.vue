@@ -15,8 +15,9 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import type { Layout } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, type RendererProps } from '@jsonforms/vue';
+import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { provide, type InjectionKey, type PropType } from 'vue';
 import type { DataProvider } from '../core/types';
 import { useDataProviderLayout } from '../util/dataProvider';

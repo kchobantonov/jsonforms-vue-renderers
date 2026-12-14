@@ -32,8 +32,10 @@
   </VStepperVertical>
 </template>
 <script setup lang="ts">
-import { DispatchRenderer } from '@jsonforms/vue';
-import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  ContainerValidationIndicator,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { VCard, VStepperActions, VStepperVertical, VStepperVerticalItem } from 'vuetify/components';
 import type { useVuetifyCategories } from './useVuetifyCategories';
 

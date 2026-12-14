@@ -31,13 +31,9 @@
   </div>
 </template>
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import { type Layout } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsLayout,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
 import { useHorizontalLayout } from '../util/layoutState';
 const props = defineProps(rendererProps<Layout>());

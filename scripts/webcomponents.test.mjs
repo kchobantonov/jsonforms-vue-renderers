@@ -126,6 +126,7 @@ const oneOfOnly = process.argv.includes('--oneof-only');
 const branchFeedbackOnly = process.argv.includes('--branch-feedback-only');
 const temporalOnly = process.argv.includes('--temporal-only');
 const scalarCompositionOnly = process.argv.includes('--scalar-composition-only');
+const readonlyOnly = process.argv.includes('--readonly-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const antdvMixedOnly = process.argv.includes('--antdv-mixed-only');
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
@@ -138,6 +139,7 @@ const focusedRendererSuite = [
   [branchFeedbackOnly, testBranchFeedback],
   [temporalOnly, testTemporalPickers],
   [scalarCompositionOnly, testScalarComposition],
+  [readonlyOnly, testReadonlyValidity],
 ].find(([enabled]) => enabled)?.[1];
 const focusedSpec =
   sliderOnly ||

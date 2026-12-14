@@ -26,15 +26,14 @@
 </template>
 
 <script setup lang="ts">
-import { PortableLayout, useLayoutSlots } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  ExtendedDispatchRenderer as DispatchRenderer,
+  PortableLayout,
+  useLayoutSlots,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { hasPortableLayoutOptions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type Layout } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsLayout,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { Col, Row } from 'ant-design-vue';
 import { computed } from 'vue';
 import { useAntdvLayout } from '../util';

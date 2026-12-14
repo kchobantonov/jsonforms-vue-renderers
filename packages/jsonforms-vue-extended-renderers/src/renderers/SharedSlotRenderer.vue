@@ -12,13 +12,9 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import type { Layout } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsLayout,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { computed, inject } from 'vue';
 import { projectConditionalLayout } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useConditionalFields } from '../util/useConditionalFields';

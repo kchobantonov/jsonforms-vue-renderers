@@ -15,10 +15,11 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import type { JsonFormsRendererRegistryEntry, JsonSchema, LabelElement } from '@jsonforms/core';
 import { computed } from 'vue';
 import { nearestArrayItemPath } from '@chobantonov/jsonforms-vue-renderer-common';
-import { DispatchRenderer, useJsonForms } from '@jsonforms/vue';
+import { useJsonForms } from '@jsonforms/vue';
 
 const props = defineProps<{
   label: LabelElement;

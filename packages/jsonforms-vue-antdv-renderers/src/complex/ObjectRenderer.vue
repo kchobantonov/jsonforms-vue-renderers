@@ -11,13 +11,11 @@
 <script setup lang="ts">
 import { controlDispatchProps } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
+import { rendererProps, useJsonFormsControlWithDetail, type RendererProps } from '@jsonforms/vue';
 import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsControlWithDetail,
-  type RendererProps,
-} from '@jsonforms/vue';
-import { useObjectDetail } from '@chobantonov/jsonforms-vue-extended-renderers';
+  ExtendedDispatchRenderer as DispatchRenderer,
+  useObjectDetail,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { computed, provide } from 'vue';
 import { IsDynamicPropertyContext, useAntdvControl, useControlAppliedOptions } from '../util';
 import AdditionalProperties from './components/AdditionalProperties.vue';

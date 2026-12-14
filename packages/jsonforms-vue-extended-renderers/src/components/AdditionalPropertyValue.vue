@@ -21,8 +21,9 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
-import { DispatchRenderer, useJsonForms } from '@jsonforms/vue';
+import { useJsonForms } from '@jsonforms/vue';
 import { provide } from 'vue';
 import { MixedTreeNavigationContextSymbol } from '@chobantonov/jsonforms-vue-renderer-common';
 import IsolatedValueEditor from './IsolatedValueEditor.vue';

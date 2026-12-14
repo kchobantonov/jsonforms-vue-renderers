@@ -32,15 +32,11 @@
 
 <script lang="ts">
 import { type Layout } from '@jsonforms/core';
-import {
-  DispatchRenderer,
-  rendererProps,
-  useJsonFormsLayout,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
 import { defineComponent } from 'vue';
 import {
+  ExtendedDispatchRenderer as DispatchRenderer,
   SharedSplitLayoutRenderer,
   splitCssSize,
   useLayoutSlots,

@@ -43,8 +43,9 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import type { JsonFormsSubStates, Layout } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
+import { rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
 import { computed, inject, reactive, ref, useId, watch, type HTMLAttributes } from 'vue';
 import { splitCssSize, useLayoutSlots } from '../util/layoutState';
 import {

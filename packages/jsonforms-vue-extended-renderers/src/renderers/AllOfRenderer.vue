@@ -11,11 +11,10 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import {
   controlDispatchProps,
   isWholeValueControl,
-  shareErrorOwnership,
-  sharePendingEdits,
   useOneOfEnclosing,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
@@ -27,13 +26,12 @@ import {
   type UISchemaElement,
 } from '@jsonforms/core';
 import {
-  DispatchRenderer,
   rendererProps,
   useJsonForms,
   useJsonFormsAllOfControl,
   type RendererProps,
 } from '@jsonforms/vue';
-import { computed, provide, reactive, toRefs } from 'vue';
+import { computed } from 'vue';
 import { allOfFields } from '../util/allOfFields';
 
 const props = defineProps(rendererProps<ControlElement>());
@@ -56,19 +54,6 @@ const delegation = computed(() => {
     readonly: isInherentlyReadonly(...args),
   };
 });
-const view = reactive({
-  ...toRefs(parent),
-  config: computed(() => {
-    const config = parent.config;
-    const explicit = typeof config?.readonly === 'boolean' || typeof config?.readOnly === 'boolean';
-    // DispatchRenderer forwards enabled but drops the inherited readonly prop.
-    return delegation.value.readonly && !explicit ? { ...config, readonly: true } : config;
-  }),
-});
-sharePendingEdits(parent, view);
-shareErrorOwnership(parent, view);
-provide('jsonforms', view);
-
 const shared = useOneOfEnclosing(() => control.value.schema);
 const enclosing = computed(() => {
   const layout = shared.layout.value;

@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import {
   composePaths,
   createControlElement,
@@ -32,7 +33,7 @@ import {
   type JsonSchema,
   type Layout,
 } from '@jsonforms/core';
-import { DispatchRenderer, useJsonForms, useTranslator } from '@jsonforms/vue';
+import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import { computed, provide } from 'vue';
 import TupleLayoutPosition from './TupleLayoutPosition.vue';
 import {

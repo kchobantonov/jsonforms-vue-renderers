@@ -117,6 +117,7 @@ import { detailButtons } from '../components/rowDetailButtons';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
+  ExtendedDispatchRenderer as DispatchRenderer,
   AdditionalPropertiesPager as CollectionPager,
   ArrayTableHeader,
   ArrayPanelBody,
@@ -134,7 +135,7 @@ import {
   type TableColumn,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, createDefaultValue, type ControlElement } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonFormsArrayControl } from '@jsonforms/vue';
+import { rendererProps, useJsonFormsArrayControl } from '@jsonforms/vue';
 import { useIcons, useVuetifyArrayControl } from '@jsonforms/vue-vuetify';
 import { computed, ref, type ComponentPublicInstance } from 'vue';
 import {

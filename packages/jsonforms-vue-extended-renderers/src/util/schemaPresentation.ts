@@ -1,5 +1,6 @@
+import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
 import type { JsonFormsRendererRegistryEntry, JsonSchema } from '@jsonforms/core';
-import { DispatchRenderer, rendererProps, useJsonForms } from '@jsonforms/vue';
+import { rendererProps, useJsonForms } from '@jsonforms/vue';
 import type { ErrorObject } from 'ajv';
 import { computed, defineComponent, h, markRaw, provide, reactive, toRaw, toRefs } from 'vue';
 import { shareErrorOwnership, sharePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
