@@ -13,3 +13,15 @@ export interface TupleDialogProps {
 }
 
 export const TupleDialogSurface: InjectionKey<Component> = Symbol('jsonforms:tuple-dialog-surface');
+
+export type TupleActionKind = 'add' | 'delete' | 'edit';
+
+export interface TupleActionButtons {
+  component: Component;
+  props: Record<TupleActionKind, Record<string, unknown>>;
+  icons?: Record<TupleActionKind, Component>;
+}
+
+export const TupleActionSurface: InjectionKey<TupleActionButtons> = Symbol(
+  'jsonforms:tuple-action-surface',
+);

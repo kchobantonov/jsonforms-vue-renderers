@@ -8,15 +8,13 @@
   >
     <header>
       <strong>{{ tailLabel }}</strong>
-      <button
+      <TupleAction
         v-if="definition.tail !== false && !options.disableAdd"
-        type="button"
+        kind="add"
         :disabled="!canAdd"
-        :aria-label="t('tuple.add', 'Add item')"
-        @click="addItem"
-      >
-        ＋
-      </button>
+        :label="t('tuple.add', 'Add item')"
+        @activate="addItem"
+      />
     </header>
     <p v-if="addError" role="alert" class="jsonforms-tuple-error">{{ addError }}</p>
     <div
@@ -27,15 +25,13 @@
       tabindex="-1"
     >
       <TuplePosition v-bind="positionProps" :index="Number(key)" :schema="definition.tail" />
-      <button
+      <TupleAction
         v-if="!options.disableRemove"
-        type="button"
+        kind="delete"
         :disabled="!canDelete"
-        :aria-label="deleteLabel(Number(key))"
-        @click="requestDelete(Number(key), $event)"
-      >
-        {{ t('confirm.delete', 'Delete') }}
-      </button>
+        :label="deleteLabel(Number(key))"
+        @activate="requestDelete(Number(key), $event)"
+      />
     </div>
     <CollectionPager
       :page="page"
@@ -74,6 +70,7 @@ import { computed, nextTick, ref, shallowRef, watch, type Component } from 'vue'
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import CollectionPager from './CollectionPager.vue';
+import TupleAction from './TupleAction.vue';
 import TuplePosition from './TuplePosition.vue';
 import type { TuplePositionBinding } from '../util/tupleLayout';
 import {

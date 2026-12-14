@@ -1166,6 +1166,9 @@ following day.
       items. The focused `--tuples-only` suite checks localized messages,
       focus return, invalidation after host replacement, and the browser
       dialog fallback within a staged composite cell editor.
+- [x] Use native, localized Add, Delete, and Edit icon buttons in tuples.
+      The focused tuple suite checks the icons, keyboard actions, destructive
+      styling, and focus return when closing an editor at 420 pixels.
 - [x] Verify nested composite drafts in ordinary tables and Vuetify AG Grid.
       Inner Apply updates only the outer draft. Escape and backdrop dismissal
       discard it. A pointer gesture that begins inside the dialog keeps it

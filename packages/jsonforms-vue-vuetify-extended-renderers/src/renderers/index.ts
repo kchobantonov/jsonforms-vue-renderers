@@ -35,6 +35,7 @@ import {
   createRecursiveTreeRendererEntry,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import TupleDetailDialog from './TupleDetailDialog.vue';
+import { tupleActionButtons } from './tupleActionButtons';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import { vuetifyControlOverrides } from '../overrides';
 export {
@@ -108,7 +109,7 @@ export const extraVuetifyRenderers = [
   ...presentationRenderers,
   createMarkupLabelRendererEntry(undefined, 'text-body-1'),
   ...vuetifyControlOverrides,
-  createTupleRendererEntry(TupleDetailDialog, CollectionRemoveDialog),
+  createTupleRendererEntry(TupleDetailDialog, CollectionRemoveDialog, tupleActionButtons),
   buttonRendererEntry,
   dataProviderRendererEntry,
   dataProviderSelectRendererEntry,

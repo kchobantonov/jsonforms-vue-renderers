@@ -26,7 +26,7 @@ export {
   tupleRendererEntry,
 } from './renderers/SharedTupleRenderer.entry';
 
-export type { TupleDialogProps } from './util/tupleDialog';
+export type { TupleActionButtons, TupleDialogProps } from './util/tupleDialog';
 
 export { default as ChipsField } from './components/ChipsField.vue';
 

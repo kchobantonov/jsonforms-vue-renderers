@@ -3,6 +3,20 @@ import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.
 import { mountTemplateForm } from './template-composition.mjs';
 
 const fillPrefix = behavior.find(({ id }) => id === 'tuple-fill-prefix');
+const tupleIconButtons = {
+  'jsonforms-vue-antdv': 'button.ant-btn',
+  'jsonforms-vue-shadcn': 'button[data-slot="button"]',
+  'jsonforms-vue-vuetify': 'button.v-btn--icon',
+};
+
+async function expectTupleIconButton(button, tag, label) {
+  assert.equal(await button.getAttribute('title'), label);
+  assert.equal(
+    await button.evaluate((el, selector) => el.matches(selector), tupleIconButtons[tag]),
+    true,
+  );
+  await button.locator('svg, .v-icon').waitFor();
+}
 
 export async function testTupleControls(page, tag) {
   await page.evaluate(
@@ -127,13 +141,18 @@ export async function testTupleControls(page, tag) {
   assert.equal(await form.locator('fieldset.jsonforms-tuple').count(), 3);
 
   const inspection = form.getByRole('group', { name: 'Inspection', exact: true });
-  await inspection.getByRole('button', { name: 'Add item' }).click();
+  const add = inspection.getByRole('button', { name: 'Add item' });
+  await expectTupleIconButton(add, tag, 'Add item');
+  await add.press('Enter');
   await waitForTuple(page, tag, 'inspection', ['Jules', 'First', '']);
   const newItem = inspection.getByLabel('Item 3', { exact: true });
   await newItem.fill('Second');
   await newItem.press('Tab');
   await waitForTuple(page, tag, 'inspection', ['Jules', 'First', 'Second']);
   const remove = inspection.getByRole('button', { name: 'Delete Item 3' });
+  await expectTupleIconButton(remove, tag, 'Delete Item 3');
+  const actionColor = (action) => action.evaluate((el) => getComputedStyle(el).color);
+  assert.notEqual(await actionColor(add), await actionColor(remove));
   const dialog = page.getByRole('dialog', { name: 'Delete item?' });
   await remove.press('Enter');
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -634,6 +653,7 @@ async function testTupleDialogSession(page, tag) {
   const openAddress = form.getByRole('button', { name: 'Edit Address', exact: true });
   const address = page.getByRole('dialog', { name: 'Edit Address', exact: true });
   const street = address.getByLabel('Street name', { exact: true });
+  await expectTupleIconButton(openAddress, tag, 'Edit Address');
   await openAddress.press('Enter');
   await address.getByText('Address details', { exact: true }).waitFor();
   const bounds = await address.boundingBox();

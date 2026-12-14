@@ -1,7 +1,11 @@
 import type { ControlElement, JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
 import { defineComponent, h, provide, type Component } from 'vue';
-import { TupleDialogSurface } from '../util/tupleDialog';
+import {
+  TupleActionSurface,
+  TupleDialogSurface,
+  type TupleActionButtons,
+} from '../util/tupleDialog';
 import { tupleTester } from '@chobantonov/jsonforms-vue-renderer-common';
 import SharedTupleRenderer from './SharedTupleRenderer.vue';
 
@@ -13,6 +17,7 @@ export const tupleRendererEntry: JsonFormsRendererRegistryEntry = {
 export function createTupleRendererEntry(
   dialog: Component,
   deleteDialog?: Component,
+  actions?: TupleActionButtons,
 ): JsonFormsRendererRegistryEntry {
   return {
     tester: tupleTester,
@@ -20,6 +25,7 @@ export function createTupleRendererEntry(
       props: rendererProps<ControlElement>(),
       setup(props) {
         provide(TupleDialogSurface, dialog);
+        if (actions) provide(TupleActionSurface, actions);
         return () => h(SharedTupleRenderer, { ...props, deleteDialog });
       },
     }),

@@ -6,17 +6,12 @@
       <span v-if="error" class="jsonforms-tuple-error" role="img" :aria-label="error" :title="error"
         >⚠</span
       >
-      <button
-        type="button"
-        ref="trigger"
-        class="jsonforms-tuple-edit"
-        :aria-label="editLabel"
-        :title="editLabel"
+      <TupleAction
+        kind="edit"
+        :label="editLabel"
         :disabled="!enabled || !!editorSession"
-        @click="open"
-      >
-        <span aria-hidden="true">✎</span>
-      </button>
+        @activate="open"
+      />
     </div>
     <component
       :is="dialogSurface"
@@ -72,6 +67,7 @@ import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import isEqual from 'lodash/isEqual';
 import { computed, inject, nextTick, ref, shallowRef, watch } from 'vue';
 import { permitsEmptyTupleValue, tupleDetails, tupleValueSummary } from '../util/tupleDetails';
+import TupleAction from './TupleAction.vue';
 import TupleDetailDraft from './TupleDetailDraft.vue';
 import type { TuplePositionOptions } from '../util/tupleLayout';
 import { TupleDialogSurface } from '../util/tupleDialog';
@@ -94,7 +90,7 @@ const emit = defineEmits<{ dismiss: [] }>();
 const form = useJsonForms();
 const t = useTranslator();
 const dialogSurface = inject(TupleDialogSurface, NativeTupleDialog);
-const trigger = ref<HTMLButtonElement>();
+let trigger: HTMLElement | undefined;
 const detailContent = ref<HTMLDivElement>();
 const editor = ref<InstanceType<typeof TupleDetailDraft>>();
 type DetailSession = { id: symbol; path: string; value: unknown };
@@ -163,8 +159,9 @@ const canClear = computed(() => {
   );
 });
 
-function open() {
+function open(event: MouseEvent) {
   if (!props.enabled || editorSession.value) return;
+  trigger = event.currentTarget as HTMLElement;
   const target = { id: Symbol(), path: props.path, value: props.value };
   session.value = target;
   editorSession.value = target;
@@ -187,7 +184,7 @@ async function finishClose() {
   if (session.value) return;
   editorSession.value = undefined;
   await nextTick();
-  trigger.value?.focus({ preventScroll: true });
+  trigger?.focus({ preventScroll: true });
 }
 
 function clear() {
