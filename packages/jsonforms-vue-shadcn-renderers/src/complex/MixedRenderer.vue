@@ -54,93 +54,77 @@
       </DialogContent>
     </Dialog>
 
-    <Accordion
+    <MixedExpansionPanel
       v-if="mixed.showStructuredPanel"
-      type="single"
+      v-model="mixed.expanded"
       :collapsible="mixed.collapsible"
-      :model-value="mixed.expanded ? 'mixed-tree' : undefined"
-      @update:model-value="mixed.expanded = $event === 'mixed-tree'"
+      :tree="mixed.showTreeView"
     >
-      <AccordionItem
-        value="mixed-tree"
-        :class="[
-          'jsonforms-shadcn-mixed-panel',
-          { 'jsonforms-shadcn-mixed-tree-panel': mixed.showTreeView },
-        ]"
+      <template #selector>
+        <MixedTypeSelect
+          :id="`${control.id}${mixed.showTreeView ? '-tree' : ''}-input-selector`"
+          class="jsonforms-shadcn-mixed-selector-field jsonforms-shadcn-mixed-selector"
+          structured
+          v-bind="mixed.selectorPresentation"
+          :value="mixed.selectValue"
+          :items="mixed.mixedTypeOptions"
+          :clearable="mixed.canClear"
+          :disabled="!control.enabled || control.readonly"
+          :invalid="!!control.errors"
+          @click.stop
+          @change="mixed.handleSelectChange"
+          @focus="handleFocus"
+          @blur="handleBlur"
+        />
+      </template>
+      <ResizablePanelGroup
+        v-if="mixed.showTreeView"
+        class="jsonforms-shadcn-mixed-tree-layout"
+        direction="horizontal"
       >
-        <div class="jsonforms-shadcn-mixed-summary jsonforms-shadcn-mixed-tree-summary">
-          <MixedTypeSelect
-            :id="`${control.id}${mixed.showTreeView ? '-tree' : ''}-input-selector`"
-            class="jsonforms-shadcn-mixed-selector-field jsonforms-shadcn-mixed-selector"
-            structured
-            v-bind="mixed.selectorPresentation"
-            :value="mixed.selectValue"
-            :items="mixed.mixedTypeOptions"
-            :clearable="mixed.canClear"
-            :disabled="!control.enabled || control.readonly"
-            :invalid="!!control.errors"
-            @click.stop
-            @change="mixed.handleSelectChange"
-            @focus="handleFocus"
-            @blur="handleBlur"
-          />
-          <AccordionTrigger
-            v-if="mixed.collapsible"
-            class="jsonforms-shadcn-mixed-tree-panel-trigger"
-            :aria-label="mixed.expanded ? 'Collapse editor' : 'Expand editor'"
-          />
-        </div>
-        <AccordionContent>
-          <ResizablePanelGroup
-            v-if="mixed.showTreeView"
-            class="jsonforms-shadcn-mixed-tree-layout"
-            direction="horizontal"
-          >
-            <ResizablePanel :default-size="25" :min-size="15" :max-size="70">
-              <MixedTreeNavigator :mixed="tree" />
-            </ResizablePanel>
-            <ResizableHandle
-              class="jsonforms-shadcn-mixed-splitter"
-              :aria-label="t('mixed.resize', 'Resize tree pane')"
-            />
-            <ResizablePanel>
-              <MixedTreeViewport pane="detail" class="jsonforms-shadcn-mixed-detail-pane">
-                <MixedTreeBreadcrumbs :items="mixed.breadcrumbs" @navigate="mixed.selectSegments" />
-                <MixedTreeDetail
-                  v-if="mixed.selectedNode && mixed.detail"
-                  :key="mixed.selectedNode.nodeId"
-                  :node="mixed.selectedNode"
-                  :detail="mixed.detail"
-                  :root-value="control.data"
-                  :root-schema="control.rootSchema"
-                  :renderers="control.renderers"
-                  :cells="control.cells"
-                  :update-node="mixed.updateIsolatedNode"
-                  :dynamic-property-context="IsDynamicPropertyContext"
-                  content-class="jsonforms-shadcn-mixed-content"
-                  @navigate="mixed.selectSegments"
-                >
-                  <template #type-selector="{ selector }">
-                    <MixedTypeSelect v-bind="selector" compact />
-                  </template>
-                </MixedTreeDetail>
-              </MixedTreeViewport>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-          <DispatchRenderer
-            v-else-if="mixed.schema && mixed.uischema"
-            class="jsonforms-shadcn-mixed-content"
-            :schema="mixed.schema"
-            :uischema="mixed.uischema"
-            :path="mixed.selected?.path ?? props.path"
-            :renderers="control.renderers"
-            :cells="control.cells"
-            :enabled="control.enabled"
-            :readonly="control.readonly"
-          />
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+        <ResizablePanel :default-size="25" :min-size="15" :max-size="70">
+          <MixedTreeNavigator :mixed="tree" />
+        </ResizablePanel>
+        <ResizableHandle
+          class="jsonforms-shadcn-mixed-splitter"
+          :aria-label="t('mixed.resize', 'Resize tree pane')"
+        />
+        <ResizablePanel>
+          <MixedTreeViewport pane="detail" class="jsonforms-shadcn-mixed-detail-pane">
+            <MixedTreeBreadcrumbs :items="mixed.breadcrumbs" @navigate="mixed.selectSegments" />
+            <MixedTreeDetail
+              v-if="mixed.selectedNode && mixed.detail"
+              :key="mixed.selectedNode.nodeId"
+              :node="mixed.selectedNode"
+              :detail="mixed.detail"
+              :root-value="control.data"
+              :root-schema="control.rootSchema"
+              :renderers="control.renderers"
+              :cells="control.cells"
+              :update-node="mixed.updateIsolatedNode"
+              :dynamic-property-context="IsDynamicPropertyContext"
+              content-class="jsonforms-shadcn-mixed-content"
+              @navigate="mixed.selectSegments"
+            >
+              <template #type-selector="{ selector }">
+                <MixedTypeSelect v-bind="selector" compact />
+              </template>
+            </MixedTreeDetail>
+          </MixedTreeViewport>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+      <DispatchRenderer
+        v-else-if="mixed.schema && mixed.uischema"
+        class="jsonforms-shadcn-mixed-content"
+        :schema="mixed.schema"
+        :uischema="mixed.uischema"
+        :path="mixed.selected?.path ?? props.path"
+        :renderers="control.renderers"
+        :cells="control.cells"
+        :enabled="control.enabled"
+        :readonly="control.readonly"
+      />
+    </MixedExpansionPanel>
 
     <DispatchRenderer
       v-else-if="mixed.showStandaloneBranch && mixed.schema && mixed.uischema"
@@ -171,13 +155,7 @@ import {
   MixedTypeConfirmation,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
-import { computed, reactive, useTemplateRef, provide } from 'vue';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@jsonforms-vue-shadcn-ui/accordion';
+import { reactive, useTemplateRef, provide } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Dialog,
@@ -192,6 +170,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@jsonforms-vue-shadcn-ui/resizable';
+import MixedExpansionPanel from './components/MixedExpansionPanel.vue';
 import MixedTreeBreadcrumbs from './components/MixedTreeBreadcrumbs.vue';
 import MixedTreeNavigator from './components/MixedTreeNavigator.vue';
 import MixedTypeSelect from './components/MixedTypeSelect.vue';

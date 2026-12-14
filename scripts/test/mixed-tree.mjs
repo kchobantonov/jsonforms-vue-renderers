@@ -40,6 +40,7 @@ export async function testMixedTree(page, tag) {
     await testAntdvTreeKeyboard(page, tag);
   }
   if (tag !== 'jsonforms-vue-antdv') await testTreeKeyboard(page, tag);
+  if (tag === 'jsonforms-vue-shadcn') await testShadcnDisclosure(page, tag);
   if (tag === 'jsonforms-vue-vuetify') await testVuetifyMixedPanel(page, tag);
   await testFilterRecovery(page, tag);
   await testMixedTreeViewports(page, tag);
@@ -489,6 +490,32 @@ async function assertSelectedChild(root, child) {
   assert.equal(await child.getAttribute('aria-selected'), 'true');
   assert.equal(await child.getAttribute('aria-level'), '2');
   assert.equal(await root.getAttribute('aria-selected'), 'false');
+}
+
+async function testShadcnDisclosure(page, tag) {
+  const form = await mountTree(page, tag);
+  try {
+    await form.evaluate((element) => {
+      element.translations = {
+        en: {
+          'mixed.collapseEditor': 'Hide value workspace',
+          'mixed.expandEditor': 'Show value workspace',
+        },
+      };
+    });
+    const search = form.getByRole('textbox', { name: 'Search tree...', exact: true });
+    const collapse = form.getByRole('button', { name: 'Hide value workspace', exact: true });
+    const expand = form.getByRole('button', { name: 'Show value workspace', exact: true });
+    await search.fill('customer');
+    await collapse.press('Space');
+    await search.waitFor({ state: 'hidden' });
+    assert.equal(await expand.getAttribute('aria-expanded'), 'false');
+    await expand.press('Enter');
+    assert.equal(await search.inputValue(), 'customer');
+    assert.equal(await collapse.getAttribute('aria-expanded'), 'true');
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
 }
 
 async function testVuetifyMixedPanel(page, tag) {
