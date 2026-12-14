@@ -1,5 +1,5 @@
 import type { RowDetailButtons } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { Maximize2Icon, Minimize2Icon, XIcon } from '@lucide/vue';
+import { Maximize2Icon, Minimize2Icon, MoveDiagonalIcon, XIcon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 
 export const detailButtons = {
@@ -13,5 +13,6 @@ export const detailButtons = {
     maximize: Maximize2Icon,
     restore: Minimize2Icon,
     close: XIcon,
+    resize: MoveDiagonalIcon,
   },
 } satisfies RowDetailButtons;

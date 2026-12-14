@@ -6,6 +6,7 @@
     :aria-labelledby="titleId"
     :style="geometry.style.value"
     :data-maximized="maximized || undefined"
+    :data-resizable="resizable || undefined"
     @cancel.prevent="emit('dismiss')"
     @pointerdown="trackBackdrop"
     @click.self="dismissOutside"
@@ -48,11 +49,13 @@
     </header>
     <div class="jsonforms-detail-dialog-body"><slot /></div>
     <footer class="jsonforms-detail-dialog-footer"><slot name="actions" /></footer>
-    <button
+    <component
       v-if="resizable"
+      :is="actionButton"
+      v-bind="headerButton"
       class="jsonforms-detail-dialog-resize"
-      type="button"
       :aria-label="resizeLabel"
+      :aria-description="resizeHint"
       :aria-keyshortcuts="arrowShortcuts"
       :title="resizeLabel"
       @pointerdown="geometry.start('size', $event)"
@@ -60,8 +63,8 @@
       @lostpointercapture="geometry.stop"
       @keydown="geometry.resizeWithKeyboard"
     >
-      ⌟
-    </button>
+      <component :is="resizeIcon.component" aria-hidden="true">{{ resizeIcon.glyph }}</component>
+    </component>
   </dialog>
 </template>
 
@@ -98,11 +101,18 @@ const closeIcon = computed(() => {
   const component = props.buttons?.header?.close;
   return component ? { component } : { component: 'span', glyph: '×' };
 });
+const resizeIcon = computed(() => {
+  const component = props.buttons?.header?.resize;
+  return component ? { component } : { component: 'span', glyph: '⌟' };
+});
 const draggable = computed(() => props.options.draggable === true && !maximized.value);
 const resizable = computed(() => props.options.resizable === true && !maximized.value);
 const t = useTranslator();
 const closeLabel = computed(() => t.value('composite.close', 'Close'));
 const resizeLabel = computed(() => t.value('composite.resize', 'Resize details dialog'));
+const resizeHint = computed(() =>
+  t.value('composite.resizeHint', 'Use the arrow keys to resize this dialog.'),
+);
 const moveHint = computed(() =>
   t.value('composite.moveHint', 'Use the arrow keys to move this dialog.'),
 );

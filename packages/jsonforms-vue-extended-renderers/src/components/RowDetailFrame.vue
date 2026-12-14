@@ -54,24 +54,22 @@
         :readonly="state.readonly.value || state.stale.value"
       />
       <template #actions>
-        <component
-          :is="actionButton"
-          v-bind="cancelButton"
-          :title="state.text('composite.cancelTooltip', 'Discard changes and close.')"
-          @click="state.close()"
-        >
-          {{ cancelLabel }}
-        </component>
-        <component
+        <DetailDialogAction
+          kind="cancel"
+          :buttons="buttons"
+          :label="cancelLabel"
+          :hint="state.text('composite.cancelTooltip', 'Discard changes and close.')"
+          @activate="state.close()"
+        />
+        <DetailDialogAction
           v-if="!state.readonly.value"
-          :is="actionButton"
-          v-bind="applyButton"
+          kind="apply"
+          :buttons="buttons"
           :disabled="state.stale.value"
-          :title="state.text('composite.applyTooltip', 'Apply changes and close.')"
-          @click="state.apply()"
-        >
-          {{ applyLabel }}
-        </component>
+          :label="applyLabel"
+          :hint="state.text('composite.applyTooltip', 'Apply changes and close.')"
+          @activate="state.apply()"
+        />
       </template>
     </CollectionDetailDialog>
   </div>
@@ -90,6 +88,7 @@ import {
 } from 'vue';
 import type { DetailDraft, RowDetailState } from '@chobantonov/jsonforms-vue-renderer-common';
 import CollectionDetailDialog from './CollectionDetailDialog.vue';
+import DetailDialogAction from './DetailDialogAction.vue';
 import TupleDetailDraft from './TupleDetailDraft.vue';
 import RowDetailNativePanes from './RowDetailNativePanes.vue';
 
@@ -101,18 +100,6 @@ const props = defineProps<{
   panes?: Component;
   buttons?: RowDetailButtons;
 }>();
-const actionButton = computed(() => props.buttons?.component ?? 'button');
-const cancelButton = computed(
-  () => props.buttons?.cancel ?? { type: 'button', class: 'jsonforms-detail-button' },
-);
-const applyButton = computed(
-  () =>
-    props.buttons?.apply ?? {
-      type: 'button',
-      class: 'jsonforms-detail-button',
-      'data-primary': '',
-    },
-);
 const frame = ref<HTMLElement>();
 const compact = ref(false);
 const visible = computed(() => props.state.visible.value);

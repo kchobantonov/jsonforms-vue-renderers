@@ -201,6 +201,8 @@ async function testDialog(page, tag) {
   assert.equal(await maximize.getAttribute('title'), 'Maximize');
   await maximize.press('Enter');
   assert.equal(await modal.getAttribute('data-maximized'), 'true');
+  const resize = nativeDialogAction(modal, tag, 'Resize details dialog');
+  await resize.waitFor({ state: 'hidden' });
   await nativeDialogAction(modal, tag, 'Restore').press('Space');
   assert.equal((await modal.boundingBox()).width, bounds.width);
   const heading = await modal.getByRole('heading', { name: 'Row 1 details' }).boundingBox();
@@ -210,7 +212,11 @@ async function testDialog(page, tag) {
   await page.mouse.up();
   const moved = await modal.boundingBox();
   assert.ok(moved.x > bounds.x + 20 && moved.y > bounds.y + 10);
-  await modal.getByRole('button', { name: 'Resize details dialog' }).press('ArrowRight');
+  assert.equal(
+    await resize.getAttribute('aria-keyshortcuts'),
+    'ArrowLeft ArrowRight ArrowUp ArrowDown',
+  );
+  await resize.press('ArrowRight');
   assert.ok((await modal.boundingBox()).width > bounds.width);
   await notes(modal).fill('Cancelled draft');
   await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -311,7 +317,7 @@ async function testCellDialogGeometry(page, tag, grid = false) {
             .nth(options.columnDefs.findIndex(({ field }) => field === 'contact'))
     ).getByRole('button', { name: 'Edit Contact', exact: true });
     const modal = form.getByRole('dialog');
-    const resize = modal.getByRole('button', { name: 'Resize details dialog' });
+    const resize = nativeDialogAction(modal, tag, 'Resize details dialog');
     const toggle = nativeDialogAction(modal, tag, 'Maximize');
     const heading = modal.getByRole('heading');
     const city = modal.getByRole('textbox', { name: 'City' });

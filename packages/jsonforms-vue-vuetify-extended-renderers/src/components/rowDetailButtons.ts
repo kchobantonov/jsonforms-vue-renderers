@@ -23,5 +23,6 @@ export const detailButtons = {
     maximize: windowIcon('window_maximize'),
     restore: windowIcon('window_restore'),
     close: () => h(VIcon, { icon: '$close' }),
+    resize: () => h(VIcon, { icon: 'mdi-resize-bottom-right' }),
   },
 } satisfies RowDetailButtons;

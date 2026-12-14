@@ -11,5 +11,6 @@ export interface RowDetailButtons {
     maximize: Component;
     restore: Component;
     close: Component;
+    resize?: Component;
   };
 }
