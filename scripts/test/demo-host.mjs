@@ -10,6 +10,7 @@ import { activateClear } from './clear-button.mjs';
 import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
 import { selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
 import { replaceJson } from './mixed-json.mjs';
+import { mixedTreeRows } from './mixed-tree.mjs';
 import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
 import { testFormDocument } from './form-document.mjs';
 import { testEmbeddedJsonCompletions } from './monaco-diagnostics.mjs';
@@ -316,12 +317,8 @@ async function testMixedTreeFilterExample(page, tag) {
     await page.setViewportSize({ ...viewport, width: 420 });
     await page.getByRole('tab', { name: 'Structured values', exact: true }).press('Enter');
     const tree = page.locator(`.jsonforms-${family}-mixed-tree-pane:visible`);
-    const rows = tree.locator(
-      `.jsonforms-${family}-mixed-tree-${family === 'antdv' ? 'title' : 'row'}`,
-    );
+    const { rows, root, descendants } = mixedTreeRows(tree, family);
     const search = tree.getByPlaceholder('Search tree...');
-    const root = rows.locator('xpath=self::*[@data-mixed-tree-root]');
-    const descendants = rows.locator('xpath=self::*[not(@data-mixed-tree-root)]');
     await root.waitFor();
     await search.fill('supplier');
     await descendants.first().waitFor({ state: 'hidden' });

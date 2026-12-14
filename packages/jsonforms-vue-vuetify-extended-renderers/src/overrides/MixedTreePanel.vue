@@ -2,24 +2,7 @@
   <MixedTreeSplitPane class="jsonforms-vuetify-mixed-workspace" :initial-width="28">
     <template #tree>
       <MixedTreeViewport pane="tree" class="jsonforms-vuetify-mixed-tree-pane">
-        <div class="jsonforms-vuetify-mixed-toolbar">
-          <VTextField
-            v-model="treeSearch"
-            :placeholder="t('mixed.search', 'Search tree...')"
-            :aria-label="t('mixed.search', 'Search tree...')"
-            density="compact"
-            hide-details
-          />
-        </div>
-        <ul class="jsonforms-vuetify-mixed-rows">
-          <MixedTreeRow
-            v-for="{ node, depth } in treeRows"
-            :key="node.nodeId"
-            :node="node"
-            :depth="depth"
-            :tree="tree"
-          />
-        </ul>
+        <MixedTreeNavigator :tree="tree" />
       </MixedTreeViewport>
     </template>
     <template #detail>
@@ -73,11 +56,9 @@ import type {
   JsonFormsRendererRegistryEntry,
   JsonSchema,
 } from '@jsonforms/core';
-import { useTranslator } from '@jsonforms/vue';
 import { IsDynamicPropertyContext } from '@jsonforms/vue-vuetify';
-import { VTextField } from 'vuetify/components';
 import MixedTreeBreadcrumbs from './MixedTreeBreadcrumbs.vue';
-import MixedTreeRow from './MixedTreeRow.vue';
+import MixedTreeNavigator from './MixedTreeNavigator.vue';
 import MixedTypeSelect from './MixedTypeSelect.vue';
 
 const props = defineProps<{
@@ -88,9 +69,7 @@ const props = defineProps<{
   renderers: JsonFormsRendererRegistryEntry[];
   cells: JsonFormsCellRendererRegistryEntry[];
 }>();
-const t = useTranslator();
-const { breadcrumbs, selectSegments, selectedNode, treeRows, treeSearch, updateIsolatedNode } =
-  props.tree;
+const { breadcrumbs, selectSegments, selectedNode, updateIsolatedNode } = props.tree;
 </script>
 
 <style scoped>
@@ -105,17 +84,6 @@ const { breadcrumbs, selectSegments, selectedNode, treeRows, treeSearch, updateI
 .jsonforms-vuetify-mixed-tree-pane,
 .jsonforms-vuetify-mixed-detail-pane {
   min-width: 0;
-}
-
-.jsonforms-vuetify-mixed-toolbar {
-  display: flex;
-  align-items: center;
-}
-
-.jsonforms-vuetify-mixed-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0.25rem 0;
 }
 
 .jsonforms-vuetify-mixed-workspace :deep(.mixed-tree-splitter) {

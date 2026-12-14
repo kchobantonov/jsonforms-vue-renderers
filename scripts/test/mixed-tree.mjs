@@ -9,9 +9,23 @@ import { testMixedTreeViewports } from './mixed-tree-viewports.mjs';
 
 const literalTree = behavior.find(({ id }) => id === 'literal-tree-selected-editor').input;
 
+function mixedTreeRowSelector(family) {
+  if (family === 'vuetify') return '[role="treeitem"]';
+  return `.jsonforms-${family}-mixed-tree-${family === 'antdv' ? 'title' : 'row'}`;
+}
+
+export function mixedTreeRows(tree, family) {
+  const selector = mixedTreeRowSelector(family);
+  return {
+    rows: tree.locator(selector),
+    root: tree.locator(`${selector}[data-mixed-tree-root]`),
+    descendants: tree.locator(`${selector}:not([data-mixed-tree-root])`),
+  };
+}
+
 function expandMixedTreeRow(tree, page, family, title) {
   const row = tree
-    .locator(family === 'antdv' ? '.ant-tree-treenode' : `.jsonforms-${family}-mixed-tree-row`)
+    .locator(family === 'antdv' ? '.ant-tree-treenode' : mixedTreeRowSelector(family))
     .filter({ has: page.getByText(title, { exact: true }) });
   const expand =
     family === 'antdv'
@@ -25,7 +39,7 @@ export async function testMixedTree(page, tag) {
     await testAntdvMixedPanel(page, tag);
     await testAntdvTreeKeyboard(page, tag);
   }
-  if (tag === 'jsonforms-vue-shadcn') await testShadcnTreeKeyboard(page, tag);
+  if (tag !== 'jsonforms-vue-antdv') await testTreeKeyboard(page, tag);
   if (tag === 'jsonforms-vue-vuetify') await testVuetifyMixedPanel(page, tag);
   await testFilterRecovery(page, tag);
   await testMixedTreeViewports(page, tag);
@@ -35,7 +49,6 @@ export async function testMixedTree(page, tag) {
   await testMixedTreeRegisteredDetails(page, tag);
   await testMixedTreeConjunctiveProperties(page, tag);
   await testSelectedValueClearing(page, tag);
-  const isAntdv = tag.endsWith('antdv');
   const family = tag.split('-').at(-1);
   const form = await mountTree(page, tag);
   const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
@@ -43,7 +56,7 @@ export async function testMixedTree(page, tag) {
   const search = tree.getByPlaceholder('Search tree...');
   const row = (name) =>
     tree
-      .locator(`.jsonforms-${family}-mixed-tree-${isAntdv ? 'title' : 'row'}`)
+      .locator(mixedTreeRowSelector(family))
       .filter({ has: page.getByText(name, { exact: true }) });
   const selectRow = (name) => row(name).getByText(name, { exact: true }).click();
 
@@ -122,11 +135,7 @@ async function testFilterRecovery(page, tag) {
     uischema: { type: 'Control', scope: '#/properties/payload' },
   });
   const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
-  const rows = tree.locator(
-    `.jsonforms-${family}-mixed-tree-${family === 'antdv' ? 'title' : 'row'}`,
-  );
-  const root = rows.locator('xpath=self::*[@data-mixed-tree-root]');
-  const descendants = rows.locator('xpath=self::*[not(@data-mixed-tree-root)]');
+  const { rows, root, descendants } = mixedTreeRows(tree, family);
   const search = tree.getByPlaceholder('Search tree...');
   const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
   const field = detail.getByRole('textbox');
@@ -445,7 +454,7 @@ async function testAntdvTreeKeyboard(page, tag) {
   }
 }
 
-async function testShadcnTreeKeyboard(page, tag) {
+async function testTreeKeyboard(page, tag) {
   const form = await mountTree(page, tag);
   const tree = form.getByRole('tree', { name: 'Value structure' });
   const root = tree.locator('[role="treeitem"][data-mixed-tree-root]');
@@ -468,6 +477,10 @@ async function testShadcnTreeKeyboard(page, tag) {
     await focused.and(customer).waitFor();
     await focused.press('Enter');
     await assertSelectedChild(root, customer);
+    if (tag === 'jsonforms-vue-vuetify') {
+      await customer.press('ArrowRight');
+      await focused.and(root).waitFor();
+    }
   } finally {
     await form.evaluate((element) => element.remove());
   }
@@ -653,10 +666,9 @@ export async function testMixedTreePropertyNames(page, tag) {
   const form = page.locator(tag).last();
   const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
   const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
-  const rowClass = family === 'antdv' ? 'title' : 'row';
   const row = (name) =>
     tree
-      .locator(`.jsonforms-${family}-mixed-tree-${rowClass}`)
+      .locator(mixedTreeRowSelector(family))
       .filter({ has: page.getByText(name, { exact: true }) });
   const rename = (name) => row(name).getByRole('button', { name: 'Rename', exact: true }).click();
   const renameClass = `.jsonforms-${family}-mixed-rename-input`;
@@ -741,10 +753,9 @@ async function testMixedTreeConjunctiveProperties(page, tag) {
   const family = tag.split('-').at(-1);
   const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
   const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
-  const rowClass = family === 'antdv' ? 'title' : 'row';
   const row = (name) =>
     tree
-      .locator(`.jsonforms-${family}-mixed-tree-${rowClass}`)
+      .locator(mixedTreeRowSelector(family))
       .filter({ has: page.getByText(name, { exact: true }) });
   const select = (name) => row(name).getByText(name, { exact: true }).click();
   const current = () => form.evaluate((el) => el.latestData);
@@ -821,10 +832,9 @@ async function testSelectedValueClearing(page, tag) {
   const family = tag.split('-').at(-1);
   const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
   const detail = form.locator(`.jsonforms-${family}-mixed-detail-pane`);
-  const rowClass = family === 'antdv' ? 'title' : 'row';
   const row = (name) =>
     tree
-      .locator(`.jsonforms-${family}-mixed-tree-${rowClass}`)
+      .locator(mixedTreeRowSelector(family))
       .filter({ has: page.getByText(name, { exact: true }) });
   const select = (name) => row(name).getByText(name, { exact: true }).click();
   const current = () => form.evaluate((el) => el.latestData);
