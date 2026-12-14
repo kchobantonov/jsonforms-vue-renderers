@@ -17,6 +17,10 @@
         :invalid="!!control.errors"
         @change="handleSelectChange"
         @focus="handleFocus"
+        :nested="isNestedComplexType"
+        :errors="control.errors"
+        :description="control.description"
+        @navigate="selectCurrentPath"
         @blur="handleBlur"
       />
 
@@ -54,8 +58,8 @@
       {{ t('confirm.delete.message', 'Delete the selected value?') }}
     </Modal>
 
-    <div v-if="control.errors" class="jsonforms-antdv-control-error">
-      {{ control.errors }}
+    <div v-if="standaloneErrors" class="jsonforms-antdv-control-error">
+      {{ standaloneErrors }}
     </div>
 
     <Collapse
@@ -176,17 +180,8 @@
       </CollapsePanel>
     </Collapse>
 
-    <Button
-      v-else-if="isNestedComplexType"
-      class="jsonforms-antdv-mixed-view-button"
-      :disabled="!navigationContext"
-      @click="selectCurrentPath"
-    >
-      View in tree
-    </Button>
-
     <DispatchRenderer
-      v-else-if="!showPrimitiveInline && schema && uischema && !hideDispatch"
+      v-else-if="showStandaloneBranch && schema && uischema"
       class="jsonforms-antdv-mixed-content"
       :schema="schema"
       :uischema="uischema"
@@ -254,7 +249,8 @@ const {
   mixedTypeOptions,
   schema,
   uischema,
-  hideDispatch,
+  showStandaloneBranch,
+  standaloneErrors,
   detail,
   primitiveToggleLabel,
   showPrimitiveInline,
@@ -269,7 +265,6 @@ const {
   deleteNode,
   needsDeleteConfirmation,
   isNestedComplexType,
-  navigationContext,
   openedNodeIds,
   renameError,
   renameValue,
@@ -503,10 +498,6 @@ onBeforeUnmount(stopSplitterDrag);
 
 .jsonforms-antdv-mixed-inline-content {
   margin-block-start: 0;
-}
-
-.jsonforms-antdv-mixed-view-button {
-  justify-self: start;
 }
 
 @media (max-width: 720px) {

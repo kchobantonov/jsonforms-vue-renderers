@@ -35,21 +35,23 @@
     <div
       v-else
       class="jsonforms-vuetify-mixed-fields"
-      :class="{ 'jsonforms-vuetify-mixed-fields-inline': showInlineFields }"
+      :class="{ 'jsonforms-vuetify-mixed-fields-inline': mixed.showPrimitiveInline }"
     >
-      <!-- @vue-generic {string} -->
-      <ClearableField
+      <MixedTypeSelect
         v-bind="selectorProps"
-        data-mixed-type-select
         :label="computedLabel"
+        :nested="mixed.isNestedComplexType"
+        :errors="control.errors"
+        :description="control.description"
         @update:model-value="mixed.handleSelectChange"
         @focus="handleFocus"
         @blur="handleBlur"
+        @navigate="mixed.selectCurrentPath"
       />
-      <VBtn v-if="mixed.isNestedComplexType" variant="text" @click="mixed.selectCurrentPath">
-        {{ t('mixed.viewInTree', 'View in tree') }}
-      </VBtn>
-      <DispatchRenderer v-else-if="mixed.showPrimitiveInline" v-bind="branchProps" />
+      <DispatchRenderer
+        v-if="mixed.showPrimitiveInline || mixed.showSelectedStructure"
+        v-bind="branchProps"
+      />
     </div>
 
     <MixedConfirmationDialog
@@ -75,15 +77,15 @@ import {
   DispatchRenderer,
   rendererProps,
   useJsonFormsControl,
-  useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
 import { IsDynamicPropertyContext, useVuetifyControl } from '@jsonforms/vue-vuetify';
 import { computed, provide, reactive, useTemplateRef } from 'vue';
-import { VBtn, VSelect } from 'vuetify/components';
+import { VSelect } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
 import MixedConfirmationDialog from './MixedConfirmationDialog.vue';
 import MixedExpansionPanel from './MixedExpansionPanel.vue';
+import MixedTypeSelect from './MixedTypeSelect.vue';
 import MixedTreePanel from './MixedTreePanel.vue';
 
 const props = defineProps(rendererProps<ControlElement>());
@@ -97,7 +99,6 @@ const {
   handleFocus,
   vuetifyProps,
 } = useVuetifyControl(useJsonFormsControl(props as RendererProps<ControlElement>));
-const t = useTranslator();
 const mixedRoot = useTemplateRef<HTMLElement>('mixedRoot');
 provide(IsDynamicPropertyContext, true);
 
@@ -111,9 +112,10 @@ const model = useMixedControl({
   restrict: () => appliedOptions.value.restrict !== false,
 });
 const mixed = reactive(model);
-const showInlineFields = computed(() => mixed.showPrimitiveInline || mixed.isNestedComplexType);
+
 const selectorProps = computed(() => ({
   ...vuetifyProps('v-select'),
+  ...(mixed.isNestedComplexType ? { hideDetails: true } : {}),
   editor: VSelect,
   id: `${control.value.id}-type`,
   'aria-label': mixed.displayLabel,

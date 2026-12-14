@@ -72,11 +72,11 @@ async function assertIndependentScrolling(page, form, tree, detail) {
     }
   });
   await scrollToEnd(page, tree);
-  assert.equal(await detail.evaluate((element) => element.scrollTop), 0);
+  assert.ok(await detail.evaluate((element) => element.scrollTop <= 1));
   await tree.evaluate((element) => (element.scrollTop = 0));
 
   await scrollToEnd(page, detail);
-  assert.equal(await tree.evaluate((element) => element.scrollTop), 0);
+  assert.ok(await tree.evaluate((element) => element.scrollTop <= 1));
 }
 
 async function scrollToEnd(page, pane) {

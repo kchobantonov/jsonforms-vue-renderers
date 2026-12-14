@@ -28,11 +28,12 @@ import {
   type JsonSchema,
 } from '@jsonforms/core';
 import { DispatchRenderer, useDispatch, useJsonForms } from '@jsonforms/vue';
-import { computed, provide, watch, type InjectionKey } from 'vue';
+import { computed, inject, provide, watch, type InjectionKey } from 'vue';
 import {
   mixedTreeArrayTargets,
   type MixedTreeNode,
   type MixedTreeNodeControl,
+  MixedTreeNavigationContextSymbol,
   MixedTreeValueScope,
   retainMixedTreeValueOnUpdate,
   providePendingEditScope,
@@ -54,6 +55,13 @@ const props = defineProps<{
 const emit = defineEmits<{ navigate: [segments: string[]] }>();
 const cancelEdits = providePendingEditScope();
 const form = useJsonForms();
+const navigation = inject(MixedTreeNavigationContextSymbol, undefined);
+if (navigation) {
+  provide(MixedTreeNavigationContextSymbol, {
+    ...navigation,
+    selectedDetailPath: () => (props.node.segments.length ? props.detail.path : undefined),
+  });
+}
 const dispatch = useDispatch();
 const retainValue = computed(
   () => !props.node.needsIsolatedEditor && (props.node.isDynamicProperty || props.node.isArrayItem),

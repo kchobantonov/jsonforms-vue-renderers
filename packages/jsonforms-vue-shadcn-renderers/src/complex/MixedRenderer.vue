@@ -17,6 +17,10 @@
         :invalid="!!control.errors"
         @change="mixed.handleSelectChange"
         @focus="handleFocus"
+        :nested="mixed.isNestedComplexType"
+        :errors="control.errors"
+        :description="control.description"
+        @navigate="mixed.selectCurrentPath"
         @blur="handleBlur"
       />
 
@@ -59,8 +63,8 @@
       </DialogContent>
     </Dialog>
 
-    <div v-if="control.errors" class="jsonforms-shadcn-control-error">
-      {{ control.errors }}
+    <div v-if="mixed.standaloneErrors" class="jsonforms-shadcn-control-error">
+      {{ mixed.standaloneErrors }}
     </div>
 
     <Accordion
@@ -175,21 +179,8 @@
       </AccordionItem>
     </Accordion>
 
-    <Button
-      v-else-if="mixed.isNestedComplexType"
-      type="button"
-      variant="outline"
-      class="jsonforms-shadcn-mixed-view-button"
-      :disabled="!mixed.navigationContext"
-      @click="mixed.selectCurrentPath"
-    >
-      View in tree
-    </Button>
-
     <DispatchRenderer
-      v-else-if="
-        !mixed.showPrimitiveInline && mixed.schema && mixed.uischema && !mixed.hideDispatch
-      "
+      v-else-if="mixed.showStandaloneBranch && mixed.schema && mixed.uischema"
       class="jsonforms-shadcn-mixed-content"
       :schema="mixed.schema"
       :uischema="mixed.uischema"

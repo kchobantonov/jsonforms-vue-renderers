@@ -21,6 +21,7 @@ export { default as PrimitivePresence } from './PrimitivePresence.vue';
 export { default as MixedTypeConfirmation } from './MixedTypeConfirmation.vue';
 export { default as MixedNodeEditor } from './MixedNodeEditor.vue';
 export { default as MixedTreeDetail } from './MixedTreeDetail.vue';
+export { default as MixedTypeSelectRow } from './MixedTypeSelectRow.vue';
 export { default as MixedTreeViewport } from './MixedTreeViewport.vue';
 export { default as IsolatedValueEditor } from './IsolatedValueEditor.vue';
 export { default as AdditionalPropertiesPager } from './CollectionPager.vue';

@@ -35,6 +35,7 @@ const uischema = computed<ControlElement>(() => ({
 }));
 
 provide(MixedTreeNavigationContextSymbol, {
+  selectedDetailPath: () => '',
   selectPath: (path) =>
     emit('navigate', [...props.node.segments, ...(path ? path.split('.') : [])]),
 });

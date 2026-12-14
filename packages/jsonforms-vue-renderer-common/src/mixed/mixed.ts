@@ -99,6 +99,7 @@ export interface MixedTreeRow {
 
 export interface MixedTreeNavigationContext {
   active?: () => boolean;
+  selectedDetailPath?: () => string | undefined;
   selectPath: (path: string) => void;
 }
 
@@ -657,7 +658,12 @@ export const useMixedTree = (input: {
     () => !inParentTree.value && isComplex.value && layout.value !== 'nested',
   );
 
-  const isNestedComplexType = computed(() => inParentTree.value && isComplex.value);
+  const isSelectedTreeDetail = computed(
+    () => navigationContext?.selectedDetailPath?.() === input.control.value.path,
+  );
+  const isNestedComplexType = computed(
+    () => inParentTree.value && isComplex.value && !isSelectedTreeDetail.value,
+  );
 
   const allNodes = computed(() =>
     showTreeView.value
@@ -938,6 +944,7 @@ export const useMixedTree = (input: {
     deleteNode,
     needsDeleteConfirmation,
     isNestedComplexType,
+    isSelectedTreeDetail,
     navigationContext,
     openedNodeIds,
     renameError,

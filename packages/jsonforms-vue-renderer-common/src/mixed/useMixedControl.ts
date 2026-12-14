@@ -113,12 +113,20 @@ export function useMixedControl(options: MixedControlOptions) {
     validator: () => jsonforms.core?.ajv,
     translate: () => t.value,
   });
-  const { activeNodeId, isNestedComplexType, selectedNode, showTreeView } = tree;
+  const { activeNodeId, isNestedComplexType, isSelectedTreeDetail, selectedNode, showTreeView } =
+    tree;
   const detail = computed(() => mixedTreeDetail(selectedNode.value, selected.value));
+  const showSelectedStructure = computed(
+    () => isSelectedTreeDetail.value && isComplexSelected.value,
+  );
   const showStructuredPanel = computed(
     () =>
       showTreeView.value ||
-      (isComplexSelected.value && !!schema.value && !!uischema.value && !isNestedComplexType.value),
+      (isComplexSelected.value &&
+        !!schema.value &&
+        !!uischema.value &&
+        !isNestedComplexType.value &&
+        !showSelectedStructure.value),
   );
   const showPrimitiveInline = computed(
     () =>
@@ -129,6 +137,14 @@ export function useMixedControl(options: MixedControlOptions) {
       !isNestedComplexType.value &&
       !isComplexSelected.value,
   );
+  const showStandaloneBranch = computed(
+    () =>
+      !isNestedComplexType.value &&
+      !showPrimitiveInline.value &&
+      !!selected.value &&
+      !hideDispatch.value,
+  );
+  const standaloneErrors = computed(() => (isNestedComplexType.value ? '' : control.value.errors));
   const displayLabel = computed(
     () => control.value.label ?? computedLabel.value.replace(/ \*$/, ''),
   );
@@ -147,9 +163,11 @@ export function useMixedControl(options: MixedControlOptions) {
     mixedTypeOptions,
     schema,
     uischema,
-    hideDispatch,
     detail,
     showPrimitiveInline,
+    showSelectedStructure,
+    showStandaloneBranch,
+    standaloneErrors,
     showStructuredPanel,
     displayLabel,
     handleSelectChange: (value: string | null) => selectType(value || null),

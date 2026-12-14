@@ -335,6 +335,11 @@ async function testMixedTreeFilterExample(page, tag) {
         }),
       );
     }
+    await search.fill('');
+    await root.getByText('Tree navigation', { exact: true }).click();
+    await detail.getByRole('button', { name: 'View in tree', exact: true }).press('Enter');
+    await detail.getByRole('combobox', { name: /milestones/i }).waitFor();
+    await detail.locator('input[value="Portland"]').waitFor();
   } finally {
     await page.setViewportSize(viewport);
   }

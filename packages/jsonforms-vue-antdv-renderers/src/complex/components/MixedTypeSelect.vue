@@ -3,47 +3,69 @@
     <label class="jsonforms-antdv-control-label" :data-required="required" :for="id">
       {{ label }}
     </label>
-    <ClearableTextField
-      :show="clearable && value !== ''"
-      restore-focus
-      trailing-icon
-      @clear="emit('change', '')"
-    >
-      <Select
-        ref="select"
-        :id="id"
-        :disabled="disabled"
-        :options="items"
-        :status="invalid ? 'error' : undefined"
-        :value="value === '' ? undefined : value"
-        style="width: 100%"
-        @update:value="emit('change', $event as string)"
-        @focus="emit('focus')"
-        @blur="emit('blur')"
-      />
-    </ClearableTextField>
+    <MixedTypeSelectRow>
+      <ClearableTextField
+        :show="clearable && value !== ''"
+        restore-focus
+        trailing-icon
+        @clear="emit('change', '')"
+      >
+        <Select
+          ref="select"
+          :id="id"
+          :disabled="disabled"
+          :options="items"
+          :status="invalid ? 'error' : undefined"
+          :value="value === '' ? undefined : value"
+          style="width: 100%"
+          @update:value="emit('change', $event as string)"
+          @focus="emit('focus')"
+          @blur="emit('blur')"
+        />
+      </ClearableTextField>
+      <template v-if="nested" #action>
+        <Tooltip :title="viewLabel" :trigger="['hover', 'focus']">
+          <Button type="text" :aria-label="viewLabel" @click.stop="emit('navigate')">
+            <template #icon><EyeOutlined aria-hidden="true" /></template>
+          </Button>
+        </Tooltip>
+      </template>
+    </MixedTypeSelectRow>
+    <template v-if="nested">
+      <div v-if="description" class="jsonforms-mixed-type-description">{{ description }}</div>
+      <div v-if="errors" class="jsonforms-mixed-type-error">{{ errors }}</div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useTranslator } from '@jsonforms/vue';
+import { MixedTypeSelectRow } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type {
   MixedTypeSelectEvents,
   MixedTypeSelectProps,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { Select, theme } from 'ant-design-vue';
-import { useTemplateRef, watchPostEffect } from 'vue';
+import { Button, Select, theme, Tooltip } from 'ant-design-vue';
+import { computed, useTemplateRef, watchPostEffect } from 'vue';
+import { EyeOutlined } from '@ant-design/icons-vue';
 import ClearableTextField from '../../controls/ClearableTextField.vue';
 
 const { token } = theme.useToken();
 
-const props = defineProps<MixedTypeSelectProps>();
+const props = defineProps<
+  MixedTypeSelectProps & { nested?: boolean; errors?: string; description?: string }
+>();
 const select = useTemplateRef('select');
 watchPostEffect(() => {
   // Ant Design Vue forwards ARIA attributes to the Select wrapper.
   const root = select.value?.$el as HTMLElement | undefined;
-  root?.querySelector('[role="combobox"]')?.setAttribute('aria-invalid', String(!!props.invalid));
+  const input = root?.querySelector('input[role="combobox"]');
+  input?.setAttribute('aria-invalid', String(!!props.invalid));
+  input?.setAttribute('aria-label', props.label);
 });
-const emit = defineEmits<MixedTypeSelectEvents>();
+const emit = defineEmits<MixedTypeSelectEvents & { navigate: [] }>();
+const t = useTranslator();
+const viewLabel = computed(() => t.value('mixed.viewInTree', 'View in tree'));
 </script>
 
 <style scoped>
@@ -55,6 +77,13 @@ const emit = defineEmits<MixedTypeSelectEvents>();
 
 .jsonforms-antdv-control-label[data-required='true']::after {
   content: ' *';
+  color: v-bind('token.colorError');
+}
+.jsonforms-mixed-type-description {
+  color: v-bind('token.colorTextSecondary');
+}
+
+.jsonforms-mixed-type-error {
   color: v-bind('token.colorError');
 }
 </style>
