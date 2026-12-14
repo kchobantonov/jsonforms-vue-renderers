@@ -5,6 +5,7 @@ import isEqual from 'lodash/isEqual';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { needsDestructiveConfirmation } from '../interaction/confirmation';
 import { usePendingEdits } from '../interaction/pendingEdits';
+import { containsRemovalGuard } from './containsRemoval';
 import type { RowDetailState } from './rowDetails';
 
 interface RowRemoval {
@@ -54,14 +55,22 @@ export function useArrayRowRemoval(
     options.value.restrict === true ? (control.value.arraySchema?.minItems ?? 0) : 0,
   );
 
+  const containsGuard = computed(() =>
+    options.value.restrict === true
+      ? containsRemovalGuard(form.core?.ajv, control.value.arraySchema, control.value.rootSchema)
+      : undefined,
+  );
+
   function canRemove(indices: readonly number[]) {
     return (
       permitsRemoval.value &&
       indices.length > 0 &&
       indices.every((index) => index >= 0 && index < rows.value.length) &&
-      rows.value.length - indices.length >= minimum.value
+      rows.value.length - indices.length >= minimum.value &&
+      (containsGuard.value?.(rows.value, indices) ?? true)
     );
   }
+  const canRemoveAny = computed(() => rows.value.some((_, index) => canRemove([index])));
   const isConfirming = computed(() => request.value !== undefined);
 
   function targetIsCurrent(target: RowRemoval) {
@@ -148,6 +157,7 @@ export function useArrayRowRemoval(
 
   return {
     canRemove,
+    canRemoveAny,
     isConfirming,
     removing,
     confirmation,

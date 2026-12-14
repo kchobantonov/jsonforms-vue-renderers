@@ -29,7 +29,7 @@
       variant="destructive"
       size="icon-xs"
       :class="classes.itemDelete"
-      :disabled="collection.removeDisabled.value"
+      :disabled="!collection.removal.canRemove([index])"
       :aria-label="collection.translations.value.removeAriaLabel"
       :title="collection.translations.value.removeTooltip"
       @click="collection.removal.requestRemoval([index], $event)"

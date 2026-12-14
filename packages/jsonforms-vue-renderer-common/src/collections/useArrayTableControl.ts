@@ -47,7 +47,7 @@ export function useArrayTableControl(
     'arrayTable',
     () => tableRoot.value,
   );
-  const canRemove = computed(() => removal.canRemove([0]));
+  const canRemove = removal.canRemoveAny;
 
   const add = () => {
     if (!canAdd.value) return;

@@ -26,7 +26,7 @@ export function useVuetifyCollection(
       tooltip: translations.removeTooltip,
       icon: current.itemDelete,
       className: style.itemDelete,
-      disabled: collection.removeDisabled.value,
+      disabled: !collection.removal.canRemove([index]),
       run: (event) => collection.removal.requestRemoval([index], event),
     };
     if (!appliedOptions.value.showSortButtons) return [deletion];

@@ -70,7 +70,7 @@
                 v-if="table.control.enabled"
                 danger
                 size="small"
-                :disabled="!table.canRemove"
+                :disabled="!table.removal.canRemove([record.index])"
                 :aria-label="`Remove item ${record.index + 1}`"
                 :title="`Remove item ${record.index + 1}`"
                 v-bind="antdvProps('RemoveButton')"

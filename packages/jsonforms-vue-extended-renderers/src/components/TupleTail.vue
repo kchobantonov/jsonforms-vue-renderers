@@ -28,7 +28,7 @@
       <TupleAction
         v-if="!options.disableRemove"
         kind="delete"
-        :disabled="!canDelete"
+        :disabled="!canRemove(Number(key))"
         :label="deleteLabel(Number(key))"
         @activate="requestDelete(Number(key), $event)"
       />
@@ -65,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
+import { useJsonForms, useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
 import { computed, nextTick, ref, shallowRef, watch, type Component } from 'vue';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
@@ -74,6 +74,7 @@ import TupleAction from './TupleAction.vue';
 import TuplePosition from './TuplePosition.vue';
 import type { TuplePositionBinding } from '../util/tupleLayout';
 import {
+  containsRemovalGuard,
   useCollectionPages,
   type CollectionRemoveDialogState,
   needsDestructiveConfirmation,
@@ -93,7 +94,8 @@ const props = defineProps<{
 const control = computed(() => props.control);
 const definition = computed(() => props.definition);
 const t = useTranslator();
-const pending = usePendingEdits();
+const form = useJsonForms();
+const pending = usePendingEdits(form);
 const local = computed(() => control.value.uischema.options);
 const extended = computed(() => control.value.config?.jsonformsExtended);
 const options = computed(() => ({ ...control.value.config, ...local.value }));
@@ -122,6 +124,11 @@ const canDelete = computed(
     editable.value &&
     !options.value.disableRemove &&
     (!restrict.value || data.value.length > (control.value.schema.minItems ?? 0)),
+);
+const containsGuard = computed(() =>
+  restrict.value
+    ? containsRemovalGuard(form.core?.ajv, control.value.schema, control.value.rootSchema)
+    : undefined,
 );
 const addError = ref('');
 const tailRegion = ref<HTMLElement>();
@@ -211,7 +218,12 @@ async function addItem() {
 }
 
 function canRemove(index: number) {
-  return canDelete.value && index >= prefixLength.value && index < data.value.length;
+  return (
+    canDelete.value &&
+    index >= prefixLength.value &&
+    index < data.value.length &&
+    (containsGuard.value?.(data.value, [index]) ?? true)
+  );
 }
 
 function remove(index: number) {

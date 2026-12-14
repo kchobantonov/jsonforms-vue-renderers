@@ -105,6 +105,7 @@ import { testManualElement } from './test/manual-element.mjs';
 import { testWebComponentFontImports, testWebComponentFonts } from './test/web-component-fonts.mjs';
 
 import {
+  testContainsRemoval,
   testTupleControls,
   testTupleDialect,
   testTuplePositionLayouts,
@@ -630,6 +631,7 @@ async function testTuples(page, tag) {
   await testTupleDialect(page, tag);
   await testTuplePositionLayouts(page, tag);
   await testTupleComplexDetails(page, tag);
+  await testContainsRemoval(page, tag);
 }
 
 async function testFocusedSpec(page, tag) {

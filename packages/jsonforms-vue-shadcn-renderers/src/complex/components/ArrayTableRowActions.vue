@@ -30,7 +30,7 @@
         type="button"
         variant="destructive"
         size="icon-xs"
-        :disabled="!table.canRemove.value"
+        :disabled="!table.removal.canRemove([index])"
         :aria-label="`Remove item ${index + 1}`"
         :title="`Remove item ${index + 1}`"
         v-bind="removeButtonProps"

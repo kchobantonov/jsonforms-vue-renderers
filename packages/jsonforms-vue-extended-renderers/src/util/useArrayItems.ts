@@ -71,7 +71,7 @@ export function useArrayItems(
     catalog,
     focusFallback,
   );
-  const removeDisabled = computed(() => !removal.canRemove([0]));
+  const removeDisabled = computed(() => !removal.canRemoveAny.value);
 
   function add() {
     if (addDisabled.value) return;

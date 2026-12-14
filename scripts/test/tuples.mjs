@@ -188,6 +188,72 @@ export async function testTupleControls(page, tag) {
   await testNestedTupleDelete(page, tag);
 }
 
+export async function testContainsRemoval(page, tag) {
+  const matches = { type: 'string', const: 'match' };
+  const row = { type: 'object', properties: { value: { type: 'string' } } };
+  const initial = {
+    tuple: ['fixed', 'match', 'keep'],
+    table: [{ value: 'match' }, { value: 'keep' }],
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        tuple: {
+          type: 'array',
+          title: 'Tuple minimum',
+          items: [{ type: 'string' }],
+          additionalItems: { type: 'string' },
+          contains: matches,
+        },
+        table: {
+          type: 'array',
+          title: 'Table minimum',
+          items: row,
+          contains: { type: 'object', required: ['value'], properties: { value: matches } },
+        },
+      },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Control', scope: '#/properties/tuple' },
+        { type: 'Control', scope: '#/properties/table', options: { table: true } },
+      ],
+    },
+    config: { restrict: true, jsonformsExtended: { confirmation: { default: 'never' } } },
+    data: initial,
+  });
+  try {
+    const tuple = form.getByRole('group', { name: 'Tuple minimum' });
+    const protectedItem = tuple.getByRole('button', { name: 'Delete Item 2' });
+    const removeRow = (index) =>
+      form
+        .locator(`[data-array-table-row="${index}"]`)
+        .getByRole('button', { name: /^(Remove item \d+|Delete button)$/ });
+    const protectedRow = removeRow(0);
+    assert.equal(await protectedItem.isDisabled(), true);
+    assert.equal(await protectedRow.isDisabled(), true);
+    await tuple.getByRole('button', { name: 'Delete Item 3' }).click();
+    await removeRow(1).click();
+    await removeRow(1).waitFor({ state: 'hidden' });
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      tuple: ['fixed', 'match'],
+      table: [{ value: 'match' }],
+    });
+
+    await form.evaluate((el) => {
+      el.config = { ...el.config, restrict: false };
+    });
+    await protectedItem.click();
+    await protectedRow.click();
+    await protectedRow.waitFor({ state: 'hidden' });
+    assert.deepEqual(await form.evaluate((el) => el.latestData), { tuple: ['fixed'], table: [] });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 async function testNestedTupleDelete(page, tag) {
   const initial = [{ positions: ['Fixed', 'Trailing'] }];
   const form = await mountTemplateForm(page, tag, {

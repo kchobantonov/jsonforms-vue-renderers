@@ -13,6 +13,7 @@ export {
 export * from './collections/arrayChoiceFeedback';
 export * from './collections/arrayTablePages';
 export { useArrayTableControl } from './collections/useArrayTableControl';
+export { containsRemovalGuard } from './collections/containsRemoval';
 export {
   useArrayRowRemoval,
   type CollectionRemoveDialogState,
