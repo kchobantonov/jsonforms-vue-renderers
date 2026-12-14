@@ -7,24 +7,27 @@
     >
       <strong>{{ item.label }}</strong>
       <span>{{ item.message }}</span>
-      <button
+      <ArrayChoiceAction
         v-if="
           item.imported && (typeof removable === 'function' ? removable(item.index) : removable)
         "
-        type="button"
+        kind="feedback"
+        :buttons="buttons"
+        :label="removeLabel(item.label)"
         @click="$emit('remove', item.index, item.value)"
-      >
-        {{ removeLabel(item.label) }}
-      </button>
+      />
     </li>
   </ul>
 </template>
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
+import ArrayChoiceAction from './ArrayChoiceAction.vue';
+import type { ArrayChoiceButtons } from './arrayChoiceButtons';
 
 defineProps<{
   id: string;
+  buttons?: ArrayChoiceButtons;
   entries: {
     index: number;
     value: unknown;
@@ -65,11 +68,5 @@ function removeLabel(label: string) {
     --jsonforms-array-choice-error,
     var(--jsonforms-shadcn-danger, rgb(var(--v-theme-error, 185, 28, 28)))
   );
-}
-
-.jsonforms-choice-feedback button {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
 }
 </style>

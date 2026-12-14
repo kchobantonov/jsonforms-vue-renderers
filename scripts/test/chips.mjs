@@ -5,6 +5,15 @@ import data from '@chobantonov/jsonforms-extended-spec/examples/array-choices/da
 import config from '@chobantonov/jsonforms-extended-spec/examples/array-choices/config.json' with { type: 'json' };
 import translations from '@chobantonov/jsonforms-extended-spec/examples/array-choices/translations.json' with { type: 'json' };
 
+export function nativeChoiceButton(button, tag) {
+  const selector = {
+    'jsonforms-vue-antdv': 'button.ant-btn',
+    'jsonforms-vue-shadcn': 'button[data-slot="button"]',
+    'jsonforms-vue-vuetify': 'button.v-btn',
+  }[tag];
+  return button.and(button.page().locator(selector));
+}
+
 export async function testChips(page, tag) {
   const published = uischema.elements[0].elements[1].elements.filter(
     (element) => element.type === 'Control',
@@ -44,18 +53,19 @@ export async function testChips(page, tag) {
   assert.deepEqual(await form.evaluate((el) => el.chipChanges?.scans ?? el.data.scans), data.scans);
   await scans.press('Enter');
   await assertChips(form, 'scans', [...data.scans, 'A-117']);
-  await form.getByRole('button', { name: 'Remove A-117', exact: true }).last().click();
+  const removeScan = form.getByRole('button', { name: 'Remove A-117', exact: true }).last();
+  await nativeChoiceButton(removeScan, tag).press('Enter');
   await assertChips(form, 'scans', data.scans);
   assert.ok(await scans.evaluate((el) => el.getRootNode().activeElement === el));
 
   await scans.fill('C-311');
-  await form
+  const add = form
     .locator('.jsonforms-chips')
     .filter({
       has: page.getByRole('textbox', { name: properties.scans.title }),
     })
-    .getByRole('button', { name: 'Add' })
-    .click();
+    .getByRole('button', { name: 'Add' });
+  await nativeChoiceButton(add, tag).click();
   await assertChips(form, 'scans', [...data.scans, 'C-311']);
 
   await tags.fill('oversize');

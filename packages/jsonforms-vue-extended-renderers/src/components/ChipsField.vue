@@ -6,16 +6,15 @@
           {{ token.error }}
         </span>
         <span :class="{ 'jsonforms-invalid-chip': token.error }">{{ token.label }}</span>
-        <button
+        <ArrayChoiceAction
           v-if="!disabled"
-          type="button"
+          kind="compact"
+          :buttons="buttons"
+          :label="removeLabel(token.label)"
           :disabled="!canRemoveAt(token.index)"
-          :aria-label="removeLabel(token.label)"
           :aria-describedby="token.feedbackId"
           @click="remove(token, $event)"
-        >
-          <span aria-hidden="true">×</span>
-        </button>
+        />
       </li>
     </ul>
 
@@ -33,20 +32,23 @@
       </select>
       <template v-else>
         <input ref="entry" v-model="draft" v-bind="entryAttributes" @keydown="handleKey" />
-        <button type="button" :disabled="!accepts(draftValue)" @click="addDraft">
-          {{ t('arrayChoices.add', 'Add') }}
-        </button>
+        <ArrayChoiceAction
+          kind="add"
+          :buttons="buttons"
+          :label="t('arrayChoices.add', 'Add')"
+          :disabled="!accepts(draftValue)"
+          @click="addDraft"
+        />
       </template>
-      <button
+      <ArrayChoiceAction
         v-if="canClear"
-        type="button"
+        kind="compact"
+        :buttons="buttons"
+        :label="t('control.clearValue', 'Clear value')"
         class="jsonforms-chip-clear"
-        :aria-label="t('control.clearValue', 'Clear value')"
         @mousedown.prevent
         @click="clearAll"
-      >
-        <span aria-hidden="true">×</span>
-      </button>
+      />
     </div>
   </div>
 </template>
@@ -61,9 +63,13 @@ import {
   useArrayChoiceModel,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
+import ArrayChoiceAction from './ArrayChoiceAction.vue';
+import type { ArrayChoiceButtons } from './arrayChoiceButtons';
+
 type Token = { index: number; label: string; error: string; feedbackId?: string };
 const props = defineProps<{
   control: ArrayChoiceField;
+  buttons?: ArrayChoiceButtons;
   describedBy?: string;
   options: {
     restrict?: boolean;
@@ -214,7 +220,7 @@ function blur(event: FocusEvent) {
   align-items: center;
   gap: 0.35rem;
   padding-inline: 0.45rem;
-  border-radius: 0.35rem;
+  border-radius: var(--ant-border-radius, 0.35rem);
   background: color-mix(in srgb, currentColor 9%, transparent);
   overflow-wrap: anywhere;
   max-inline-size: 100%;
@@ -230,22 +236,16 @@ function blur(event: FocusEvent) {
   color: var(--jsonforms-chip-error, #b91c1c);
 }
 
-.jsonforms-chip-entry :is(input, select) {
+.jsonforms-chip-entry input,
+.jsonforms-chip-entry select {
   flex: 1;
   min-inline-size: min(10rem, 100%);
   width: auto;
-}
-
-.jsonforms-chip-entry :is(input, select, button) {
   min-block-size: 2.25rem;
   padding: 0.35rem 0.55rem;
   background: var(--jsonforms-chip-surface, transparent);
   border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
-  border-radius: 0.35rem;
-}
-
-.jsonforms-chip button {
-  padding-inline: 0.25rem;
+  border-radius: var(--ant-border-radius, 0.35rem);
 }
 
 .jsonforms-chip-clear {
@@ -259,7 +259,8 @@ function blur(event: FocusEvent) {
   pointer-events: auto;
 }
 
-.jsonforms-chips :disabled {
+input:disabled,
+select:disabled {
   opacity: 0.6;
 }
 </style>

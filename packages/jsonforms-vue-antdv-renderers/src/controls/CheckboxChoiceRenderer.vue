@@ -19,6 +19,7 @@
       </div>
     </ClearableTextField>
     <ArrayChoiceFeedback
+      :buttons="arrayChoiceButtons"
       :id="feedbackId"
       :entries="entries"
       :removable="canRemoveAt"
@@ -40,6 +41,8 @@ import { useAntdvControl } from '../util';
 import ClearableTextField from './ClearableTextField.vue';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId } from './common';
+
+import { arrayChoiceButtons } from './arrayChoiceButtons';
 
 const props = defineProps(rendererProps<ControlElement>());
 const {

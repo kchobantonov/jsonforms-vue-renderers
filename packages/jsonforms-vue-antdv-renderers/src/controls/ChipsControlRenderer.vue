@@ -1,11 +1,8 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
     <ChipsField
-      :control="control"
-      :options="appliedOptions"
-      @change="onChange"
-      @focus="handleFocus"
-      @blur="handleBlur"
+      v-bind="{ control, options: appliedOptions, buttons: arrayChoiceButtons }"
+      v-on="{ change: onChange, focus: handleFocus, blur: handleBlur }"
     />
   </ControlWrapper>
 </template>
@@ -16,6 +13,8 @@ import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from '@jsonforms/vue';
 import { useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
+
+import { arrayChoiceButtons } from './arrayChoiceButtons';
 
 const props = defineProps(rendererProps<ControlElement>());
 const { control, appliedOptions, controlWrapper, handleFocus, handleBlur, onChange, styles } =

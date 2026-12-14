@@ -16,6 +16,7 @@
     >
       <template #default="{ messagesId }">
         <ChipsField
+          :buttons="arrayChoiceButtons"
           :control="control"
           :options="appliedOptions"
           :described-by="messagesId.value"
@@ -34,6 +35,8 @@ import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from '@jsonforms/vue';
 import { ControlWrapper, useVuetifyControl } from '@jsonforms/vue-vuetify';
 import { VInput, VLabel } from 'vuetify/components';
+
+import { arrayChoiceButtons } from './arrayChoiceButtons';
 
 const props = defineProps(rendererProps<ControlElement>());
 const {

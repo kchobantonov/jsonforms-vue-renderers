@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { activateClear, waitForClearVisibility } from './clear-button.mjs';
+import { nativeChoiceButton } from './chips.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 
 const clearLabel = 'Изчисти избраните стойности';
@@ -83,6 +84,7 @@ async function verifyArrayChoiceClear(page, tag, presentation) {
     await page.mouse.move(0, 0);
     await field.focus();
     await waitForClearVisibility(page, clear, true);
+    if (presentation.endsWith('chips')) await nativeChoiceButton(clear, tag).waitFor();
     await activateClear(page, clear, presentation === 'free chips' ? 'Enter' : 'Space');
     await field.and(page.locator(':focus')).waitFor();
     await clear.waitFor({ state: 'detached' });

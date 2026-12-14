@@ -23,6 +23,7 @@
       </div>
     </ClearableField>
     <ArrayChoiceFeedback
+      :buttons="arrayChoiceButtons"
       :id="feedbackId"
       :entries="entries"
       :removable="canRemoveAt"
@@ -44,6 +45,8 @@ import { useShadcnControl } from '../util';
 import ClearableField from './ClearableField.vue';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId } from './common';
+
+import { arrayChoiceButtons } from './arrayChoiceButtons';
 
 const props = defineProps(rendererProps<ControlElement>());
 const {

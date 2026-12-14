@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { nativeChoiceButton } from './chips.mjs';
 import example from '@chobantonov/jsonforms-extended-spec/examples/array-choices/schema.json' with { type: 'json' };
 import data from '@chobantonov/jsonforms-extended-spec/examples/array-choices/data.json' with { type: 'json' };
 import translations from '@chobantonov/jsonforms-extended-spec/examples/array-choices/translations.json' with { type: 'json' };
@@ -60,7 +61,7 @@ export async function testArrayChoiceFeedback(page, tag) {
     el.readonly = false;
   });
   await remove.waitFor();
-  await remove.click();
+  await nativeChoiceButton(remove, tag).press('Enter');
   await assertValue(form, 'checks', ['Email']);
   assert.ok(await checkGroup.getByRole('checkbox', { name: 'Email', exact: true }).isChecked());
 

@@ -31,6 +31,7 @@ export type { TupleActionButtons, TupleDialogProps } from './util/tupleDialog';
 export { default as ChipsField } from './components/ChipsField.vue';
 
 export { default as ArrayChoiceFeedback } from './components/ArrayChoiceFeedback.vue';
+export type { ArrayChoiceButtons } from './components/arrayChoiceButtons';
 export { useArrayChoiceFeedback } from '@chobantonov/jsonforms-vue-renderer-common';
 
 export {

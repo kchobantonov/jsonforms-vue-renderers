@@ -43,6 +43,7 @@
       </template>
     </ClearableField>
     <ArrayChoiceFeedback
+      :buttons="arrayChoiceButtons"
       :id="feedbackId"
       :entries="entries"
       :removable="canRemoveAt"
@@ -62,6 +63,8 @@ import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from 
 import { ControlWrapper, useVuetifyControl } from '@jsonforms/vue-vuetify';
 import { VCheckbox, VInput, VLabel } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
+
+import { arrayChoiceButtons } from './arrayChoiceButtons';
 
 const props = defineProps(rendererProps<ControlElement>());
 const {
