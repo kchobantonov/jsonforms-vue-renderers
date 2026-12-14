@@ -1015,6 +1015,7 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
   const editor = dataPane.locator('.monaco-editor');
   await editor.waitFor();
   await testSplitEditorActions(page, dataPane, editor);
+  await testWorkspaceLayoutSwitch(page, tag, split, editor);
   if (tag.endsWith('-shadcn')) {
     const tabs = page.getByRole('tablist', { name: 'Example workspace' });
     const schemaTab = tabs.getByRole('tab', { name: 'Schema', exact: true });
@@ -1038,6 +1039,39 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Read-only', exact: true }).click();
   await page.waitForFunction(() => window.location.hash.includes('read-only=true'));
+}
+
+async function testWorkspaceLayoutSwitch(page, tag, split, editor) {
+  const field = page.getByRole('textbox', { name: 'First Name', exact: true });
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  await field.evaluate((element) => (element.dataset.layoutProbe = 'retained'));
+  await replaceJson(page, editor, '{"firstName":"Unapplied layout draft"}');
+
+  async function setLayout(label, value) {
+    await settings.click();
+    const control = drawer.getByLabel('Demo layout', { exact: true });
+    if (tag.endsWith('-antdv')) await selectOneOf(page, control, label);
+    else await control.selectOption(value);
+    await drawer.getByRole('button', { name: 'Close settings', exact: true }).click();
+    await drawer.waitFor({ state: 'hidden' });
+  }
+
+  await setLayout('Default', '');
+  await split
+    .getByRole('separator', { name: /^Resize form and data/ })
+    .waitFor({ state: 'hidden' });
+  await page.getByRole('tab', { name: 'Data', exact: true }).waitFor();
+  assert.equal(await field.getAttribute('data-layout-probe'), 'retained');
+  assert.equal(await field.inputValue(), 'Edited name');
+
+  await setLayout('Demo and data', 'demo-and-data');
+  await editor
+    .locator('.view-lines')
+    .getByText(/Unapplied\s+layout\s+draft/)
+    .waitFor();
+  assert.equal(await field.getAttribute('data-layout-probe'), 'retained');
+  assert.equal(await field.inputValue(), 'Edited name');
 }
 
 async function testAntdvSplitterDirection(page, divider, formPane, dataPane) {

@@ -1,18 +1,24 @@
 <template>
   <ResizablePanelGroup
     class="demo-splitter"
+    :data-split="showData ? '' : undefined"
     :direction="compact ? 'vertical' : 'horizontal'"
     :dir="rtl ? 'rtl' : 'ltr'"
   >
-    <ResizablePanel class="demo-splitter-main" :default-size="75" :min-size="20">
+    <ResizablePanel
+      class="demo-splitter-main"
+      :class="{ 'panel demo-panel': !showData }"
+      :default-size="showData ? 75 : 100"
+      :min-size="20"
+    >
       <slot />
     </ResizablePanel>
     <ResizableHandle
-      v-if="!compact"
+      v-if="showData && !compact"
       class="demo-splitter-handle"
       aria-label="Resize form and data panels"
     />
-    <ResizablePanel class="demo-splitter-data" :default-size="25" :min-size="20">
+    <ResizablePanel v-if="showData" class="demo-splitter-data" :default-size="25" :min-size="20">
       <slot name="data" />
     </ResizablePanel>
   </ResizablePanelGroup>
@@ -22,12 +28,12 @@
 import { useDemoMediaQuery } from '@chobantonov/jsonforms-vue-demo-common';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './ui/resizable';
 
-defineProps<{ rtl: boolean }>();
+defineProps<{ rtl: boolean; showData: boolean }>();
 const compact = useDemoMediaQuery('(max-width: 700px)');
 </script>
 
 <style scoped>
-.demo-splitter {
+.demo-splitter[data-split] {
   min-height: calc(100vh - 15rem);
 }
 

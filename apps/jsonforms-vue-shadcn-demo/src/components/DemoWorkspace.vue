@@ -30,13 +30,10 @@
       <TabsTrigger v-for="tab in tabs" :key="tab.key" :value="tab.key">{{ tab.label }}</TabsTrigger>
     </TabsList>
     <TabsContent value="demo">
-      <DemoDataSplitter v-if="layout === 'demo-and-data'" :rtl="rtl">
+      <DemoDataSplitter :show-data="layout === 'demo-and-data'" :rtl="rtl">
         <slot name="demo" />
         <template #data><slot name="editor" :tab="{ key: 'data', label: 'Data' }" /></template>
       </DemoDataSplitter>
-      <div v-else class="panel demo-panel">
-        <slot name="demo" />
-      </div>
     </TabsContent>
     <TabsContent
       v-for="tab in tabs"

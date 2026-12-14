@@ -2,6 +2,7 @@
   <Splitpanes
     ref="splitter"
     class="demo-splitter"
+    :data-split="showData ? '' : undefined"
     :data-resizing="resizing ? '' : undefined"
     :horizontal="compact"
     :rtl="rtl"
@@ -10,10 +11,22 @@
     @keydown="resizeWithKeyboard"
     @resized="resizing = false"
   >
-    <Pane class="demo-splitter-main" :size="size" :min-size="20" :max-size="80">
+    <Pane
+      class="demo-splitter-main"
+      :class="{ panel: !showData }"
+      :size="showData ? size : 100"
+      :min-size="20"
+      :max-size="showData ? 80 : 100"
+    >
       <slot />
     </Pane>
-    <Pane class="demo-splitter-data" :size="100 - size" :min-size="20" :max-size="80">
+    <Pane
+      v-if="showData"
+      class="demo-splitter-data"
+      :size="100 - size"
+      :min-size="20"
+      :max-size="80"
+    >
       <slot name="data" />
     </Pane>
   </Splitpanes>
@@ -26,13 +39,13 @@ import { ref, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import 'splitpanes/dist/splitpanes.css';
 import { useDemoMediaQuery } from '../app/useDemoMediaQuery';
 
-defineProps<{ rtl: boolean }>();
+const props = defineProps<{ rtl: boolean; showData: boolean }>();
 const resizing = ref(false);
 const compact = useDemoMediaQuery('(max-width: 700px)');
 const splitter = useTemplateRef<ComponentPublicInstance>('splitter');
 const { size, rememberSize, resizeWithKeyboard } = useSplitPanePair(splitter, 75, () => ({
   label: 'Resize form and data panes',
-  enabled: !compact.value,
+  enabled: props.showData && !compact.value,
   minSize: 20,
   maxSize: 80,
 }));
@@ -46,6 +59,8 @@ function onResize(panes: { size: number }[]) {
 <style scoped>
 .demo-splitter {
   height: auto;
+}
+.demo-splitter[data-split] {
   min-height: calc(100vh - 15rem);
 }
 .demo-splitter :deep(.splitpanes__pane) {

@@ -28,13 +28,12 @@
             </Tooltip>
           </span>
         </template>
-        <DemoSplitter v-if="layout === 'demo-and-data'" :rtl="rtl">
+        <DemoSplitter :show-data="layout === 'demo-and-data'" :rtl="rtl">
           <slot name="demo" />
           <template #data>
             <slot name="editor" :tab="{ key: 'data', label: 'Data' }" />
           </template>
         </DemoSplitter>
-        <div v-else class="panel"><slot name="demo" /></div>
       </TabPane>
       <TabPane v-for="tab in tabs" :key="tab.key" :tab="tab.label">
         <slot name="editor" :tab="tab" />
