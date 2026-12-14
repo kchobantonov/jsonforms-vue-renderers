@@ -16,7 +16,7 @@ This package does not ship generated Shadcn component source. In keeping with Sh
 application-ownership model, add the minimum component set to the consuming application:
 
 ```bash
-pnpm dlx shadcn-vue@latest add accordion button calendar checkbox dialog field input native-select popover radio-group resizable select slider stepper switch table tabs textarea tooltip
+pnpm dlx shadcn-vue@latest add accordion breadcrumb button calendar checkbox dialog field input native-select popover radio-group resizable select slider stepper switch table tabs textarea tooltip
 ```
 
 The optional `@chobantonov/jsonforms-vue-shadcn-extended-renderers` package additionally

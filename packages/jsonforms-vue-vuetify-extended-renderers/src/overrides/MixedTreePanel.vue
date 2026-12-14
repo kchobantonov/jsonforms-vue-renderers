@@ -39,6 +39,7 @@
       @keydown.right.prevent="nudge(5)"
     />
     <MixedTreeViewport pane="detail" class="jsonforms-vuetify-mixed-detail-pane">
+      <MixedTreeBreadcrumbs :items="breadcrumbs" @navigate="selectSegments" />
       <MixedTreeDetail
         v-if="selectedNode && detail"
         :key="selectedNode.nodeId"
@@ -71,6 +72,7 @@ import { useTranslator } from '@jsonforms/vue';
 import { IsDynamicPropertyContext } from '@jsonforms/vue-vuetify';
 import { ref } from 'vue';
 import { VTextField } from 'vuetify/components';
+import MixedTreeBreadcrumbs from './MixedTreeBreadcrumbs.vue';
 import MixedTreeRow from './MixedTreeRow.vue';
 
 const props = defineProps<{
@@ -82,7 +84,8 @@ const props = defineProps<{
   cells: JsonFormsCellRendererRegistryEntry[];
 }>();
 const t = useTranslator();
-const { selectSegments, selectedNode, treeRows, treeSearch, updateIsolatedNode } = props.tree;
+const { breadcrumbs, selectSegments, selectedNode, treeRows, treeSearch, updateIsolatedNode } =
+  props.tree;
 
 const workspace = ref<HTMLElement>();
 const treeWidth = ref(28);

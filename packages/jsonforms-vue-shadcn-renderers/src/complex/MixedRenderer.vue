@@ -147,6 +147,7 @@
             <ResizableHandle class="jsonforms-shadcn-mixed-splitter" />
             <ResizablePanel>
               <MixedTreeViewport pane="detail" class="jsonforms-shadcn-mixed-detail-pane">
+                <MixedTreeBreadcrumbs :items="mixed.breadcrumbs" @navigate="mixed.selectSegments" />
                 <MixedTreeDetail
                   v-if="mixed.selectedNode && mixed.detail"
                   :key="mixed.selectedNode.nodeId"
@@ -230,6 +231,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@jsonforms-vue-shadcn-ui/resizable';
+import MixedTreeBreadcrumbs from './components/MixedTreeBreadcrumbs.vue';
 import MixedTreeRow from './components/MixedTreeRow.vue';
 import MixedTypeSelect from './components/MixedTypeSelect.vue';
 import { IsDynamicPropertyContext, useShadcnControl } from '../util';

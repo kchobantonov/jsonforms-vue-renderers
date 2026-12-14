@@ -97,6 +97,13 @@ export interface MixedTreeRow {
   depth: number;
 }
 
+export interface MixedTreeBreadcrumb {
+  id: string;
+  segments: string[];
+  label: string;
+  rootType?: 'object' | 'array';
+}
+
 export interface MixedTreeNavigationContext {
   active?: () => boolean;
   selectedDetailPath?: () => string | undefined;
@@ -694,6 +701,21 @@ export const useMixedTree = (input: {
   );
   const selectedNode = computed(() => nodesById.value.get(activeNodeId.value));
 
+  const breadcrumbs = computed<MixedTreeBreadcrumb[]>(() => {
+    const selected = selectedNode.value;
+    const [root] = allNodes.value;
+    if (!selected || !root || (root.jsonType !== 'object' && root.jsonType !== 'array')) return [];
+
+    return [
+      { id: root.nodeId, segments: [], label: '', rootType: root.jsonType },
+      ...selected.segments.map((key, index) => {
+        const segments = selected.segments.slice(0, index + 1);
+        const id = treeNodeId(input.control.value.path, segments);
+        return { id, segments, label: nodesById.value.get(id)?.label ?? key };
+      }),
+    ];
+  });
+
   const treeRows = computed<MixedTreeRow[]>(() => {
     const rows: MixedTreeRow[] = [];
     function visit(nodes: MixedTreeNode[], depth: number) {
@@ -937,6 +959,7 @@ export const useMixedTree = (input: {
 
   return {
     activeNodeId,
+    breadcrumbs,
     cancelDelete,
     cancelRename,
     commitRename,

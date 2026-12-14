@@ -27,6 +27,7 @@ behavioral contract and keep this file up to date with measured results.
 - [x] Put the Show and Hide primitive values action on the mixed tree root in all three families. The focused `--mixed-selectors-only` browser lane checks the tooltip, keyboard focus, empty search results, and retained detail edits. Add `--demos` to replay the published fixture in both host modes.
 - [x] Bound the mixed tree and detail viewports in all three families. The focused `--mixed-selectors-only` lane checks independent keyboard scrolling, horizontal tree overflow, and responsive stacking while preserving the detail value.
 - [x] Put a native View icon beside nested mixed selectors. The focused browser checks verify label placement, keyboard navigation to object and array editors, and type changes on the selected node. The published demo fixture also exercises navigation to a dynamic array property.
+- [x] Add native breadcrumbs to the three mixed-value detail panes. The focused browser checks verify keyboard navigation to ancestors, an icon-only root, literal property names, array item labels, and a non-interactive current segment.
 - [ ] Resolve the remaining Fallow complexity and duplication findings with focused behavior checks.
 
 ## 2. Establish release and development checks

@@ -147,9 +147,7 @@
             @keydown.right.prevent="nudgeSplitter(5)"
           />
           <MixedTreeViewport pane="detail" class="jsonforms-antdv-mixed-detail-pane">
-            <div class="jsonforms-antdv-mixed-detail-header">
-              {{ selectedNode?.title ?? computedLabel }}
-            </div>
+            <MixedTreeBreadcrumbs :items="breadcrumbs" @navigate="selectSegments" />
             <MixedTreeDetail
               v-if="selectedNode && detail"
               :key="selectedNode.nodeId"
@@ -215,6 +213,7 @@ import {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { Button, Collapse, CollapsePanel, Input, Modal, Tree, theme } from 'ant-design-vue';
 import { computed, useTemplateRef, onBeforeUnmount, provide, ref } from 'vue';
+import MixedTreeBreadcrumbs from './components/MixedTreeBreadcrumbs.vue';
 import MixedTreeTitle from './components/MixedTreeTitle.vue';
 import { activateCollapseHeader } from '../layouts/common';
 import MixedTypeSelect from './components/MixedTypeSelect.vue';
@@ -258,6 +257,7 @@ const {
   displayLabel,
   handleSelectChange,
   activeNodeId,
+  breadcrumbs,
   cancelDelete,
   cancelRename,
   commitRename,
@@ -484,12 +484,6 @@ onBeforeUnmount(stopSplitterDrag);
   background:
     linear-gradient(#1677ff, #1677ff) center / 2px 100% no-repeat,
     rgb(22 119 255 / 0.08);
-}
-
-.jsonforms-antdv-mixed-detail-header {
-  color: rgb(17 24 39);
-  font-weight: 650;
-  margin-block-end: 0.75rem;
 }
 
 .jsonforms-antdv-mixed-content {
