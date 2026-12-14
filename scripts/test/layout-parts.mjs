@@ -311,7 +311,11 @@ async function testSplitterSizes(page, tag) {
     elements: [
       pane('Fixed pane', 'fixed', { width: 160, minWidth: 100 }),
       pane('Weighted pane', 'weighted', { weight: 3, minWidth: 200, maxWidth: 500 }),
-      pane('Visible pane', 'visible', { span: 8, weight: 99 }),
+      {
+        type: 'Spacer',
+        size: 64,
+        options: { part: 'visible', layout: { span: 8, weight: 99 } },
+      },
       pane('Hidden pane', 'hidden', { weight: 1 }, hiddenRule),
     ],
   });

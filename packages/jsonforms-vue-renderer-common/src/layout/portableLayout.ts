@@ -35,6 +35,7 @@ const hasLegacyColumns = (element: UISchemaElement) =>
 export function hasPortableLayoutOptions(layout: Layout, config: unknown) {
   const defaults = defaultsOf(config);
   return (
+    layout.options?.resizable !== undefined ||
     containerKeys.some(
       (key) => layout.options?.[key] !== undefined || defaults?.[key] !== undefined,
     ) ||
@@ -109,6 +110,20 @@ function resolveWrap(
   return false;
 }
 
+function diagnoseResizable(
+  options: Options | undefined,
+  splitter: boolean,
+  diagnostics: UIDiagnostic[],
+) {
+  const value = options?.resizable;
+  if (value === undefined) return;
+  if (!splitter) {
+    diagnose(diagnostics, 'options.resizable has no effect outside a split layout.');
+  } else if (typeof value !== 'boolean') {
+    diagnose(diagnostics, 'options.resizable must be a boolean and was ignored.');
+  }
+}
+
 export function resolveLayoutSizing(
   options: Options | undefined,
   config: unknown,
@@ -132,6 +147,7 @@ export function resolveLayoutSizing(
     alignmentIn(justification),
     diagnostics,
   );
+  diagnoseResizable(options, splitter, diagnostics);
   const style: CSSProperties = {
     display: 'flex',
     flexDirection: direction,
@@ -219,6 +235,18 @@ function itemMode(
   return { span, weight, hasSplitSpan };
 }
 
+function warnConflictingModes(
+  modes: { fixed?: Dimension; span?: number; weight?: number },
+  warn: (message: string) => void,
+) {
+  const active = Object.entries(modes)
+    .filter(([, value]) => value !== undefined)
+    .map(([mode]) => mode);
+  if (active.length > 1) {
+    warn(`Multiple sizing modes (${active.join(', ')}); using ${active[0]}.`);
+  }
+}
+
 export function resolveLayoutItem(
   element: UISchemaElement,
   index: number,
@@ -229,10 +257,12 @@ export function resolveLayoutItem(
   const options = itemOptions(element);
   const { fixed, crossStyle, measure } = itemDimensions(options, layout, warn);
   const { span, weight, hasSplitSpan } = itemMode(options, layout, warn);
-  const spacer = element.type === 'Spacer' ? spacerDimension(element) : undefined;
+  const modes = { fixed, span, weight };
+  warnConflictingModes(modes, warn);
+  const spacer = !hasSplitSpan && element.type === 'Spacer' ? spacerDimension(element) : undefined;
   const style: CSSProperties = {
     minWidth: layout.minimum === undefined ? 0 : css(layout.minimum),
-    flex: itemBasis({ fixed, span, weight, spacer }, layout),
+    flex: itemBasis({ ...modes, spacer }, layout),
     ...crossStyle,
   };
 

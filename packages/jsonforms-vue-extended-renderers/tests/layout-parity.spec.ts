@@ -4,6 +4,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { JsonForms } from '@jsonforms/vue';
 import { markRaw } from 'vue';
 import { RuleEffect, rankWith, uiTypeIs } from '@jsonforms/core';
+import { resolveLayoutItem, resolveLayoutSizing } from '@chobantonov/jsonforms-vue-renderer-common';
 import { horizontalLayoutWidths, groupHasData, hasGroupValue } from '../src/util/layoutState';
 import { presentationRenderers } from '../src/renderers/presentation';
 import Horizontal from '../src/renderers/HorizontalColumnsRenderer.vue';
@@ -178,4 +179,51 @@ describe('Svelte layout parity', () => {
       }
     },
   );
+});
+
+describe('portable sizing hints', () => {
+  it('reports competing modes and preserves fixed, span, weight precedence', () => {
+    const layout = resolveLayoutSizing({ gridColumns: 4, gap: 0 }, undefined, 'row');
+    const child = (hints: Record<string, unknown>) =>
+      resolveLayoutItem({ type: 'Control', options: { layout: hints } }, 0, layout);
+    const fixed = child({ width: 100, span: 2, weight: 3 });
+    const span = child({ span: 2, weight: 3 });
+    const invalid = child({ width: -1, weight: 3 });
+
+    expect(fixed.style.flex).toBe('0 1 100px');
+    expect(fixed.diagnostics.map(({ message }) => message)).toContain(
+      'Layout child 1: Multiple sizing modes (fixed, span, weight); using fixed.',
+    );
+    expect(span.style.flex).toBe('0 1 calc(50% - 0.5 * 0px)');
+    expect(span.diagnostics.map(({ message }) => message)).toContain(
+      'Layout child 1: Multiple sizing modes (span, weight); using span.',
+    );
+    expect(invalid.style.flex).toBe('3 1 0px');
+    expect(invalid.diagnostics).toHaveLength(1);
+    expect(invalid.diagnostics[0].message).toMatch(/width must be a non-negative dimension/);
+  });
+
+  it('treats resizable as a splitter-only boolean hint', () => {
+    const options = { resizable: false };
+    expect(
+      resolveLayoutSizing(options, undefined, 'row').diagnostics.map(({ message }) => message),
+    ).toEqual(['options.resizable has no effect outside a split layout.']);
+    expect(resolveLayoutSizing(options, undefined, 'row', true).diagnostics).toEqual([]);
+    expect(
+      resolveLayoutSizing({ resizable: 'false' }, undefined, 'row', true).diagnostics.map(
+        ({ message }) => message,
+      ),
+    ).toEqual(['options.resizable must be a boolean and was ignored.']);
+  });
+
+  it('uses Auto for a splitter Spacer with span and keeps explicit fixed sizing', () => {
+    const layout = resolveLayoutSizing(undefined, undefined, 'row', true);
+    const spacer = (hints: Record<string, unknown>) =>
+      resolveLayoutItem({ type: 'Spacer', options: { layout: hints } }, 0, layout);
+    const auto = spacer({ span: 2, weight: 3 });
+    expect(auto.style.flex).toBe('1 1 0px');
+    expect(auto.diagnostics.map(({ code }) => code)).toEqual(['splitLayout.spanUnsupported']);
+    expect(spacer({ span: 2, width: 100 }).style.flex).toBe('0 1 100px');
+    expect(spacer({}).style.flex).toBe('0 1 32px');
+  });
 });
