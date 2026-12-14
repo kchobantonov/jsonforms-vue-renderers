@@ -102,6 +102,8 @@ export {
 } from './util/arrayItemDetail';
 export { useArrayItems } from './util/useArrayItems';
 export { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
+export { default as GroupDisclosure } from './components/GroupDisclosure.vue';
+export { default as GroupIndicators } from './components/GroupIndicators.vue';
 export { default as GroupItems } from './components/GroupItems.vue';
 export { default as GroupRegions } from './components/GroupRegions.vue';
 

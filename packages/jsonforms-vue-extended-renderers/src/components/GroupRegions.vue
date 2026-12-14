@@ -13,8 +13,7 @@
         <span v-else>{{ layout.label }}</span>
       </div>
       <div class="jsonforms-group-status">
-        <SectionDataIndicator v-if="group.hasData.value" />
-        <ContainerValidationIndicator :element="layout.uischema" :path="layout.path" />
+        <GroupIndicators :layout="layout" :has-data="group.hasData.value" />
         <slot
           v-if="group.collapsible.value"
           name="disclosure"
@@ -47,9 +46,8 @@ import { DispatchRenderer } from '@jsonforms/vue';
 import { toRef } from 'vue';
 import { useGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useGroupItemSizing, type useGroupState } from '../util/layoutState';
-import ContainerValidationIndicator from './ContainerValidationIndicator.vue';
+import GroupIndicators from './GroupIndicators.vue';
 import GroupItems from './GroupItems.vue';
-import SectionDataIndicator from './SectionDataIndicator.vue';
 
 const props = defineProps<{
   layout: LayoutProps & { uischema: Layout };

@@ -1,55 +1,34 @@
 <template>
   <Card v-if="showRegions" :class="input.styles.group.root" v-bind="input.antdvProps('Card')">
     <GroupRegions :layout="input.layout.value" :group="group" :item-class="input.styles.group.item">
-      <template #disclosure="{ label, controls, expanded, toggle }">
-        <Button
-          type="text"
-          size="small"
-          native-type="button"
-          class="jsonforms-group-disclosure"
-          :aria-label="label"
-          :aria-controls="controls"
-          :aria-expanded="expanded"
-          @click="toggle"
-          ><DownOutlined v-if="expanded" aria-hidden="true" /><RightOutlined
-            v-else
-            aria-hidden="true"
-        /></Button>
+      <template #disclosure="disclosure">
+        <GroupDisclosure v-bind="{ ...disclosure, ...disclosureOptions }" />
       </template>
     </GroupRegions>
   </Card>
   <Collapse
     v-else-if="showCollapse"
-    :active-key="group.collapsed.value ? [] : ['group']"
+    :active-key="expandedKeys"
     @change="group.toggle()"
     :class="input.styles.group.root"
     v-bind="input.antdvProps('Collapse')"
   >
     <CollapsePanel
       key="group"
-      :header="input.layout.value.label || 'Group'"
+      :header="groupLabel"
       :force-render="true"
       @keydown.space="activateCollapseHeader"
     >
       <template #extra
-        ><SectionDataIndicator v-if="group.hasData.value" />
-        <ContainerValidationIndicator
-          :element="input.layout.value.uischema"
-          :path="input.layout.value.path"
+        ><GroupIndicators :layout="input.layout.value" :has-data="group.hasData.value"
       /></template>
       <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
     </CollapsePanel>
   </Collapse>
   <fieldset v-else-if="showBare" :class="[groupClasses, input.styles.group.bare]">
-    <legend
-      v-if="input.layout.value.label || group.hasData.value"
-      :class="input.styles.group.label"
-    >
-      {{ input.layout.value.label }}<SectionDataIndicator v-if="group.hasData.value" />
-      <ContainerValidationIndicator
-        :element="input.layout.value.uischema"
-        :path="input.layout.value.path"
-      />
+    <legend v-if="showLegend" :class="input.styles.group.label">
+      {{ input.layout.value.label
+      }}<GroupIndicators :layout="input.layout.value" :has-data="group.hasData.value" />
     </legend>
     <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
   </fieldset>
@@ -60,11 +39,10 @@
     v-bind="input.antdvProps('Card')"
   >
     <template #extra
-      ><SectionDataIndicator v-if="group.hasData.value" />
-      <ContainerValidationIndicator
-        v-if="input.layout.value.label"
-        :element="input.layout.value.uischema"
-        :path="input.layout.value.path"
+      ><GroupIndicators
+        :layout="input.layout.value"
+        :has-data="group.hasData.value"
+        :show-validation="!!input.layout.value.label"
     /></template>
     <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
   </Card>
@@ -77,10 +55,10 @@ import { DownOutlined, RightOutlined } from '@ant-design/icons-vue';
 import { Button, Card, Collapse, CollapsePanel } from 'ant-design-vue';
 import { computed } from 'vue';
 import {
-  ContainerValidationIndicator,
+  GroupDisclosure,
+  GroupIndicators,
   GroupItems,
   GroupRegions,
-  SectionDataIndicator,
   useGroupState,
   useGroupItems,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
@@ -88,10 +66,20 @@ import { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useAntdvLayout } from '../util';
 import { activateCollapseHeader } from './common';
 
+const disclosureOptions = {
+  button: Button,
+  buttonProps: { type: 'text', size: 'small', htmlType: 'button' },
+  expandedIcon: DownOutlined,
+  collapsedIcon: RightOutlined,
+};
+
 const props = defineProps(rendererProps<Layout>());
 const input = useAntdvLayout(useJsonFormsLayout(props as RendererProps<Layout>));
 const itemProps = useGroupItems(input.layout);
 const group = useGroupState(input.layout, input.appliedOptions);
+const expandedKeys = computed(() => (group.collapsed.value ? [] : ['group']));
+const groupLabel = computed(() => input.layout.value.label || 'Group');
+const showLegend = computed(() => !!input.layout.value.label || group.hasData.value);
 const showRegions = computed(
   () => input.layout.value.visible && hasGroupRegions(input.layout.value.uischema),
 );

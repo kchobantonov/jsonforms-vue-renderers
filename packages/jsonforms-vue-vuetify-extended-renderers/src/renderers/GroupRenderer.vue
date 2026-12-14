@@ -32,8 +32,7 @@
     <VExpansionPanel value="group">
       <VExpansionPanelTitle :aria-label="groupLabel">
         {{ groupLabel }}
-        <SectionDataIndicator v-if="group.hasData.value" />
-        <ContainerValidationIndicator :element="layout.uischema" :path="layout.path" />
+        <GroupIndicators :layout="layout" :has-data="group.hasData.value" />
       </VExpansionPanelTitle>
       <VExpansionPanelText eager>
         <div>
@@ -55,8 +54,7 @@
       v-bind="vuetifyProps('v-card-title')"
     >
       {{ layout.label }}
-      <SectionDataIndicator v-if="group.hasData.value" />
-      <ContainerValidationIndicator :element="layout.uischema" :path="layout.path" />
+      <GroupIndicators :layout="layout" :has-data="group.hasData.value" />
     </VCardTitle>
     <GroupItems
       v-bind="itemProps"
@@ -82,10 +80,9 @@ import {
 } from 'vuetify/components';
 import { computed } from 'vue';
 import {
-  ContainerValidationIndicator,
+  GroupIndicators,
   GroupItems,
   GroupRegions,
-  SectionDataIndicator,
   useGroupState,
   useGroupItems,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
