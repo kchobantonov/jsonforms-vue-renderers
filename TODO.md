@@ -1151,6 +1151,10 @@ following day.
       right-to-left resize anchoring, and footer reachability while the body
       scrolls. The published demo also checks focus, draft retention on
       maximize, and Cancel and Apply at 390px in both host modes.
+- [x] Use each UI family's icon buttons for Maximize, Restore, and Close
+      in cell and whole-row dialogs. Chromium verifies keyboard activation,
+      draft retention through maximize and restore, and focus return after
+      Close in the three standalone elements, including Vuetify AG Grid.
 - [x] Verify nested composite drafts in ordinary tables and Vuetify AG Grid.
       Inner Apply updates only the outer draft. Escape and backdrop dismissal
       discard it. A pointer gesture that begins inside the dialog keeps it

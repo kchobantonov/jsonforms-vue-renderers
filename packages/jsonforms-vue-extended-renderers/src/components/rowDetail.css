@@ -6,7 +6,7 @@
   display: flex;
   overflow: hidden;
   border: 1px solid var(--jsonforms-shadcn-border, rgb(var(--v-border-color, 128, 128, 128) / 22%));
-  border-radius: 0.5rem;
+  border-radius: var(--ant-border-radius, 0.5rem);
   block-size: min(33rem, 70dvh);
 }
 .jsonforms-detail-frame[data-placement='bottom'] {
@@ -150,14 +150,14 @@
 .jsonforms-detail-dialog-header h2 {
   flex: 1 1 auto;
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--ant-font-size-lg, 1.125rem);
 }
 .jsonforms-detail-dialog-header h2[data-draggable] {
   cursor: move;
   touch-action: none;
   user-select: none;
 }
-.jsonforms-detail-dialog-header button,
+.jsonforms-detail-header-button,
 .jsonforms-detail-dialog-resize {
   border: 0;
   background: transparent;

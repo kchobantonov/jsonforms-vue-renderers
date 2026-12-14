@@ -1,4 +1,5 @@
 import type { RowDetailButtons } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { Maximize2Icon, Minimize2Icon, XIcon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 
 export const detailButtons = {
@@ -6,4 +7,10 @@ export const detailButtons = {
   trigger: { type: 'button', size: 'sm', variant: 'outline' },
   cancel: { type: 'button', variant: 'outline' },
   apply: { type: 'button' },
+  header: {
+    props: { type: 'button', variant: 'ghost', size: 'icon-xs' },
+    maximize: Maximize2Icon,
+    restore: Minimize2Icon,
+    close: XIcon,
+  },
 } satisfies RowDetailButtons;

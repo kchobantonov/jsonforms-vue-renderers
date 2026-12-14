@@ -56,6 +56,7 @@
       :options="cell.uischema.options"
       :row-bound-label="rowBoundLabel"
       :trigger="trigger"
+      :detail-buttons="detailButtons"
       @dismiss="open = false"
     />
     <MixedTypeConfirmation
@@ -95,12 +96,14 @@ import {
 import CompositeDetailDialog from './CompositeDetailDialog.vue';
 import MixedTypeConfirmation from './MixedTypeConfirmation.vue';
 import TableLabelSummary from './TableLabelSummary.vue';
+import type { RowDetailButtons } from './rowDetailButtons';
 
 const props = defineProps<{
   cell: CompositeCell;
   frame: Component;
   actionButton?: Component;
   actionProps?: Record<string, unknown>;
+  detailButtons?: RowDetailButtons;
 }>();
 const {
   canOpen,

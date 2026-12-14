@@ -24,18 +24,27 @@
       >
         {{ title }}
       </h2>
-      <button
+      <component
         v-if="options.maximizable !== false"
-        type="button"
+        :is="actionButton"
+        v-bind="headerButton"
         :aria-label="maximizeLabel"
         :title="maximizeLabel"
         @click="maximize"
       >
-        {{ maximized ? '❐' : '□' }}
-      </button>
-      <button type="button" :aria-label="closeLabel" :title="closeLabel" @click="emit('dismiss')">
-        ×
-      </button>
+        <component :is="maximizeIcon.component" aria-hidden="true">{{
+          maximizeIcon.glyph
+        }}</component>
+      </component>
+      <component
+        :is="actionButton"
+        v-bind="headerButton"
+        :aria-label="closeLabel"
+        :title="closeLabel"
+        @click="emit('dismiss')"
+      >
+        <component :is="closeIcon.component" aria-hidden="true">{{ closeIcon.glyph }}</component>
+      </component>
     </header>
     <div class="jsonforms-detail-dialog-body"><slot /></div>
     <footer class="jsonforms-detail-dialog-footer"><slot name="actions" /></footer>
@@ -64,12 +73,31 @@ import {
   type DetailDialogOptions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
-const props = defineProps<{ title: string; options: DetailDialogOptions }>();
+import type { RowDetailButtons } from './rowDetailButtons';
+
+const props = defineProps<{
+  title: string;
+  options: DetailDialogOptions;
+  buttons?: RowDetailButtons;
+}>();
 const emit = defineEmits<{ dismiss: [] }>();
 const element = ref<HTMLDialogElement>();
 const titleId = useId();
 const geometry = useDetailDialogGeometry(element, () => props.options);
 const { maximized } = geometry;
+const actionButton = computed(() => (props.buttons?.header ? props.buttons.component : 'button'));
+const headerButton = computed(
+  () => props.buttons?.header?.props ?? { type: 'button', class: 'jsonforms-detail-header-button' },
+);
+const maximizeIcon = computed(() => {
+  const header = props.buttons?.header;
+  if (header) return { component: maximized.value ? header.restore : header.maximize };
+  return { component: 'span', glyph: maximized.value ? '❐' : '□' };
+});
+const closeIcon = computed(() => {
+  const component = props.buttons?.header?.close;
+  return component ? { component } : { component: 'span', glyph: '×' };
+});
 const draggable = computed(() => props.options.draggable === true && !maximized.value);
 const resizable = computed(() => props.options.resizable === true && !maximized.value);
 const t = useTranslator();

@@ -114,7 +114,7 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { PlusIcon } from '@lucide/vue';
-import { detailButtons } from './components/rowDetailButtons';
+import { detailButtons } from '../components/rowDetailButtons';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Table,

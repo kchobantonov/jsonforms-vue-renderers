@@ -1,9 +1,26 @@
 import type { RowDetailButtons } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { VBtn } from 'vuetify/components';
+import { defineComponent, h } from 'vue';
+import { VBtn, VIcon } from 'vuetify/components';
+import { useIcons } from '../icons';
+
+function windowIcon(name: 'window_maximize' | 'window_restore') {
+  return defineComponent({
+    setup() {
+      const icons = useIcons();
+      return () => h(VIcon, { icon: icons.current.value[name] });
+    },
+  });
+}
 
 export const detailButtons = {
   component: VBtn,
   trigger: { type: 'button', size: 'small', variant: 'outlined' },
   cancel: { type: 'button', variant: 'text' },
   apply: { type: 'button', color: 'primary', variant: 'flat' },
+  header: {
+    props: { type: 'button', icon: true, variant: 'text', size: 'small' },
+    maximize: windowIcon('window_maximize'),
+    restore: windowIcon('window_restore'),
+    close: () => h(VIcon, { icon: '$close' }),
+  },
 } satisfies RowDetailButtons;

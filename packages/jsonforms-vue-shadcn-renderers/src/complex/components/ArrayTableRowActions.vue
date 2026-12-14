@@ -45,7 +45,7 @@
 <script setup lang="ts">
 import { RowDetailActions } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { useArrayTableControl } from '@chobantonov/jsonforms-vue-renderer-common';
-import { detailButtons } from './rowDetailButtons';
+import { detailButtons } from '../../components/rowDetailButtons';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { ChevronDownIcon, ChevronUpIcon, Trash2Icon } from '@lucide/vue';
 

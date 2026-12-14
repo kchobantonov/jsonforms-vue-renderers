@@ -1,5 +1,11 @@
 <template>
-  <CollectionDetailDialog :title="title" :options="geometry" @dismiss="close" @keydown.stop>
+  <CollectionDetailDialog
+    :title="title"
+    :options="geometry"
+    :buttons="detailButtons"
+    @dismiss="close"
+    @keydown.stop
+  >
     <p v-if="stale" role="status">
       {{
         t(
@@ -94,6 +100,7 @@ import { permitsEmptyTupleValue } from '../util/tupleDetails';
 import CollectionDetailDialog from './CollectionDetailDialog.vue';
 import MixedTypeConfirmation from './MixedTypeConfirmation.vue';
 import TupleDetailDraft from './TupleDetailDraft.vue';
+import type { RowDetailButtons } from './rowDetailButtons';
 
 type DiscardAction = 'clear' | 'remove';
 
@@ -106,6 +113,7 @@ const props = defineProps<{
   rowBoundLabel?: boolean;
   options?: Record<string, unknown>;
   trigger?: HTMLElement;
+  detailButtons?: RowDetailButtons;
 }>();
 const emit = defineEmits<{ dismiss: [] }>();
 const t = useTranslator();

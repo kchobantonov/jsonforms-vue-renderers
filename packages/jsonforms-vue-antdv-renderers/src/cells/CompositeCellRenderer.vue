@@ -2,6 +2,7 @@
   <CompositeCellContent
     :cell="cell"
     :frame="CellContent"
+    :detail-buttons="detailButtons"
     :action-button="Button"
     :action-props="{ type: 'text', size: 'small', htmlType: 'button' }"
   >
@@ -16,6 +17,7 @@ import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/
 import { CloseOutlined, EditOutlined } from '@ant-design/icons-vue';
 import { Button } from 'ant-design-vue';
 import { CompositeCellContent } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { detailButtons } from '../components/rowDetailButtons';
 import CellContent from './CellContent.vue';
 
 // Consume the dispatcher's generic error message so it cannot override scoped summary feedback.

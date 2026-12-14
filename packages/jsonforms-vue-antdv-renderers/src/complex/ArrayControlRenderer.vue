@@ -105,7 +105,6 @@ import {
   CollectionFeedback,
   RowDetailActions,
   RowDetailFrame,
-  type RowDetailButtons,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   arrayCellDispatchProps,
@@ -118,18 +117,12 @@ import {
   useJsonFormsArrayControl,
   type RendererProps,
 } from '@jsonforms/vue';
+import { detailButtons } from '../components/rowDetailButtons';
 import { Button, Empty, Space, Table, theme, type TableColumnsType } from 'ant-design-vue';
 import { computed, h, proxyRefs } from 'vue';
 import { DeleteOutlined, DownOutlined, PlusOutlined, UpOutlined } from '@ant-design/icons-vue';
 import { useAntdvProps, useControlAppliedOptions } from '../util';
 import { useStyles } from '../styles';
-
-const detailButtons = {
-  component: Button,
-  trigger: { htmlType: 'button', size: 'small' },
-  cancel: { htmlType: 'button' },
-  apply: { htmlType: 'button', type: 'primary' },
-} satisfies RowDetailButtons;
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);

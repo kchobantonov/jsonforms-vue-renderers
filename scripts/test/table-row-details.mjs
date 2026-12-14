@@ -46,6 +46,8 @@ const nativeButtons = {
   'jsonforms-vue-shadcn': 'button[data-slot="button"]',
   'jsonforms-vue-vuetify': 'button.v-btn',
 };
+const nativeDialogAction = (modal, tag, name) =>
+  modal.getByRole('button', { name, exact: true }).and(modal.locator(nativeButtons[tag]));
 const removeRow = (form) =>
   rows(form)
     .first()
@@ -185,10 +187,7 @@ async function testDialog(page, tag) {
   await button(form, 1).and(form.locator(nativeButtons[tag])).waitFor();
   let modal = await open(form, 1);
   for (const name of ['Apply', 'Cancel']) {
-    await modal
-      .getByRole('button', { name, exact: true })
-      .and(modal.locator(nativeButtons[tag]))
-      .waitFor();
+    await nativeDialogAction(modal, tag, name).waitFor();
   }
   assert.equal(await notes(modal).inputValue(), data.applicants[0].notes);
   const contentFocus = await modal.evaluate(
@@ -198,9 +197,11 @@ async function testDialog(page, tag) {
   const bounds = await modal.boundingBox();
   assert.ok(Math.abs(bounds.width - 900) < 2);
   assert.ok(Math.abs(bounds.height - page.viewportSize().height * 0.75) < 2);
-  await modal.getByRole('button', { name: 'Maximize' }).click();
+  const maximize = nativeDialogAction(modal, tag, 'Maximize');
+  assert.equal(await maximize.getAttribute('title'), 'Maximize');
+  await maximize.press('Enter');
   assert.equal(await modal.getAttribute('data-maximized'), 'true');
-  await modal.getByRole('button', { name: 'Restore' }).click();
+  await nativeDialogAction(modal, tag, 'Restore').press('Space');
   assert.equal((await modal.boundingBox()).width, bounds.width);
   const heading = await modal.getByRole('heading', { name: 'Row 1 details' }).boundingBox();
   await page.mouse.move(heading.x + 20, heading.y + heading.height / 2);
@@ -311,7 +312,7 @@ async function testCellDialogGeometry(page, tag, grid = false) {
     ).getByRole('button', { name: 'Edit Contact', exact: true });
     const modal = form.getByRole('dialog');
     const resize = modal.getByRole('button', { name: 'Resize details dialog' });
-    const toggle = modal.getByRole('button', { name: 'Maximize' });
+    const toggle = nativeDialogAction(modal, tag, 'Maximize');
     const heading = modal.getByRole('heading');
     const city = modal.getByRole('textbox', { name: 'City' });
     await trigger.press('Enter');
@@ -367,7 +368,7 @@ async function testCellDialogGeometry(page, tag, grid = false) {
     assert.equal(await heading.getAttribute('data-draggable'), null);
     assert.equal(await heading.getAttribute('tabindex'), null);
     assert.equal(await city.inputValue(), 'Unapplied city');
-    await modal.getByRole('button', { name: 'Restore' }).click();
+    await nativeDialogAction(modal, tag, 'Restore').click();
     assert.deepEqual(await modal.boundingBox(), resized);
 
     await page.setViewportSize({ width: 420, height: 540 });
@@ -390,7 +391,9 @@ async function testCellDialogGeometry(page, tag, grid = false) {
     assert.ok(await body.evaluate((node) => node.scrollTop > 0));
     assert.deepEqual(await apply.boundingBox(), footer);
     assert.equal(await form.evaluate((host) => host.rowChanges.length), changesBefore);
-    await cancel.click();
+    const close = nativeDialogAction(modal, tag, 'Close');
+    assert.equal(await close.getAttribute('title'), 'Close');
+    await close.press('Enter');
     await modal.waitFor({ state: 'hidden' });
     await waitForFocus(trigger);
     await page.setViewportSize({ width: 1050, height: 710 });

@@ -5,4 +5,10 @@ export interface RowDetailButtons {
   trigger: Record<string, unknown>;
   cancel: Record<string, unknown>;
   apply: Record<string, unknown>;
+  header?: {
+    props: Record<string, unknown>;
+    maximize: Component;
+    restore: Component;
+    close: Component;
+  };
 }

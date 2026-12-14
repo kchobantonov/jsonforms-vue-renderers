@@ -35,6 +35,7 @@
       v-if="state.dialog.value"
       :title="title"
       :options="state.dialogOptions.value"
+      :buttons="buttons"
       @dismiss="state.close()"
     >
       <p v-if="state.stale.value" role="status">
