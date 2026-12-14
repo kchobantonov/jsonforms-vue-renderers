@@ -62,14 +62,13 @@ body.app-dark,
   backdrop-filter: blur(14px);
 }
 
-.brand {
-  border: 0;
-  background: none;
-  color: inherit;
+.brand.ant-btn {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  cursor: pointer;
+  height: auto;
+  padding: 0.25rem;
+  color: inherit;
   text-align: start;
 }
 
@@ -90,7 +89,6 @@ body.app-dark,
 .topbar-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 0.5rem;
   margin-inline-start: auto;
 }
@@ -122,7 +120,8 @@ body.app-dark,
 .sidebar {
   position: fixed;
   z-index: 10;
-  inset: var(--topbar-height) auto 0 0;
+  inset-block: var(--topbar-height) 0;
+  inset-inline-start: 0;
   width: var(--sidebar-width);
   padding: 1rem;
   overflow: auto;
@@ -130,48 +129,14 @@ body.app-dark,
   background: var(--surface-card);
 }
 
-.app-rtl .sidebar {
-  inset-inline: auto 0;
-}
-
-.sidebar nav {
-  display: grid;
-  gap: 0.25rem;
-  margin-top: 1rem;
-}
-
-.sidebar nav button {
-  width: 100%;
-  border: 0;
-  border-radius: 0.5rem;
-  padding: 0.7rem 0.75rem;
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
-  text-align: start;
-}
-
-.sidebar nav button:hover {
-  background: var(--surface-muted);
-}
-
-.sidebar nav button.active {
-  color: #ffffff;
-  background: var(--brand);
-}
-
 main {
   min-height: 100vh;
-  padding: calc(var(--topbar-height) + 1.5rem) 1.5rem 2rem calc(var(--sidebar-width) + 1.5rem);
+  padding: calc(var(--topbar-height) + 1.5rem) 1.5rem 2rem;
+  padding-inline-start: calc(var(--sidebar-width) + 1.5rem);
 }
 
-.app-rtl main {
-  padding-inline: 1.5rem calc(var(--sidebar-width) + 1.5rem);
-}
-
-main.form-only,
 main.no-sidebar {
-  padding-inline: 1.5rem;
+  padding-inline-start: 1.5rem;
 }
 
 .hero {
@@ -337,21 +302,6 @@ main.no-sidebar {
   border: 1px solid var(--border);
 }
 
-.settings-section {
-  display: grid;
-  gap: 0.65rem;
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.settings-section > label {
-  font-weight: 700;
-}
-
-.toggles {
-  align-items: start;
-}
-
 .app-dark .ant-tabs,
 .app-dark .ant-tabs-content-holder,
 .app-dark .ant-drawer-content,
@@ -383,16 +333,30 @@ main.no-sidebar {
 }
 
 @media (max-width: 700px) {
-  .sidebar {
-    display: none;
-  }
-
-  main,
-  .app-rtl main {
+  main.no-sidebar {
     padding-inline: 1rem;
   }
 
-  .brand small {
+  .topbar {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+  }
+
+  .topbar-actions {
+    gap: 0;
+  }
+
+  .topbar-actions .ant-btn-circle {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .brand-logo {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .brand span:last-child {
     display: none;
   }
 

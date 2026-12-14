@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
+import { testAntdvShell } from './test/antdv-shell.mjs';
 import {
   testAdditionalProperties,
   testAdditionalPropertyPagination,
@@ -116,6 +117,7 @@ import {
 const packed = process.argv.includes('--packed');
 const demosOnly = process.argv.includes('--demos');
 const demoWorkspaceOnly = process.argv.includes('--demo-workspace-only');
+const antdvShellOnly = process.argv.includes('--antdv-shell-only');
 const shadcnWorkspaceOnly = process.argv.includes('--shadcn-workspace-only');
 const navigationOnly = process.argv.includes('--navigation-only');
 const spec13Only = process.argv.includes('--spec-1.3-only');
@@ -980,7 +982,9 @@ async function testWebComponents(browser) {
 
 const browser = await chromium.launch();
 try {
-  if (shadcnWorkspaceOnly) {
+  if (antdvShellOnly) {
+    await testDemoHosts(browser, undefined, testAntdvShell, ['antdv']);
+  } else if (shadcnWorkspaceOnly) {
     await testDemoHosts(browser, undefined, testShadcnWorkspace, ['shadcn']);
   } else if (demoWorkspaceOnly) {
     await testDemoHosts(browser, undefined, testDemoWorkspace, ['antdv', 'shadcn']);
@@ -999,7 +1003,13 @@ try {
         : undefined;
     await testDemoHosts(browser, measureCoverage ? browserHits : undefined, focusedDemo);
   }
-  if (!demosOnly && !navigationOnly && !demoWorkspaceOnly && !shadcnWorkspaceOnly)
+  if (
+    !demosOnly &&
+    !navigationOnly &&
+    !demoWorkspaceOnly &&
+    !shadcnWorkspaceOnly &&
+    !antdvShellOnly
+  )
     await testWebComponents(browser);
 } finally {
   await browser.close();

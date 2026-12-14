@@ -1,121 +1,51 @@
 <template>
   <ConfigProvider :theme="themeConfig" :direction="rtl ? 'rtl' : 'ltr'">
-    <div class="app-shell" :class="{ 'app-dark': dark, 'app-rtl': rtl }" :dir="rtl ? 'rtl' : 'ltr'">
-      <header class="topbar">
-        <Tooltip :title="sidebarOpen ? 'Hide navigation' : 'Show navigation'">
-          <Button
-            type="text"
-            shape="circle"
-            :aria-label="sidebarOpen ? 'Hide navigation' : 'Show navigation'"
-            @click="sidebarOpen = !sidebarOpen"
-          >
-            <MenuFoldOutlined v-if="sidebarOpen" />
-            <MenuUnfoldOutlined v-else />
-          </Button>
-        </Tooltip>
-        <button class="brand" type="button" @click="exampleName = ''">
-          <AntDesignVueLogo class="brand-logo" />
-          <span>
-            <strong>JSON Forms</strong>
-            <small>Vue · Ant Design</small>
-          </span>
-        </button>
-        <div class="topbar-actions">
-          <Button type="text" @click="formDocumentInput?.click()">Import form</Button>
-          <Button v-if="currentExample" type="text" @click="exportForm">Export form</Button>
-          <input
-            ref="formDocumentInput"
-            type="file"
-            accept=".form.json,application/json"
-            hidden
-            @change="importForm"
-          />
-          <Tooltip
-            v-if="!home && currentExample"
-            :title="formOnly ? 'Show full app' : 'Show form only'"
-          >
-            <Button
-              type="text"
-              shape="circle"
-              :aria-label="formOnly ? 'Show full app' : 'Show form only'"
-              @click="formOnly = !formOnly"
-            >
-              <FullscreenOutlined v-if="formOnly" />
-              <FullscreenExitOutlined v-else />
-            </Button>
-          </Tooltip>
-          <Tooltip
-            v-if="!home && currentExample"
-            :title="useWebComponent ? 'Use Vue renderer' : 'Use web component'"
-          >
-            <Button
-              type="text"
-              shape="circle"
-              :class="{ 'topbar-toggle-active': useWebComponent }"
-              :aria-label="useWebComponent ? 'Use Vue renderer' : 'Use web component'"
-              :aria-pressed="useWebComponent"
-              @click="useWebComponent = !useWebComponent"
-            >
-              <WebComponentLogo
-                :animate="useWebComponent"
-                :on-surface-color="dark ? '#f9fafb' : '#111827'"
-              />
-            </Button>
-          </Tooltip>
-          <Tooltip title="GitHub">
-            <Button
-              type="text"
-              shape="circle"
-              aria-label="GitHub"
-              href="https://github.com/kchobantonov/jsonforms-vue-renderers"
-              rel="noopener"
-              target="_blank"
-            >
-              <GithubOutlined />
-            </Button>
-          </Tooltip>
-          <Popover title="Theme mode" trigger="click" placement="bottomRight">
-            <template #content>
-              <div class="theme-popover-content">
-                <Segmented v-model:value="mode" :options="modeOptions" />
-              </div>
-            </template>
-            <Button type="text" shape="circle" aria-label="Customize theme" title="Customize theme">
-              <BgColorsOutlined />
-            </Button>
-          </Popover>
-          <Tooltip title="Settings">
-            <Button type="text" shape="circle" aria-label="Settings" @click="settingsOpen = true">
-              <SettingOutlined />
-            </Button>
-          </Tooltip>
-        </div>
-      </header>
+    <div class="app-shell" :class="{ 'app-dark': dark }" :dir="rtl ? 'rtl' : 'ltr'">
+      <DemoHeader
+        ref="header"
+        v-model:mode="mode"
+        :sidebar-open="sidebarOpen"
+        :settings-open="settingsOpen"
+        :form-only="formOnly"
+        :has-example="!home"
+        :use-web-component="useWebComponent"
+        :dark="dark"
+        :rtl="rtl"
+        :inert="modalOpen"
+        @toggle-navigation="sidebarOpen = !sidebarOpen"
+        @go-home="exampleName = ''"
+        @import-form="formDocumentInput?.click()"
+        @export-form="exportForm"
+        @toggle-form-only="formOnly = !formOnly"
+        @toggle-web-component="useWebComponent = !useWebComponent"
+        @open-settings="settingsOpen = true"
+      />
+      <input
+        ref="formDocumentInput"
+        type="file"
+        accept=".form.json,application/json"
+        hidden
+        @change="importForm"
+      />
 
-      <aside v-if="!formOnly && sidebarOpen" class="sidebar">
-        <InputSearch v-model:value="search" placeholder="Search examples" allow-clear />
-        <nav>
-          <button
-            v-for="example in filteredExamples"
-            :key="example.name"
-            type="button"
-            :class="{ active: currentExample?.name === example.name && !home }"
-            @click="openExample(example.name)"
-          >
-            {{ example.label }}
-          </button>
-        </nav>
-      </aside>
+      <DemoSidebar
+        v-if="!formOnly"
+        v-model:open="sidebarOpen"
+        :compact="compact"
+        :inert="settingsOpen"
+        :rtl="rtl"
+        :examples="examples"
+        :active-example="exampleName"
+        @select="openExample"
+        @restore-focus="header?.focusNavigation()"
+      />
 
-      <main :class="{ 'form-only': formOnly, 'no-sidebar': !sidebarOpen || formOnly }">
+      <main :inert="modalOpen" :class="{ 'no-sidebar': compact || !sidebarOpen || formOnly }">
         <section v-if="home" class="hero">
           <AntDesignVueLogo class="hero-logo" />
           <div>
             <h1>JSON Forms Ant Design Vue</h1>
-            <p>
-              Renderer suite for JSON Forms 3.8 with Ant Design Vue controls, advanced layouts,
-              templates, actions, and web component support.
-            </p>
+            <p>More Forms. Less Code.</p>
             <Button type="primary" size="large" @click="openExample('main')"> Open Demo </Button>
           </div>
         </section>
@@ -190,57 +120,21 @@
         </section>
       </main>
 
-      <Drawer
+      <DemoSettings
+        v-if="!formOnly"
         v-model:open="settingsOpen"
-        title="Settings"
-        placement="right"
-        width="min(30rem, 94vw)"
-      >
-        <div class="settings-section">
-          <label>Mode</label>
-          <Segmented v-model:value="mode" :options="modeOptions" />
-        </div>
-        <div class="settings-section">
-          <label>Direction</label>
-          <Switch v-model:checked="rtl" checked-children="RTL" un-checked-children="LTR" />
-        </div>
-        <div class="settings-section">
-          <label>Locale</label>
-          <Select v-model:value="locale" :options="localeOptions" />
-        </div>
-        <div class="settings-section">
-          <label>Validation</label>
-          <Select v-model:value="validationMode" :options="validationOptions" />
-        </div>
-        <div class="settings-section">
-          <label>Demo layout</label>
-          <Select v-model:value="layout" :options="layoutOptions" />
-        </div>
-        <div class="settings-section toggles">
-          <Checkbox v-model:checked="readonly">Read-only</Checkbox>
-          <Checkbox v-model:checked="hideRequiredAsterisk">Hide required asterisk</Checkbox>
-          <Checkbox v-model:checked="showUnfocusedDescription">Show descriptions</Checkbox>
-          <Checkbox v-model:checked="restrict">Restrict max length/items</Checkbox>
-          <Checkbox v-model:checked="trim">Trim text values</Checkbox>
-          <Checkbox v-model:checked="breakHorizontal">Break horizontal layouts</Checkbox>
-          <Checkbox v-model:checked="enableFilterErrorsBeforeTouch">
-            Filter errors before touch
-          </Checkbox>
-          <Checkbox v-model:checked="allowAdditionalPropertiesIfMissing">
-            Allow additional properties by default
-          </Checkbox>
-          <Checkbox v-model:checked="hideCheckboxLabel">Hide checkbox labels</Checkbox>
-        </div>
-        <div class="settings-section">
-          <label for="filter-error-keywords">Filtered error keywords</label>
-          <Input
-            id="filter-error-keywords"
-            v-model:value="filterErrorKeywordsBeforeTouch"
-            placeholder="required, minLength, pattern"
-            :disabled="!enableFilterErrorsBeforeTouch"
-          />
-        </div>
-      </Drawer>
+        v-model:mode="mode"
+        v-model:layout="layout"
+        v-model:rtl="rtl"
+        v-model:locale="locale"
+        v-model:validation-mode="validationMode"
+        v-model:readonly="readonly"
+        v-model:filter-keywords="filterKeywords"
+        :settings="formSettings"
+        :array-settings="arraySettings"
+        @update-setting="updateSetting"
+        @restore-focus="header?.focusSettings()"
+      />
     </div>
   </ConfigProvider>
 </template>
@@ -250,10 +144,6 @@ import {
   MonacoEditor,
   DemoSplitter,
   createDemoExamples,
-  demoLayoutOptions as layoutOptions,
-  demoLocaleOptions,
-  demoModeOptions as modeOptions,
-  demoValidationOptions as validationOptions,
   useDemoEditorTabs,
   useDemoWorkspaceForm,
   useLocalStorage,
@@ -265,6 +155,7 @@ import {
   type DemoExample,
   useDemoActiveTab,
   useDemoDrawer,
+  useDemoMediaQuery,
   useHistoryHash,
   useHistoryHashQuery,
 } from '@chobantonov/jsonforms-vue-demo-common';
@@ -274,38 +165,24 @@ import {
   antdvExtendedRenderers,
 } from '@chobantonov/jsonforms-vue-antdv-extended-renderers';
 import type { ValidationMode } from '@jsonforms/core';
-import {
-  BgColorsOutlined,
-  ExclamationCircleOutlined,
-  FullscreenExitOutlined,
-  FullscreenOutlined,
-  GithubOutlined,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-  SettingOutlined,
-} from '@ant-design/icons-vue';
+import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
 import {
   Button,
-  Checkbox,
   ConfigProvider,
-  Drawer,
-  Input,
-  Popover,
-  Segmented,
-  Select,
   Space,
-  Switch,
   TabPane,
   Tabs,
   Tooltip,
   message,
   theme as antdTheme,
 } from 'ant-design-vue';
-import { computed, defineComponent, h, ref, toRefs, watch } from 'vue';
+import { computed, defineComponent, h, ref, toRef, watch } from 'vue';
 import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
+import DemoHeader from './components/DemoHeader.vue';
+import DemoSettings from './components/DemoSettings.vue';
+import DemoSidebar from './components/DemoSidebar.vue';
 
-const InputSearch = Input.Search;
 const EditorPanel = defineComponent({
   props: {
     title: { type: String, required: true },
@@ -339,11 +216,18 @@ const readonly = useHistoryHashQuery<boolean>('read-only', false);
 const formOnly = useHistoryHashQuery<boolean>('form-only', false);
 const useWebComponent = useHistoryHashQuery<boolean>('use-webcomponent', false);
 const sidebarOpen = useDemoDrawer();
+const compact = useDemoMediaQuery('(max-width: 700px)');
+const header = ref<InstanceType<typeof DemoHeader>>();
 const validationMode = ref<ValidationMode>('ValidateAndShow');
 const layout = useLocalStorage<'' | 'demo-and-data'>('antdv-example-layout', '');
 const activeTab = useDemoActiveTab();
 const settingsOpen = ref(false);
-const search = ref('');
+const modalOpen = computed(
+  () => !formOnly.value && (settingsOpen.value || (compact.value && sidebarOpen.value)),
+);
+watch(formOnly, (isFormOnly) => {
+  if (isFormOnly) settingsOpen.value = false;
+});
 const exampleName = useHistoryHash('');
 const formDocumentInput = ref<HTMLInputElement>();
 const importedExample = ref<DemoExample>();
@@ -361,12 +245,6 @@ const currentExample = computed(() =>
   examples.value.find((item) => item.name === exampleName.value),
 );
 const home = computed(() => !currentExample.value);
-const filteredExamples = computed(() => {
-  const needle = search.value.trim().toLowerCase();
-  return needle
-    ? examples.value.filter((item) => item.label.toLowerCase().includes(needle))
-    : examples.value;
-});
 const dark = useDemoColorMode(mode);
 const themeConfig = computed(() => ({
   algorithm: dark.value ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
@@ -382,7 +260,8 @@ const {
   models,
   originals,
   errors,
-  settings,
+  settings: formSettings,
+  arraySettings,
   loadExample,
   applyModel: applyEditorModel,
   applyExampleAction,
@@ -404,17 +283,13 @@ const {
     customStyle: webComponentCustomStyle,
   },
 });
-const {
-  hideRequiredAsterisk,
-  showUnfocusedDescription,
-  restrict,
-  trim,
-  breakHorizontal,
-  enableFilterErrorsBeforeTouch,
-  filterErrorKeywordsBeforeTouch,
-  allowAdditionalPropertiesIfMissing,
-  hideCheckboxLabel,
-} = toRefs(settings);
+const filterKeywords = toRef(formSettings, 'filterErrorKeywordsBeforeTouch');
+function updateSetting(
+  key: Exclude<keyof typeof formSettings, 'filterErrorKeywordsBeforeTouch'>,
+  value: boolean,
+) {
+  formSettings[key] = value;
+}
 const validationMessages = computed(() => formatValidationErrors(errors.value));
 
 const DemoPanel = defineComponent({
@@ -495,5 +370,4 @@ const applyModel = (key: EditorKey) => {
 watch(currentExample, (example) => example && loadExample(example), {
   immediate: true,
 });
-const localeOptions = demoLocaleOptions();
 </script>

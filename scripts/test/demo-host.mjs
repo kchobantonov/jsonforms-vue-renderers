@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import groupConfig from '@chobantonov/jsonforms-extended-spec/examples/group-layout/config.json' with { type: 'json' };
 import interpolationData from '@chobantonov/jsonforms-extended-spec/examples/label-interpolation/data.json' with { type: 'json' };
+import { testAntdvSettings } from './antdv-shell.mjs';
 import { branchLengthMessage } from './branch-feedback.mjs';
 import { activateClear } from './clear-button.mjs';
 import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
@@ -871,12 +872,17 @@ async function testDemoSpec13(page, origin, tag, webcomponent) {
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
 }
 
+async function testWorkspaceFormDocument(page, origin, tag, webcomponent) {
+  await testFormDocument(page, origin, webcomponent);
+  if (tag === 'jsonforms-vue-antdv') await testAntdvSettings(page);
+}
+
 async function testDemoWorkspace(page, origin, tag, webcomponent) {
   await testDemoNavigation(page, origin, tag, webcomponent);
   await testInferenceExample(page, origin, tag, webcomponent);
   await testSchemaResourcesExample(page, origin, tag, webcomponent);
   await testButtonExample(page, origin, tag, webcomponent);
-  await testFormDocument(page, origin, webcomponent);
+  await testWorkspaceFormDocument(page, origin, tag, webcomponent);
   await testDemoSpec13(page, origin, tag, webcomponent);
   await testWorkspacePanels(page, origin, tag, webcomponent);
 }
@@ -1136,7 +1142,7 @@ export async function testDemoHosts(browser, hits, focused, families = demoFamil
           await testConditionalFieldsExample(page, origin, tag, webcomponent);
           await testLabelInterpolationExample(page, origin, tag, webcomponent);
           await testButtonExample(page, origin, tag, webcomponent);
-          await testFormDocument(page, origin, webcomponent);
+          await testWorkspaceFormDocument(page, origin, tag, webcomponent);
           assert.deepEqual(errors, []);
           if (hits) mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
           console.log(
