@@ -1264,6 +1264,9 @@ selection, an invalid edit, and a read-only change.
 It also checks the localized accessible type name when the visible field label
 is hidden, the required state with a hidden asterisk, and the association
 between the selector and validation feedback before and after choosing an object.
+The description follows focus between the native selector, value editor, and
+nested View action. The same behavior applies to the structured header, and
+Chromium checks that the UI Schema can override the form's unfocused setting.
 
 The three renderer families use one mixed-tree model for search with
 ancestors, selection independent of filtered rows, and rebasing the selected

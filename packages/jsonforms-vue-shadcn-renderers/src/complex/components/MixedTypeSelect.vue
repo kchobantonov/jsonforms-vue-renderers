@@ -57,7 +57,7 @@
         </Tooltip>
       </template>
     </MixedTypeSelectRow>
-    <div v-if="description || errors" :id="`${id}-feedback`">
+    <div v-if="description || errors" :id="`${id}-feedback`" class="jsonforms-mixed-type-feedback">
       <FieldDescription v-if="description" class="jsonforms-shadcn-control-description">
         {{ description }}
       </FieldDescription>
@@ -114,5 +114,9 @@ const viewLabel = computed(() => t.value('mixed.viewInTree', 'View in tree'));
 }
 .structured-select > label {
   order: 1;
+}
+.structured-select > .jsonforms-mixed-type-feedback {
+  grid-column: 1 / -1;
+  order: 2;
 }
 </style>

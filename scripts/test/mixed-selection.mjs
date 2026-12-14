@@ -52,6 +52,7 @@ export async function testMixedSelection(page, tag) {
   assert.equal(await readValue(), null);
   await form.evaluate((element) => element.remove());
   await testMixedPrimitivePresentation(page, tag);
+  await testMixedDescriptions(page, tag);
   await testMixedSelectorAccessibility(page, tag);
   await testMixedSelectorClearing(page, tag);
 }
@@ -145,7 +146,12 @@ async function testMixedPrimitivePresentation(page, tag) {
         },
       },
     },
-    uischema: { type: 'Control', scope: '#/properties/value', label: 'Mixed setting' },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/value',
+      label: 'Mixed setting',
+      options: { showUnfocusedDescription: true },
+    },
     data: {},
   });
   const combo = form.getByRole('combobox', { name: 'Mixed setting', exact: true });
@@ -199,6 +205,49 @@ async function testMixedPrimitivePresentation(page, tag) {
     await form.evaluate((el) => (el.readonly = true));
     assert.ok(await checkbox.isDisabled());
     await assertAligned();
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testMixedDescriptions(page, tag) {
+  const description = 'Choose or edit an option.';
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { value: { type: ['boolean', 'object'], description } },
+    },
+    uischema: { type: 'Control', scope: '#/properties/value', label: 'Mixed help' },
+    data: { value: false },
+  });
+  const combo = form.getByRole('combobox', { name: 'Mixed help', exact: true });
+  const hint = form.getByText(description, { exact: true }).filter({ visible: true });
+  const checkbox = form.getByRole('checkbox');
+  try {
+    await combo.waitFor();
+    await hint.waitFor({ state: 'hidden' });
+    await combo.focus();
+    await hint.waitFor();
+    await checkbox.focus();
+    await hint.waitFor();
+    await checkbox.blur();
+    await hint.waitFor({ state: 'hidden' });
+
+    await selectOneOf(page, combo, 'object');
+    await form.getByPlaceholder('Search tree...').waitFor();
+    await combo.focus();
+    await hint.waitFor();
+    await combo.blur();
+    await hint.waitFor({ state: 'hidden' });
+
+    await form.evaluate((el) => {
+      el.config = { ...el.config, showUnfocusedDescription: true };
+    });
+    await hint.waitFor();
+    await form.evaluate((el) => {
+      el.uischema = { ...el.uischema, options: { showUnfocusedDescription: false } };
+    });
+    await hint.waitFor({ state: 'hidden' });
   } finally {
     await form.evaluate((el) => el.remove());
   }

@@ -1,6 +1,6 @@
-import { isControl, type JsonSchema } from '@jsonforms/core';
+import { isControl, isDescriptionHidden, type JsonSchema } from '@jsonforms/core';
 import { useJsonForms, useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
-import { computed, inject, nextTick, type ComputedRef, type Ref } from 'vue';
+import { computed, inject, nextTick, ref, watch, type ComputedRef, type Ref } from 'vue';
 import {
   createMixedRenderInfos,
   mixedTreeDetail,
@@ -38,7 +38,10 @@ interface MixedControlOptions extends Pick<MixedControlBinding, 'control' | 'han
   computedLabel: ComputedRef<string>;
   clearable: () => boolean;
   restrict: () => boolean;
-  appliedOptions?: ComputedRef<{ hideRequiredAsterisk?: boolean }>;
+  appliedOptions?: ComputedRef<{
+    hideRequiredAsterisk?: boolean;
+    showUnfocusedDescription?: boolean;
+  }>;
   mixedRoot: Readonly<Ref<HTMLElement | null>>;
 }
 
@@ -47,6 +50,28 @@ export function useMixedControl(options: MixedControlOptions) {
   const jsonforms = useJsonForms();
   const t = useTranslator();
   const navigation = inject(MixedTreeNavigationContextSymbol, undefined);
+  const hasFocus = ref(false);
+  watch(
+    mixedRoot,
+    (root, _, onCleanup) => {
+      if (!root) {
+        hasFocus.value = false;
+        return;
+      }
+      const updateFocus = () => {
+        if (mixedRoot.value === root) hasFocus.value = root.matches(':focus-within');
+      };
+      const blur = () => void nextTick(updateFocus);
+      root.addEventListener('focusin', updateFocus);
+      root.addEventListener('focusout', blur);
+      updateFocus();
+      onCleanup(() => {
+        root.removeEventListener('focusin', updateFocus);
+        root.removeEventListener('focusout', blur);
+      });
+    },
+    { flush: 'post' },
+  );
 
   function focusSelector() {
     void nextTick(() => {
@@ -163,10 +188,20 @@ export function useMixedControl(options: MixedControlOptions) {
       !!selected.value &&
       !hideDispatch.value,
   );
-  const standaloneErrors = computed(() => (isNestedComplexType.value ? '' : control.value.errors));
-  const structuredFeedbackId = computed(() =>
-    standaloneErrors.value ? `${control.value.id}-mixed-feedback` : undefined,
-  );
+  const selectorFeedback = computed(() => {
+    const { errors, description, visible } = control.value;
+    return {
+      errors,
+      description: isDescriptionHidden(
+        visible,
+        description,
+        hasFocus.value,
+        options.appliedOptions?.value.showUnfocusedDescription === true,
+      )
+        ? undefined
+        : description,
+    };
+  });
   const displayLabel = computed(() =>
     (control.value.label ?? computedLabel.value.replace(/ \*$/, '')).trim(),
   );
@@ -175,6 +210,10 @@ export function useMixedControl(options: MixedControlOptions) {
     accessibleLabel: displayLabel.value || t.value('mixed.typeLabel', 'Value type'),
     required: control.value.required,
     hideRequiredAsterisk: !!options.appliedOptions?.value.hideRequiredAsterisk,
+  }));
+  const selectorPresentation = computed(() => ({
+    ...selectorAccessibility.value,
+    ...selectorFeedback.value,
   }));
 
   return {
@@ -195,10 +234,10 @@ export function useMixedControl(options: MixedControlOptions) {
     primitiveBranch,
     showSelectedStructure,
     showStandaloneBranch,
-    standaloneErrors,
-    structuredFeedbackId,
+    selectorFeedback,
     showStructuredPanel,
     selectorAccessibility,
+    selectorPresentation,
     handleSelectChange: (value: string | null) => selectType(value || null),
   };
 }

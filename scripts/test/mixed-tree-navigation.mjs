@@ -36,9 +36,12 @@ export async function testMixedNestedNavigation(page, tag) {
     const detail = form.getByRole('region', { name: 'Selected value', exact: true });
     const view = detail.getByRole('button', { name: 'View in tree', exact: true });
     await assertLabeledViewRow(view);
-    assert.equal(await detail.getByText('Saved profile settings', { exact: true }).count(), 1);
+    const description = detail.getByText('Saved profile settings', { exact: true });
+    await description.waitFor({ state: 'hidden' });
     await page.keyboard.press('Tab');
     await view.focus();
+    await description.waitFor();
+    assert.equal(await description.count(), 1);
     await page
       .locator('[role="tooltip"], [data-slot="tooltip-content"]')
       .filter({ hasText: 'View in tree', visible: true })

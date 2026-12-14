@@ -4,7 +4,7 @@
       v-if="!mixed.showStructuredPanel"
       :id="`${control.id}-input-selector`"
       class="jsonforms-shadcn-mixed-selector-field"
-      v-bind="mixed.selectorAccessibility"
+      v-bind="mixed.selectorPresentation"
       :value="mixed.selectValue"
       :items="mixed.mixedTypeOptions"
       :clearable="mixed.canClear"
@@ -13,8 +13,6 @@
       @change="mixed.handleSelectChange"
       @focus="handleFocus"
       :nested="mixed.isNestedComplexType"
-      :errors="control.errors"
-      :description="control.description"
       @navigate="mixed.selectCurrentPath"
       @blur="handleBlur"
     >
@@ -56,14 +54,6 @@
       </DialogContent>
     </Dialog>
 
-    <div
-      v-if="mixed.showStructuredPanel && mixed.standaloneErrors"
-      :id="mixed.structuredFeedbackId"
-      class="jsonforms-shadcn-control-error"
-    >
-      {{ mixed.standaloneErrors }}
-    </div>
-
     <Accordion
       v-if="mixed.showStructuredPanel"
       type="single"
@@ -83,12 +73,11 @@
             :id="`${control.id}${mixed.showTreeView ? '-tree' : ''}-input-selector`"
             class="jsonforms-shadcn-mixed-selector-field jsonforms-shadcn-mixed-selector"
             structured
-            v-bind="mixed.selectorAccessibility"
+            v-bind="mixed.selectorPresentation"
             :value="mixed.selectValue"
             :items="mixed.mixedTypeOptions"
             :clearable="mixed.canClear"
             :disabled="!control.enabled || control.readonly"
-            :described-by="mixed.structuredFeedbackId"
             :invalid="!!control.errors"
             @click.stop
             @change="mixed.handleSelectChange"

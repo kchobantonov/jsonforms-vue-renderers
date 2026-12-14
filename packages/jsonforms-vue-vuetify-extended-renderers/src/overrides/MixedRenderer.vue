@@ -10,10 +10,11 @@
       :label="fieldLabel"
     >
       <template #selector>
-        <!-- @vue-generic {string} -->
-        <ClearableField
+        <MixedTypeSelect
           v-bind="selectorProps"
-          data-mixed-type-select
+          :label="fieldLabel"
+          :nested="false"
+          compact
           density="compact"
           @update:model-value="mixed.handleSelectChange"
           @focus="handleFocus"
@@ -37,8 +38,6 @@
       v-bind="selectorProps"
       :label="fieldLabel"
       :nested="mixed.isNestedComplexType"
-      :errors="control.errors"
-      :description="control.description"
       @update:model-value="mixed.handleSelectChange"
       @focus="handleFocus"
       @blur="handleBlur"
@@ -78,8 +77,6 @@ import {
 } from '@jsonforms/vue';
 import { IsDynamicPropertyContext, useVuetifyControl } from '@jsonforms/vue-vuetify';
 import { computed, provide, reactive, useTemplateRef } from 'vue';
-import { VSelect } from 'vuetify/components';
-import ClearableField from '../components/ClearableField.vue';
 import MixedConfirmationDialog from './MixedConfirmationDialog.vue';
 import MixedExpansionPanel from './MixedExpansionPanel.vue';
 import MixedTypeSelect from './MixedTypeSelect.vue';
@@ -101,6 +98,7 @@ provide(IsDynamicPropertyContext, true);
 
 const model = useMixedControl({
   control,
+  appliedOptions,
   computedLabel,
   handleChange,
   mixedRoot,
@@ -113,20 +111,18 @@ const fieldLabel = computed(() => (mixed.selectorAccessibility.label ? computedL
 
 const selectorProps = computed(() => ({
   ...vuetifyProps('v-select'),
-  editor: VSelect,
+  ...mixed.selectorFeedback,
   id: `${control.value.id}-type`,
   'aria-label': mixed.selectorAccessibility.accessibleLabel,
   'aria-required': control.value.required || undefined,
   'aria-invalid': !!control.value.errors,
-  hint: control.value.description,
-  persistentHint: appliedOptions.value.showUnfocusedDescription === true,
   items: mixed.mixedTypeOptions,
   itemTitle: 'label',
   modelValue: mixed.selectValue || null,
   disabled: !control.value.enabled,
   readonly: control.value.readonly,
   clearable: mixed.canClear,
-  errorMessages: control.value.errors,
+  error: !!control.value.errors,
 }));
 const branchProps = computed(() => ({
   schema: mixed.selected?.schema ?? props.schema,

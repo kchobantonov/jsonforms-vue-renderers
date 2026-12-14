@@ -38,7 +38,7 @@
         </Tooltip>
       </template>
     </MixedTypeSelectRow>
-    <div v-if="description || errors" :id="`${id}-feedback`">
+    <div v-if="description || errors" :id="`${id}-feedback`" class="jsonforms-mixed-type-feedback">
       <div v-if="description" class="jsonforms-mixed-type-description">{{ description }}</div>
       <div v-if="errors" class="jsonforms-mixed-type-error">{{ errors }}</div>
     </div>

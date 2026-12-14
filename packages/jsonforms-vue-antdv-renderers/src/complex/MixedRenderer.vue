@@ -4,7 +4,7 @@
       v-if="!showStructuredPanel"
       :id="`${control.id}-input-selector`"
       class="jsonforms-antdv-mixed-selector-field"
-      v-bind="selectorAccessibility"
+      v-bind="selectorPresentation"
       :value="selectValue"
       :items="mixedTypeOptions"
       :clearable="canClear"
@@ -13,8 +13,6 @@
       @change="handleSelectChange"
       @focus="handleFocus"
       :nested="isNestedComplexType"
-      :errors="control.errors"
-      :description="control.description"
       @navigate="selectCurrentPath"
       @blur="handleBlur"
     >
@@ -53,14 +51,6 @@
       {{ deleteConfirmationMessage }}
     </Modal>
 
-    <div
-      v-if="showStructuredPanel && standaloneErrors"
-      :id="structuredFeedbackId"
-      class="jsonforms-antdv-control-error"
-    >
-      {{ standaloneErrors }}
-    </div>
-
     <Collapse
       v-if="showStructuredPanel"
       :active-key="expanded ? ['value'] : []"
@@ -75,12 +65,11 @@
             <MixedTypeSelect
               :id="`${control.id}${showTreeView ? '-tree' : ''}-input-selector`"
               class="jsonforms-antdv-mixed-selector-field jsonforms-antdv-mixed-structured-selector"
-              v-bind="selectorAccessibility"
+              v-bind="selectorPresentation"
               :value="selectValue"
               :items="mixedTypeOptions"
               :clearable="canClear"
               :disabled="!control.enabled || control.readonly"
-              :described-by="structuredFeedbackId"
               :invalid="!!control.errors"
               @change="handleSelectChange"
               @focus="handleFocus"
@@ -251,13 +240,11 @@ const {
   schema,
   uischema,
   showStandaloneBranch,
-  standaloneErrors,
-  structuredFeedbackId,
   detail,
   primitiveToggleLabel,
   primitiveBranch,
   showStructuredPanel,
-  selectorAccessibility,
+  selectorPresentation,
   handleSelectChange,
   activeNodeId,
   breadcrumbs,
@@ -434,6 +421,11 @@ onBeforeUnmount(stopSplitterDrag);
 
 .jsonforms-antdv-mixed-structured-selector > :deep(label) {
   order: 1;
+}
+
+.jsonforms-antdv-mixed-structured-selector > :deep(.jsonforms-mixed-type-feedback) {
+  grid-column: 1 / -1;
+  order: 2;
 }
 
 .jsonforms-antdv-mixed-tree-toolbar {
