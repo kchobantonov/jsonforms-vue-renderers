@@ -78,6 +78,87 @@ export async function testRowSlots(page, tag) {
     await checkRowSlots(page, tag, true);
     await checkReplacedRowDraft(page, tag, true);
     await checkEditorIdentity(page, tag, true);
+    await checkSharedGridRows(page, tag);
+  }
+}
+
+async function checkSharedGridRows(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' } } } },
+    data: [],
+    uischema: {
+      type: 'Control',
+      scope: '#',
+      options: {
+        variant: 'ag-grid',
+        confirmation: { delete: 'never' },
+        cells: { name: { placeholder: 'Shared name' } },
+      },
+    },
+  });
+  const row = (index) => form.locator(`.ag-center-cols-container .ag-row[row-index="${index}"]`);
+  const editor = (item) => item.getByPlaceholder('Shared name', { exact: true });
+  const selection = (item) => item.getByRole('checkbox');
+  try {
+    await form.evaluate((el) => {
+      const shared = { name: 'same' };
+      el.data = [shared, shared];
+    });
+    const [first, second] = await Promise.all([
+      row(0).getAttribute('row-id'),
+      row(1).getAttribute('row-id'),
+    ]);
+    assert.notEqual(first, second);
+    const host = await form.elementHandle();
+    await editor(row(0)).evaluate((input) => {
+      const el = input.getRootNode().host;
+      input.value = 'stale';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      el.data = [el.data[1]];
+    });
+    await page.waitForFunction(
+      (el) => el.latestData?.length === 1 && el.latestValidity?.pending === false,
+      host,
+    );
+    assert.deepEqual(await form.evaluate((el) => el.latestData), [{ name: 'same' }]);
+    await row(1).waitFor({ state: 'detached' });
+
+    await form.evaluate((el) => {
+      const [shared] = el.data;
+      el.data = [shared, shared];
+    });
+    const secondId = await row(1).getAttribute('row-id');
+    await selection(row(1)).check();
+    const secondEditor = editor(row(1));
+    await secondEditor.focus();
+    const input = await secondEditor.elementHandle();
+    await secondEditor.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+    await secondEditor.press('x');
+    await page.waitForFunction((el) => el.latestValidity?.pending === false, host);
+    assert.deepEqual(await form.evaluate((el) => el.latestData), [
+      { name: 'same' },
+      { name: 'samex' },
+    ]);
+    assert.equal(await row(1).getAttribute('row-id'), secondId);
+    assert.equal(await input.evaluate((el) => el.getRootNode().activeElement === el), true);
+
+    await form.evaluate((el) => {
+      el.data = [el.latestData[1], el.latestData[0]];
+    });
+    await page.waitForFunction((el) => el.latestData?.[0].name === 'samex', host);
+    assert.equal(await row(0).getAttribute('row-id'), secondId);
+    await editor(row(0)).fill('moved');
+    await editor(row(0)).press('Tab');
+    assert.deepEqual(await form.evaluate((el) => el.latestData), [
+      { name: 'moved' },
+      { name: 'same' },
+    ]);
+    assert.equal(await selection(row(0)).isChecked(), true);
+    await form.getByRole('button', { name: /^(Remove item|Delete)/ }).click();
+    await page.waitForFunction((el) => el.latestData?.length === 1, host);
+    assert.deepEqual(await form.evaluate((el) => el.latestData), [{ name: 'same' }]);
+  } finally {
+    await form.evaluate((element) => element.remove());
   }
 }
 
@@ -207,6 +288,11 @@ async function checkReplacedRowDraft(page, tag, agGrid) {
   const name = form.getByPlaceholder('Row name', { exact: true }).first();
   try {
     await name.waitFor();
+    const nextId = agGrid
+      ? await form
+          .locator('.ag-center-cols-container .ag-row[row-index="1"]')
+          .getAttribute('row-id')
+      : undefined;
     await name.evaluate((input) => {
       const host = input.getRootNode().host;
       input.value = 'pending';
@@ -219,8 +305,13 @@ async function checkReplacedRowDraft(page, tag, agGrid) {
       host,
     );
     assert.deepEqual(await form.evaluate((el) => el.latestData), [second, first]);
-    await name.fill('committed');
-    await name.press('Tab');
+    const currentName = agGrid
+      ? form
+          .locator(`.ag-center-cols-container .ag-row[row-id="${nextId}"][row-index="0"]`)
+          .getByPlaceholder('Row name', { exact: true })
+      : name;
+    await currentName.fill('committed');
+    await currentName.press('Tab');
     assert.deepEqual(await form.evaluate((el) => el.latestData), [
       { ...second, name: 'committed' },
       first,

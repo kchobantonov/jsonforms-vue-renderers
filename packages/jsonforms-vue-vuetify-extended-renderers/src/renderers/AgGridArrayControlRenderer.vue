@@ -238,6 +238,7 @@ const components = {
             propertyName: string;
             rowBound: boolean;
             control: ComputedRef<ArrayControl>;
+            sourceIndex: (id: string | undefined) => number | undefined;
           }
         >,
         required: true,
@@ -245,9 +246,11 @@ const components = {
     },
     setup({ params }) {
       return () => {
-        const { propertyName, rowBound, node, control: currentControl } = params;
+        const { propertyName, rowBound, node, control: currentControl, sourceIndex } = params;
+        const index = sourceIndex(node.id);
+        if (index === undefined) return null;
         const control = currentControl.value;
-        const arrayItemPath = composePaths(control.path, `${node.sourceRowIndex}`);
+        const arrayItemPath = composePaths(control.path, String(index));
         return h(DispatchCell, {
           schema: resolveCellSchema(control, rowBound ? '' : propertyName),
           uischema: resolveTableCellUiSchema(control, propertyName, rowBound),
@@ -303,9 +306,10 @@ const AgGridArrayControlRenderer = defineComponent({
     const input = useVuetifyArrayControl(useJsonFormsArrayControl(props));
     const form = useJsonForms();
     const hostContext = inject(LabelInterpolationContextKey, undefined);
-    const { gridRows, getRowId } = useGridRows(() => input.control.value.data);
+    const { gridRows, getRowId, sourceIndex } = useGridRows(() => input.control.value.data);
 
     const gridApi = shallowRef<GridApi | null>(null);
+    const selectedIndexes = ref<number[]>([]);
     const gridHost = ref<HTMLElement>();
     const panel = useArrayPanelState(input.control);
     const detail: RowDetailState = useRowDetails(input.control);
@@ -428,7 +432,7 @@ const AgGridArrayControlRenderer = defineComponent({
             ? undefined
             : {
                 component: 'DispatchCellRenderer',
-                params: { propertyName: field, rowBound, control: input.control },
+                params: { propertyName: field, rowBound, control: input.control, sourceIndex },
               };
         return {
           headerName: cellSchema.title ?? startCase(field),
@@ -474,8 +478,15 @@ const AgGridArrayControlRenderer = defineComponent({
       };
     });
 
+    const syncSelection = (api: GridApi) => {
+      selectedIndexes.value = api
+        .getSelectedNodes()
+        .map((node) => sourceIndex(node.id))
+        .filter((index) => index !== undefined);
+    };
     const modelUpdated = (api: GridApi) => {
       paging.syncRows(api);
+      syncSelection(api);
       highlight();
     };
     const dataLength = computed(() => input.control.value.data?.length || 0);
@@ -485,7 +496,6 @@ const AgGridArrayControlRenderer = defineComponent({
       paging.syncPage(event.api);
     };
 
-    const selectedIndexes = ref<number[]>([]);
     const t = useTranslator();
     const removeTitle = computed(() => t.value('confirm.delete.title', 'Delete selected rows?'));
     const removal = useGridRowRemoval(
@@ -500,6 +510,7 @@ const AgGridArrayControlRenderer = defineComponent({
     );
     let removeTrigger: HTMLButtonElement | undefined;
     function requestRowRemoval(event: MouseEvent) {
+      if (gridApi.value) syncSelection(gridApi.value);
       removal.requestRemoval();
       if (removal.isConfirming.value && event.currentTarget instanceof HTMLButtonElement) {
         removeTrigger = event.currentTarget;
@@ -515,7 +526,7 @@ const AgGridArrayControlRenderer = defineComponent({
     const filteredGrid = ref(false);
 
     const onSelectionChanged = (event: SelectionChangedEvent) => {
-      selectedIndexes.value = event.selectedNodes?.map((rowNode) => rowNode.sourceRowIndex) ?? [];
+      syncSelection(event.api);
     };
 
     const onSortChanged = (event: SortChangedEvent) => {

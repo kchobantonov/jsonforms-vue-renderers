@@ -395,8 +395,13 @@ export function mixedTreeArrayTargets(value: unknown, segments: string[]): unkno
   for (const key of segments) {
     const child = ownKey(value, key);
     if (Array.isArray(value)) {
-      // Equal primitives cannot establish identity across array replacements.
-      targets.push(toRaw(child !== null && typeof child === 'object' ? child : value));
+      // Only a unique object reference can identify the same occurrence after
+      // an external array replacement.
+      const unique =
+        child !== null &&
+        typeof child === 'object' &&
+        value.indexOf(child) === value.lastIndexOf(child);
+      targets.push(toRaw(unique ? child : value));
     }
     value = child;
   }
