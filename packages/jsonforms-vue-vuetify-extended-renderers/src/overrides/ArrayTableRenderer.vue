@@ -34,79 +34,77 @@
       </v-toolbar>
     </v-card-title>
     <v-card-text v-bind="vuetifyProps('v-card-text')">
-      <CollectionFeedback :control="control" :reveal="revealFirstError">
-        <template #reveal="{ label, reveal }">
-          <VBtn variant="text" size="small" @click="reveal">{{ label }}</VBtn>
-        </template>
-      </CollectionFeedback>
-      <ArrayPanelBody :panel="panel">
-        <RowDetailFrame :buttons="detailButtons" :state="detail" :schema="control.schema">
-          <v-container justify-space-around align-content-center>
-            <v-row class="justify-center">
-              <v-table
-                class="array-container flex"
-                :class="{ 'jsonforms-vuetify-fixed-table': columnWidths.fixed.value }"
-                :style="{ '--jsonforms-table-width': columnWidths.tableStyle.value?.width }"
-                v-bind="vuetifyProps('v-table')"
-              >
-                <ArrayTableHeader
-                  :columns="columns"
-                  :widths="columnWidths"
-                  :action-width="actionWidth"
-                  :title="title"
-                  :editable="hasActions"
-                  :actions-class="actionsClass"
-                />
-                <tbody>
-                  <tr
-                    v-for="index in visibleRows"
-                    :data-array-table-row="index"
-                    :aria-current="isCurrentRow(index) ? 'true' : undefined"
-                    tabindex="-1"
-                    @click="selectForPanel(index)"
-                    :key="`${control.path}-${control.data.length}-${index}`"
-                    :class="styles.arrayList.item"
+      <TableDetailFrame
+        :control="control"
+        :panel="panel"
+        :detail="detail"
+        :reveal="revealFirstError"
+      >
+        <v-container justify-space-around align-content-center>
+          <v-row class="justify-center">
+            <v-table
+              class="array-container flex"
+              :class="{ 'jsonforms-vuetify-fixed-table': columnWidths.fixed.value }"
+              :style="{ '--jsonforms-table-width': columnWidths.tableStyle.value?.width }"
+              v-bind="vuetifyProps('v-table')"
+            >
+              <ArrayTableHeader
+                :columns="columns"
+                :widths="columnWidths"
+                :action-width="actionWidth"
+                :title="title"
+                :editable="hasActions"
+                :actions-class="actionsClass"
+              />
+              <tbody>
+                <tr
+                  v-for="index in visibleRows"
+                  :data-array-table-row="index"
+                  :aria-current="isCurrentRow(index) ? 'true' : undefined"
+                  tabindex="-1"
+                  @click="selectForPanel(index)"
+                  :key="`${control.path}-${control.data.length}-${index}`"
+                  :class="styles.arrayList.item"
+                >
+                  <td
+                    v-for="{ field: propName } in columns"
+                    :class="{ 'jsonforms-table-fixed-cell': columnWidths.fixed.value }"
+                    :key="
+                      composePaths(
+                        composePaths(control.path, `${columns.length}-${index}`),
+                        propName,
+                      )
+                    "
                   >
-                    <td
-                      v-for="{ field: propName } in columns"
-                      :class="{ 'jsonforms-table-fixed-cell': columnWidths.fixed.value }"
-                      :key="
-                        composePaths(
-                          composePaths(control.path, `${columns.length}-${index}`),
-                          propName,
-                        )
-                      "
-                    >
-                      <dispatch-renderer
-                        :schema="control.schema"
-                        :uischema="resolveUiSchema(propName)"
-                        :path="composePaths(control.path, `${index}`)"
-                        :enabled="control.enabled"
-                        :readonly="control.readonly"
-                        :renderers="control.renderers"
-                        :cells="control.cells"
-                      />
-                    </td>
-                    <td v-if="hasActions" :class="actionsClass" @click.stop>
-                      <RowDetailActions :buttons="detailButtons" :state="detail" :index="index" />
-                      <ArrayTableRowActions :actions="rowActions(index)" />
-                    </td>
-                  </tr>
-                </tbody>
-              </v-table>
-            </v-row>
-          </v-container>
-          <v-container v-if="dataLength === 0" :class="styles.arrayList.noData">
-            {{ control.translations.noDataMessage }}
-          </v-container>
-          <CollectionPager
-            v-bind="pagerProps"
-            @page="goToPage"
-            @size="changePageSize"
-            @issue="revealIssue"
-          />
-        </RowDetailFrame>
-      </ArrayPanelBody>
+                    <dispatch-renderer
+                      :schema="control.schema"
+                      :uischema="resolveUiSchema(propName)"
+                      :path="composePaths(control.path, `${index}`)"
+                      :enabled="control.enabled"
+                      :readonly="control.readonly"
+                      :renderers="control.renderers"
+                      :cells="control.cells"
+                    />
+                  </td>
+                  <td v-if="hasActions" :class="actionsClass" @click.stop>
+                    <RowDetailActions :buttons="detailButtons" :state="detail" :index="index" />
+                    <ArrayTableRowActions :actions="rowActions(index)" />
+                  </td>
+                </tr>
+              </tbody>
+            </v-table>
+          </v-row>
+        </v-container>
+        <v-container v-if="dataLength === 0" :class="styles.arrayList.noData">
+          {{ control.translations.noDataMessage }}
+        </v-container>
+        <CollectionPager
+          v-bind="pagerProps"
+          @page="goToPage"
+          @size="changePageSize"
+          @issue="revealIssue"
+        />
+      </TableDetailFrame>
     </v-card-text>
     <CollectionRemoveDialog :removal="removal" />
   </v-card>
@@ -114,16 +112,14 @@
 
 <script setup lang="ts">
 import CollectionPager from '../components/CollectionPager.vue';
+import TableDetailFrame from '../components/TableDetailFrame.vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ArrayTableHeader,
-  ArrayPanelBody,
-  CollectionFeedback,
   RowDetailActions,
-  RowDetailFrame,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   isControlEditable,

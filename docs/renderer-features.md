@@ -295,7 +295,8 @@ target ambiguous, Apply is disabled and closing returns focus to the table.
 Side and bottom panels edit immediately and can start collapsed. Panel
 selection follows the source row and is independent of AG Grid's deletion
 checkboxes. On narrow screens, side panels stack below the table. Shadcn-vue
-uses Reka UI for the resizable panes and restores their size when reopened.
+uses Reka UI for the resizable panes. Vuetify uses its Splitpanes adapter
+in ordinary tables and AG Grid. Both restore the pane sizes when reopened.
 A row editor uses its own `rowDetail.dialog` geometry, and a composite cell
 uses `cells[field].dialog`. When dragging is enabled, focus the dialog title
 and use the arrow keys to move it. The resize handle also accepts arrow keys.

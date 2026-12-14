@@ -57,42 +57,40 @@
     </v-card-title>
 
     <v-card-text v-bind="vuetifyProps('v-card-text')">
-      <CollectionFeedback :control="control" :reveal="revealFirstError">
-        <template #reveal="{ label, reveal }">
-          <VBtn variant="text" size="small" @click="reveal">{{ label }}</VBtn>
-        </template>
-      </CollectionFeedback>
-      <ArrayPanelBody :panel="panel">
-        <RowDetailFrame :buttons="detailButtons" :state="detail" :schema="control.schema">
-          <div ref="gridHost" tabindex="-1">
-            <v-ag-grid
-              @pagination-changed="syncPage($event.api)"
-              @model-updated="modelUpdated($event.api)"
-              @viewport-changed="highlight"
-              @cell-clicked="selectGridRow"
-              :rowData="control.data"
-              v-bind="gridOptions"
-              :rowSelection="rowSelection"
-              @grid-ready="onGridReady"
-              @selection-changed="onSelectionChanged"
-              @filter-changed="onFilterChanged"
-              @sort-changed="onSortChanged"
-              @row-drag-end="onRowDragEnd"
-              :style="{
-                width: appliedOptions.gridWidth || '100%',
-                height: appliedOptions.gridHeight || '400px',
-              }"
-            >
-            </v-ag-grid>
-          </div>
-          <CollectionPager
-            v-bind="pagerProps"
-            @page="goToPage"
-            @size="changePageSize"
-            @issue="revealIssue"
-          />
-        </RowDetailFrame>
-      </ArrayPanelBody>
+      <TableDetailFrame
+        :control="control"
+        :panel="panel"
+        :detail="detail"
+        :reveal="revealFirstError"
+      >
+        <div ref="gridHost" tabindex="-1">
+          <v-ag-grid
+            @pagination-changed="syncPage($event.api)"
+            @model-updated="modelUpdated($event.api)"
+            @viewport-changed="highlight"
+            @cell-clicked="selectGridRow"
+            :rowData="control.data"
+            v-bind="gridOptions"
+            :rowSelection="rowSelection"
+            @grid-ready="onGridReady"
+            @selection-changed="onSelectionChanged"
+            @filter-changed="onFilterChanged"
+            @sort-changed="onSortChanged"
+            @row-drag-end="onRowDragEnd"
+            :style="{
+              width: appliedOptions.gridWidth || '100%',
+              height: appliedOptions.gridHeight || '400px',
+            }"
+          >
+          </v-ag-grid>
+        </div>
+        <CollectionPager
+          v-bind="pagerProps"
+          @page="goToPage"
+          @size="changePageSize"
+          @issue="revealIssue"
+        />
+      </TableDetailFrame>
     </v-card-text>
     <VDialog
       :model-value="removal.isConfirming.value"
@@ -123,13 +121,7 @@
 <script lang="ts">
 import CollectionPager from '../components/CollectionPager.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
-import {
-  ArrayPanelBody,
-  CollectionFeedback,
-  RowDetailActions,
-  RowDetailFrame,
-  fileControlTester,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { RowDetailActions, fileControlTester } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   useArrayPanelState,
   useRowDetails,
@@ -144,6 +136,7 @@ import { resolveTableCellUiSchema } from '../overrides/ArrayTableRenderer';
 import VAgGrid from '../components/VAgGrid/VAgGrid.vue';
 import { useIcons } from '../icons';
 import { useGridTablePages } from '../util/gridTablePages';
+import TableDetailFrame from '../components/TableDetailFrame.vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import { gridDetailColumn, useGridRowDetails } from '../util/gridRowDetails';
 import { useGridRowRemoval } from '../util/useGridRowRemoval';
@@ -336,12 +329,10 @@ const AgGridArrayControlRenderer = defineComponent({
     VToolbarTitle,
     VTooltip,
     ArrayPanelToggle,
-    ArrayPanelBody,
-    CollectionFeedback,
     VAgGrid,
     CollectionPager,
+    TableDetailFrame,
     RowDetailActions,
-    RowDetailFrame,
   },
   props: {
     ...rendererProps<ControlElement>(),

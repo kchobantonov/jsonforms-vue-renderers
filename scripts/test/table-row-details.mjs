@@ -464,7 +464,7 @@ async function testPanel(page, tag) {
   await pane(form, 2).waitFor();
   assert.equal(await rows(form).nth(1).getAttribute('aria-current'), 'true');
   assert.equal(await divider.getAttribute('aria-valuenow'), '63');
-  if (tag === 'jsonforms-vue-shadcn') await testResponsiveSplitter(page, form, divider);
+  if (tag !== 'jsonforms-vue-antdv') await testResponsiveSplitter(page, form, divider, tag);
   await remove(form);
 
   const bottom = await mount(page, tag, 'Bottom panel', {
@@ -500,8 +500,10 @@ async function testPanel(page, tag) {
   await remove(resizableBottom);
 }
 
-async function testResponsiveSplitter(page, form, divider) {
-  assert.equal(await form.locator('.jsonforms-detail-frame [data-panel-group]').count(), 1);
+async function testResponsiveSplitter(page, form, divider, tag) {
+  const splitter =
+    tag === 'jsonforms-vue-vuetify' ? '.splitpanes.v-splitpanes' : '[data-panel-group]';
+  assert.equal(await form.locator('.jsonforms-detail-frame').locator(splitter).count(), 1);
   await form.evaluate((el) => (el.rtl = true));
   await divider.press('ArrowLeft');
   assert.equal(await divider.getAttribute('aria-valuenow'), '66');
@@ -545,6 +547,9 @@ async function testGrid(page, tag) {
   const row = form.locator('.ag-center-cols-container [row-index="0"]');
   await row.locator('[col-id="name"] input').click();
   await pane(form, 1).waitFor();
+  const divider = form.getByRole('separator', { name: 'Resize table and details' });
+  await divider.press('ArrowRight');
+  assert.equal(await divider.getAttribute('aria-valuenow'), '63');
   await row.and(form.locator('[aria-current="true"]')).waitFor();
   assert.deepEqual(await form.evaluate((el) => el.detailGrid.getSelectedRows()), []);
   await form.evaluate((el) => el.detailGrid.getDisplayedRowAtIndex(1).setSelected(true));
@@ -556,6 +561,7 @@ async function testGrid(page, tag) {
   assert.equal(await notes(pane(form, 1)).inputValue(), data.applicants[0].notes);
   await notes(pane(form, 1)).fill('Grid detail on original row');
   await expectChange(page, tag, 0, 'Grid detail on original row');
+  assert.equal(await divider.getAttribute('aria-valuenow'), '63');
   await form.evaluate((el) =>
     el.detailGrid.setGridOption('quickFilterText', 'applicant12@example.com'),
   );

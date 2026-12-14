@@ -5,6 +5,7 @@ interface SplitPanePairOptions {
   enabled: boolean;
   minSize: number;
   maxSize: number;
+  horizontal?: boolean;
 }
 
 export function useSplitPanePair(
@@ -35,12 +36,12 @@ export function useSplitPanePair(
   watchEffect(() => {
     const handle = divider.value;
     if (!handle) return;
-    const { label, enabled, minSize, maxSize } = options();
+    const { label, enabled, minSize, maxSize, horizontal } = options();
     handle.tabIndex = enabled ? 0 : -1;
     handle.hidden = !enabled;
     handle.setAttribute('role', 'separator');
     handle.setAttribute('aria-label', label);
-    handle.setAttribute('aria-orientation', 'vertical');
+    handle.setAttribute('aria-orientation', horizontal ? 'horizontal' : 'vertical');
     handle.setAttribute('aria-valuemin', String(minSize));
     handle.setAttribute('aria-valuemax', String(maxSize));
     handle.setAttribute('aria-valuenow', String(Math.round(size.value)));
@@ -52,12 +53,12 @@ export function useSplitPanePair(
 
   function resizeWithKeyboard(event: KeyboardEvent) {
     const handle = divider.value;
-    const { enabled, minSize, maxSize } = options();
+    const { enabled, minSize, maxSize, horizontal } = options();
     if (!handle || event.target !== handle || !enabled) return;
-    const step = getComputedStyle(handle).direction === 'rtl' ? -3 : 3;
+    const step = !horizontal && getComputedStyle(handle).direction === 'rtl' ? -3 : 3;
     const sizes: Record<string, number> = {
-      ArrowLeft: size.value - step,
-      ArrowRight: size.value + step,
+      [horizontal ? 'ArrowUp' : 'ArrowLeft']: size.value - step,
+      [horizontal ? 'ArrowDown' : 'ArrowRight']: size.value + step,
       Home: minSize,
       End: maxSize,
     };
