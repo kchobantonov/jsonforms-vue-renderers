@@ -1,6 +1,6 @@
 <template>
   <div>
-    <VLabel v-if="nested" :for="id">{{ label }}</VLabel>
+    <VLabel v-if="!compact" :for="id">{{ label }}</VLabel>
     <MixedTypeSelectRow>
       <!-- @vue-generic {string} -->
       <ClearableField
@@ -8,11 +8,13 @@
         data-mixed-type-select
         :editor="VSelect"
         :id="id"
-        :label="nested || compact ? undefined : label"
+        hide-details
         :aria-label="$attrs['aria-label'] ?? label"
+        :aria-describedby="description || errors ? `${id}-feedback` : undefined"
         :model-value="modelValue"
         @update:model-value="emit('update:modelValue', $event)"
       />
+      <template v-if="$slots.value" #value><slot name="value" /></template>
       <template v-if="nested" #action>
         <VTooltip :text="viewLabel" open-on-focus>
           <template #activator="{ props: activator }">
@@ -28,12 +30,10 @@
         </VTooltip>
       </template>
     </MixedTypeSelectRow>
-    <VMessages
-      v-if="nested"
-      active
-      :class="{ 'text-error': errors }"
-      :messages="errors || description"
-    />
+    <div v-if="description || errors" :id="`${id}-feedback`">
+      <VMessages v-if="description" active :messages="description" />
+      <VMessages v-if="errors" active class="text-error" :messages="errors" />
+    </div>
   </div>
 </template>
 

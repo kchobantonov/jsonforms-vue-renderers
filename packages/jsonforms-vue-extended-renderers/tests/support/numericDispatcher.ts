@@ -305,13 +305,8 @@ export function numericTableTests(
 
 export function mixedNumericIntentTests(
   renderers: JsonFormsRendererRegistryEntry[],
+  selectType: (view: VueWrapper, type: string) => void,
   plugins: Plugin[] = [],
-  selectType = async (view: VueWrapper, type: string) => {
-    const selector = view.get('select');
-    const option = selector.findAll('option').find((option) => option.text() === type);
-    expect(option).toBeDefined();
-    await selector.setValue(option!.element.value);
-  },
 ) {
   const vector = behavior.find(({ id }) => id === 'port-numeric-intent') as {
     input: { schema: JsonSchema7; data: number };
@@ -348,18 +343,16 @@ export function mixedNumericIntentTests(
       const form = () =>
         view.emitted('change')?.at(-1)?.[0] as { data: unknown; errors: unknown[] };
       await flushPromises();
-      await selectType(view, 'number');
+      selectType(view, 'number');
       await flushPromises();
       expect(form().data).toEqual(wrap(input.data));
-      const editor = view.get('input[aria-invalid]');
-      await editor.setValue(String(expected.data));
+      const valueInput = 'input[aria-invalid]:not([role="combobox"])';
+      await view.get(valueInput).setValue(String(expected.data));
       await flushPromises();
       expect(form().data).toEqual(wrap(expected.data));
-      await selectType(view, expected.selectedEditor);
+      selectType(view, expected.selectedEditor);
       await flushPromises();
-      expect(view.get<HTMLInputElement>('input[aria-invalid]').element.value).toBe(
-        String(expected.data),
-      );
+      expect(view.get<HTMLInputElement>(valueInput).element.value).toBe(String(expected.data));
       expect(view.text().includes('Enter a whole number.')).toBe(expected.localWholeNumberError);
       expect(form().data).toEqual(wrap(expected.data));
       expect(form().errors.length === 0).toBe(expected.documentValid);

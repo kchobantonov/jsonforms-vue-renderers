@@ -51,7 +51,80 @@ export async function testMixedSelection(page, tag) {
   await dialog.waitFor({ state: 'hidden' });
   assert.equal(await readValue(), null);
   await form.evaluate((element) => element.remove());
+  await testMixedPrimitivePresentation(page, tag);
   await testMixedSelectorClearing(page, tag);
+}
+
+async function testMixedPrimitivePresentation(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      required: ['value'],
+      properties: {
+        value: {
+          type: ['boolean', 'string', 'null'],
+          not: { const: true },
+          description: 'Choose the setting for this field.',
+        },
+      },
+    },
+    uischema: { type: 'Control', scope: '#/properties/value', label: 'Mixed setting' },
+    data: {},
+  });
+  const combo = form.getByRole('combobox', { name: 'Mixed setting', exact: true });
+  const checkbox = form.getByRole('checkbox');
+  const row = form.locator('.jsonforms-mixed-type-row');
+  const feedback = form.getByText('Choose the setting for this field.', { exact: true });
+  const selectorBox = row.locator('.ant-select-selector, .v-field, [data-slot="select-trigger"]');
+
+  async function assertAligned() {
+    const selector = await selectorBox.boundingBox();
+    const toggle = await checkbox.evaluate((element) => {
+      const box = element.closest('.v-selection-control__input') ?? element;
+      return box.getBoundingClientRect().toJSON();
+    });
+    assert.ok(selector.x + selector.width <= toggle.x);
+    assert.ok(
+      Math.abs(selector.y + selector.height / 2 - toggle.y - toggle.height / 2) <= 2,
+      `Selector and checkbox must share a center: ${JSON.stringify({ selector, toggle })}`,
+    );
+    assert.ok((await feedback.boundingBox()).y >= selector.y + selector.height);
+    assert.equal(await form.getByText(/^Mixed setting\s*\*?$/, { exact: true }).count(), 1);
+  }
+
+  try {
+    await combo.waitFor();
+    await feedback.waitFor();
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {});
+    assert.equal(await combo.getAttribute('aria-invalid'), 'true');
+    assert.ok(await combo.getAttribute('aria-describedby'));
+    assert.equal(await checkbox.count(), 0);
+    const emptyWidth = (await selectorBox.boundingBox()).width;
+    assert.ok(emptyWidth >= (await row.boundingBox()).width - 2);
+
+    await selectOneOf(page, combo, 'boolean');
+    await checkbox.waitFor();
+    assert.ok((await selectorBox.boundingBox()).width < emptyWidth);
+    assert.equal(await checkbox.isChecked(), false);
+    await assertAligned();
+
+    await checkbox.check();
+    const handle = await form.elementHandle();
+    try {
+      await page.waitForFunction(
+        (el) => el.latestErrors?.some(({ keyword }) => keyword === 'not'),
+        handle,
+      );
+    } finally {
+      await handle.dispose();
+    }
+    await assertAligned();
+    await form.evaluate((el) => (el.readonly = true));
+    assert.ok(await checkbox.isDisabled());
+    await assertAligned();
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 async function testMixedSelectorClearing(page, tag) {

@@ -15,14 +15,11 @@
       :readonly="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
-      :label="controlBinding?.computedLabel.value"
       :hint="controlBinding?.controlWrapper.value.description"
       :persistent-hint="controlBinding?.persistentHint()"
       :required="controlBinding?.controlWrapper.value.required"
-      :error-messages="errors"
       :density="asCell ? 'compact' : undefined"
-      :hide-details="asCell || undefined"
-      v-bind="vuetifyProps('v-text-field')"
+      v-bind="presentation"
       type="text"
       :inputmode="integer ? 'numeric' : 'decimal'"
       :aria-invalid="!!errors"
@@ -133,6 +130,17 @@ const { text, error, editable, step, change, stepBy, clear } = useNumericInput(
   determineClearValue(0),
 );
 const errors = computed(() => error.value || control.value.errors);
+const presentation = computed(() => {
+  const { hideLabel, hideControlFeedback } = appliedOptions.value;
+  return {
+    label: hideLabel ? undefined : controlBinding?.computedLabel.value,
+    'aria-label': hideLabel ? controlBinding?.control.value.label : undefined,
+    error: !!errors.value,
+    errorMessages: hideControlFeedback ? error.value : errors.value,
+    hideDetails: props.asCell || (hideControlFeedback && !error.value) || undefined,
+    ...fieldOptions.value,
+  };
+});
 
 function clearAndFocus() {
   (field.value?.$el as HTMLElement | undefined)?.querySelector('input')?.focus();

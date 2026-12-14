@@ -206,12 +206,12 @@ export function createRendererComposition<Presentation>(
       return {
         id,
         description,
-        errors: filteredErrors.value,
+        errors: appliedOptions.value.hideControlFeedback ? undefined : filteredErrors.value,
         label,
         computedLabel: computedLabel.value,
         visible,
         required,
-        persistentHint: persistentHint.value,
+        persistentHint: !appliedOptions.value.hideControlFeedback && persistentHint.value,
       };
     });
 

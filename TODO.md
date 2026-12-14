@@ -1257,6 +1257,11 @@ all three standalone builds and tarballs. Shared tests also
 exercise a stale confirmation, array clear guards, type-specific schema
 constraints, and the distinction between null and an absent property.
 
+The mixed primitive field uses one labeled row with its description and
+validation below. Chromium starts with an absent required value, checks that
+the selector uses the full width, and verifies native checkbox alignment after
+selection, an invalid edit, and a read-only change.
+
 The three renderer families use one mixed-tree model for search with
 ancestors, selection independent of filtered rows, and rebasing the selected
 path after an array deletion. The model checks fixed tuple positions, minimum

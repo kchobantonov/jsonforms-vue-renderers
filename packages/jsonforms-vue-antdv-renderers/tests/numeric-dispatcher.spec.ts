@@ -7,12 +7,15 @@ import {
 import { entry as integer } from '../src/controls/IntegerControlRenderer.entry';
 import { entry as number } from '../src/controls/NumberControlRenderer.entry';
 import { antdvRenderers, antdvCells } from '../src/renderers';
+import MixedTypeSelect from '../src/complex/components/MixedTypeSelect.vue';
 import { IsDynamicPropertyContext } from '../src/util/inject';
 
 numericDispatcherTests([integer, number], IsDynamicPropertyContext);
 
 numericTableTests(antdvRenderers, antdvCells);
 
-mixedNumericIntentTests(antdvRenderers);
+mixedNumericIntentTests(antdvRenderers, (view, type) => {
+  view.getComponent(MixedTypeSelect).vm.$emit('change', type);
+});
 
 pendingTableDeletionTest(antdvRenderers, antdvCells);

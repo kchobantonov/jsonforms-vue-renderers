@@ -56,8 +56,8 @@ const wrapperProps = computed(() =>
       },
 );
 const presentation = computed(() =>
-  inTable.value
-    ? { density: 'compact', hideDetails: true }
+  inTable.value || appliedOptions.value.hideControlFeedback
+    ? { ...(inTable.value && { density: 'compact' }), hideDetails: true }
     : {
         hint: control.value.description,
         persistentHint: persistentHint(),
@@ -67,6 +67,7 @@ const presentation = computed(() =>
 const toggle = computed(() => props.kind === 'boolean' && appliedOptions.value.toggle === true);
 const label = computed(() =>
   inTable.value ||
+  appliedOptions.value.hideLabel ||
   (props.kind === 'boolean' && appliedOptions.value.hideCheckboxLabel && !toggle.value)
     ? undefined
     : computedLabel.value,

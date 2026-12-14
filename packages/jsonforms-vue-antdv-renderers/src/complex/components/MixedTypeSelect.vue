@@ -1,5 +1,5 @@
 <template>
-  <div data-mixed-type-select>
+  <div>
     <label
       v-if="!compact"
       class="jsonforms-antdv-control-label"
@@ -10,6 +10,7 @@
     </label>
     <MixedTypeSelectRow>
       <ClearableTextField
+        data-mixed-type-select
         :show="clearable && value !== ''"
         restore-focus
         trailing-icon
@@ -28,6 +29,7 @@
           @blur="emit('blur')"
         />
       </ClearableTextField>
+      <template v-if="$slots.value" #value><slot name="value" /></template>
       <template v-if="nested" #action>
         <Tooltip :title="viewLabel" :trigger="['hover', 'focus']">
           <Button type="text" :aria-label="viewLabel" @click.stop="emit('navigate')">
@@ -36,10 +38,10 @@
         </Tooltip>
       </template>
     </MixedTypeSelectRow>
-    <template v-if="nested">
+    <div v-if="description || errors" :id="`${id}-feedback`">
       <div v-if="description" class="jsonforms-mixed-type-description">{{ description }}</div>
       <div v-if="errors" class="jsonforms-mixed-type-error">{{ errors }}</div>
-    </template>
+    </div>
   </div>
 </template>
 
@@ -72,6 +74,9 @@ watchPostEffect(() => {
   const input = root?.querySelector('input[role="combobox"]');
   input?.setAttribute('aria-invalid', String(!!props.invalid));
   input?.setAttribute('aria-label', props.label);
+  if (props.errors || props.description)
+    input?.setAttribute('aria-describedby', `${props.id}-feedback`);
+  else input?.removeAttribute('aria-describedby');
 });
 const emit = defineEmits<MixedTypeSelectEvents & { navigate: [] }>();
 const t = useTranslator();

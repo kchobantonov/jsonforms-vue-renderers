@@ -1,4 +1,4 @@
-import type { JsonSchema } from '@jsonforms/core';
+import { isControl, type JsonSchema } from '@jsonforms/core';
 import { useJsonForms, useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
 import { computed, inject, nextTick, type ComputedRef, type Ref } from 'vue';
 import {
@@ -142,6 +142,16 @@ export function useMixedControl(options: MixedControlOptions) {
       !isNestedComplexType.value &&
       !isComplexSelected.value,
   );
+  const primitiveBranch = computed(() => {
+    if (!showPrimitiveInline.value) return undefined;
+    const branch = selected.value;
+    if (!branch || !isControl(branch.uischema)) return branch;
+    const ui = branch.uischema;
+    return {
+      ...branch,
+      uischema: { ...ui, options: { ...ui.options, hideLabel: true, hideControlFeedback: true } },
+    };
+  });
   const showStandaloneBranch = computed(
     () =>
       !isNestedComplexType.value &&
@@ -169,7 +179,7 @@ export function useMixedControl(options: MixedControlOptions) {
     schema,
     uischema,
     detail,
-    showPrimitiveInline,
+    primitiveBranch,
     showSelectedStructure,
     showStandaloneBranch,
     standaloneErrors,

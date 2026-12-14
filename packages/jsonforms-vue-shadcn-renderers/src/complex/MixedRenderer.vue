@@ -1,41 +1,37 @@
 <template>
   <div v-if="control.visible" ref="mixedRoot" class="jsonforms-shadcn-mixed">
-    <div
+    <MixedTypeSelect
       v-if="!mixed.showStructuredPanel"
-      class="jsonforms-shadcn-mixed-selector-row"
-      :class="{ 'jsonforms-shadcn-mixed-selector-row-inline': mixed.showPrimitiveInline }"
+      :id="`${control.id}-input-selector`"
+      class="jsonforms-shadcn-mixed-selector-field"
+      :label="mixed.displayLabel"
+      :value="mixed.selectValue"
+      :items="mixed.mixedTypeOptions"
+      :required="control.required && !appliedOptions.hideRequiredAsterisk"
+      :clearable="mixed.canClear"
+      :disabled="!control.enabled || control.readonly"
+      :invalid="!!control.errors"
+      @change="mixed.handleSelectChange"
+      @focus="handleFocus"
+      :nested="mixed.isNestedComplexType"
+      :errors="control.errors"
+      :description="control.description"
+      @navigate="mixed.selectCurrentPath"
+      @blur="handleBlur"
     >
-      <MixedTypeSelect
-        :id="`${control.id}-input-selector`"
-        class="jsonforms-shadcn-mixed-selector-field"
-        :label="mixed.displayLabel"
-        :value="mixed.selectValue"
-        :items="mixed.mixedTypeOptions"
-        :required="control.required && !appliedOptions.hideRequiredAsterisk"
-        :clearable="mixed.canClear"
-        :disabled="!control.enabled || control.readonly"
-        :invalid="!!control.errors"
-        @change="mixed.handleSelectChange"
-        @focus="handleFocus"
-        :nested="mixed.isNestedComplexType"
-        :errors="control.errors"
-        :description="control.description"
-        @navigate="mixed.selectCurrentPath"
-        @blur="handleBlur"
-      />
-
-      <DispatchRenderer
-        v-if="mixed.showPrimitiveInline && mixed.schema && mixed.uischema"
-        class="jsonforms-shadcn-mixed-content jsonforms-shadcn-mixed-inline-content"
-        :schema="mixed.schema"
-        :uischema="mixed.uischema"
-        :path="mixed.selected?.path ?? props.path"
-        :renderers="control.renderers"
-        :cells="control.cells"
-        :enabled="control.enabled"
-        :readonly="control.readonly"
-      />
-    </div>
+      <template v-if="mixed.primitiveBranch" #value>
+        <DispatchRenderer
+          class="jsonforms-shadcn-mixed-content"
+          :schema="mixed.primitiveBranch.schema"
+          :uischema="mixed.primitiveBranch.uischema"
+          :path="mixed.primitiveBranch.path"
+          :renderers="control.renderers"
+          :cells="control.cells"
+          :enabled="control.enabled"
+          :readonly="control.readonly"
+        />
+      </template>
+    </MixedTypeSelect>
 
     <MixedTypeConfirmation
       v-if="mixed.needsConfirmation"
@@ -61,7 +57,10 @@
       </DialogContent>
     </Dialog>
 
-    <div v-if="mixed.standaloneErrors" class="jsonforms-shadcn-control-error">
+    <div
+      v-if="mixed.showStructuredPanel && mixed.standaloneErrors"
+      class="jsonforms-shadcn-control-error"
+    >
       {{ mixed.standaloneErrors }}
     </div>
 

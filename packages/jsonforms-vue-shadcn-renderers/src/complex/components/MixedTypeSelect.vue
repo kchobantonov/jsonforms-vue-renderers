@@ -1,5 +1,5 @@
 <template>
-  <div data-mixed-type-select :class="{ 'structured-select': structured }">
+  <div :class="{ 'structured-select': structured }">
     <label
       v-if="!compact"
       class="jsonforms-shadcn-control-label"
@@ -10,6 +10,7 @@
     </label>
     <MixedTypeSelectRow>
       <ClearableField
+        data-mixed-type-select
         :show="clearable && value !== ''"
         :disabled="disabled"
         select
@@ -24,6 +25,7 @@
             :id="id"
             :aria-label="label"
             :aria-invalid="invalid || undefined"
+            :aria-describedby="description || errors ? `${id}-feedback` : undefined"
             @focus="emit('focus')"
             @blur="emit('blur')"
           >
@@ -36,6 +38,7 @@
           </SelectContent>
         </Select>
       </ClearableField>
+      <template v-if="$slots.value" #value><slot name="value" /></template>
       <template v-if="nested" #action>
         <Tooltip>
           <TooltipTrigger>
@@ -53,10 +56,12 @@
         </Tooltip>
       </template>
     </MixedTypeSelectRow>
-    <template v-if="nested">
-      <div v-if="description" class="jsonforms-shadcn-control-description">{{ description }}</div>
-      <div v-if="errors" class="jsonforms-shadcn-control-error">{{ errors }}</div>
-    </template>
+    <div v-if="description || errors" :id="`${id}-feedback`">
+      <FieldDescription v-if="description" class="jsonforms-shadcn-control-description">
+        {{ description }}
+      </FieldDescription>
+      <FieldError v-if="errors" class="jsonforms-shadcn-control-error">{{ errors }}</FieldError>
+    </div>
   </div>
 </template>
 
@@ -75,6 +80,7 @@ import {
   SelectValue,
 } from '@jsonforms-vue-shadcn-ui/select';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { FieldDescription, FieldError } from '@jsonforms-vue-shadcn-ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 import { EyeIcon } from '@lucide/vue';
 import { computed } from 'vue';

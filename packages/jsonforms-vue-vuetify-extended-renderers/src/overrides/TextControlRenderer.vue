@@ -8,7 +8,8 @@
       :readonly="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder ?? maskFormat?.placeholder"
-      :label="computedLabel"
+      :label="appliedOptions.hideLabel ? undefined : computedLabel"
+      :aria-label="appliedOptions.hideLabel ? control.label : undefined"
       :hint="control.description"
       :persistent-hint="persistentHint()"
       :required="control.required"
@@ -100,7 +101,9 @@ const wrapperProps = computed(() =>
 const fieldFeedback = computed(() =>
   inTable.value
     ? { error: !!control.value.errors, hideDetails: true, density: 'compact' as const }
-    : { error: false, errorMessages: control.value.errors },
+    : appliedOptions.value.hideControlFeedback
+      ? { error: !!control.value.errors, hideDetails: true }
+      : { error: false, errorMessages: control.value.errors },
 );
 const { change, flush, pendingValue } = useDeferredChange(
   binding.control,

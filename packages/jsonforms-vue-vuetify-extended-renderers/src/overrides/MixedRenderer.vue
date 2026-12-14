@@ -32,27 +32,23 @@
       <DispatchRenderer v-else v-bind="branchProps" />
     </MixedExpansionPanel>
 
-    <div
+    <MixedTypeSelect
       v-else
-      class="jsonforms-vuetify-mixed-fields"
-      :class="{ 'jsonforms-vuetify-mixed-fields-inline': mixed.showPrimitiveInline }"
+      v-bind="selectorProps"
+      :label="computedLabel"
+      :nested="mixed.isNestedComplexType"
+      :errors="control.errors"
+      :description="control.description"
+      @update:model-value="mixed.handleSelectChange"
+      @focus="handleFocus"
+      @blur="handleBlur"
+      @navigate="mixed.selectCurrentPath"
     >
-      <MixedTypeSelect
-        v-bind="selectorProps"
-        :label="computedLabel"
-        :nested="mixed.isNestedComplexType"
-        :errors="control.errors"
-        :description="control.description"
-        @update:model-value="mixed.handleSelectChange"
-        @focus="handleFocus"
-        @blur="handleBlur"
-        @navigate="mixed.selectCurrentPath"
-      />
-      <DispatchRenderer
-        v-if="mixed.showPrimitiveInline || mixed.showSelectedStructure"
-        v-bind="branchProps"
-      />
-    </div>
+      <template v-if="mixed.primitiveBranch" #value>
+        <DispatchRenderer v-bind="branchProps" :uischema="mixed.primitiveBranch.uischema" />
+      </template>
+    </MixedTypeSelect>
+    <DispatchRenderer v-if="mixed.showSelectedStructure" v-bind="branchProps" />
 
     <MixedConfirmationDialog
       :open="mixed.needsConfirmation"
@@ -116,7 +112,6 @@ const mixed = reactive(model);
 
 const selectorProps = computed(() => ({
   ...vuetifyProps('v-select'),
-  ...(mixed.isNestedComplexType ? { hideDetails: true } : {}),
   editor: VSelect,
   id: `${control.value.id}-type`,
   'aria-label': mixed.displayLabel,
@@ -147,22 +142,5 @@ const branchProps = computed(() => ({
 .jsonforms-vuetify-mixed {
   min-width: 0;
   container-type: inline-size;
-}
-
-.jsonforms-vuetify-mixed-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 0.75rem;
-}
-
-.jsonforms-vuetify-mixed-fields-inline {
-  grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
-}
-
-@container (max-width: 38rem) {
-  .jsonforms-vuetify-mixed-fields-inline {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

@@ -1,41 +1,37 @@
 <template>
   <div v-if="control.visible" ref="mixedRoot" class="jsonforms-antdv-mixed">
-    <div
+    <MixedTypeSelect
       v-if="!showStructuredPanel"
-      class="jsonforms-antdv-mixed-selector-row"
-      :class="{ 'jsonforms-antdv-mixed-selector-row-inline': showPrimitiveInline }"
+      :id="`${control.id}-input-selector`"
+      class="jsonforms-antdv-mixed-selector-field"
+      :label="displayLabel"
+      :value="selectValue"
+      :items="mixedTypeOptions"
+      :required="control.required && !appliedOptions.hideRequiredAsterisk"
+      :clearable="canClear"
+      :disabled="!control.enabled || control.readonly"
+      :invalid="!!control.errors"
+      @change="handleSelectChange"
+      @focus="handleFocus"
+      :nested="isNestedComplexType"
+      :errors="control.errors"
+      :description="control.description"
+      @navigate="selectCurrentPath"
+      @blur="handleBlur"
     >
-      <MixedTypeSelect
-        :id="`${control.id}-input-selector`"
-        class="jsonforms-antdv-mixed-selector-field"
-        :label="displayLabel"
-        :value="selectValue"
-        :items="mixedTypeOptions"
-        :required="control.required && !appliedOptions.hideRequiredAsterisk"
-        :clearable="canClear"
-        :disabled="!control.enabled || control.readonly"
-        :invalid="!!control.errors"
-        @change="handleSelectChange"
-        @focus="handleFocus"
-        :nested="isNestedComplexType"
-        :errors="control.errors"
-        :description="control.description"
-        @navigate="selectCurrentPath"
-        @blur="handleBlur"
-      />
-
-      <DispatchRenderer
-        v-if="showPrimitiveInline && schema && uischema"
-        class="jsonforms-antdv-mixed-content jsonforms-antdv-mixed-inline-content"
-        :schema="schema"
-        :uischema="uischema"
-        :path="selected?.path ?? props.path"
-        :renderers="control.renderers"
-        :cells="control.cells"
-        :enabled="control.enabled"
-        :readonly="control.readonly"
-      />
-    </div>
+      <template v-if="primitiveBranch" #value>
+        <DispatchRenderer
+          class="jsonforms-antdv-mixed-content"
+          :schema="primitiveBranch.schema"
+          :uischema="primitiveBranch.uischema"
+          :path="primitiveBranch.path"
+          :renderers="control.renderers"
+          :cells="control.cells"
+          :enabled="control.enabled"
+          :readonly="control.readonly"
+        />
+      </template>
+    </MixedTypeSelect>
 
     <MixedTypeConfirmation
       v-if="needsConfirmation"
@@ -58,7 +54,7 @@
       {{ deleteConfirmationMessage }}
     </Modal>
 
-    <div v-if="standaloneErrors" class="jsonforms-antdv-control-error">
+    <div v-if="showStructuredPanel && standaloneErrors" class="jsonforms-antdv-control-error">
       {{ standaloneErrors }}
     </div>
 
@@ -256,7 +252,7 @@ const {
   standaloneErrors,
   detail,
   primitiveToggleLabel,
-  showPrimitiveInline,
+  primitiveBranch,
   showStructuredPanel,
   displayLabel,
   handleSelectChange,
@@ -358,7 +354,7 @@ const deleteSlotNode = (slotProps: any) => {
 const splitterRoot = ref<HTMLElement | null>(null);
 const treePanePercent = ref(25);
 const splitterStyle = computed(() => ({
-  gridTemplateColumns: `${treePanePercent.value}% 6px minmax(0, 1fr)`,
+  '--jsonforms-antdv-mixed-tree-width': `${treePanePercent.value}%`,
 }));
 
 const setTreePanePercentFromClientX = (clientX: number) => {
@@ -407,18 +403,6 @@ onBeforeUnmount(stopSplitterDrag);
   min-width: 0;
 }
 
-.jsonforms-antdv-mixed-selector-row {
-  display: grid;
-  gap: 0.35rem;
-  min-width: 0;
-}
-
-.jsonforms-antdv-mixed-selector-row-inline {
-  align-items: start;
-  gap: 1rem;
-  grid-template-columns: minmax(10rem, 18rem) minmax(0, 1fr);
-}
-
 .jsonforms-antdv-mixed-selector-field {
   display: grid;
   gap: 0.35rem;
@@ -457,7 +441,7 @@ onBeforeUnmount(stopSplitterDrag);
 
 .jsonforms-antdv-mixed-tree-layout {
   display: grid;
-  grid-template-columns: 28% 6px minmax(0, 1fr);
+  grid-template-columns: var(--jsonforms-antdv-mixed-tree-width, 25%) 6px minmax(0, 1fr);
   min-height: 18rem;
   min-width: 0;
 }
@@ -495,14 +479,14 @@ onBeforeUnmount(stopSplitterDrag);
   min-width: 0;
 }
 
-.jsonforms-antdv-mixed-inline-content {
-  margin-block-start: 0;
+.jsonforms-antdv-mixed-selector-field
+  :deep(.jsonforms-mixed-type-value > .jsonforms-antdv-control-item) {
+  margin-block-end: 0;
 }
 
 @media (max-width: 720px) {
-  .jsonforms-antdv-mixed-selector-row-inline,
   .jsonforms-antdv-mixed-tree-layout {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: 1fr;
   }
 
   .jsonforms-antdv-mixed-splitter {

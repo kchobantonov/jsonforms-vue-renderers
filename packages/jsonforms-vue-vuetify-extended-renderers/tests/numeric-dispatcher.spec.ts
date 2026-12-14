@@ -4,7 +4,6 @@ import { IsDynamicPropertyContext, vuetifyRenderers } from '@jsonforms/vue-vueti
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, markRaw } from 'vue';
 import { createVuetify } from 'vuetify';
-import { VSelect } from 'vuetify/components';
 import { expect, it, vi } from 'vitest';
 import {
   mixedNumericIntentTests,
@@ -14,6 +13,7 @@ import {
 } from '../../jsonforms-vue-extended-renderers/tests/support/numericDispatcher';
 import { vuetifyExtendedCells } from '../src/cells';
 import { vuetifyControlOverrides } from '../src/overrides';
+import MixedTypeSelect from '../src/overrides/MixedTypeSelect.vue';
 import { rankWith, uiTypeIs } from '@jsonforms/core';
 
 numericDispatcherTests(
@@ -69,10 +69,8 @@ numericTableTests([...vuetifyRenderers, ...vuetifyControlOverrides], vuetifyExte
 
 mixedNumericIntentTests(
   [...vuetifyRenderers, ...vuetifyControlOverrides],
+  (view, type) => view.getComponent(MixedTypeSelect).vm.$emit('update:modelValue', type),
   [createVuetify()],
-  async (view, type) => {
-    view.getComponent(VSelect).vm.$emit('update:modelValue', type);
-  },
 );
 
 it('uses the same numeric policy when Vuetify dispatches a cell directly', async () => {
