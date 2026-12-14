@@ -11,6 +11,7 @@ import depthRegistry from '@chobantonov/jsonforms-extended-spec/examples/tree-ma
 import depthConfig from '@chobantonov/jsonforms-extended-spec/examples/tree-max-depth/config.json' with { type: 'json' };
 import { selectOneOf } from './oneof-select.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
+import { testRecursiveTuple } from './recursive-tuple.mjs';
 
 const branchLayouts = (registry) =>
   registry.map(({ match, uischema }) => ({
@@ -246,6 +247,7 @@ export async function testRecursiveTree(page, tag) {
   }
   await checkReadonlyAncestor(page, tag, treeUi);
   await testTreeDepth(page, tag);
+  await testRecursiveTuple(page, tag);
 }
 
 async function checkReadonlyAncestor(page, tag, treeUi) {

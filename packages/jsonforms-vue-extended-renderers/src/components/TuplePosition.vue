@@ -1,7 +1,13 @@
 <template>
   <div class="jsonforms-tuple-position">
+    <RecursiveChildLink
+      v-if="childLink"
+      :schema="editorSchema"
+      :uischema="childLinkUi"
+      :path="path"
+    />
     <TupleComplexPosition
-      v-if="complex"
+      v-else-if="complex"
       :value="data[index]"
       :schema="editorSchema"
       :root-schema="rootSchema"
@@ -42,9 +48,10 @@ import {
 } from '@jsonforms/core';
 import { useDispatch, useJsonForms, useTranslator } from '@jsonforms/vue';
 import cloneDeep from 'lodash/cloneDeep';
-import { computed, provide, shallowRef, watch } from 'vue';
+import { computed, inject, provide, shallowRef, watch } from 'vue';
 import {
   fillTuplePrefix,
+  recursiveTreeNavigation,
   resolveTupleValue,
   tupleEditorSchema,
   tupleEmptyValue,
@@ -55,6 +62,7 @@ import {
 
 import type { TuplePositionBinding } from '../util/tupleLayout';
 import TupleComplexPosition from './TupleComplexPosition.vue';
+import RecursiveChildLink from './RecursiveChildLink.vue';
 
 const props = defineProps<
   TuplePositionBinding & {
@@ -67,6 +75,9 @@ const form = useJsonForms();
 const dispatch = useDispatch();
 const t = useTranslator();
 const path = computed(() => composePaths(props.parentPath, String(props.index)));
+const navigation = inject(recursiveTreeNavigation, undefined);
+const childLink = computed(() => !!navigation?.label(path.value));
+const childLinkUi = { type: 'RecursiveChildLink' };
 const actualSchema = computed(() => resolveTupleValue(props.schema, props.rootSchema));
 const propertyReadonly = computed(() => {
   const schema = actualSchema.value;

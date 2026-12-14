@@ -1,6 +1,7 @@
 import { Resolve, composePaths, type JsonSchema, type UISchemaElement } from '@jsonforms/core';
 import { toRaw } from 'vue';
 import { cardDiscriminatorIndex } from '../composition/choiceCards';
+import { positionalArrayDefinition } from '../tuple/tupleSchema';
 
 interface RecursiveTreeOptions {
   childrenProperty: string;
@@ -61,10 +62,10 @@ function valueAt(data: unknown, name: string): unknown {
 }
 
 function collectionItem(collection: JsonSchema, index: number): JsonSchema | undefined {
-  const items = collection.items;
-  if (Array.isArray(items))
-    return items[index] ?? (collection.additionalItems as JsonSchema | undefined);
-  return items;
+  const tuple = positionalArrayDefinition(collection);
+  if (!tuple) return collection.items as JsonSchema | undefined;
+  const schema = tuple.prefix[index] ?? tuple.tail;
+  return typeof schema === 'object' ? schema : {};
 }
 
 export function recursiveNodes(

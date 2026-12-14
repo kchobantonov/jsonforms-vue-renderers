@@ -999,6 +999,11 @@ are also exercised in both demo modes. The
 separate five-level fixture disables Add at level 5 and reports imported level
 6 data at the child collection.
 
+Recursive child links also work in positional collections. Draft 7 tuple
+items and Draft 2020-12 prefix items keep their position and their own editor
+schema. Only trailing items can be deleted from the tree or the child panel.
+Chromium exercises both dialects with restriction disabled.
+
 The default Ajv factories support anonymous self-references in Draft 7 and
 Draft 2020-12. A temporary registration handles Ajv’s `addUsedSchema: false`
 compile error. The authored schema retains its identity, the registration is

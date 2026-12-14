@@ -70,6 +70,7 @@ import MixedTypeConfirmation from '../components/MixedTypeConfirmation.vue';
 import {
   branchValidator,
   containsRemovalGuard,
+  positionalArrayDefinition,
   needsDestructiveConfirmation,
   usePendingEdits,
   recursiveNodes,
@@ -212,10 +213,18 @@ function childrenOf(parent: RecursiveNode) {
 
 function canDelete(node: RecursiveNode) {
   const { parent } = node;
-  if (!parent || !writable(node)) return false;
+  return !!parent && writable(node) && canDeleteChild(parent, childIndex(node));
+}
+
+function canDeleteChild(parent: RecursiveNode, index: number) {
   const children = childrenOf(parent);
+  const prefix = parent.collection
+    ? positionalArrayDefinition(parent.collection)?.prefix
+    : undefined;
   return (
-    !!children && (!restrict.value || preservesChildMinimum(parent, children, childIndex(node)))
+    !!children &&
+    index >= (prefix?.length ?? 0) &&
+    (!restrict.value || preservesChildMinimum(parent, children, index))
   );
 }
 

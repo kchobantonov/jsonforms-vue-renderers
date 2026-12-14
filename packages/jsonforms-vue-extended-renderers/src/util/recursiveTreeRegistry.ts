@@ -4,6 +4,7 @@ import {
   type JsonFormsRendererRegistryEntry,
 } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
+import { tupleTester } from '@chobantonov/jsonforms-vue-renderer-common';
 import { defineComponent, h, type Component } from 'vue';
 import RecursiveChildLink from '../components/RecursiveChildLink.vue';
 
@@ -38,7 +39,8 @@ export function recursiveTreeRegistry(
       tester: (ui, schema, context) =>
         ui.type === 'Control' &&
         (ui as ControlElement).scope === scope &&
-        isArray(ui, schema, context)
+        isArray(ui, schema, context) &&
+        tupleTester(ui, schema, context) < 0
           ? 100
           : -1,
       renderer: children,
