@@ -10,6 +10,7 @@ import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
 import { selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
 import { replaceJson } from './mixed-json.mjs';
 import { testFormDocument } from './form-document.mjs';
+import { testEmbeddedJsonCompletions } from './monaco-diagnostics.mjs';
 import { waitForMonacoSurface } from './monaco-themes.mjs';
 
 const types = {
@@ -840,6 +841,7 @@ async function testDemoSpec13(page, origin, tag, webcomponent) {
   await replaceJson(page, editor, '{"host":"localhost","port":70000}');
   // The Vuetify demo sets schema diagnostics to errors for its workspace editors.
   await editor.locator('.squiggly-warning, .squiggly-error').first().waitFor();
+  await testEmbeddedJsonCompletions(page, editor);
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
 }
 

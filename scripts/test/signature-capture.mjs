@@ -6,12 +6,21 @@ import data from '@chobantonov/jsonforms-extended-spec/examples/signature-captur
 import config from '@chobantonov/jsonforms-extended-spec/examples/signature-capture/config.json' with { type: 'json' };
 import { mountTemplateForm } from './template-composition.mjs';
 
-const vector = (suffix) => behavior.find(({ id }) => id === `signature-capture-${suffix}`).input;
+const signatureCase = (suffix) => behavior.find(({ id }) => id === `signature-capture-${suffix}`);
+const vector = (suffix) => signatureCase(suffix).input;
 const field = (form, id) =>
   form.getByRole('group', { name: schema.properties[id].title ?? 'New Signature', exact: true });
 const frame = (field) => field.locator('[data-signature-frame]');
 const button = (field, name) => field.getByRole('button', { name, exact: true });
 const preview = (field) => field.getByRole('img', { name: 'Saved signature' });
+
+async function expectInk(field, { color, nominalWidth }) {
+  const ink = await field.locator('canvas').evaluate((element) => {
+    const context = element.getContext('2d');
+    return { color: context.strokeStyle, nominalWidth: context.lineWidth };
+  });
+  assert.deepEqual(ink, { color, nominalWidth });
+}
 
 async function draw(page, field) {
   const { x, y, width, height } = await field.locator('canvas').boundingBox();
@@ -60,6 +69,34 @@ async function testSignatureTheme(page, form, field) {
   await button(field, 'Tap to sign').waitFor();
 }
 
+async function testUnavailablePreviews(form, field, key, original) {
+  const update = (value) =>
+    form.evaluate(
+      (element, { key, value, original }) => {
+        element.data = { ...original, [key]: value };
+      },
+      { key, value, original },
+    );
+  const status = field.getByRole('status').filter({ hasText: 'Signature preview unavailable.' });
+  const [mime, payload] = original[key].split(',');
+  const oversized = Buffer.from(payload, 'base64');
+  oversized.writeUInt32BE(4097, 16);
+  const corrupt = Buffer.from(payload, 'base64').subarray(0, 33);
+  for (const value of [
+    'A. Morgan (transcribed from paper)',
+    `${mime},${oversized.toString('base64')}`,
+    `${mime},${corrupt.toString('base64')}`,
+  ]) {
+    await update(value);
+    await status.waitFor();
+    assert.equal(await preview(field).count(), 0);
+    assert.equal(await form.evaluate((element, key) => element.latestData[key], key), value);
+    // Restore a working image so each failure must produce its own status.
+    await update(original[key]);
+    await preview(field).evaluate((image) => image.decode());
+  }
+}
+
 export async function testSignatureCapture(page, tag) {
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 1250, height: 1050 });
@@ -71,12 +108,17 @@ export async function testSignatureCapture(page, tag) {
     mode: 'light',
   });
   const key = vector('session').scope.split('/').at(-1);
+  const ink = signatureCase('presentation-and-ink');
   const saved = field(form, key);
   const fresh = field(form, vector('layout-width').fullWidthScope.split('/').at(-1));
   const limited = field(form, vector('layout-width').limitedScope.split('/').at(-1));
   const stored = () => form.evaluate((element, key) => element.latestData[key], key);
   await preview(saved).waitFor();
   assert.equal(await preview(saved).getAttribute('src'), data[key]);
+  assert.equal(
+    await preview(saved).evaluate((image) => getComputedStyle(image).objectFit),
+    'contain',
+  );
   assert.ok((await frame(fresh).boundingBox()).width > 640);
   assert.ok((await frame(limited).boundingBox()).width <= 641);
   await testSignatureTheme(page, form, fresh);
@@ -84,11 +126,21 @@ export async function testSignatureCapture(page, tag) {
   const start = button(saved, 'Sign again');
   const accept = button(saved, 'Accept');
   await start.click();
+  await expectInk(saved, ink.expected.inkVariants[0]);
   assert.ok(await accept.isDisabled());
   const before = await frame(saved).boundingBox();
   await draw(page, saved);
   assert.ok(await accept.isEnabled());
   const originalCanvas = await saved.locator('canvas').evaluate((element) => element.toDataURL());
+  const divider = form.getByRole('separator');
+  await divider.press('ArrowRight');
+  const widened = await frame(saved).boundingBox();
+  await divider.press('ArrowLeft');
+  const narrowed = await frame(saved).boundingBox();
+  assert.ok(widened.width > before.width);
+  assert.ok(narrowed.width < widened.width);
+  assert.equal(widened.height, before.height);
+  assert.equal(narrowed.height, before.height);
   await page.setViewportSize({ width: 660, height: 1050 });
   assert.equal((await frame(saved).boundingBox()).height, before.height);
   assert.equal(
@@ -137,7 +189,7 @@ export async function testSignatureCapture(page, tag) {
     context.drawImage(image, 0, 0);
     return [...context.getImageData(0, 0, 1, 1).data];
   });
-  const rgb = vector('presentation-and-ink').optionVariants[0].signatureBackgroundColor;
+  const rgb = ink.expected.inkVariants[0].exportedBackground;
   assert.deepEqual(paper, [
     ...rgb
       .slice(1)
@@ -161,11 +213,13 @@ export async function testSignatureCapture(page, tag) {
   await preview(saved).waitFor();
   assert.equal(await start.count(), 0);
   assert.equal(await accept.count(), 0);
+  await testUnavailablePreviews(form, saved, key, data);
   await form.evaluate((element) => {
     element.config = {};
   });
   await saved.getByText('Signature preview unavailable.').waitFor();
   assert.equal(await preview(saved).count(), 0);
+  assert.equal(await stored(), data[key]);
 
   const selection = vector('session');
   const alternate = await mountTemplateForm(page, tag, {
@@ -180,13 +234,22 @@ export async function testSignatureCapture(page, tag) {
       elements: selection.selectionVariants.map((options) => ({
         type: 'Control',
         scope: '#/properties/signature',
-        options,
+        options:
+          options.format === 'signature' ? { ...options, ...ink.input.optionVariants[1] } : options,
       })),
     },
   });
   await button(alternate, 'Tap to sign').waitFor();
   assert.equal(await alternate.getByRole('textbox').count(), 1);
   assert.equal(await alternate.locator('input[type="file"]').count(), 1);
+  await button(alternate, 'Tap to sign').click();
+  await expectInk(alternate, ink.expected.inkVariants[1]);
+  assert.equal(
+    await alternate
+      .locator('canvas')
+      .evaluate((canvas) => getComputedStyle(canvas).backgroundColor),
+    'rgba(0, 0, 0, 0)',
+  );
   await alternate.evaluate((element) => element.remove());
   await form.evaluate((element) => element.remove());
   await page.setViewportSize(viewport);

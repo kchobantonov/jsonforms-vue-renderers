@@ -136,6 +136,23 @@ export async function testMonacoDiagnostics(page, tag) {
 
 const embeddedJson = behavior.find(({ id }) => id === 'code-editor-json-string');
 
+export async function testEmbeddedJsonCompletions(page, editor) {
+  await editor
+    .and(page.locator('[data-mode-id="json"], [data-mode-id="json"] .monaco-editor'))
+    .waitFor();
+  const inputArea = editor.locator('textarea.inputarea');
+  await replaceJson(page, editor, '{}');
+  await editor.locator('.view-lines').getByText('{}', { exact: true }).waitFor();
+  await inputArea.press('End');
+  await inputArea.press('ArrowLeft');
+  await inputArea.press('Control+Space');
+  const suggestions = editor.locator('.suggest-widget');
+  for (const property of embeddedJson.expected.propertyCompletions) {
+    await suggestions.getByRole('option', { name: new RegExp(`\\b${property}\\b`) }).waitFor();
+  }
+  await inputArea.press('Escape');
+}
+
 export async function testMonacoJsonString(page, tag) {
   const { input, expected } = embeddedJson;
   const key = input.scope.split('/').at(-1);
@@ -156,7 +173,6 @@ export async function testMonacoJsonString(page, tag) {
     data: { [key]: initial },
   });
   const editor = form.locator('.monaco-editor');
-  await editor.waitFor();
   for (const [index, source] of input.sourceEdits.entries()) {
     await replaceJson(page, editor, source);
     await page.waitForFunction(
@@ -172,6 +188,7 @@ export async function testMonacoJsonString(page, tag) {
       expected.additionalErrorsByDefault,
     );
   }
+  await testEmbeddedJsonCompletions(page, editor);
   const siblingEditor = sibling.locator('.monaco-editor');
   await form.evaluate((el) => el.remove());
   await replaceJson(page, siblingEditor, '{"host":"localhost","port":90000}');
@@ -180,4 +197,19 @@ export async function testMonacoJsonString(page, tag) {
   await replaceJson(page, siblingEditor, input.sourceEdits[0]);
   await warning.waitFor({ state: 'detached' });
   await sibling.evaluate((el) => el.remove());
+
+  const variants = await mountTemplateForm(page, tag, {
+    schema: codeEditorSchema,
+    uischema: {
+      type: 'VerticalLayout',
+      elements: input.optionsVariants.map((options) => ({ ...code, options })),
+    },
+    data: { [key]: input.sourceEdits[0] },
+  });
+  await variants.locator('[data-mode-id="plaintext"]').waitFor();
+  await variants.locator('input[type="file"]').waitFor({ state: 'attached' });
+  assert.equal(await variants.locator('.monaco-editor').count(), 1);
+  const ordinary = variants.getByRole('textbox').and(variants.locator('input'));
+  assert.equal(await ordinary.inputValue(), input.sourceEdits[0]);
+  await variants.evaluate((el) => el.remove());
 }

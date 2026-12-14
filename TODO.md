@@ -61,7 +61,9 @@ spec leaves the expected behavior unclear.
 - [x] Verify rendered custom fonts in all three Web Components and exercise shared font import ordering with `node scripts/webcomponents.test.mjs --fonts-only`.
 - [x] Replay the 1.3.0 slider fallback grid, accessible presentation, keyboard, pointer, singleton, and clear cases across all three families. The standalone harness runs them with `--slider-only`. The package suites also verify open bounds, decimal steps, and precision diagnostics. Chromium isolates widget commits from validator default assignment.
 - [x] Replay signature capture and embedded JSON in the built demos with `--demos --spec-1.3-only` and in all three npm tarballs with `--packed --spec-1.3-only`. The checks exercise PNG capture, cancel and clear, theme and width changes, export failure recovery, external replacement, read-only and preview policy, exact JSON string commits, and sibling Monaco schema disposal.
-- [ ] Verify remaining signature and Monaco acceptance details, including embedded property completions and the full range of preview options.
+- [x] Verify Monaco's `host` and `port` property suggestions in both demo host modes, the three standalone elements, and npm tarballs. Check ordinary string, file, and explicit plaintext selection with the same schema in the standalone and packed elements.
+- [x] Verify signature splitter resizing, preview aspect fitting, PNG size and decode rejection, policy rejection without value mutation, and ink option fallback in the standalone and packed elements.
+- [ ] Verify the remaining signature session transitions, including stale acceptance during external value replacement and permission changes, and the reloaded preview.
 - [ ] Complete the workspace Fallow cleanup and update the per-family capability evidence below.
 
 ## Renderer presentation follow-through
