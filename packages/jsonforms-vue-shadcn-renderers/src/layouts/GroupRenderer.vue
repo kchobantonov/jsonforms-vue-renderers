@@ -59,6 +59,7 @@
         :key="input.layout.value.path + '-' + index"
         :class="input.styles.group.item"
         :data-part="part"
+        :style="itemStyle(element, index)"
       >
         <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
       </div>
@@ -82,6 +83,7 @@ import {
   SectionDataIndicator,
   useGroupState,
   useLayoutSlots,
+  useGroupItemSizing,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { FieldLegend, FieldSet } from '@jsonforms-vue-shadcn-ui/field';
@@ -91,5 +93,6 @@ import { dispatchProps } from './common';
 const props = defineProps(rendererProps<Layout>());
 const input = useShadcnLayout(useJsonFormsLayout(props as RendererProps<Layout>));
 const slots = useLayoutSlots(input.layout);
+const itemStyle = useGroupItemSizing(input.layout);
 const group = useGroupState(input.layout, input.appliedOptions);
 </script>

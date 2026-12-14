@@ -63,6 +63,8 @@ import { entry as cronRendererEntry } from './CronRenderer.entry';
 import CronRenderer from './CronRenderer.vue';
 import { entry as durationRendererEntry } from './DurationRenderer.entry';
 import { entry as fileRendererEntry } from './FileRenderer.entry';
+import { entry as signatureControlRendererEntry } from './SignatureControlRenderer.entry';
+import SignatureControlRenderer from './SignatureControlRenderer.vue';
 import { entry as monacoRendererEntry } from './MonacoRenderer.entry';
 import { entry as nullControlRendererEntry } from './NullControlRenderer.entry';
 import { entry as slotRendererEntry } from './SlotRenderer.entry';
@@ -113,6 +115,7 @@ export const extraVuetifyRenderers = [
   cronRendererEntry,
   durationRendererEntry,
   fileRendererEntry,
+  signatureControlRendererEntry,
   monacoRendererEntry,
   nullControlRendererEntry,
   slotRendererEntry,
@@ -139,6 +142,7 @@ export {
   CronRenderer,
   DurationRenderer,
   FileRenderer,
+  SignatureControlRenderer,
   MonacoRenderer,
   NullControlRenderer,
   SlotRenderer,

@@ -31,6 +31,7 @@
           v-for="{ element, index } in placement.body"
           :key="layout.path + '-' + index"
           :class="itemClass"
+          :style="itemStyle(element, index)"
           :data-part="normalizeLayoutPart(element.options?.part)"
         >
           <DispatchRenderer v-bind="childProps(element)" />
@@ -48,7 +49,7 @@ import type { Layout, LayoutProps, UISchemaElement } from '@jsonforms/core';
 import { DispatchRenderer } from '@jsonforms/vue';
 import { toRef } from 'vue';
 import { useGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
-import { normalizeLayoutPart, type useGroupState } from '../util/layoutState';
+import { normalizeLayoutPart, useGroupItemSizing, type useGroupState } from '../util/layoutState';
 import ContainerValidationIndicator from './ContainerValidationIndicator.vue';
 import SectionDataIndicator from './SectionDataIndicator.vue';
 
@@ -57,7 +58,9 @@ const props = defineProps<{
   group: ReturnType<typeof useGroupState>;
   itemClass?: string;
 }>();
-const { placement, name } = useGroupRegions(toRef(props, 'layout'));
+const currentLayout = toRef(props, 'layout');
+const { placement, name } = useGroupRegions(currentLayout);
+const itemStyle = useGroupItemSizing(currentLayout);
 
 function childProps(uischema: UISchemaElement) {
   const { schema, path, enabled, readonly, renderers, cells } = props.layout;

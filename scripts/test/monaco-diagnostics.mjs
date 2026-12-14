@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
+import codeEditorSchema from '@chobantonov/jsonforms-extended-spec/examples/code-editor/schema.json' with { type: 'json' };
+import codeEditorData from '@chobantonov/jsonforms-extended-spec/examples/code-editor/data.json' with { type: 'json' };
 import { replaceJson } from './mixed-json.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 
@@ -129,4 +132,52 @@ export async function testMonacoDiagnostics(page, tag) {
     );
   }, tag);
   await typescript.evaluate((el) => el.remove());
+}
+
+const embeddedJson = behavior.find(({ id }) => id === 'code-editor-json-string');
+
+export async function testMonacoJsonString(page, tag) {
+  const { input, expected } = embeddedJson;
+  const key = input.scope.split('/').at(-1);
+  const initial = codeEditorData[key];
+  const code = { type: 'Control', scope: input.scope, options: { format: 'code' } };
+  const permissive = structuredClone(codeEditorSchema);
+  permissive.definitions.serverConfiguration.properties.port.maximum =
+    input.siblingModelPortMaximum;
+  const sibling = page.locator(tag).nth(await page.locator(tag).count());
+  await mountTemplateForm(page, tag, {
+    schema: permissive,
+    uischema: code,
+    data: { [key]: input.sourceEdits[0] },
+  });
+  const form = await mountTemplateForm(page, tag, {
+    schema: codeEditorSchema,
+    uischema: code,
+    data: { [key]: initial },
+  });
+  const editor = form.locator('.monaco-editor');
+  await editor.waitFor();
+  for (const [index, source] of input.sourceEdits.entries()) {
+    await replaceJson(page, editor, source);
+    await page.waitForFunction(
+      ({ tag, key, source }) =>
+        [...document.querySelectorAll(tag)].at(-1)?.latestData?.[key] === source,
+      { tag, key, source },
+    );
+    const marker = index === 0 ? '.squiggly-warning' : '.squiggly-error';
+    await editor.locator(marker).first().waitFor();
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), expected.outerSchemaErrors);
+    assert.deepEqual(
+      await form.evaluate((el) => el.latestValidity.additionalErrors),
+      expected.additionalErrorsByDefault,
+    );
+  }
+  const siblingEditor = sibling.locator('.monaco-editor');
+  await form.evaluate((el) => el.remove());
+  await replaceJson(page, siblingEditor, '{"host":"localhost","port":90000}');
+  const warning = siblingEditor.locator('.squiggly-warning').first();
+  await warning.waitFor();
+  await replaceJson(page, siblingEditor, input.sourceEdits[0]);
+  await warning.waitFor({ state: 'detached' });
+  await sibling.evaluate((el) => el.remove());
 }

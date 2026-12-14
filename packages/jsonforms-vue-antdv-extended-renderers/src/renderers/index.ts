@@ -24,6 +24,8 @@ import { entry as durationRendererEntry } from './DurationRenderer.entry';
 import DurationRenderer from './DurationRenderer.vue';
 import { entry as fileRendererEntry } from './FileRenderer.entry';
 import FileRenderer from './FileRenderer.vue';
+import { entry as signatureControlRendererEntry } from './SignatureControlRenderer.entry';
+import SignatureControlRenderer from './SignatureControlRenderer.vue';
 import { entry as monacoRendererEntry } from './MonacoRenderer.entry';
 import MonacoRenderer from './MonacoRenderer.vue';
 import { entry as nullControlRendererEntry } from './NullControlRenderer.entry';
@@ -47,6 +49,7 @@ export {
   DataProviderSelectRenderer,
   DurationRenderer,
   FileRenderer,
+  SignatureControlRenderer,
   MonacoRenderer,
   NullControlRenderer,
   SlotRenderer,
@@ -66,6 +69,7 @@ export const advancedAntdvRenderers: JsonFormsRendererRegistryEntry[] = [
   dataProviderSelectRendererEntry,
   durationRendererEntry,
   fileRendererEntry,
+  signatureControlRendererEntry,
   monacoRendererEntry,
   nullControlRendererEntry,
   splitLayoutRendererEntry,

@@ -260,6 +260,8 @@ import {
   parseDemoEditorValue,
   type DemoEditorKind as EditorKey,
   type DemoExample,
+  useDemoActiveTab,
+  useDemoDrawer,
   useHistoryHash,
   useHistoryHashQuery,
 } from '@chobantonov/jsonforms-vue-demo-common';
@@ -365,10 +367,10 @@ const rtl = ref(false);
 const readonly = useHistoryHashQuery<boolean>('read-only', false);
 const formOnly = useHistoryHashQuery<boolean>('form-only', false);
 const useWebComponent = useHistoryHashQuery<boolean>('use-webcomponent', false);
-const sidebarOpen = useHistoryHashQuery<boolean>('drawer', true);
+const sidebarOpen = useDemoDrawer();
 const validationMode = ref<ValidationMode>('ValidateAndShow');
 const layout = useLocalStorage<'' | 'demo-and-data'>('antdv-example-layout', '');
-const activeTab = useHistoryHashQuery<string>('active-tab', 'demo');
+const activeTab = useDemoActiveTab();
 const settingsOpen = ref(false);
 const search = ref('');
 const exampleName = useHistoryHash('');
@@ -469,7 +471,7 @@ const jsonFormsProps = computed(() => ({
   uischemas: state.uischemas,
   additionalErrors: state.additionalErrors ?? [],
   config: {
-    ...(state.config ?? {}),
+    ...state.config,
     hideRequiredAsterisk: hideRequiredAsterisk.value,
     showUnfocusedDescription: showUnfocusedDescription.value,
     restrict: restrict.value,

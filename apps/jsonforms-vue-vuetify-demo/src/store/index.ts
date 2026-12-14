@@ -2,6 +2,8 @@ import type { ExampleDescription } from '@/core/types';
 import { getExamples } from '@/examples';
 import {
   createDemoExamples,
+  useDemoActiveTab,
+  useDemoDrawer,
   useHistoryHash,
   useHistoryHashQuery,
   type DemoExample,
@@ -48,7 +50,7 @@ const appstore = reactive({
   rtl: false,
   layout: useLocalStorage('vuetify-example-layout', ''),
   formOnly: useHistoryHashQuery('form-only', false as boolean),
-  activeTab: useHistoryHashQuery('active-tab', 0 as number),
+  activeTab: useDemoActiveTab(),
   useWebComponentView: useHistoryHashQuery('use-webcomponent', false as boolean),
   dark: useLocalStorage<boolean | undefined>(
     'vuetify-example-dark',
@@ -65,7 +67,7 @@ const appstore = reactive({
     },
   ),
   theme: useLocalStorage('vuetify-example-theme', 'light'),
-  drawer: useHistoryHashQuery('drawer', true as boolean),
+  drawer: useDemoDrawer(),
   settings: false,
   variant: useLocalStorage('vuetify-example-variant', ''),
   iconset: useLocalStorage('vuetify-example-iconset', 'mdi'),

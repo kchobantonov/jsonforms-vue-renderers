@@ -152,7 +152,9 @@ async function testMonacoExample(page, url, tag, webcomponent) {
       const asset = new URL(candidate.url());
       return asset.origin === new URL(url).origin && filename.test(asset.pathname);
     }),
-    page.goto(`${url}?fixture=monaco#monaco-editor?drawer=false&use-webcomponent=${webcomponent}`),
+    page.goto(
+      `${url}?fixture=monaco#/examples/monaco-editor?drawer=false&use-webcomponent=${webcomponent}`,
+    ),
   ]);
   assert.ok(response.ok(), `${worker} worker returned ${response.status()}`);
 
@@ -350,7 +352,7 @@ async function testRecursiveTreeExample(page, url, tag, webcomponent) {
 
 async function testRecursiveObjectExample(page, url, tag, webcomponent) {
   await page.goto(
-    `${url}?fixture=recursive-object#recursive-object?drawer=false&use-webcomponent=${webcomponent}`,
+    `${url}?fixture=recursive-object#/examples/recursive-object?drawer=false&use-webcomponent=${webcomponent}`,
   );
   const fields = page.getByRole('textbox', { name: 'Name', exact: true });
   await fields.nth(1).waitFor();
@@ -368,7 +370,7 @@ async function testRecursiveObjectExample(page, url, tag, webcomponent) {
 
 async function testSchemaResourcesExample(page, url, tag, webcomponent) {
   await page.goto(
-    `${url}?fixture=schema-resources&webcomponent=${webcomponent}#schema-resources?drawer=false&use-webcomponent=${webcomponent}`,
+    `${url}?fixture=schema-resources&webcomponent=${webcomponent}#/examples/schema-resources?drawer=false&use-webcomponent=${webcomponent}`,
   );
   const fields = page.getByRole('textbox', { name: 'Node label', exact: true });
   const leaf = fields.nth(1);
@@ -421,7 +423,7 @@ async function testTemporalClearingExample(page, url, tag, webcomponent) {
 
 async function testSuggestionClearingExample(page, url, tag, webcomponent) {
   await page.goto(
-    `${url}?fixture=suggestion-clear&webcomponent=${webcomponent}#anyOf_simple?drawer=false&use-webcomponent=${webcomponent}`,
+    `${url}?fixture=suggestion-clear&webcomponent=${webcomponent}#/examples/anyOf_simple?drawer=false&use-webcomponent=${webcomponent}`,
   );
   const field = page.locator('[id*="/properties/foo"][id$="-input"]').last();
   await field.waitFor();
@@ -619,7 +621,7 @@ async function testPrimitiveExamples(page, url, tag, webcomponent) {
 
 async function testHorizontalSizingExample(page, url, tag, webcomponent) {
   await page.goto(
-    `${url}?fixture=horizontal-sizing#horizontal-sizing?drawer=false&use-webcomponent=${webcomponent}`,
+    `${url}?fixture=horizontal-sizing#/examples/horizontal-sizing?drawer=false&use-webcomponent=${webcomponent}`,
   );
   const labelSlot = page
     .locator('.jsonforms-portable-horizontal-item')
@@ -669,7 +671,7 @@ async function testSpecLayoutSizingExample(page, url, tag, webcomponent) {
 async function testSplitLayoutExample(page, url, tag, webcomponent) {
   await page.setViewportSize({ width: 1280, height: 880 });
   await page.goto(
-    `${url}?fixture=split-layout#split-layout?drawer=false&use-webcomponent=${webcomponent}`,
+    `${url}?fixture=split-layout#/examples/split-layout?drawer=false&use-webcomponent=${webcomponent}`,
   );
   const row = page.locator('[data-split-layout="row"]');
   const column = page.locator('[data-split-layout="column"]');
@@ -787,7 +789,61 @@ async function testButtonExample(page, url, tag, webcomponent) {
   }
 }
 
-export async function testDemoHosts(browser, hits) {
+async function testDemoNavigation(page, url, tag, webcomponent) {
+  const route = '#/examples/spec-input-adornments';
+  const preferences = `drawer=false&use-webcomponent=${webcomponent}&read-only=false`;
+  await page.goto(`${url}?read-only=true${route}?${preferences}&active-tab=uiSchema`);
+  await page.locator('.monaco-editor:visible .view-lines').first().waitFor();
+
+  const tab = (name) =>
+    page
+      .getByRole('tab', { name, exact: true })
+      .or(page.getByRole('button', { name, exact: true }))
+      .first();
+  await tab('Demo').click();
+  await page.waitForFunction(() => !window.location.hash.includes('active-tab'));
+  const weight = page.locator('input[id$="weight-input"]:visible');
+  assert.ok(await weight.isEditable());
+  await weight.fill('3.6');
+  await weight.press('Tab');
+
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, `${route}?${preferences}&active-tab=uiSchemas`);
+  await page.locator('.monaco-editor:visible .view-lines').first().waitFor();
+  await page.goBack();
+  await weight.waitFor();
+  assert.equal(await weight.inputValue(), '3.6');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await page.goForward();
+  await page.locator('.monaco-editor:visible .view-lines').first().waitFor();
+}
+
+async function testDemoSpec13(page, origin, tag, webcomponent) {
+  const mode = `?drawer=false&use-webcomponent=${webcomponent}`;
+  await page.goto(`${origin}#/examples/spec-signature-capture${mode}`);
+  await page.getByRole('button', { name: 'Tap to sign', exact: true }).waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  const field = page.getByRole('group', { name: 'New signature', exact: true });
+  await field.getByRole('button', { name: 'Tap to sign', exact: true }).click();
+  const canvas = field.locator('[data-signature-surface]');
+  await canvas.waitFor();
+  const bounds = await canvas.boundingBox();
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await field.getByRole('button', { name: 'Accept', exact: true }).click();
+  await field.getByRole('img', { name: 'Saved signature' }).waitFor();
+
+  await page.goto(`${origin}?fixture=embedded-json#/examples/spec-code-editor${mode}`);
+  await page.getByRole('tab', { name: 'JSON string', exact: true }).click();
+  const input = page.getByRole('textbox', { name: 'Server configuration', exact: true });
+  const editor = page.locator('.monaco-editor:visible').filter({ has: input });
+  await replaceJson(page, editor, '{"host":"localhost","port":70000}');
+  // The Vuetify demo sets schema diagnostics to errors for its workspace editors.
+  await editor.locator('.squiggly-warning, .squiggly-error').first().waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+export async function testDemoHosts(browser, hits, focused) {
   for (const family of ['antdv', 'shadcn', 'vuetify']) {
     const tag = `jsonforms-vue-${family}`;
     const root = resolve('apps', `${tag}-demo`, 'dist');
@@ -802,7 +858,19 @@ export async function testDemoHosts(browser, hits) {
         try {
           // Third-party font and image hosts are unnecessary for form interactions.
           await page.route(/^https:/, (route) => route.abort());
+          if (focused) {
+            await focused(page, origin, tag, webcomponent);
+            assert.deepEqual(errors, []);
+            console.log(`Verified ${tag} focused demos (Web Component mode: ${webcomponent})`);
+            continue;
+          }
+          async function collect(resetOnNavigation = true) {
+            if (!hits) return;
+            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+            await page.coverage.startJSCoverage({ resetOnNavigation });
+          }
           if (hits) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+          await testDemoNavigation(page, origin, tag, webcomponent);
           await testInferenceExample(page, origin, tag, webcomponent);
           await testMonacoExample(page, origin, tag, webcomponent);
           if (hits) {
@@ -840,72 +908,33 @@ export async function testDemoHosts(browser, hits) {
             await page.coverage.startJSCoverage();
           }
           await testOneOfExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testBranchFeedbackExample(page, origin, tag, webcomponent);
           await testMixedTreeFilterExample(page, tag);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testRecursiveTreeExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testRecursiveObjectExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testSchemaResourcesExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testTemporalClearingExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testSuggestionClearingExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testChoiceClearingExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testChoiceCardsClearingExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testCategorizationExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testGroupDefaultsExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testArrayChoiceClearingExample(page, origin, tag, webcomponent);
           await testInputAdornmentsExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage();
-          }
+          await collect();
           await testCronExample(page, origin, tag, webcomponent);
-          if (hits) {
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage({ resetOnNavigation: false });
-          }
+          await collect(false);
           await testPrimitiveExamples(page, origin, tag, webcomponent);
           await testHorizontalSizingExample(page, origin, tag, webcomponent);
           await testSpecLayoutSizingExample(page, origin, tag, webcomponent);
@@ -937,3 +966,5 @@ export async function testDemoHosts(browser, hits) {
     }
   }
 }
+
+export { testDemoNavigation, testDemoSpec13 };

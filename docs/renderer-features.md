@@ -190,6 +190,20 @@ error and preserves any host-supplied errors. Direct Vue hosts can use
 middleware to upstream `<JsonForms>`. Use its `withAdditionalErrors()` method
 when forwarding the change event to include the merged validation results.
 
+## Signature capture
+
+Set `options.format: "signature"` on a string Control to open a drawing pad.
+The renderer stores a PNG data URL after the user accepts a nonempty draft.
+Cancel or Escape restores the committed image. Clearing the pad affects the
+draft, and removing a saved image follows the field's clear policy.
+
+Set `signaturePenColor`, `signatureBackgroundColor`, or
+`signatureStrokeWidth` in form config or the field's options. The drawing area
+preserves its height when a layout changes width. Enable
+`config.jsonformsExtended.security.urlPolicy.allowImageDataUrls` to permit
+saved PNG previews. The pad accepts mouse, touch, and pen input. A form can
+offer a separately authored PNG file picker as an alternative.
+
 ## Monaco editor
 
 Embedded Monaco editors follow their own form's light or dark mode. Vuetify
@@ -210,8 +224,12 @@ Vuetify maximizes the existing editor and restores it with Escape, preserving
 the model and any uncommitted draft.
 Use `options.format: "code"` for a string field to open Monaco. A language can
 come from a root-data path in `:language` or a fixed `language` option, with
-plaintext as the default. Language changes keep the editor model and the
-field's schema validation.
+plaintext when no language can be inferred. Without a language option, an
+unencoded string with `contentMediaType: "application/json"` uses JSON editing.
+Its `contentSchema` supplies Monaco diagnostics and completions when references
+can be resolved using the form's schema and registered resources. The form
+continues to store the source text, including malformed JSON. Language changes
+keep the editor model and the field's schema validation.
 All three renderer families accept `options.monaco` for fixed `rows`,
 `autoGrow` with `minRows` and `maxRows`, standalone editor `options`, and
 `initActions`. Vuetify also accepts its existing `vuetify.v-monaco-editor`

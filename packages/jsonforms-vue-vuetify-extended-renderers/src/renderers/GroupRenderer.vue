@@ -39,6 +39,7 @@
         <div>
           <DispatchRenderer
             v-for="{ element, index } in slots"
+            :style="itemStyle(element, index)"
             :key="layout.path + '-' + index"
             v-bind="childProps(element)"
           />
@@ -68,6 +69,7 @@
       :class="styles.group.item"
       v-bind="vuetifyProps(`v-card-text[${index}]`)"
       :data-part="part"
+      :style="itemStyle(element, index)"
     >
       <DispatchRenderer v-bind="childProps(element)" />
     </VCardText>
@@ -99,6 +101,7 @@ import {
   SectionDataIndicator,
   useGroupState,
   useLayoutSlots,
+  useGroupItemSizing,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 const props = defineProps(rendererProps<Layout>());
@@ -107,6 +110,7 @@ const { layout, appliedOptions, styles, vuetifyProps } = useVuetifyLayout(
 );
 const group = useGroupState(layout, appliedOptions);
 const slots = useLayoutSlots(layout);
+const itemStyle = useGroupItemSizing(layout);
 const showCollapse = computed(() => layout.value.visible && group.collapsible.value);
 const showCard = computed(() => layout.value.visible);
 const groupLabel = computed(() => layout.value.label || 'Group');

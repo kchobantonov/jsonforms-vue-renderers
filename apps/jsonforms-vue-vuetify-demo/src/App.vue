@@ -40,7 +40,7 @@ const importForm = async (event: Event) => {
       ...appStore.examples.filter((item) => item.name !== name),
     ]);
     appStore.formOnly = false;
-    appStore.activeTab = 0;
+    appStore.activeTab = 'demo';
     appStore.exampleName = name;
   } catch (error) {
     reportFormDocumentError(error);

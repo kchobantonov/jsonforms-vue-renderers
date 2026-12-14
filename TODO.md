@@ -3,7 +3,7 @@
 This is the working plan for aligning Vue with the sibling React and Svelte repositories.
 Implement shared behavior once and run the same fixture through all three
 registries. Keep framework-specific presentation in each renderer package.
-Use [JSON Forms Extended Spec 1.2.0](../jsonforms-extended-spec/docs/spec.md) as the
+Use [JSON Forms Extended Spec 1.3.0](https://github.com/kchobantonov/jsonforms-extended-spec/blob/v1.3.0/docs/spec.md) as the
 behavioral contract and keep this file up to date with measured results.
 
 ## 1. Align the workspace and its public names
@@ -51,6 +51,17 @@ spec leaves the expected behavior unclear.
 - [x] Measure browser and package coverage against the same source inventory. CI uploads both the package report and the combined LCOV.
 - [x] Reach 85–88% line coverage with interaction-focused tests. Keep per-package numbers and the list of unverified spec cases visible.
 - [ ] Prioritize uncovered runtime behavior in Monaco, dynamic defaults, generated schemas, and renderer integration. Replay worker and theme changes in Monaco with the same examples across families, and test generated forms with real user changes and host validation.
+
+## Spec 1.3.0 follow-through
+
+- [x] Load the published Signature Capture and Code Editor fixtures in the shared demo catalog.
+- [x] Exercise signature capture and unencoded JSON editing in the three standalone Web Components with `node scripts/webcomponents.test.mjs --spec-1.3-only`.
+- [x] Exercise direct URLs and back/forward navigation in all three demos, in direct Vue and Web Component modes, with `node scripts/webcomponents.test.mjs --navigation-only`.
+- [x] Verify rendered custom fonts in all three Web Components and exercise shared font import ordering with `node scripts/webcomponents.test.mjs --fonts-only`.
+- [ ] Complete the slider fallback grid and presentation checks across all renderer families.
+- [x] Replay signature capture and embedded JSON in the built demos with `--demos --spec-1.3-only` and in all three npm tarballs with `--packed --spec-1.3-only`. The checks exercise PNG capture, cancel and clear, theme and width changes, export failure recovery, external replacement, read-only and preview policy, exact JSON string commits, and sibling Monaco schema disposal.
+- [ ] Verify remaining signature and Monaco acceptance details, including embedded property completions and the full range of preview options.
+- [ ] Complete the workspace Fallow cleanup and update the per-family capability evidence below.
 
 ## Renderer presentation follow-through
 

@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue';
+import { getCurrentScope, onScopeDispose, ref, watch, type Ref } from 'vue';
 
 const examplePrefix = '/examples/';
 
@@ -16,40 +16,122 @@ function readHash() {
   }
 }
 
-function writeHash(example: string, query: string, search = window.location.search) {
+function bindUrlState<T extends string | boolean | number>(
+  read: () => T,
+  write: (value: T) => void,
+) {
+  const state = ref(read()) as Ref<T>;
+  let reading = false;
+  const sync = () => {
+    const value = read();
+    reading = true;
+    state.value = value;
+    reading = false;
+  };
+
+  // Flush synchronously so reading the browser's URL never schedules a later write.
+  watch(
+    state,
+    (value) => {
+      if (!reading) write(value);
+    },
+    { flush: 'sync' },
+  );
+  window.addEventListener('hashchange', sync);
+  window.addEventListener('popstate', sync);
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', sync);
+    });
+  }
+  return state;
+}
+
+function writeHash(
+  example: string,
+  query: string,
+  search = window.location.search,
+  navigate = false,
+) {
   const route = example ? examplePrefix + encodeURIComponent(example) : '';
   const hash = route || query ? `#${route}${query ? '?' + query : ''}` : '';
-  window.history.replaceState(window.history.state, '', window.location.pathname + search + hash);
+  const url = window.location.pathname + search + hash;
+  if (navigate) window.history.pushState(window.history.state, '', url);
+  else window.history.replaceState(window.history.state, '', url);
 }
 
 export function useHistoryHash(initialValue: string): Ref<string> {
-  const example = ref(readHash().example || initialValue);
-  watch(example, (value) => writeHash(value, readHash().query));
-  return example;
+  return bindUrlState(
+    () => readHash().example || initialValue,
+    (value) => {
+      const { example, query } = readHash();
+      if (value !== example) writeHash(value, query, window.location.search, true);
+    },
+  );
+}
+
+function readOption(key: string) {
+  const { query } = readHash();
+  return (
+    new URLSearchParams(query).get(key) ?? new URLSearchParams(window.location.search).get(key)
+  );
+}
+
+function writeOption(key: string, value: string | undefined) {
+  const { example, query } = readHash();
+  const params = new URLSearchParams(query);
+  const search = new URLSearchParams(window.location.search);
+  search.delete(key);
+  if (value === undefined) params.delete(key);
+  else params.set(key, value);
+  writeHash(example, params.toString(), search.size ? `?${search}` : '');
 }
 
 export function useHistoryHashQuery<T extends string | boolean | number>(
   key: string,
   initialValue: T,
 ): Ref<T> {
-  const hashParams = new URLSearchParams(readHash().query);
-  const value = hashParams.get(key) ?? new URLSearchParams(window.location.search).get(key);
-  let initial = initialValue;
-  if (value !== null) {
-    if (typeof initialValue === 'boolean') initial = (value === 'true') as T;
-    else if (typeof initialValue === 'number') initial = (value ? parseFloat(value) : 0) as T;
-    else initial = value as T;
-  }
-  const state = ref(initial) as Ref<T>;
+  return bindUrlState(
+    () => {
+      const value = readOption(key);
+      if (value === null) return initialValue;
+      if (typeof initialValue === 'boolean') return (value === 'true') as T;
+      if (typeof initialValue === 'number') {
+        const number = Number.parseFloat(value);
+        return Number.isFinite(number) ? (number as T) : initialValue;
+      }
+      return value as T;
+    },
+    (value) => writeOption(key, value === initialValue ? undefined : String(value)),
+  );
+}
 
-  watch(state, (value) => {
-    const { example, query } = readHash();
-    const params = new URLSearchParams(query);
-    const search = new URLSearchParams(window.location.search);
-    search.delete(key);
-    if (value === initialValue) params.delete(key);
-    else params.set(key, String(value));
-    writeHash(example, params.toString(), search.size ? `?${search}` : '');
+const demoTabs = [
+  ['demo', 'demo'],
+  ['schema', 'schema'],
+  ['uischema', 'uiSchema'],
+  ['uischemas', 'uiSchemas'],
+  ['i18n', 'internationalization'],
+  ['config', 'config'],
+  ['data', 'data'],
+] as const;
+
+export function useDemoActiveTab() {
+  const read = () => {
+    const value = readOption('active-tab');
+    return (
+      demoTabs.find(
+        ([tab, name], index) => name === value || tab === value || String(index) === value,
+      )?.[0] ?? 'demo'
+    );
+  };
+  return bindUrlState<string>(read, (tab) => {
+    const name = demoTabs.find(([key]) => key === tab)?.[1];
+    writeOption('active-tab', name === 'demo' ? undefined : name);
   });
-  return state;
+}
+
+export function useDemoDrawer() {
+  return useHistoryHashQuery('drawer', window.matchMedia?.('(min-width: 1280px)').matches ?? true);
 }

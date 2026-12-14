@@ -1,6 +1,6 @@
 # Changesets
 
-Run `pnpm changeset` for public package changes. The nine public packages
+Run `pnpm changeset` for public package changes. The public packages
 release as one fixed group. Private demos and their shared package are
 excluded. After a changeset reaches `master`, GitHub Actions opens or
 updates the release pull request. Merging that pull request publishes the

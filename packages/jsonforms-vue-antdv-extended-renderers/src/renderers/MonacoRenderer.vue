@@ -12,7 +12,7 @@
       :invalid="!!editorWrapper.errors"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
-      :json-schema="draftSchema"
+      :json-schema="editorSchema"
       :diagnostics-target="diagnosticsTarget"
       @update:model-value="updateValue"
       @focus="handleFocus"
@@ -22,27 +22,13 @@
 </template>
 
 <script setup lang="ts">
-import {
-  MonacoEditor,
-  fromMonacoEditorValue,
-  resolveMonacoLanguage,
-  resolveMonacoDiagnosticsTarget,
-  resolveMonacoOptions,
-  toMonacoEditorValue,
-  useMixedJsonDraft,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { MonacoEditor, useMonacoControl } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
-import {
-  rendererProps,
-  useJsonForms,
-  useJsonFormsControl,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { ControlWrapper, useAntdvControl } from '@chobantonov/jsonforms-vue-antdv-renderers';
 import { computed } from 'vue';
 
 const props = defineProps(rendererProps<ControlElement>());
-const jsonforms = useJsonForms();
 const {
   control,
   controlWrapper,
@@ -53,37 +39,13 @@ const {
   handleFocus,
   handleBlur,
 } = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
-const {
-  active: wholeValue,
-  text,
-  message,
-  schema: draftSchema,
-  update,
-} = useMixedJsonDraft(control, handleChange);
+const editor = useMonacoControl(control, handleChange, onChange);
+const { language, editorValue, editorSchema, diagnosticsTarget, monacoOptions, updateValue } =
+  editor;
 const editorWrapper = computed(() => ({
   ...controlWrapper.value,
-  errors: message.value || controlWrapper.value.errors,
+  errors: editor.draftMessage.value || controlWrapper.value.errors,
 }));
-const language = computed(() =>
-  wholeValue.value
-    ? 'json'
-    : resolveMonacoLanguage(control.value.uischema.options, jsonforms.core?.data),
-);
-const convertJson = computed(() => control.value.uischema.options?.convertJson === true);
-const diagnosticsTarget = computed(() =>
-  resolveMonacoDiagnosticsTarget(control.value, convertJson.value, wholeValue.value),
-);
-const editorValue = computed(() =>
-  wholeValue.value
-    ? text.value
-    : toMonacoEditorValue(control.value.data, language.value, convertJson.value),
-);
-const monacoOptions = computed(() => resolveMonacoOptions(control.value.uischema.options));
-const updateValue = (value: string) => {
-  if (wholeValue.value) return update(value);
-  const next = fromMonacoEditorValue(value, language.value, convertJson.value);
-  if (next.valid) onChange(next.value);
-};
 </script>
 
 <style scoped>

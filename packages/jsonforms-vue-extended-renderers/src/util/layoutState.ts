@@ -13,6 +13,8 @@ import {
   conditionalChildIndex,
   conditionalFieldActive,
   useCollapsedOption,
+  resolveLayoutItem,
+  resolveLayoutSizing,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
 import { useCurrentConditionalProjection } from './useConditionalFields';
@@ -161,6 +163,14 @@ export const useLayoutSlots = (layout: Ref<{ uischema: Layout; path: string }>) 
       );
   });
 };
+export function useGroupItemSizing(layout: Ref<{ uischema: Layout; config?: unknown }>) {
+  const sizing = computed(() =>
+    resolveLayoutSizing(layout.value.uischema.options, layout.value.config, 'column'),
+  );
+  return (element: UISchemaElement, index: number) =>
+    resolveLayoutItem(element, index, sizing.value).style;
+}
+
 export const useHorizontalLayout = (layout: Ref<{ uischema: Layout; path: string }>) => {
   const slots = useLayoutSlots(layout);
   return computed(() => {

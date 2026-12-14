@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vite-plus/test';
-import { nextTick } from 'vue';
-import { useHistoryHash, useHistoryHashQuery } from '../src/app/urlState';
+import { effectScope, nextTick } from 'vue';
+import { useDemoActiveTab, useHistoryHash, useHistoryHashQuery } from '../src/app/urlState';
 
 it('opens the example route and writes it without losing query state', async () => {
   window.history.replaceState(
@@ -30,5 +30,55 @@ it.each(['#Readonly%20Fields', '#/Readonly%20Fields', '#/examples/first/second']
   (hash) => {
     window.history.replaceState({}, '', `/demo${hash}`);
     expect(useHistoryHash('').value).toBe('');
+  },
+);
+
+it('restores browser route and preferences without writing into the history entry', () => {
+  window.history.replaceState({}, '', '/demo#/examples/First?read-only=true');
+  const scope = effectScope();
+  scope.run(() => {
+    const example = useHistoryHash('');
+    const readonly = useHistoryHashQuery('read-only', false);
+    expect(example.value).toBe('First');
+    expect(readonly.value).toBe(true);
+
+    example.value = 'Second / Example';
+    expect(window.location.hash).toBe('#/examples/Second%20%2F%20Example?read-only=true');
+
+    const restored = '/demo?read-only=true#/examples/First?read-only=false&active-tab=uiSchemas';
+    window.history.replaceState({ fixture: true }, '', restored);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(example.value).toBe('First');
+    expect(readonly.value).toBe(false);
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe(restored);
+    expect(window.history.state).toEqual({ fixture: true });
+  });
+  scope.stop();
+});
+
+it.each(['uiSchemas', 'uischemas', '3'])(
+  'reads the tab from %s and writes canonical values',
+  (value) => {
+    window.history.replaceState(
+      {},
+      '',
+      `/demo?active-tab=data#/examples/Fixture?active-tab=${value}`,
+    );
+    const scope = effectScope();
+    scope.run(() => {
+      const tab = useDemoActiveTab();
+      expect(tab.value).toBe('uischemas');
+      tab.value = 'i18n';
+      expect(window.location.search).toBe('');
+      expect(window.location.hash).toBe('#/examples/Fixture?active-tab=internationalization');
+
+      window.history.replaceState({}, '', '/demo#/examples/Fixture?active-tab=uiSchema');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      expect(tab.value).toBe('uischema');
+
+      tab.value = 'demo';
+      expect(window.location.hash).toBe('#/examples/Fixture');
+    });
+    scope.stop();
   },
 );

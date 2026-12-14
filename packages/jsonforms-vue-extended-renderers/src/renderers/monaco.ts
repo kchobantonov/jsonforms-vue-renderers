@@ -7,9 +7,12 @@ import {
   Resolve,
   uiTypeIs,
   type RankedTester,
+  type JsonSchema,
 } from '@jsonforms/core';
 import type { editor } from 'monaco-editor';
 import { isMixedControl, resolveMixedLayout } from '@chobantonov/jsonforms-vue-renderer-common';
+
+import { isMonacoJsonContent } from '../monaco/jsonContent';
 
 const plainMonacoControlTester = rankWith(
   3,
@@ -97,18 +100,22 @@ export async function runMonacoInitActions(
   }
 }
 
+const languageName = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value : undefined;
+
 export const resolveMonacoLanguage = (
-  options: Record<string, unknown> | undefined,
+  options: Record<string, unknown> = {},
   rootData: unknown,
+  schema?: JsonSchema,
 ): string => {
-  const path = options?.[':language'];
-  if (typeof path === 'string') {
-    const resolved = Resolve.data(rootData, path);
-    if (typeof resolved === 'string' && resolved.trim()) return resolved;
-  }
-  return typeof options?.language === 'string' && options.language.trim()
-    ? options.language
-    : 'plaintext';
+  const { ':language': path, language, format } = options;
+  const dynamic = typeof path === 'string' ? Resolve.data(rootData, path) : undefined;
+  const canInfer = format === 'code' && path === undefined && language === undefined;
+  return (
+    languageName(dynamic) ??
+    languageName(language) ??
+    (canInfer && isMonacoJsonContent(schema) ? 'json' : 'plaintext')
+  );
 };
 
 export const toMonacoEditorValue = (

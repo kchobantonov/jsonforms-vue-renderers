@@ -8,6 +8,14 @@ Run the relevant `pnpm example:<family>:dev` command after building the librarie
 
 The catalog combines imported spec fixtures and Vue examples. Look in [the shared catalog](../packages/jsonforms-vue-demo-common/src/examples/index.ts) for cross-family examples and in each demo under [`apps/`](../apps) for its local fixtures.
 
+## Share a demo URL
+
+Use `#/examples/<name>` with a percent-encoded example name. Parameters can
+appear in the main query or after the example hash. The hash query takes
+precedence. For example, `#/examples/spec-signature-capture?use-webcomponent=true`
+opens Signature Capture in Web Component mode. Use `active-tab=uiSchema` to
+open the UI Schema tab.
+
 ## Import and export forms
 
 In the JSON Forms editor, use **Save As** to create an embedded `.form.json`

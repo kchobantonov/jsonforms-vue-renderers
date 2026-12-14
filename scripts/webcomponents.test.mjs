@@ -17,7 +17,7 @@ import {
   mergeLineHits,
   reportBrowserCoverage,
 } from './test/browser-coverage.mjs';
-import { testDemoHosts } from './test/demo-host.mjs';
+import { testDemoHosts, testDemoNavigation, testDemoSpec13 } from './test/demo-host.mjs';
 import { testTemporalDate } from './test/temporal-date.mjs';
 import { testTemporalClearing } from './test/temporal-clearing.mjs';
 import { testTextLifecycleClearing } from './test/text-lifecycle-clearing.mjs';
@@ -64,7 +64,7 @@ import { testChoiceIdentity, testChoiceSearch } from './test/choice-identity.mjs
 import { testMixedSelection } from './test/mixed-selection.mjs';
 import { testMixedJson } from './test/mixed-json.mjs';
 import { testMonacoWorkerAssets } from './test/monaco-workers.mjs';
-import { testMonacoDiagnostics } from './test/monaco-diagnostics.mjs';
+import { testMonacoDiagnostics, testMonacoJsonString } from './test/monaco-diagnostics.mjs';
 import { testDataProvider } from './test/data-provider.mjs';
 import { testColorProfile } from './test/color-profile.mjs';
 import {
@@ -92,6 +92,7 @@ import { testPickerAdornments } from './test/picker-adornments.mjs';
 import { testCronControl } from './test/cron.mjs';
 import { testPrimitivePresence } from './test/primitive-presence.mjs';
 import { publicPackages } from './release-policy.mjs';
+import { testSignatureCapture } from './test/signature-capture.mjs';
 import { testManualElement } from './test/manual-element.mjs';
 import { testWebComponentFontImports, testWebComponentFonts } from './test/web-component-fonts.mjs';
 
@@ -104,6 +105,8 @@ import {
 
 const packed = process.argv.includes('--packed');
 const demosOnly = process.argv.includes('--demos');
+const navigationOnly = process.argv.includes('--navigation-only');
+const spec13Only = process.argv.includes('--spec-1.3-only');
 const fontsOnly = process.argv.includes('--fonts-only');
 const measureCoverage = process.argv.includes('--coverage');
 assert.ok(!(packed && measureCoverage), 'Collect browser coverage from workspace builds');
@@ -603,6 +606,23 @@ async function testDurationCell(page, tag, grid = false) {
   assert.deepEqual(await form.evaluate((el) => el.durationState.data), [{ elapsed: 'P120M' }]);
 }
 
+async function testElementStartup(page, baseUrl, tag, browser) {
+  if (measureCoverage) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+  if (!fontsOnly && !spec13Only) await testManualElement(page, baseUrl, tag);
+  await page.goto(baseUrl);
+  await page.waitForFunction((tag) => customElements.get(tag), tag);
+  if (spec13Only) {
+    await testSignatureCapture(page, tag);
+    await testMonacoJsonString(page, tag);
+    console.log(`Verified ${tag} signature capture and embedded JSON`);
+    return true;
+  }
+  await testWebComponentFonts(page, tag);
+  if (tag === 'jsonforms-vue-vuetify') await testWebComponentFontImports(browser);
+  if (fontsOnly) console.log(`Verified ${tag} fonts (${packed ? 'packed' : 'standalone'})`);
+  return fontsOnly;
+}
+
 async function testElement(root, tag, browser) {
   const base = '/published';
   const server = createServer((request, response) => {
@@ -635,15 +655,9 @@ async function testElement(root, tag, browser) {
   page.on('pageerror', (error) => errors.push(error.message));
   const baseUrl = `http://127.0.0.1:${server.address().port}${base}/`;
   try {
-    if (measureCoverage) await page.coverage.startJSCoverage({ resetOnNavigation: false });
-    if (!fontsOnly) await testManualElement(page, baseUrl, tag);
-    await page.goto(baseUrl);
-    await page.waitForFunction((tag) => customElements.get(tag), tag);
-    await testWebComponentFonts(page, tag);
-    if (tag === 'jsonforms-vue-vuetify') await testWebComponentFontImports(page.context());
-    if (fontsOnly) {
+    const completed = await testElementStartup(page, baseUrl, tag, browser);
+    if (completed) {
       assert.deepEqual(errors, []);
-      console.log(`Verified ${tag} fonts (${packed ? 'packed' : 'standalone'})`);
       return;
     }
     if (tag === 'jsonforms-vue-vuetify') await testVuetifyPaletteLifecycle(page, tag);
@@ -665,6 +679,7 @@ async function testElement(root, tag, browser) {
     await input.press('Tab');
     await page.waitForFunction(() => document.body.dataset.title === 'After');
     await testNumericControl(page, tag);
+    await testSignatureCapture(page, tag);
     await testMixedNumericControl(page, tag);
     await testMixedSelection(page, tag);
     await testChoiceIdentity(page, tag);
@@ -770,6 +785,7 @@ async function testElement(root, tag, browser) {
     await testMonacoLanguages(page, tag);
     await testMonacoSizing(page, tag);
     await testMonacoDiagnostics(page, tag);
+    await testMonacoJsonString(page, tag);
     await testDataProvider(page, tag);
     await testColorProfile(page, tag);
     await testMonacoFullscreen(page, tag);
@@ -847,9 +863,15 @@ async function testWebComponents(browser) {
 
 const browser = await chromium.launch();
 try {
-  if (demosOnly || measureCoverage)
-    await testDemoHosts(browser, measureCoverage ? browserHits : undefined);
-  if (!demosOnly) await testWebComponents(browser);
+  if (demosOnly || measureCoverage || navigationOnly) {
+    const focusedDemo = navigationOnly
+      ? testDemoNavigation
+      : spec13Only
+        ? testDemoSpec13
+        : undefined;
+    await testDemoHosts(browser, measureCoverage ? browserHits : undefined, focusedDemo);
+  }
+  if (!demosOnly && !navigationOnly) await testWebComponents(browser);
 } finally {
   await browser.close();
 }

@@ -32,6 +32,7 @@ const packed = new Map(
 );
 const stylesheetImports = [];
 const rendererNames = [];
+const headlessRendererPackage = '@chobantonov/jsonforms-vue-renderer-common';
 
 function write(name, content) {
   writeFileSync(join(consumer, name), content);
@@ -52,7 +53,8 @@ function installArchives() {
     }
     if (published.main) {
       const styles = Object.keys(published.exports ?? {}).filter((key) => key.endsWith('.css'));
-      assert.ok(styles.length, `${manifest.name} is missing a public stylesheet`);
+      if (manifest.name !== headlessRendererPackage)
+        assert.ok(styles.length, `${manifest.name} is missing a public stylesheet`);
       stylesheetImports.push(...styles.map((key) => manifest.name + key.slice(1)));
       rendererNames.push(manifest.name);
     }

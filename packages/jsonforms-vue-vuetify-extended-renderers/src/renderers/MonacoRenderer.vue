@@ -31,7 +31,7 @@
         :model-value="editorValue"
         :language="language"
         :readonly="control.readonly"
-        :json-schema="draftSchema"
+        :json-schema="editorSchema"
         :diagnostics-target="diagnosticsTarget"
         @update:model-value="onChange"
         @focus="handleFocus"
@@ -60,23 +60,10 @@
 
 <script lang="ts">
 import { useIcons } from '../icons';
-import {
-  fromMonacoEditorValue,
-  resolveMonacoDiagnosticsTarget,
-  resolveMonacoLanguage,
-  resolveMonacoOptions,
-  toMonacoEditorValue,
-  useMonacoMessages,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useMixedJsonDraft } from '@chobantonov/jsonforms-vue-renderer-common';
+import { useMonacoMessages, useMonacoControl } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { editor } from 'monaco-editor';
 import type { ControlElement } from '@jsonforms/core';
-import {
-  type RendererProps,
-  rendererProps,
-  useJsonForms,
-  useJsonFormsControl,
-} from '@jsonforms/vue';
+import { type RendererProps, rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import {
   ControlWrapper,
   determineClearValue,
@@ -107,7 +94,6 @@ const controlRenderer = defineComponent({
   directives: { DisabledIconFocus },
   props: { ...rendererProps<ControlElement>() },
   setup(props: RendererProps<ControlElement>) {
-    const jsonforms = useJsonForms();
     const isMaximized = ref(false);
     const surface = ref<HTMLDialogElement>();
     const editorRef = ref<{ editor?: editor.IStandaloneCodeEditor }>();
@@ -115,43 +101,18 @@ const controlRenderer = defineComponent({
     const clearValue = determineClearValue('');
 
     const control = useJsonFormsControl(props);
-    const {
-      active: wholeValue,
-      text: draftText,
-      schema: draftSchema,
-      message: draftMessage,
-      update,
-    } = useMixedJsonDraft(control.control, control.handleChange);
-    const options = computed(() => control.control.value.uischema.options);
-    const language = computed(() =>
-      wholeValue.value ? 'json' : resolveMonacoLanguage(options.value, jsonforms.core?.data),
-    );
-    const convertJson = computed(() => options.value?.convertJson === true);
-    const diagnosticsTarget = computed(() =>
-      resolveMonacoDiagnosticsTarget(control.control.value, convertJson.value, wholeValue.value),
-    );
-    const editorValue = computed(() =>
-      wholeValue.value
-        ? draftText.value
-        : toMonacoEditorValue(control.control.value.data, language.value, convertJson.value),
-    );
     const vuetifyControl = useVuetifyControl(control, (v) => v, 300);
+    const editor = useMonacoControl(control.control, control.handleChange, (value) =>
+      vuetifyControl.onChange(value === undefined ? clearValue : value),
+    );
     const monacoProps = computed(() => {
-      const portable = resolveMonacoOptions(options.value);
+      const portable = editor.monacoOptions.value;
       return {
         ...(portable.autoGrow ? { minRows: 3, maxRows: 20 } : {}),
         ...vuetifyControl.vuetifyProps('v-monaco-editor'),
         ...portable,
       };
     });
-
-    const onChange = (value: string) => {
-      if (wholeValue.value) return update(value);
-      const next = fromMonacoEditorValue(value, language.value, convertJson.value);
-      if (next.valid) {
-        vuetifyControl.onChange(next.value === undefined ? clearValue : next.value);
-      }
-    };
 
     const messages = useMonacoMessages(() => vuetifyControl.computedLabel.value);
     const focusEditor = () => void nextTick(() => editorRef.value?.editor?.focus());
@@ -187,7 +148,8 @@ const controlRenderer = defineComponent({
 
     return {
       ...vuetifyControl,
-      onChange,
+      ...editor,
+      onChange: editor.updateValue,
       icons,
       isMaximized,
       editorRef,
@@ -196,12 +158,7 @@ const controlRenderer = defineComponent({
       restore,
       handleKeydown,
       toggleMaximize,
-      language,
       monacoProps,
-      editorValue,
-      draftSchema,
-      diagnosticsTarget,
-      draftMessage,
     };
   },
 });

@@ -111,7 +111,7 @@ const initialState = (exampleProp: ExampleDescription): JsonFormsProps => {
     uischema: example.input.uischema,
     renderers: markRaw(vuetifyRenderersWithExtensions),
     cells: markRaw([...vuetifyExtendedCells]),
-    config: { ...appStore.jsonforms.config, ...(example.input.config ?? {}) },
+    config: { ...appStore.jsonforms.config, ...example.input.config },
     readonly: appStore.jsonforms.readonly,
     uischemas: example.input.uischemas
       ? parseAndTransformUISchemaRegistryEntries(example.input.uischemas)
@@ -510,21 +510,21 @@ const wrapperProps = computed(() => ({
         <v-card-title>{{ example.label }}</v-card-title>
         <v-card-text>
           <v-tabs v-model="appStore.activeTab">
-            <v-tab :key="0"
+            <v-tab value="demo"
               >{{ appStore.layout == 'demo-and-data' ? 'Demo and Data' : 'Demo'
               }}<validation-icon v-if="errors" :errors="errors"></validation-icon
             ></v-tab>
             <v-spacer expand />
-            <v-tab :key="1">Schema</v-tab>
-            <v-tab :key="2">UI Schema</v-tab>
-            <v-tab :key="3">UI Schemas</v-tab>
-            <v-tab :key="4">Internationalization</v-tab>
-            <v-tab :key="5">Config</v-tab>
-            <v-tab v-if="appStore.layout !== 'demo-and-data'" :key="6">Data</v-tab>
+            <v-tab value="schema">Schema</v-tab>
+            <v-tab value="uischema">UI Schema</v-tab>
+            <v-tab value="uischemas">UI Schemas</v-tab>
+            <v-tab value="i18n">Internationalization</v-tab>
+            <v-tab value="config">Config</v-tab>
+            <v-tab v-if="appStore.layout !== 'demo-and-data'" value="data">Data</v-tab>
           </v-tabs>
         </v-card-text>
         <v-window v-model="appStore.activeTab" style="overflow: visible">
-          <v-window-item :key="0">
+          <v-window-item value="demo">
             <v-card style="overflow: visible">
               <v-card-title>
                 <v-toolbar flat>
@@ -662,7 +662,7 @@ const wrapperProps = computed(() => ({
               </div>
             </v-card>
           </v-window-item>
-          <v-window-item :key="1">
+          <v-window-item value="schema">
             <v-card>
               <v-card-title>
                 <v-toolbar flat>
@@ -700,7 +700,7 @@ const wrapperProps = computed(() => ({
               ></monaco-editor>
             </v-card>
           </v-window-item>
-          <v-window-item :key="2">
+          <v-window-item value="uischema">
             <v-card>
               <v-card-title>
                 <v-toolbar flat>
@@ -733,7 +733,7 @@ const wrapperProps = computed(() => ({
               ></monaco-editor>
             </v-card>
           </v-window-item>
-          <v-window-item :key="3">
+          <v-window-item value="uischemas">
             <v-card>
               <v-card-title>
                 <v-toolbar flat>
@@ -766,7 +766,7 @@ const wrapperProps = computed(() => ({
               ></monaco-editor>
             </v-card>
           </v-window-item>
-          <v-window-item :key="4">
+          <v-window-item value="i18n">
             <v-card>
               <v-card-title>
                 <v-toolbar flat>
@@ -799,7 +799,7 @@ const wrapperProps = computed(() => ({
               ></monaco-editor>
             </v-card>
           </v-window-item>
-          <v-window-item :key="5">
+          <v-window-item value="config">
             <v-card>
               <v-card-title>
                 <v-toolbar flat>
@@ -842,7 +842,7 @@ const wrapperProps = computed(() => ({
               ></monaco-editor>
             </v-card>
           </v-window-item>
-          <v-window-item :key="6">
+          <v-window-item value="data">
             <v-card>
               <v-card-title>
                 <v-toolbar flat>

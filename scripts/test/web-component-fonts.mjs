@@ -1,3 +1,4 @@
+import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
@@ -150,8 +151,10 @@ export async function testWebComponentFonts(page, tag) {
   }
 }
 
-export async function testWebComponentFontImports(context) {
-  const page = await context.newPage();
+const importOrder = behavior.find(({ id }) => id === 'web-component-font-import-order');
+
+export async function testWebComponentFontImports(browser) {
+  const page = await browser.newPage();
   const root = 'http://jsonforms-font-test.invalid';
   const requests = [];
   const stylesheets = new Map([
@@ -163,7 +166,10 @@ export async function testWebComponentFontImports(context) {
       '/fonts/b.css',
       '@import url("./a.css"); @font-face { font-family: CycleB; src: url("./cycle-b.ttf"); }',
     ],
-    ['/fonts/outer.css', '@import url("./nested/faces.css") screen;'],
+    [
+      '/fonts/outer.css',
+      '@import url("./nested/faces.css") screen; @font-face { font-family: OuterFace; src: url("./outer.ttf"); }',
+    ],
     [
       '/fonts/nested/faces.css',
       '@font-face { font-family: NestedFace; src: url("../nested-face.ttf"); }',
@@ -222,22 +228,21 @@ export async function testWebComponentFontImports(context) {
 
     const faults = [];
     if (!requests.includes('/fonts/custom.ttf') || requests.includes('/fonts/bundled.ttf')) {
-      faults.push('the custom face must render when the import-only bundled sheet finishes last');
+      faults.push(importOrder.expected.renderedOverride);
     }
     const expanded = await page
       .waitForFunction(
         () => {
-          const a = document.getElementById('font-a-fonts-custom')?.textContent ?? '';
-          const b = document.getElementById('font-b-fonts-custom')?.textContent ?? '';
-          const nested = document.getElementById('font-nested-fonts-custom')?.textContent ?? '';
+          const sheet = (id) =>
+            document.getElementById(`font-${id}-fonts-custom`)?.textContent ?? '';
+          const precedes = (css, first, second) =>
+            css.includes(first) && css.indexOf(first) < css.indexOf(second);
+          const nested = sheet('nested');
           return (
-            a.includes('CycleA') &&
-            a.includes('CycleB') &&
-            a.indexOf('CycleB') < a.indexOf('CycleA') &&
-            b.includes('CycleA') &&
-            b.includes('CycleB') &&
-            b.indexOf('CycleA') < b.indexOf('CycleB') &&
+            precedes(sheet('a'), 'CycleB', 'CycleA') &&
+            precedes(sheet('b'), 'CycleA', 'CycleB') &&
             nested.includes('@media screen') &&
+            precedes(nested, 'NestedFace', 'OuterFace') &&
             nested.includes(new URL('/fonts/nested-face.ttf', location.href).href)
           );
         },
@@ -248,7 +253,7 @@ export async function testWebComponentFontImports(context) {
         () => true,
         () => false,
       );
-    if (!expanded) faults.push('expand nested imports and both concurrent roots of a cycle');
+    if (!expanded) faults.push(importOrder.expected.nestedFace, importOrder.expected.sourceOrder);
     for (const path of ['/fonts/a.css', '/fonts/b.css']) {
       if (requests.filter((request) => request === path).length !== 1) {
         faults.push(`fetch ${path} once across concurrent traversals`);

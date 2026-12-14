@@ -21,7 +21,9 @@ import { createTemplateSlotExample } from './template-slot/index.js';
 import { createTableCellsExample } from './table-cells/index.js';
 import { createSpecAdditionalProperties } from './spec/additional-properties.js';
 import { createSpecMixedControl } from './spec/mixed-control.js';
+import { createSpecCodeEditor } from './spec/code-editor.js';
 import { createSpecFileControl } from './spec/file-control.js';
+import { createSpecSignatureCapture } from './spec/signature-capture.js';
 import { createSpecColorControl } from './spec/color-control.js';
 
 import { createTupleDraft2020Example } from './tuple-draft-2020/index.js';
@@ -99,6 +101,7 @@ export const createDemoExamples = (
     createSpecArrayChoices(getLocale),
     createSpecArrayControls(getLocale, variant === 'vuetify'),
     createSpecFileControl(getLocale),
+    createSpecSignatureCapture(getLocale),
     createSpecColorControl(getLocale),
 
     createSpecMixedControl(getLocale),
@@ -123,6 +126,7 @@ export const createDemoExamples = (
     createFileExample(getLocale),
     createJobExample(getLocale),
     createMainExample(getLocale),
+    createSpecCodeEditor(getLocale),
     createMonacoEditorExample(),
     ...getMigratedExamples(),
   ];

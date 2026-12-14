@@ -42,6 +42,7 @@
         :key="input.layout.value.path + '-' + index"
         :class="input.styles.group.item"
         :data-part="part"
+        :style="itemStyle(element, index)"
       >
         <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
       </div>
@@ -63,6 +64,7 @@
       :key="input.layout.value.path + '-' + index"
       :class="input.styles.group.item"
       :data-part="part"
+      :style="itemStyle(element, index)"
     >
       <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
     </div>
@@ -85,6 +87,7 @@
       :key="input.layout.value.path + '-' + index"
       :class="input.styles.group.item"
       :data-part="part"
+      :style="itemStyle(element, index)"
     >
       <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
     </div>
@@ -108,6 +111,7 @@ import {
   SectionDataIndicator,
   useGroupState,
   useLayoutSlots,
+  useGroupItemSizing,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useAntdvLayout } from '../util';
@@ -116,6 +120,7 @@ import { activateCollapseHeader, dispatchProps } from './common';
 const props = defineProps(rendererProps<Layout>());
 const input = useAntdvLayout(useJsonFormsLayout(props as RendererProps<Layout>));
 const slots = useLayoutSlots(input.layout);
+const itemStyle = useGroupItemSizing(input.layout);
 const group = useGroupState(input.layout, input.appliedOptions);
 const showRegions = computed(
   () => input.layout.value.visible && hasGroupRegions(input.layout.value.uischema),
