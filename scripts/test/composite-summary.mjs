@@ -89,8 +89,8 @@ async function selectPreview(page, preview) {
   assert.match(selection, /ortlan/);
 }
 
-async function verifyErrorSummary(form, activate) {
-  await form.evaluate((el) => {
+async function setCompositeErrors(form, multiple) {
+  await form.evaluate((el, multiple) => {
     el.locale = 'en';
     el.translations = { en: { 'validation.cellErrorsCount': 'Review {count} issues' } };
     el.additionalErrors = [
@@ -108,15 +108,25 @@ async function verifyErrorSummary(form, activate) {
         params: {},
         message: 'Confirm this contact',
       },
-    ];
-  });
-  const feedback = button(form, 'Review 2 issues');
+    ].slice(0, multiple ? 2 : 1);
+  }, multiple);
+}
+
+async function verifyErrorSummary(form, activate, multiple = true) {
+  await setCompositeErrors(form, multiple);
+  const feedback = button(
+    form,
+    multiple ? 'Review 2 issues' : 'Validation error: Check the contact city',
+  );
   await feedback.waitFor();
   await activate(feedback);
-  await form.getByText('Review 2 issues', { exact: true }).waitFor();
+  if (multiple) await form.getByText('Review 2 issues', { exact: true }).waitFor();
   const summary = form.locator('.jsonforms-cell-error-summary');
   await summary.waitFor();
-  assert.equal(await summary.textContent(), 'Check the contact city\nConfirm this contact');
+  assert.equal(
+    await summary.textContent(),
+    multiple ? 'Check the contact city\nConfirm this contact' : 'Check the contact city',
+  );
   return { feedback, summary };
 }
 
@@ -144,25 +154,19 @@ async function testVariant(page, tag, grid) {
   assert.equal(await remove.and(cell.locator(nativeAction)).count(), 1);
   await form.evaluate((el) => {
     el.config = { ...el.config, hideArraySummaryValidation: true };
-    el.additionalErrors = [
-      {
-        instancePath: '/0/contact/city',
-        schemaPath: '#/city',
-        keyword: 'host',
-        params: {},
-        message: 'Check the contact city',
-      },
-    ];
   });
-  const cityError = first.locator('[aria-label*="Check the contact city"]');
-  await cityError.waitFor();
+  const single = await verifyErrorSummary(form, (trigger) => trigger.press('Enter'), false);
   assert.equal(await form.locator('[data-container-validation]').count(), 0);
-  await form.evaluate((el) => (el.additionalErrors = []));
-  await cityError.waitFor({ state: 'hidden' });
+  await page.keyboard.press('Escape');
+  await single.summary.waitFor({ state: 'hidden' });
+  assert.equal(await single.feedback.evaluate((el) => el.getRootNode().activeElement === el), true);
   const { feedback, summary } = await verifyErrorSummary(form, (trigger) => trigger.press('Enter'));
+  await setCompositeErrors(form, false);
+  await summary.getByText('Check the contact city', { exact: true }).waitFor();
   await page.keyboard.press('Escape');
   await summary.waitFor({ state: 'hidden' });
-  assert.equal(await feedback.evaluate((el) => el.getRootNode().activeElement === el), true);
+  assert.equal(await single.feedback.evaluate((el) => el.getRootNode().activeElement === el), true);
+  assert.equal(await feedback.count(), 0);
   await form.evaluate((el) => (el.additionalErrors = []));
   assert.equal(await cell.locator('[data-composite-type]').count(), 0);
   assert.equal(await first.locator('[data-composite-type]').textContent(), '[]');
@@ -256,7 +260,10 @@ export async function testCompositeSummary(page, tag) {
 
 export async function testCompositeSummaryTouch(page, tag) {
   const form = await mount(page, tag, tag === 'jsonforms-vue-vuetify');
-  const { summary } = await verifyErrorSummary(form, (trigger) => trigger.tap());
+  const { summary } = await verifyErrorSummary(form, (trigger) => trigger.tap(), false);
+  await setCompositeErrors(form, true);
+  await form.getByText('Review 2 issues', { exact: true }).waitFor();
+  assert.equal(await summary.textContent(), 'Check the contact city\nConfirm this contact');
   await form.evaluate((el) => (el.additionalErrors = []));
   await summary.waitFor({ state: 'hidden' });
   const cell = form.locator('[data-composite-cell]').filter({ hasText: 'Portland' });

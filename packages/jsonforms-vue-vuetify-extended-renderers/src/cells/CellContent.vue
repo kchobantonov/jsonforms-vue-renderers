@@ -2,7 +2,7 @@
   <div class="jsonforms-vuetify-cell" :class="{ 'jsonforms-vuetify-cell-invalid': hasErrors }">
     <div class="jsonforms-vuetify-cell-control"><slot /></div>
     <VOverlay
-      v-if="hasErrors && multiple"
+      v-if="hasErrors && usesPopover"
       v-model="expanded"
       location-strategy="connected"
       location="top"
@@ -24,7 +24,12 @@
           @keydown.esc.stop="closeSummary"
         />
       </template>
-      <VCard role="region" :aria-label="summary" :title="summary" @keydown.esc.stop="closeSummary">
+      <VCard
+        role="region"
+        :aria-label="label"
+        :title="multiple ? summary : undefined"
+        @keydown.esc.stop="closeSummary"
+      >
         <VCardText><CellErrorSummary :errors="errors" /></VCardText>
       </VCard>
     </VOverlay>
@@ -51,7 +56,7 @@ import {
   useCellErrorFeedback,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 const props = defineProps<{ errors?: string; errorCount?: number }>();
-const { hasErrors, multiple, expanded, summary, label } = useCellErrorFeedback(props);
+const { hasErrors, usesPopover, multiple, expanded, summary, label } = useCellErrorFeedback(props);
 const trigger = useTemplateRef<InstanceType<typeof VBtn>>('trigger');
 
 function closeSummary() {

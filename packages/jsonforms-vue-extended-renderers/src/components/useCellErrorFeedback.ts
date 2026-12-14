@@ -6,9 +6,10 @@ export function useCellErrorFeedback(props: { errors?: string; errorCount?: numb
   const translator = useTranslator(true);
   const t = computed(() => translator?.value ?? defaultTranslator);
   const hasErrors = computed(() => !!props.errors?.trim());
+  const usesPopover = computed(() => props.errorCount !== undefined);
   const multiple = computed(() => (props.errorCount ?? 0) > 1);
   const expanded = ref(false);
-  watch([hasErrors, multiple], () => (expanded.value = false));
+  watch([hasErrors, usesPopover], () => (expanded.value = false));
   const summary = computed(() => {
     const count = props.errorCount;
     return t
@@ -24,5 +25,5 @@ export function useCellErrorFeedback(props: { errors?: string; errorCount?: numb
           })
           .replace('{message}', () => props.errors ?? ''),
   );
-  return { hasErrors, multiple, expanded, summary, label };
+  return { hasErrors, usesPopover, multiple, expanded, summary, label };
 }

@@ -1,7 +1,7 @@
 <template>
   <div class="jsonforms-shadcn-cell" :class="{ 'jsonforms-shadcn-cell-invalid': hasErrors }">
     <div class="jsonforms-shadcn-cell-control"><slot /></div>
-    <Popover v-if="hasErrors && multiple" v-model:open="expanded">
+    <Popover v-if="hasErrors && usesPopover" v-model:open="expanded">
       <PopoverTrigger as-child>
         <Button
           type="button"
@@ -14,8 +14,8 @@
           <CircleAlertIcon aria-hidden="true" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent :aria-label="summary">
-        <strong>{{ summary }}</strong>
+      <PopoverContent :aria-label="label">
+        <strong v-if="multiple">{{ summary }}</strong>
         <CellErrorSummary :errors="errors" />
       </PopoverContent>
     </Popover>
@@ -47,7 +47,7 @@ import {
   useCellErrorFeedback,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 const props = defineProps<{ errors?: string; errorCount?: number }>();
-const { hasErrors, multiple, expanded, summary, label } = useCellErrorFeedback(props);
+const { hasErrors, usesPopover, multiple, expanded, summary, label } = useCellErrorFeedback(props);
 </script>
 
 <style scoped>

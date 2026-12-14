@@ -1,7 +1,12 @@
 <template>
   <div class="jsonforms-antdv-cell" :class="{ 'jsonforms-antdv-cell-invalid': hasErrors }">
     <div class="jsonforms-antdv-cell-control"><slot /></div>
-    <Popover v-if="hasErrors && multiple" v-model:open="expanded" trigger="click" :title="summary">
+    <Popover
+      v-if="hasErrors && usesPopover"
+      v-model:open="expanded"
+      trigger="click"
+      :title="multiple ? summary : undefined"
+    >
       <template #content><CellErrorSummary :errors="errors" /></template>
       <Button
         type="text"
@@ -43,7 +48,7 @@ import {
   useCellErrorFeedback,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 const props = defineProps<{ errors?: string; errorCount?: number }>();
-const { hasErrors, multiple, expanded, summary, label } = useCellErrorFeedback(props);
+const { hasErrors, usesPopover, multiple, expanded, summary, label } = useCellErrorFeedback(props);
 </script>
 <style scoped>
 .jsonforms-antdv-cell {
