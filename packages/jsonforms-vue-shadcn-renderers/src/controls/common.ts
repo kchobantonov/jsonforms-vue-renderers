@@ -4,9 +4,6 @@ import { determineClearValue, parseDateTime } from '../util';
 export const inputId = (control: any): string => control.id + '-input';
 export const isDisabled = (control: any): boolean => !control.enabled || control.readonly;
 
-export const numberValue = (value: any, clearValue: any) =>
-  value === null || value === '' || value === undefined ? clearValue : value;
-
 export const dateInputValue = (value: any, format: string, saveFormat: string, formats: string[]) =>
   parseDateTime(value, [saveFormat, format, ...formats])?.format(format) ?? '';
 

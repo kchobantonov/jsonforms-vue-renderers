@@ -40,3 +40,5 @@ export const rowDetailStyles: string = rowDetailCss;
 export const containerValidationStyles: string = containerValidationCss;
 
 export const arrayPanelStyles: string = arrayPanelCss;
+
+export { default as SliderField } from './SliderField.vue';

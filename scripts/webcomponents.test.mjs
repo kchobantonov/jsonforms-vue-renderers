@@ -65,6 +65,7 @@ import { testMixedSelection } from './test/mixed-selection.mjs';
 import { testMixedJson } from './test/mixed-json.mjs';
 import { testMonacoWorkerAssets } from './test/monaco-workers.mjs';
 import { testMonacoDiagnostics, testMonacoJsonString } from './test/monaco-diagnostics.mjs';
+import { testSliderContract } from './test/slider.mjs';
 import { testDataProvider } from './test/data-provider.mjs';
 import { testColorProfile } from './test/color-profile.mjs';
 import {
@@ -107,6 +108,8 @@ const packed = process.argv.includes('--packed');
 const demosOnly = process.argv.includes('--demos');
 const navigationOnly = process.argv.includes('--navigation-only');
 const spec13Only = process.argv.includes('--spec-1.3-only');
+const sliderOnly = process.argv.includes('--slider-only');
+const focusedSpec = sliderOnly || spec13Only;
 const fontsOnly = process.argv.includes('--fonts-only');
 const measureCoverage = process.argv.includes('--coverage');
 assert.ok(!(packed && measureCoverage), 'Collect browser coverage from workspace builds');
@@ -606,15 +609,24 @@ async function testDurationCell(page, tag, grid = false) {
   assert.deepEqual(await form.evaluate((el) => el.durationState.data), [{ elapsed: 'P120M' }]);
 }
 
-async function testElementStartup(page, baseUrl, tag, browser) {
-  if (measureCoverage) await page.coverage.startJSCoverage({ resetOnNavigation: false });
-  if (!fontsOnly && !spec13Only) await testManualElement(page, baseUrl, tag);
-  await page.goto(baseUrl);
-  await page.waitForFunction((tag) => customElements.get(tag), tag);
+async function testFocusedSpec(page, tag) {
+  await testSliderContract(page, tag);
   if (spec13Only) {
     await testSignatureCapture(page, tag);
     await testMonacoJsonString(page, tag);
-    console.log(`Verified ${tag} signature capture and embedded JSON`);
+  }
+  console.log(
+    `Verified ${tag} ${spec13Only ? 'slider, signature capture, and embedded JSON' : 'slider contract'}`,
+  );
+}
+
+async function testElementStartup(page, baseUrl, tag, browser) {
+  if (measureCoverage) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+  if (!fontsOnly && !focusedSpec) await testManualElement(page, baseUrl, tag);
+  await page.goto(baseUrl);
+  await page.waitForFunction((tag) => customElements.get(tag), tag);
+  if (focusedSpec) {
+    await testFocusedSpec(page, tag);
     return true;
   }
   await testWebComponentFonts(page, tag);
@@ -679,6 +691,7 @@ async function testElement(root, tag, browser) {
     await input.press('Tab');
     await page.waitForFunction(() => document.body.dataset.title === 'After');
     await testNumericControl(page, tag);
+    await testSliderContract(page, tag);
     await testSignatureCapture(page, tag);
     await testMixedNumericControl(page, tag);
     await testMixedSelection(page, tag);

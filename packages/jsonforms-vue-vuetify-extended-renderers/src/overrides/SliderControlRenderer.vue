@@ -1,172 +1,124 @@
 <template>
-  <control-wrapper
+  <ControlWrapper
     v-bind="controlWrapper"
     :styles="styles"
-    :isFocused="isFocused"
-    :appliedOptions="appliedOptions"
+    :is-focused="isFocused"
+    :applied-options="appliedOptions"
   >
-    <v-slider
-      v-bind="{
-        ...vuetifyProps('v-slider'),
-        ...(valueStatus ? { 'aria-valuetext': valueStatus } : {}),
-      }"
-      :thumb-label="valueStatus ? 'always' : true"
-      :id="control.id + '-input'"
-      :class="styles.control.input"
-      :disabled="!control.enabled || !slider.usable"
-      :readonly="control.readonly"
-      :autofocus="appliedOptions.focus"
-      :label="computedLabel"
-      :hint="control.description"
-      :persistent-hint="persistentHint()"
-      :error-messages="sliderErrors"
-      :step="slider.step"
-      :min="slider.minimum"
-      :max="slider.maximum"
-      :model-value="slider.position"
-      @update:model-value="commitPosition"
-      @end="commitEnd"
-      @keydown.capture="commitSingleKey"
-      @keyup="confirmKey"
-      @focus="handleFocus"
-      @blur="handleBlur"
+    <SliderField
+      v-bind="field"
+      @clear="clear"
+      @keydown.capture="!nativeProps.noKeyboard && commitSingleKey($event)"
+      @keyup="!nativeProps.noKeyboard && confirmKey($event)"
     >
-      <template v-if="valueStatus" #thumb-label>{{ valueStatus }}</template>
-      <template v-slot:prepend v-if="$slots.prepend">
-        <slot name="prepend" />
+      <VSlider
+        v-bind="nativeProps"
+        :class="styles.control.input"
+        :disabled="unavailable"
+        :readonly="control.readonly"
+        :autofocus="appliedOptions.focus"
+        :label="computedLabel"
+        :hint="control.description"
+        :persistent-hint="persistentHint()"
+        :error-messages="control.errors"
+        :step="track.step"
+        :min="track.minimum"
+        :max="track.maximum"
+        :model-value="track.position"
+        @update:model-value="change"
+        @end="confirm"
+        @focus="handleFocus"
+        @blur="handleBlur"
+      >
+        <template #thumb-label>{{ valueText }}</template>
+        <template v-if="$slots.prepend" #prepend>
+          <slot name="prepend" />
+        </template>
+        <template v-if="$slots.append" #append>
+          <slot name="append" />
+        </template>
+      </VSlider>
+      <template v-if="canClear" #clear="{ clear: clearAndFocus }">
+        <VBtn size="small" variant="text" type="button" @click="clearAndFocus">
+          {{ t('control.clearValue', 'Clear value') }}
+        </VBtn>
       </template>
-      <template v-slot:append v-if="$slots.append">
-        <slot name="append" />
-      </template>
-    </v-slider>
-  </control-wrapper>
+    </SliderField>
+  </ControlWrapper>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { SliderField } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  sliderState,
+  sliderTrack,
+  useSliderControl,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import { computed, defineComponent } from 'vue';
+import { computed } from 'vue';
 import {
   rendererProps,
   useJsonFormsControl,
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import { ControlWrapper, useVuetifyControl } from '@jsonforms/vue-vuetify';
-import { sliderState } from '@chobantonov/jsonforms-vue-renderer-common';
-import { VSlider } from 'vuetify/components';
+import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
+import { VBtn, VSlider } from 'vuetify/components';
 
-const controlRenderer = defineComponent({
-  name: 'slider-control-renderer',
-  components: {
-    ControlWrapper,
-    VSlider,
-  },
-  props: {
-    ...rendererProps<ControlElement>(),
-  },
-  setup(props: RendererProps<ControlElement>) {
-    const binding = useVuetifyControl(useJsonFormsControl(props));
-    const slider = computed(() => {
-      const { schema, data } = binding.control.value;
-      const state = sliderState(schema, data);
-      if (!state.usable || state.step === 0 || state.singleValue) return state;
-      const decimals = (value: number) => (String(value).split('.')[1] ?? '').length;
-      const digits = Math.max(decimals(state.minimum), decimals(state.step));
-      if (
-        [state.minimum, state.maximum, state.step].every(
-          (value) => Number(value.toFixed(digits)) === value,
-        )
-      )
-        return state;
-      return schema.multipleOf === undefined && schema.type !== 'integer'
-        ? { ...state, step: 0 }
-        : {
-            ...state,
-            minimum: 0,
-            maximum: 1,
-            step: 1,
-            position: 0,
-            usable: false,
-            precisionLimited: true,
-          };
-    });
-    const t = useTranslator();
-    const valueStatus = computed(() => {
-      if (!slider.value.usable) return undefined;
-      if (slider.value.missing) return t.value('control.notSet', 'Not set');
-      if (slider.value.invalid) {
-        const value = JSON.stringify(binding.control.value.data);
-        return t.value('slider.invalidValue', `Invalid value: ${value}`, {
-          value,
-        });
-      }
-      return undefined;
-    });
-    const sliderErrors = computed(() =>
-      [
-        slider.value.usable
-          ? undefined
-          : slider.value.precisionLimited
-            ? t.value(
-                'slider.precisionLimit',
-                'This range cannot be represented accurately by the slider',
-              )
-            : t.value('slider.noValidValues', 'No selectable values in this range'),
-        binding.control.value.errors,
-      ].filter((message): message is string => !!message),
-    );
-    const commit = (value: number | undefined) => {
-      const { enabled, readonly, data } = binding.control.value;
-      if (enabled && !readonly && slider.value.usable && value !== undefined && value !== data) {
-        binding.onChange(value);
-      }
-    };
-    const commitPosition = (value: number) => {
-      if (!slider.value.singleValue) commit(slider.value.normalize(value));
-    };
-    const commitEnd = (value: number) => {
-      const { singleValue, missing, invalid, position } = slider.value;
-      if (singleValue) commit(position);
-      else if ((missing || invalid) && value === position) commit(position);
-    };
-    const sliderKey = (event: KeyboardEvent) =>
-      event.target instanceof Element &&
-      event.target.getAttribute('role') === 'slider' &&
-      !binding.vuetifyProps('v-slider').noKeyboard &&
-      [
-        'ArrowLeft',
-        'ArrowRight',
-        'ArrowDown',
-        'ArrowUp',
-        'Home',
-        'End',
-        'PageUp',
-        'PageDown',
-      ].includes(event.key);
-    const commitSingleKey = (event: KeyboardEvent) => {
-      if (slider.value.singleValue && sliderKey(event)) {
-        event.preventDefault();
-        commit(slider.value.position);
-      }
-    };
-    const confirmKey = (event: KeyboardEvent) => {
-      const { missing, invalid, singleValue, position } = slider.value;
-      // Keyup runs after the native keydown can update the model. If the
-      // field is still provisional the thumb did not commit a new position.
-      if (!singleValue && (missing || invalid) && sliderKey(event)) commit(position);
-    };
-    return {
-      ...binding,
-      slider,
-      sliderErrors,
-      valueStatus,
-      commitPosition,
-      commitEnd,
-      commitSingleKey,
-      confirmKey,
-    };
-  },
+defineOptions({ name: 'slider-control-renderer' });
+const props = defineProps(rendererProps<ControlElement>());
+const binding = useVuetifyControl(useJsonFormsControl(props as RendererProps<ControlElement>));
+const {
+  control,
+  controlWrapper,
+  styles,
+  isFocused,
+  appliedOptions,
+  computedLabel,
+  persistentHint,
+  vuetifyProps,
+  handleFocus,
+  handleBlur,
+} = binding;
+const t = useTranslator();
+const slider = computed(() => sliderState(control.value.schema, control.value.data));
+const nativeProps = computed(() => {
+  const options = vuetifyProps('v-slider');
+  const mapped = slider.value.mapped;
+  const authored: number[] | Record<string, string> | undefined = options.ticks;
+  if (!mapped || !authored) return options;
+  const ticks = Array.isArray(authored)
+    ? authored.map((value: number) => [value, String(value)] as const)
+    : Object.entries(authored);
+  return {
+    ...options,
+    ticks: Object.fromEntries(
+      ticks.flatMap(([value, label]) => {
+        const number = Number(value);
+        const coordinate = mapped.coordinate(number);
+        return mapped.read(coordinate) === number ? [[coordinate, label]] : [];
+      }),
+    ),
+  };
 });
-
-export default controlRenderer;
+const widgetLimited = computed(() => {
+  const state = slider.value;
+  if (!state.usable || state.singleValue || state.step === 0) return false;
+  const { minimum, maximum, step } = sliderTrack(state);
+  const decimals = (value: number) => (String(value).split('.')[1] ?? '').length;
+  const digits = Math.max(decimals(minimum), decimals(step));
+  return [minimum, maximum, step].some((value) => Number(value.toFixed(digits)) !== value);
+});
+const {
+  track,
+  field,
+  unavailable,
+  canClear,
+  valueText,
+  change,
+  confirm,
+  clear,
+  confirmKey,
+  commitSingleKey,
+} = useSliderControl(binding, slider, widgetLimited, determineClearValue(0));
 </script>

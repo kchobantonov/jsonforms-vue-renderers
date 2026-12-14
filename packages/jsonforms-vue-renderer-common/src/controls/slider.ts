@@ -38,15 +38,11 @@ const isNumber = (value: unknown): value is number =>
 function continuousState(lower: NumericBound, upper: NumericBound, candidate: number | undefined) {
   const minimum = lower.exclusive ? adjacentFloat(lower.value, 1) : lower.value;
   const maximum = upper.exclusive ? adjacentFloat(upper.value, -1) : upper.value;
-  const usable = Number.isFinite(maximum - minimum) && minimum <= maximum;
-  // Vuetify rounds to the precision of its minimum and step. Free movement
-  // keeps an open endpoint or a finer upper bound from rounding out of range.
-  const step =
-    lower.exclusive ||
-    upper.exclusive ||
-    (usable && decimal(maximum).scale > decimal(minimum).scale)
-      ? 0
-      : 1;
+  const usable =
+    minimum <= maximum &&
+    Math.max(Math.abs(minimum), Math.abs(maximum), maximum - minimum) <= Number.MAX_SAFE_INTEGER;
+  // The widgets may use a finer increment to keep short and open ranges usable.
+  const step = 0;
   const accepts = (value: unknown): value is number =>
     usable && isNumber(value) && value >= minimum && value <= maximum;
   return {
@@ -58,7 +54,53 @@ function continuousState(lower: NumericBound, upper: NumericBound, candidate: nu
     position: Math.min(maximum, Math.max(minimum, candidate ?? minimum)),
     accepts,
     normalize: (value: unknown) => (accepts(value) ? value : undefined),
+    mapped: undefined,
   };
+}
+
+/** A closed unit grid starts at the authored lower bound. Its native
+ * coordinate is an integer index, so rounding by the widget cannot shift it. */
+function unitGridState(minimum: number, upper: number, candidate: number | undefined) {
+  const lower = decimal(minimum);
+  const higher = decimal(upper);
+  const scale = Math.max(lower.scale, higher.scale);
+  const start = lower.coefficient * 10n ** BigInt(scale - lower.scale);
+  const end = higher.coefficient * 10n ** BigInt(scale - higher.scale);
+  const last = (end - start) / 10n ** BigInt(scale);
+  const coefficient = (index: bigint) => lower.coefficient + index * 10n ** BigInt(lower.scale);
+  const at = (index: bigint) => Number(`${coefficient(index)}e-${lower.scale}`);
+  const maximum = at(last);
+  const limit = lower.scale ? 10n ** 15n - 1n : BigInt(Number.MAX_SAFE_INTEGER);
+  const usable =
+    lower.coefficient >= -limit &&
+    coefficient(last) <= limit &&
+    last <= BigInt(Number.MAX_SAFE_INTEGER);
+  const position = Math.min(maximum, Math.max(minimum, candidate ?? minimum));
+  const accepts = (value: unknown): value is number =>
+    usable && isNumber(value) && value >= minimum && value <= upper;
+  const coordinate = (value: number) =>
+    Math.min(Number(last), Math.round(Math.max(0, value - minimum)));
+  const read = (value: unknown) =>
+    usable && isNumber(value) && Number.isInteger(value) && value >= 0 && value <= Number(last)
+      ? at(BigInt(value))
+      : undefined;
+  return {
+    minimum,
+    maximum,
+    step: 1,
+    position,
+    usable,
+    precisionLimited: !usable,
+    accepts,
+    normalize: (value: unknown) => (accepts(value) ? read(coordinate(value)) : undefined),
+    mapped: usable ? { maximum: Number(last), coordinate, read } : undefined,
+  };
+}
+
+function numberTrack(lower: NumericBound, upper: NumericBound, candidate: number | undefined) {
+  if (!lower.exclusive && !upper.exclusive && upper.value - lower.value >= 1)
+    return unitGridState(lower.value, upper.value, candidate);
+  return continuousState(lower, upper, candidate);
 }
 
 function gridState(
@@ -143,6 +185,7 @@ function gridState(
     precisionLimited: validStep && first <= last && !usable,
     accepts,
     normalize,
+    mapped: undefined,
   };
 }
 
@@ -154,7 +197,7 @@ export function sliderState(schema: JsonSchema, data: unknown) {
   const integer = schema.type === 'integer';
   const state =
     !integer && schema.multipleOf === undefined
-      ? continuousState(lower, upper, candidate)
+      ? numberTrack(lower, upper, candidate)
       : gridState(schema.multipleOf ?? 1, integer, lower, upper, candidate);
   return {
     minimum: state.usable ? state.minimum : 0,
@@ -168,5 +211,25 @@ export function sliderState(schema: JsonSchema, data: unknown) {
     invalid: data !== undefined && !state.accepts(data),
     accepts: state.accepts,
     normalize: state.normalize,
+    mapped: state.mapped,
   };
+}
+
+/** Coordinates passed to the widget, with every event decoded before commit. */
+export function sliderTrack(state: ReturnType<typeof sliderState>) {
+  const { mapped, position, minimum, maximum, singleValue, step } = state;
+  if (mapped) {
+    return {
+      minimum: 0,
+      maximum: mapped.maximum,
+      position: mapped.coordinate(position),
+      step: 1,
+      read: mapped.read,
+    };
+  }
+  // Some widgets divide by the span even when there is only one valid value.
+  const widgetMaximum = singleValue
+    ? minimum + Math.max(1, Math.abs(minimum) * Number.EPSILON)
+    : maximum;
+  return { minimum, maximum: widgetMaximum, position, step, read: state.normalize };
 }

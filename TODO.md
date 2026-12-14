@@ -58,7 +58,7 @@ spec leaves the expected behavior unclear.
 - [x] Exercise signature capture and unencoded JSON editing in the three standalone Web Components with `node scripts/webcomponents.test.mjs --spec-1.3-only`.
 - [x] Exercise direct URLs and back/forward navigation in all three demos, in direct Vue and Web Component modes, with `node scripts/webcomponents.test.mjs --navigation-only`.
 - [x] Verify rendered custom fonts in all three Web Components and exercise shared font import ordering with `node scripts/webcomponents.test.mjs --fonts-only`.
-- [ ] Complete the slider fallback grid and presentation checks across all renderer families.
+- [x] Replay the 1.3.0 slider fallback grid, accessible presentation, keyboard, pointer, singleton, and clear cases across all three families. The standalone harness runs them with `--slider-only`. The package suites also verify open bounds, decimal steps, and precision diagnostics. Chromium isolates widget commits from validator default assignment.
 - [x] Replay signature capture and embedded JSON in the built demos with `--demos --spec-1.3-only` and in all three npm tarballs with `--packed --spec-1.3-only`. The checks exercise PNG capture, cancel and clear, theme and width changes, export failure recovery, external replacement, read-only and preview policy, exact JSON string commits, and sibling Monaco schema disposal.
 - [ ] Verify remaining signature and Monaco acceptance details, including embedded property completions and the full range of preview options.
 - [ ] Complete the workspace Fallow cleanup and update the per-family capability evidence below.

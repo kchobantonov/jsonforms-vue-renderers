@@ -167,6 +167,19 @@ selection in the picker, apply the selected day’s clock bounds, and commit
 after the time is corrected. Ant Design Vue also selects its month or year
 picker mode from `dateSaveFormat`, so users can commit a period directly.
 
+## Numeric sliders
+
+Use `options.slider: true` on an eligible number or integer Control with
+schema bounds and a default. Number sliders without `multipleOf` step from
+the effective minimum by one. Short or open intervals can use finer movement.
+An authored `multipleOf` uses its zero-based grid within the bounds.
+
+The readout shows the committed value, including an invalid incoming value,
+and shows **Not set** when the thumb is provisional. Keyboard and pointer
+actions can confirm the displayed position. An unavailable grid shows a
+diagnostic. Clear follows the number control's context-aware policy. A
+validator configured to assign schema defaults can restore a cleared value.
+
 ## File attachments
 
 A pending single-file read blocks form actions until the read settles.
