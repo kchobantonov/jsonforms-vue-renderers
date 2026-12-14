@@ -535,13 +535,9 @@ function arrayItemDeletionGuard(
 ) {
   const prefix = Math.max(0, ...schemas.map(tupleSize));
   const minimum = restrict ? Math.max(0, ...schemas.map((schema) => schema.minItems ?? 0)) : 0;
-  const guards = restrict
-    ? schemas.map((schema) => containsRemovalGuard(validator, schema, root))
-    : [];
+  const guard = restrict ? containsRemovalGuard(validator, schemas[0], root) : undefined;
   return (index: number) =>
-    index >= prefix &&
-    values.length > minimum &&
-    guards.every((guard) => guard?.(values, [index]) !== false);
+    index >= prefix && values.length > minimum && guard?.(values, [index]) !== false;
 }
 
 function hasLiteralProperty(schemas: JsonSchema[], value: unknown) {

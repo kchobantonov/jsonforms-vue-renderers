@@ -3,6 +3,8 @@ import type { Ajv, ValidateFunction } from 'ajv';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import { branchValidator } from '../composition/branchValidation';
+import { ownsProperty } from '../objects/additionalPropertySchema';
+import { isSchemaObject, mapSchemaChildren } from '../objects/schemaChildren';
 
 function probe(validate: ValidateFunction, values: readonly unknown[]): boolean | undefined {
   const copy = cloneDeep(values);
@@ -38,20 +40,89 @@ function containsMinimumSchema(ajv: Ajv, schema: JsonSchema) {
   return constraint;
 }
 
+function localSchemaAt(ref: string, root: JsonSchema) {
+  if (ref === '#') return root;
+  if (!ref.startsWith('#/')) return;
+  try {
+    const path = decodeURIComponent(ref.slice(2)).split('/');
+    return path.reduce<unknown>((value, segment) => {
+      const key = segment.replace(/~1/g, '/').replace(/~0/g, '~');
+      if (value && typeof value === 'object' && ownsProperty(value, key))
+        return (value as Record<string, unknown>)[key];
+    }, root);
+  } catch {
+    // A malformed URI fragment cannot be projected as a local pointer.
+  }
+}
+
+function hasSchemaKeyword(value: unknown, test: (schema: Record<string, unknown>) => boolean) {
+  const seen = new WeakSet<object>();
+  let found = false;
+  function visit(schema: Record<string, unknown>) {
+    if (found || seen.has(schema)) return schema;
+    seen.add(schema);
+    found = test(schema);
+    if (!found) mapSchemaChildren(schema, visit);
+    return schema;
+  }
+  if (isSchemaObject(value)) visit(value);
+  return found;
+}
+
+function collectMinimumSchemas(ajv: Ajv, schema: JsonSchema, root: JsonSchema) {
+  const fragments: JsonSchema[] = [];
+  const seen = new WeakSet<object>();
+  const hasEmbeddedResources =
+    hasSchemaKeyword(
+      root,
+      (candidate) => candidate !== root && ownsProperty(candidate, ajv.opts.schemaId),
+    ) ||
+    (schema !== root && ownsProperty(schema, ajv.opts.schemaId));
+  function visit(candidate: unknown) {
+    if (!isSchemaObject(candidate) || seen.has(candidate)) return;
+    seen.add(candidate);
+    const { $ref, allOf } = candidate;
+    if (typeof $ref === 'string' && !hasEmbeddedResources) visit(localSchemaAt($ref, root));
+    if ($ref && ajv.opts.ignoreKeywordsWithRef) return;
+    fragments.push(candidate);
+    if (Array.isArray(allOf)) allOf.forEach(visit);
+  }
+  visit(schema);
+  return fragments
+    .map((fragment) => containsMinimumSchema(ajv, fragment))
+    .filter((constraint) => constraint !== undefined)
+    .filter(
+      (constraint) => !hasEmbeddedResources || !hasSchemaKeyword(constraint, (s) => '$ref' in s),
+    );
+}
+
+function isSynchronous(
+  validate: ValidateFunction | null | undefined,
+): validate is ValidateFunction {
+  return !!validate && !('$async' in validate && validate.$async);
+}
+
 export function containsTransitionGuard(
   ajv: Ajv | undefined,
   schema: JsonSchema | undefined,
   rootSchema: JsonSchema | undefined,
 ) {
   if (!ajv || !schema) return;
-  const constraint = containsMinimumSchema(ajv, schema);
+  if ((schema as JsonSchema7).contains === undefined && !schema.$ref && !schema.allOf?.length)
+    return;
   const context = rootSchema ?? schema;
-  if (!constraint || requiresDocument(context)) return;
-  const validate = branchValidator(ajv, constraint, context);
-  if (!validate || ('$async' in validate && validate.$async)) return;
+  const constraints = collectMinimumSchemas(ajv, schema, context);
+  if (!constraints.length || requiresDocument(context)) return;
+  const validators = constraints
+    .filter((constraint) => !requiresDocument(constraint))
+    .map((constraint) => branchValidator(ajv, constraint, context))
+    .filter(isSynchronous);
+  if (!validators.length) return;
 
   return (before: readonly unknown[], after: readonly unknown[]) =>
-    probe(validate, before) !== true || probe(validate, after) !== false;
+    validators.every(
+      (validate) => probe(validate, before) !== true || probe(validate, after) !== false,
+    );
 }
 
 export function containsRemovalGuard(

@@ -370,10 +370,12 @@ row, Add clears those filters to reveal it.
 In restricted tables, collection editors, tuple tails, array choice
 controls, and mixed and recursive trees, deletion preserves a satisfied
 `contains` minimum when the active validator can evaluate the
-array on its own. Draft 2020-12 uses `minContains` when present. Validation
-feedback still reports matching violations when restriction is off, matching
-depends on the enclosing document, or the validator changes values during
-the isolated check.
+array on its own. This includes `allOf` and local JSON Pointer references.
+Draft 2020-12 uses `minContains` when present. Validation feedback still
+reports matching violations when restriction is off or matching depends on
+the enclosing document, alternative branches, or reference scopes that
+cannot be isolated. The check also defers to validation if the validator
+changes the values during the probe.
 
 ## Mixed values and additional properties
 

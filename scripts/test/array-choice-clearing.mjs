@@ -119,7 +119,8 @@ export async function testArrayChoiceContains(page, tag) {
   for (const presentation of ['checkboxes', 'multi-select', 'chips', 'free chips']) {
     const fixture = arrayChoiceControl(presentation);
     fixture.schema.properties.channels.minItems = 0;
-    fixture.schema.properties.channels.contains = { const: 'Email' };
+    fixture.schema.definitions = { requiredChoice: { contains: { const: 'Email' } } };
+    fixture.schema.properties.channels.allOf = [{ $ref: '#/definitions/requiredChoice' }];
     fixture.data.channels = ['Email', 'SMS'];
     const form = await mountTemplateForm(page, tag, fixture);
     const field = getArrayChoiceInput(form, tag, presentation);

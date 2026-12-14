@@ -1,4 +1,5 @@
 import { containsRemovalGuard } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { JsonSchema } from '@jsonforms/core';
 import { expect, it } from 'vitest';
 import { createAjv } from '../src/core/validate';
 
@@ -36,4 +37,43 @@ it('leaves data intact and permits deletion when a validation probe transforms t
 it('leaves context-dependent matching to the document validator', () => {
   const schema = { contains: { const: { $data: '/match' } } };
   expect(containsRemovalGuard(createAjv(), schema, schema)).toBeUndefined();
+});
+
+it('protects each satisfied minimum in a conjunction through a local array-schema reference', () => {
+  const ajv = createAjv(undefined, undefined, 'draft-2020-12');
+  const secondMinimum = { contains: { const: 'second' }, minContains: 2 };
+  const schema: JsonSchema = {
+    type: 'array',
+    allOf: [{ $ref: '#/$defs/first~1group' }, secondMinimum],
+  };
+  const root = {
+    type: 'object' as const,
+    $defs: {
+      'first/group': {
+        allOf: [
+          { contains: { $ref: '#/$defs/firstMatch' } },
+          { contains: { const: 'optional' }, minContains: 0 },
+        ],
+      },
+      firstMatch: { const: 'first' },
+    },
+  };
+  const canRemove = containsRemovalGuard(ajv, schema, root);
+  const values = ['first', 'second', 'optional'];
+  expect(canRemove?.(values, [0])).toBe(false);
+  expect(canRemove?.(values, [1, 2])).toBe(true);
+  expect(canRemove?.(['first', 'second', 'second'], [1])).toBe(false);
+});
+
+it('leaves alternative and embedded-resource matching to the document validator', () => {
+  const schema = { anyOf: [{ contains: { const: 'first' } }, { contains: { const: 'second' } }] };
+  const embedded = {
+    definitions: {
+      resource: { $id: 'nested', contains: { $ref: '#/definitions/match' } },
+      match: { const: 'outer' },
+    },
+  };
+  const ajv = createAjv();
+  expect(containsRemovalGuard(ajv, schema, schema)).toBeUndefined();
+  expect(containsRemovalGuard(ajv, { $ref: '#/definitions/resource' }, embedded)).toBeUndefined();
 });

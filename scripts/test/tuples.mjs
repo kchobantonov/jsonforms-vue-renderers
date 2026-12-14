@@ -235,19 +235,25 @@ export async function testContainsRemoval(page, tag) {
   const form = await mountTemplateForm(page, tag, {
     schema: {
       type: 'object',
+      definitions: {
+        tupleMinimum: { contains: matches },
+        tableMinimum: {
+          contains: { type: 'object', required: ['value'], properties: { value: matches } },
+        },
+      },
       properties: {
         tuple: {
           type: 'array',
           title: 'Tuple minimum',
           items: [{ type: 'string' }],
           additionalItems: { type: 'string' },
-          contains: matches,
+          allOf: [{ $ref: '#/definitions/tupleMinimum' }],
         },
         table: {
           type: 'array',
           title: 'Table minimum',
           items: row,
-          contains: { type: 'object', required: ['value'], properties: { value: matches } },
+          allOf: [{ $ref: '#/definitions/tableMinimum' }],
         },
       },
     },

@@ -20,9 +20,7 @@ const data = {
 };
 
 async function testTreeRemoval(page, tag, recursive) {
-  const children = recursive
-    ? { type: 'array', items: item, ...minimum }
-    : { type: 'array', items: item, allOf: [minimum] };
+  const children = { type: 'array', items: item, allOf: [{ $ref: '#/$defs/minimum' }] };
   const root = {
     type: recursive ? 'object' : ['object', 'null'],
     properties: { name: { type: 'string' }, children },
@@ -30,7 +28,7 @@ async function testTreeRemoval(page, tag, recursive) {
   const form = await mountTemplateForm(page, tag, {
     schema: {
       $schema: 'https://json-schema.org/draft/2020-12/schema',
-      $defs: { primary },
+      $defs: { primary, minimum },
       type: 'object',
       properties: { root },
     },

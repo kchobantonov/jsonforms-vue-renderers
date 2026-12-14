@@ -159,8 +159,10 @@ const mixedFamily = ['antdv', 'shadcn', 'vuetify'].find((family) =>
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
 const mixedRenameOnly = process.argv.includes('--mixed-rename-only');
 const treeContainsOnly = process.argv.includes('--tree-contains-only');
+const containsOnly = process.argv.includes('--contains-only');
 const focusedRendererSuite = [
   [treeContainsOnly, testTreeContainsRemoval],
+  [containsOnly, testContains],
   [mixedRenameOnly, testMixedTreeRenameComposition],
   [arrayChoicesOnly, testArrayChoices],
   [collectionsOnly, testCollectionPanels],
@@ -533,6 +535,13 @@ async function testTuples(page, tag) {
   await testTuplePositionLayouts(page, tag);
   await testTupleComplexDetails(page, tag);
   await testContainsRemoval(page, tag);
+}
+
+async function testContains(page, tag) {
+  await testContainsRemoval(page, tag);
+  await testArrayChoiceContains(page, tag);
+  await testTreeContainsRemoval(page, tag);
+  console.log(`Verified ${tag} constrained removals in collections and trees`);
 }
 
 async function testArrayChoices(page, tag) {
