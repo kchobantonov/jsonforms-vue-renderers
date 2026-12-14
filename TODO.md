@@ -667,6 +667,11 @@ root-data language preserves the model URI, text, and focus. An email field
 retains its schema validation while using the code editor. Explicit JSON
 conversion now displays a committed `null` as JSON text.
 
+Monaco honors `options.focus` once on a visible, enabled mount. Chromium
+checks an initially focused read-only editor, a disabled editor, and a hidden
+editor revealed after mounting. Changing data, theme, or the focus option
+leaves focus on the user's current target.
+
 All three families honor fixed rows, auto-grow limits, standalone editor
 options, and initialization actions through `options.monaco`. Vuetify keeps
 its legacy editor options, with portable options taking precedence. Chromium

@@ -121,3 +121,4 @@ export { schemaPresentationRenderers } from './util/schemaPresentation';
 export { default as SignatureField } from './signature/SignatureField.vue';
 export { signatureControlTester } from './signature/signatureTester';
 export { useMonacoControl } from './monaco/useMonacoControl';
+export { captureMonacoInitialFocus } from './monaco/initialFocus';

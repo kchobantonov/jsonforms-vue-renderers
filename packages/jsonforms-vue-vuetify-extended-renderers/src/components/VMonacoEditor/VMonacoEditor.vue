@@ -45,7 +45,6 @@
           <div
             ref="containerRef"
             :class="[fieldClass]"
-            v-intersect.once="onIntersect"
             v-bind="{ ...slotProps, ...inputAttrs }"
           ></div>
           <p v-if="operationFailed" role="alert">{{ messages.runtimeError }}</p>
@@ -91,6 +90,7 @@ import * as monaco from 'monaco-editor';
 // @ts-ignore -- Monaco does not publish declarations for its ESM token registry.
 import { TokenizationRegistry } from 'monaco-editor/esm/vs/editor/common/languages.js';
 import {
+  captureMonacoInitialFocus,
   createMonacoPalette,
   monacoBaseColors,
   observeMonacoRowMetrics,
@@ -118,11 +118,6 @@ import { VField, VInput, VCounter } from 'vuetify/components';
 import '../../util/monaco-setup';
 import { callEvent } from '../common';
 import type { MonacoEditorProps } from './types';
-
-function onIntersect(isIntersecting: boolean, _entries: IntersectionObserverEntry[]) {
-  if (!props.autofocus || !isIntersecting) return;
-  onFocus();
-}
 
 // Props
 const props = withDefaults(defineProps<MonacoEditorProps>(), {
@@ -389,13 +384,19 @@ function observeEditor(instance: monaco.editor.IStandaloneCodeEditor) {
 }
 
 onMounted(() => {
-  if (!containerRef.value) return;
-  if (props.autofocus) void nextTick(onFocus);
+  const container = containerRef.value;
+  if (!container) return;
+  const mayFocus =
+    props.autofocus === true && !props.disabled ? captureMonacoInitialFocus(container) : undefined;
 
-  editor.value = createEditor(containerRef.value);
+  editor.value = createEditor(container);
   syncPalette();
   observeEditor(editor.value);
 
+  if (mayFocus)
+    void nextTick(() => {
+      if (!props.disabled && mayFocus()) onFocus();
+    });
   if (props.initActions?.length) void nextTick(initializeActions);
 });
 
@@ -590,12 +591,9 @@ function setupValidationListener(editor: monaco.editor.IStandaloneCodeEditor) {
 
 <script lang="ts">
 import { getLightDarkTheme } from '../../util';
-import { Intersect } from 'vuetify/directives';
 import { useProxiedModel } from 'vuetify/lib/composables/proxiedModel.mjs';
 import type { Colors } from 'vuetify/lib/composables/theme.mjs';
 import { parseColor, RGBtoHex } from 'vuetify/lib/util/colorUtils.mjs';
 import { filterInputAttrs } from 'vuetify/lib/util/helpers.mjs';
 import './VMonacoEditor.sass';
-
-export default { directives: { intersect: Intersect } };
 </script>

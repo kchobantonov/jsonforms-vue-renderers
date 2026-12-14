@@ -235,6 +235,9 @@ custom adapter constructor, an adapter instance, or the built-in `"dayjs"` optio
 When the host provides a Monaco worker, the form uses that configuration.
 The editor uses the field label for its accessible name. When the label is
 hidden, it uses `editor.ariaLabel` from the form's translation catalog.
+`options.focus: true` requests focus when the editor mounts while visible and
+enabled. Showing a previously hidden editor or changing the option on an
+existing editor leaves focus in place.
 Vuetify maximizes the existing editor and restores it with Escape, preserving
 the model and any uncommitted draft.
 Use `options.format: "code"` for a string field to open Monaco. A language can

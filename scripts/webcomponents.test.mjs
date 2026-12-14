@@ -76,6 +76,7 @@ import { testMixedSelection } from './test/mixed-selection.mjs';
 import { selectOneOf } from './test/oneof-select.mjs';
 import { testMixedJson } from './test/mixed-json.mjs';
 import { testMonacoWorkerAssets } from './test/monaco-workers.mjs';
+import { testMonacoInitialFocus } from './test/monaco-focus.mjs';
 import { testMonacoDiagnostics, testMonacoJsonString } from './test/monaco-diagnostics.mjs';
 import { testSliderContract } from './test/slider.mjs';
 import { testDataProvider } from './test/data-provider.mjs';
@@ -553,11 +554,12 @@ async function testTemporalPickers(page, tag) {
 
 async function testFocusedSpec(page, tag, baseUrl) {
   if (monacoOnly) {
+    await testMonacoInitialFocus(page, tag);
     await testMonacoThemes(page, tag);
     await testMonacoDiagnostics(page, tag);
     await testMonacoJsonString(page, tag);
     await testMonacoWorkerAssets(page, baseUrl);
-    console.log(`Verified ${tag} Monaco themes, diagnostics, embedded JSON, and workers`);
+    console.log(`Verified ${tag} Monaco focus, themes, diagnostics, embedded JSON, and workers`);
     return;
   }
   if (mixedFamily || mixedSelectorsOnly) {
@@ -784,6 +786,7 @@ async function testElement(root, tag, browser) {
     assert.ok(worker.ok(), `Monaco JSON worker returned HTTP ${worker.status()}`);
     await testMixedJson(page, tag);
     await testMonacoThemes(page, tag);
+    await testMonacoInitialFocus(page, tag);
     await testMonacoLanguages(page, tag);
     await testMonacoSizing(page, tag);
     await testMonacoDiagnostics(page, tag);

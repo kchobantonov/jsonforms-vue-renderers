@@ -39,6 +39,7 @@
 <script setup lang="ts">
 import type { JsonSchema } from '@jsonforms/core';
 import type * as Monaco from 'monaco-editor';
+import { captureMonacoInitialFocus } from '../monaco/initialFocus';
 import {
   observeMonacoRowMetrics,
   resolveMonacoRowCount,
@@ -239,7 +240,18 @@ const handleKeydown = (event: KeyboardEvent) => {
   }
 };
 
-async function mountEditor() {
+function currentEditorOptions() {
+  return {
+    placeholder: props.placeholder || undefined,
+    ...props.options,
+    automaticLayout: true,
+    readOnly: props.readonly || props.disabled || props.options.readOnly,
+    domReadOnly: props.disabled || props.options.domReadOnly,
+    ariaLabel: props.options.ariaLabel || messages.value.label,
+  };
+}
+
+async function mountEditor(mayFocus: (() => boolean) | undefined) {
   const [monaco, { TokenizationRegistry }] = await Promise.all([
     // @ts-ignore -- The peer's ESM entry has no matching declaration entry.
     import('monaco-editor/esm/vs/editor/editor.main.js') as Promise<typeof Monaco>,
@@ -260,15 +272,10 @@ async function mountEditor() {
     scrollBeyondLastLine: false,
     // Monaco 0.52 may reject a pending occurrence lookup when the editor is removed.
     occurrencesHighlight: 'off',
-    placeholder: props.placeholder || undefined,
-    ...props.options,
+    ...currentEditorOptions(),
     value: props.modelValue,
     model: undefined,
     language: props.language,
-    automaticLayout: true,
-    readOnly: props.readonly || props.disabled || props.options.readOnly,
-    domReadOnly: props.disabled || props.options.domReadOnly,
-    ariaLabel: props.options.ariaLabel || messages.value.label,
     theme: undefined,
     autoDetectHighContrast: undefined,
   });
@@ -295,13 +302,17 @@ async function mountEditor() {
   syncTheme();
   await nextTick();
   if (disposed) return;
-  if (props.autofocus) editor.focus();
+  if (!props.disabled && mayFocus?.()) editor.focus();
   if (props.initActions.length)
     await runMonacoInitActions(editor, props.initActions, () => disposed);
 }
 
 onMounted(() => {
-  void mountEditor().catch((error) => {
+  const mayFocus =
+    props.autofocus === true && !props.disabled && container.value
+      ? captureMonacoInitialFocus(container.value)
+      : undefined;
+  void mountEditor(mayFocus).catch((error) => {
     if (!disposed) {
       if (!editor) loadFailed.value = true;
       else operationFailed.value = true;
@@ -338,15 +349,7 @@ watch(
       props.options,
       messages.value.label,
     ] as const,
-  () =>
-    editor?.updateOptions({
-      placeholder: props.placeholder || undefined,
-      ...props.options,
-      automaticLayout: true,
-      readOnly: props.readonly || props.disabled || props.options.readOnly,
-      domReadOnly: props.disabled || props.options.domReadOnly,
-      ariaLabel: props.options.ariaLabel || messages.value.label,
-    }),
+  () => editor?.updateOptions(currentEditorOptions()),
   { deep: true },
 );
 watch(editorHeight, () => void nextTick(() => editor?.layout()));
