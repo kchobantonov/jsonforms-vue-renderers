@@ -282,16 +282,10 @@ importers:
       ant-design-vue:
         specifier: 'catalog:'
         version: 4.2.6(vue@3.5.38(typescript@5.9.3))
-      splitpanes:
-        specifier: 'catalog:'
-        version: 3.2.0(vue@3.5.38(typescript@5.9.3))
       vue:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
     devDependencies:
-      '@types/splitpanes':
-        specifier: 'catalog:'
-        version: 2.2.6
       vite-plugin-node-polyfills:
         specifier: 'catalog:'
         version: 0.28.0(rollup@4.62.2)(vite@8.4.1(@types/node@22.20.0)(sass@1.101.0)(yaml@2.9.1))
@@ -355,16 +349,10 @@ importers:
       reka-ui:
         specifier: 'catalog:'
         version: 2.10.1(vue@3.5.38(typescript@5.9.3))
-      splitpanes:
-        specifier: 'catalog:'
-        version: 3.2.0(vue@3.5.38(typescript@5.9.3))
       vue:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
     devDependencies:
-      '@types/splitpanes':
-        specifier: 'catalog:'
-        version: 2.2.6
       vite-plugin-node-polyfills:
         specifier: 'catalog:'
         version: 0.28.0(rollup@4.62.2)(vite@8.4.1(@types/node@22.20.0)(sass@1.101.0)(yaml@2.9.1))
@@ -590,12 +578,18 @@ importers:
       '@jsonforms/examples':
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(ajv@8.20.0)
+      '@jsonforms/vue':
+        specifier: 'catalog:'
+        version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
       lodash:
         specifier: 'catalog:'
         version: 4.18.1
       monaco-editor:
         specifier: 'catalog:'
         version: 0.52.2
+      splitpanes:
+        specifier: 'catalog:'
+        version: 3.2.0(vue@3.5.38(typescript@5.9.3))
       vue:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
@@ -603,6 +597,9 @@ importers:
       '@types/lodash':
         specifier: 'catalog:'
         version: 4.17.24
+      '@types/splitpanes':
+        specifier: 'catalog:'
+        version: 2.2.6
 
   packages/jsonforms-vue-extended-renderers:
     dependencies:

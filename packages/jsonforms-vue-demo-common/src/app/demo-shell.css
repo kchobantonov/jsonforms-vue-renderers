@@ -1,0 +1,15 @@
+.app-dark .form-card {
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.22);
+}
+
+.form-card.standalone {
+  max-width: 80rem;
+  margin: auto;
+}
+
+.webcomponent-form-header {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.15rem 0.15rem 0.8rem;
+  color: var(--brand);
+}

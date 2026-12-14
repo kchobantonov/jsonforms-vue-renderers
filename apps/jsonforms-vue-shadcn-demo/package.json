@@ -28,11 +28,9 @@
     "ajv": "catalog:",
     "ajv-keywords": "catalog:",
     "reka-ui": "catalog:",
-    "splitpanes": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
-    "@types/splitpanes": "catalog:",
     "vite-plugin-node-polyfills": "catalog:"
   }
 }

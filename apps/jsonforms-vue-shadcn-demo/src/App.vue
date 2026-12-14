@@ -178,11 +178,9 @@
           </div>
 
           <template v-if="activeTab === 'demo'">
-            <Splitpanes v-if="layout === 'demo-and-data'" class="demo-splitter" :rtl="rtl">
-              <Pane class="demo-splitter-main" :size="72" :min-size="20">
-                <DemoPanel />
-              </Pane>
-              <Pane class="demo-splitter-data" :size="28" :min-size="20">
+            <DemoSplitter v-if="layout === 'demo-and-data'" :rtl="rtl">
+              <DemoPanel />
+              <template #data>
                 <EditorPanel
                   :model-value="readModel('data')"
                   @update:model-value="updateModel('data', $event)"
@@ -192,8 +190,8 @@
                   @reload="reloadModel('data')"
                   @apply="applyModel('data')"
                 />
-              </Pane>
-            </Splitpanes>
+              </template>
+            </DemoSplitter>
             <div v-else class="panel demo-panel">
               <DemoPanel />
             </div>
@@ -272,36 +270,18 @@
             </option>
           </select>
         </div>
-        <div class="settings-section toggles">
-          <label><input v-model="readonly" type="checkbox" /> Read-only</label>
-          <label
-            ><input v-model="hideRequiredAsterisk" type="checkbox" /> Hide required asterisk</label
-          >
-          <label
-            ><input v-model="showUnfocusedDescription" type="checkbox" /> Show descriptions</label
-          >
-          <label><input v-model="restrict" type="checkbox" /> Restrict max length/items</label>
-          <label><input v-model="trim" type="checkbox" /> Trim text values</label>
-          <label
-            ><input v-model="breakHorizontal" type="checkbox" /> Break horizontal layouts</label
-          >
-          <label
-            ><input v-model="enableFilterErrorsBeforeTouch" type="checkbox" /> Filter errors before
-            touch</label
-          >
-          <label
-            ><input v-model="allowAdditionalPropertiesIfMissing" type="checkbox" /> Allow additional
-            properties by default</label
-          >
-          <label><input v-model="hideCheckboxLabel" type="checkbox" /> Hide checkbox labels</label>
-        </div>
+        <RendererToggles
+          v-model:readonly="readonly"
+          :settings="settings"
+          @change="(key, value) => (settings[key] = value)"
+        />
         <div class="settings-section">
           <label for="filter-error-keywords">Filtered error keywords</label>
-          <input
+          <Input
             id="filter-error-keywords"
-            v-model="filterErrorKeywordsBeforeTouch"
+            v-model="settings.filterErrorKeywordsBeforeTouch"
             class="search"
-            :disabled="!enableFilterErrorsBeforeTouch"
+            :disabled="!settings.enableFilterErrorsBeforeTouch"
             placeholder="required, minLength, pattern"
           />
         </div>
@@ -313,14 +293,20 @@
 <script setup lang="ts">
 import {
   MonacoEditor,
-  cloneDemoValue,
+  DemoSplitter,
   createDemoExamples,
+  demoLayoutOptions as layoutOptions,
+  demoLocaleOptions,
+  demoModeOptions as modeOptions,
+  demoValidationOptions as validationOptions,
+  useDemoEditorTabs,
+  demoEditorTabs,
+  useDemoWorkspaceForm,
+  useLocalStorage,
+  useDemoColorMode,
   downloadEmbeddedFormDocument,
   parseEmbeddedFormDocument,
-  createTranslator,
   formatValidationErrors,
-  demoFormElementInputs,
-  parseDemoEditorValue,
   type DemoEditorKind as EditorKey,
   type DemoExample,
   useDemoActiveTab,
@@ -329,47 +315,18 @@ import {
   useHistoryHashQuery,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import {
-  FormContextKey,
   shadcnExtendedCells,
   shadcnExtendedRenderers,
-  type ActionEvent,
-  type FormContext,
 } from '@chobantonov/jsonforms-vue-shadcn-extended-renderers';
 import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
-import type { JsonFormsUISchemaRegistryEntry, ValidationMode } from '@jsonforms/core';
-import { NOT_APPLICABLE } from '@jsonforms/core';
-import {
-  createAjv,
-  provideAdditionalErrors,
-  schemaDialect,
-  withConditionalFields,
-  schemaResourceView,
-  schemaPresentationRenderers,
-  withValidatorPolicy,
-  useInferredJsonSchema,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
-import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
-import {
-  computed,
-  toRaw,
-  defineComponent,
-  h,
-  markRaw,
-  onBeforeUnmount,
-  onMounted,
-  provide,
-  reactive,
-  ref,
-  shallowReactive,
-  watch,
-} from 'vue';
-import { Pane, Splitpanes } from 'splitpanes';
-import 'splitpanes/dist/splitpanes.css';
+import type { ValidationMode } from '@jsonforms/core';
+import { computed, defineComponent, h, reactive, ref, watch } from 'vue';
 import WebComponentLogo from './assets/WebComponentLogo.vue';
 import ShadcnVueLogo from './assets/ShadcnVueLogo.vue';
-import { useLocalStorage } from './store/urlState';
+import RendererToggles from './components/RendererToggles.vue';
 
 const EditorPanel = defineComponent({
   props: {
@@ -453,7 +410,6 @@ const IconSettings = createIcon('IconSettings', [
 
 const locale = useLocalStorage<string>('shadcn-example-locale', 'en');
 const mode = useLocalStorage<'system' | 'light' | 'dark'>('shadcn-example-mode', 'system');
-const systemDark = ref(false);
 const rtl = ref(false);
 const readonly = useHistoryHashQuery<boolean>('read-only', false);
 const formOnly = useHistoryHashQuery<boolean>('form-only', false);
@@ -466,20 +422,6 @@ const settingsOpen = ref(false);
 const themeOpen = ref(false);
 const search = ref('');
 const exampleName = useHistoryHash('');
-const hideRequiredAsterisk = ref(true);
-const showUnfocusedDescription = ref(false);
-const restrict = ref(true);
-const trim = ref(false);
-const breakHorizontal = ref(false);
-const enableFilterErrorsBeforeTouch = ref(false);
-const filterErrorKeywordsBeforeTouch = ref('required');
-const allowAdditionalPropertiesIfMissing = ref(false);
-const hideCheckboxLabel = ref(false);
-const state = shallowReactive<Record<string, any>>({});
-const errors = ref<any[]>([]);
-const validationMessages = computed(() => formatValidationErrors(errors.value));
-let mediaQuery: MediaQueryList | undefined;
-
 const formDocumentInput = ref<HTMLInputElement>();
 const formDocumentError = ref('');
 const importedExample = ref<DemoExample>();
@@ -503,53 +445,10 @@ const filteredExamples = computed(() => {
     ? examples.value.filter((item) => item.label.toLowerCase().includes(needle))
     : examples.value;
 });
-const dark = computed(() => {
-  if (mode.value === 'dark') return true;
-  if (mode.value === 'light') return false;
-  return systemDark.value;
-});
-const filterErrorKeywords = computed(() =>
-  filterErrorKeywordsBeforeTouch.value
-    .split(',')
-    .map((keyword) => keyword.trim())
-    .filter(Boolean),
-);
-
-const models = reactive<Record<EditorKey, string>>({
-  schema: '',
-  uischema: '',
-  uischemas: '',
-  i18n: '',
-  config: '',
-  data: '',
-});
-const originals = reactive<Record<EditorKey, string>>({ ...models });
-const editorTabs: Array<{ key: EditorKey; label: string }> = [
-  { key: 'schema', label: 'Schema' },
-  { key: 'uischema', label: 'UI Schema' },
-  { key: 'uischemas', label: 'UI Schemas' },
-  { key: 'i18n', label: 'Internationalization' },
-  { key: 'config', label: 'Config' },
-  { key: 'data', label: 'Data' },
-];
-const visibleEditorTabs = computed(() =>
-  layout.value === 'demo-and-data' ? editorTabs.filter((tab) => tab.key !== 'data') : editorTabs,
-);
+const dark = useDemoColorMode(mode);
+const visibleEditorTabs = useDemoEditorTabs(layout, activeTab);
 const allTabs = computed(() => [{ key: 'demo', label: 'Demo' }, ...visibleEditorTabs.value]);
 
-const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
-  if (!Array.isArray(value)) return [];
-  return value.map((entry: any) => ({
-    ...entry,
-    tester:
-      typeof entry.tester === 'string'
-        ? Function('NOT_APPLICABLE', `return (${entry.tester})`)(NOT_APPLICABLE)
-        : (entry.tester ?? (() => NOT_APPLICABLE)),
-  }));
-};
-const translations = computed(() => (state.i18n?.translations ?? {}) as Record<string, unknown>);
-const renderers = markRaw(withConditionalFields([...shadcnRenderers, ...shadcnExtendedRenderers]));
-const cells = markRaw([...shadcnExtendedCells, ...shadcnCells]);
 const webComponentCustomStyle = `
   .jsonforms-shadcn-webcomponent {
     --jsonforms-shadcn-wc-background: var(--surface);
@@ -565,150 +464,33 @@ const webComponentCustomStyle = `
     --jsonforms-shadcn-wc-primary-foreground: #fff;
   }
 `;
-const jsonFormsProps = computed(() => ({
-  data: state.data,
-  schema: state.schema,
-  uischema: state.uischema,
-  uischemas: state.uischemas,
-  additionalErrors: state.additionalErrors ?? [],
-  config: {
-    ...state.config,
-    hideRequiredAsterisk: hideRequiredAsterisk.value,
-    showUnfocusedDescription: showUnfocusedDescription.value,
-    restrict: restrict.value,
-    trim: trim.value,
-    breakHorizontal: breakHorizontal.value,
-    enableFilterErrorsBeforeTouch: enableFilterErrorsBeforeTouch.value,
-    filterErrorKeywordsBeforeTouch: filterErrorKeywords.value,
-    allowAdditionalPropertiesIfMissing: allowAdditionalPropertiesIfMissing.value,
-    hideCheckboxLabel: hideCheckboxLabel.value,
-  },
-  readonly: readonly.value,
-  validationMode: validationMode.value,
-  renderers,
-  cells,
-  i18n: {
-    locale: locale.value,
-    translate: createTranslator(locale.value, translations.value),
-  },
-}));
-
-const appStore = reactive({
-  jsonforms: {
-    locale,
-    readonly,
-    validationMode,
-    get config() {
-      return jsonFormsProps.value.config;
-    },
-  },
+const {
+  models,
+  originals,
+  errors,
+  settings,
+  loadExample,
+  applyModel: applyEditorModel,
+  applyExampleAction,
+  JsonFormsHost,
+} = useDemoWorkspaceForm({
+  example: currentExample,
+  locale,
   mode,
-});
-const formContext = ref<FormContext>({
-  get data() {
-    return state.data;
-  },
-  set data(value) {
-    state.data = value;
-    models.data = stringify(value);
-  },
-  get locale() {
-    return locale.value;
-  },
-  get translate() {
-    return jsonFormsProps.value.i18n.translate;
-  },
-  get errors() {
-    return errors.value;
-  },
-  appStore,
-  async fireActionEvent(action, params, el, element) {
-    const event: ActionEvent = {
-      action,
-      context: formContext.value,
-      params: params ? { ...params } : {},
-      $el: el,
-      element,
-    };
-    await currentExample.value?.onHandleAction?.(event as any);
-    await event.callback?.(event);
+  readonly,
+  validationMode,
+  dark,
+  rtl,
+  renderers: [...shadcnRenderers, ...shadcnExtendedRenderers],
+  cells: [...shadcnExtendedCells, ...shadcnCells],
+  webComponent: {
+    enabled: useWebComponent,
+    tag: 'jsonforms-vue-shadcn',
+    header: WebComponentLogo,
+    customStyle: webComponentCustomStyle,
   },
 });
-provide(FormContextKey, formContext);
-
-const JsonFormsHost = defineComponent({
-  setup() {
-    const i18n = computed(() => state.i18n);
-    const dialect = computed(() => schemaDialect(state.schema));
-    const ajv = computed(() => createAjv(i18n, undefined, dialect.value));
-    const { additionalErrors, wrapMiddleware, withAdditionalErrors } = provideAdditionalErrors(
-      () => jsonFormsProps.value.additionalErrors,
-    );
-    const middleware = wrapMiddleware(withValidatorPolicy(() => jsonFormsProps.value.config));
-    const { inferred, formData, recordFormData } = useInferredJsonSchema(
-      () => state.schema,
-      () => state.data,
-    );
-    const effectiveSchema = computed(() => jsonFormsProps.value.schema ?? inferred.value);
-    const schemaView = computed(() => {
-      const source = effectiveSchema.value;
-      return source === undefined ? undefined : schemaResourceView(toRaw(source), ajv.value);
-    });
-    const resourceRenderers = computed(() => {
-      const source = effectiveSchema.value;
-      const view = schemaView.value;
-      return source === undefined || !view
-        ? renderers
-        : schemaPresentationRenderers(renderers, source, view);
-    });
-    return () =>
-      useWebComponent.value
-        ? h(
-            'jsonforms-vue-shadcn',
-            {
-              ...demoFormElementInputs(jsonFormsProps.value.data, jsonFormsProps.value.schema),
-              uischema: jsonFormsProps.value.uischema,
-              uischemas: jsonFormsProps.value.uischemas,
-              config: jsonFormsProps.value.config,
-              readonly: jsonFormsProps.value.readonly,
-              validationMode: jsonFormsProps.value.validationMode,
-              locale: locale.value,
-              translations: translations.value,
-              additionalErrors: jsonFormsProps.value.additionalErrors,
-              customStyle: webComponentCustomStyle,
-              dark: dark.value,
-              mode: mode.value,
-              rtl: rtl.value,
-              onChange: handleElementChange,
-              onHandleAction: handleElementAction,
-            },
-            [
-              h('div', { slot: 'form-header', class: 'webcomponent-form-header' }, [
-                h(WebComponentLogo),
-              ]),
-            ],
-          )
-        : schemaView.value?.unresolved.length
-          ? h(
-              'div',
-              { role: 'alert' },
-              `Schema references must be supplied by the host: ${schemaView.value.unresolved.join(', ')}`,
-            )
-          : h(JsonForms, {
-              ...jsonFormsProps.value,
-              renderers: resourceRenderers.value,
-              data: formData.value,
-              schema: effectiveSchema.value,
-              ajv: ajv.value,
-              additionalErrors: additionalErrors.value,
-              middleware,
-              onChange: (event: JsonFormsChangeEvent) => {
-                recordFormData(event.data);
-                handleChange(withAdditionalErrors(event));
-              },
-            });
-  },
-});
+const validationMessages = computed(() => formatValidationErrors(errors.value));
 
 const DemoPanel = defineComponent({
   setup() {
@@ -738,30 +520,6 @@ const DemoPanel = defineComponent({
   },
 });
 
-const stringify = (value: unknown) => (value === undefined ? '' : JSON.stringify(value, null, 2));
-const loadExample = (example: DemoExample) => {
-  state.schema = cloneDemoValue(example.schema);
-  state.uischema = cloneDemoValue(example.uischema);
-  state.uischemas = parseRegistry(cloneDemoValue(example.uischemas ?? []));
-  state.config = cloneDemoValue(example.config ?? {});
-  state.additionalErrors = cloneDemoValue((example as any).additionalErrors ?? []);
-  state.data = cloneDemoValue(example.data);
-  state.i18n = example.i18n;
-  const source = {
-    schema: example.schema,
-    uischema: example.uischema,
-    uischemas: example.uischemas ?? [],
-    i18n: (example.i18n as any)?.translations ?? {},
-    config: example.config ?? {},
-    data: example.data,
-  };
-  for (const key of Object.keys(source) as EditorKey[]) {
-    delete editorErrors[key];
-    models[key] = stringify(source[key]);
-    originals[key] = models[key];
-  }
-  errors.value = [];
-};
 const openExample = (name: string) => {
   activeTab.value = 'demo';
   exampleName.value = name;
@@ -797,21 +555,6 @@ const exportForm = () => {
   }
 };
 
-const handleChange = (event: JsonFormsChangeEvent) => {
-  state.data = event.data;
-  errors.value = event.errors ?? [];
-  models.data = stringify(event.data);
-};
-const unwrapCustomElementDetail = <T>(detail: T | T[]): T =>
-  Array.isArray(detail) ? detail[0] : detail;
-const handleElementChange = (event: CustomEvent<JsonFormsChangeEvent | JsonFormsChangeEvent[]>) => {
-  handleChange(unwrapCustomElementDetail(event.detail));
-};
-const handleElementAction = async (event: CustomEvent<ActionEvent | ActionEvent[]>) => {
-  const actionEvent = unwrapCustomElementDetail(event.detail);
-  actionEvent.context.appStore = appStore;
-  await currentExample.value?.onHandleAction?.(actionEvent as any);
-};
 const editorErrors = reactive<Partial<Record<EditorKey, string>>>({});
 const reloadModel = (key: EditorKey) => {
   delete editorErrors[key];
@@ -826,76 +569,20 @@ const updateModel = (key: EditorKey, value: string) => {
 
 const applyModel = (key: EditorKey) => {
   try {
-    const value = parseDemoEditorValue(key, models[key]);
-    if (key === 'uischemas') state.uischemas = parseRegistry(value);
-    else if (key === 'i18n') state.i18n = { translations: value };
-    else state[key] = value;
+    applyEditorModel(key);
     delete editorErrors[key];
   } catch (error) {
     editorErrors[key] = `Unable to apply ${key}. ${String(error)}`;
   }
 };
-const applyExampleAction = (action: any) => {
-  const next = action.apply(state);
-  if (next) {
-    Object.assign(state, {
-      ...next,
-      uischemas: 'uischemas' in next ? parseRegistry(next.uischemas ?? []) : state.uischemas,
-      additionalErrors:
-        'additionalErrors' in next ? [...(next.additionalErrors ?? [])] : state.additionalErrors,
-    });
-  }
-  models.data = stringify(state.data);
-};
-const syncDocumentTheme = (enabled: boolean) => {
-  document.documentElement.classList.toggle('app-dark', enabled);
-  document.body.classList.toggle('app-dark', enabled);
-  document.documentElement.style.colorScheme = enabled ? 'dark' : 'light';
-  document.body.style.colorScheme = enabled ? 'dark' : 'light';
-};
-
-watch(currentExample, (example) => example && loadExample(example), {
-  immediate: true,
-});
-watch(locale, () => {
-  if (currentExample.value) state.i18n = currentExample.value.i18n;
-});
-watch(layout, () => {
-  if (activeTab.value === 'data' && layout.value === 'demo-and-data') {
-    activeTab.value = 'demo';
-  }
-});
-watch(dark, syncDocumentTheme, { immediate: true });
-
-onMounted(() => {
-  mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
-  systemDark.value = mediaQuery?.matches ?? false;
-  mediaQuery?.addEventListener('change', (event) => {
-    systemDark.value = event.matches;
-  });
-});
-onBeforeUnmount(() => {
-  syncDocumentTheme(false);
-});
-
-const modeOptions = [
-  { label: 'System', value: 'system' },
-  { label: 'Light', value: 'light' },
-  { label: 'Dark', value: 'dark' },
-] as const;
-const validationOptions = [
-  { label: 'Validate and show', value: 'ValidateAndShow' },
-  { label: 'Validate and hide', value: 'ValidateAndHide' },
-  { label: 'No validation', value: 'NoValidation' },
-];
-const localeOptions = [
-  { label: 'English (en)', value: 'en' },
-  { label: 'German (de)', value: 'de' },
-  { label: 'Bulgarian (bg)', value: 'bg' },
-  { label: 'Browser language', value: navigator.language },
-];
-const layoutOptions = [
-  { label: 'Default', value: '' },
-  { label: 'Demo and data', value: 'demo-and-data' },
-];
+watch(
+  currentExample,
+  (example) => {
+    if (!example) return;
+    for (const { key } of demoEditorTabs) delete editorErrors[key];
+    loadExample(example);
+  },
+  { immediate: true },
+);
+const localeOptions = demoLocaleOptions();
 </script>

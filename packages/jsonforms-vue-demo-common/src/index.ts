@@ -1,10 +1,16 @@
 export { default as MonacoEditor } from './components/MonacoEditor.vue';
+export { default as DemoSplitter } from './components/DemoSplitter.vue';
 export * from './app/clone';
+export * from './app/demoOptions';
 export * from './app/editorValue';
 export * from './examples';
 export * from './app/formDocument';
 export * from './app/formElementInputs';
+export { useLocalStorage } from './app/localStorage';
 export * from './i18n';
+export { useDemoColorMode } from './app/useDemoColorMode';
+export { demoEditorTabs } from './app/useDemoEditorModels';
+export { useDemoWorkspaceForm } from './app/useDemoWorkspaceForm';
 export {
   useDemoActiveTab,
   useDemoDrawer,

@@ -845,8 +845,37 @@ async function testDemoSpec13(page, origin, tag, webcomponent) {
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
 }
 
-export async function testDemoHosts(browser, hits, focused) {
-  for (const family of ['antdv', 'shadcn', 'vuetify']) {
+async function testDemoWorkspace(page, origin, tag, webcomponent) {
+  await testDemoNavigation(page, origin, tag, webcomponent);
+  await testInferenceExample(page, origin, tag, webcomponent);
+  await testSchemaResourcesExample(page, origin, tag, webcomponent);
+  await testButtonExample(page, origin, tag, webcomponent);
+  await testFormDocument(page, origin, webcomponent);
+  await testDemoSpec13(page, origin, tag, webcomponent);
+  await page.evaluate(
+    (key) => {
+      localStorage.setItem(key, JSON.stringify('demo-and-data'));
+    },
+    `${tag.replace('jsonforms-vue-', '')}-example-layout`,
+  );
+  await page.goto(`${origin}#/examples/main?drawer=false&use-webcomponent=${webcomponent}`);
+  const split = page.locator('.demo-splitter');
+  const divider = split.locator('.splitpanes__splitter');
+  await divider.waitFor();
+  await split.locator('.demo-splitter-data .monaco-editor').waitFor();
+  await page.setViewportSize({ width: 640, height: 880 });
+  await divider.waitFor({ state: 'hidden' });
+  assert.ok(await split.locator('.demo-splitter-main').isVisible());
+  assert.ok(await split.locator('.demo-splitter-data').isVisible());
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Read-only', exact: true }).click();
+  await page.waitForFunction(() => window.location.hash.includes('read-only=true'));
+}
+
+const demoFamilies = ['antdv', 'shadcn', 'vuetify'];
+
+export async function testDemoHosts(browser, hits, focused, families = demoFamilies) {
+  for (const family of families) {
     const tag = `jsonforms-vue-${family}`;
     const root = resolve('apps', `${tag}-demo`, 'dist');
     const server = await serveDemo(root);
@@ -969,4 +998,4 @@ export async function testDemoHosts(browser, hits, focused) {
   }
 }
 
-export { testDemoNavigation, testDemoSpec13 };
+export { testDemoNavigation, testDemoSpec13, testDemoWorkspace };

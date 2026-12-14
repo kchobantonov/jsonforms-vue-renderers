@@ -20,6 +20,7 @@ behavioral contract and keep this file up to date with measured results.
 - [x] Apply the shared `arrayTable` delete policy in the three ordinary table renderers. The focused table tests verify native dialog cancellation and focus, stale target rejection, policy precedence for a zero value, and the minimum item count.
 - [x] Apply the shared delete policy to expandable arrays and ListWithDetail, preserve the active item after moving or deleting a neighboring row, and select a newly added list item. Run the focused Chromium checks with `node scripts/webcomponents.test.mjs --collections-only`.
 - [x] Resize the ListWithDetail panes by keyboard and pointer in all three Vue families. The same Chromium checks verify that the selected editor and pane ratio survive responsive stacking and that read-only forms still allow resizing.
+- [x] Share the Ant Design Vue and shadcn-vue demo host, editor models, settings state, and responsive panes. Verify the affected demos in direct Vue and Web Component modes with `node scripts/webcomponents.test.mjs --demo-workspace-only`.
 - [ ] Resolve the remaining Fallow complexity and duplication findings with focused behavior checks.
 
 ## 2. Establish release and development checks

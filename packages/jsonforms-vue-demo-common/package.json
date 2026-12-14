@@ -15,7 +15,8 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"
-    }
+    },
+    "./demo-shell.css": "./src/app/demo-shell.css"
   },
   "scripts": {
     "build": "pnpm type-check && vp build",
@@ -29,11 +30,14 @@
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/examples": "catalog:",
+    "@jsonforms/vue": "catalog:",
     "lodash": "catalog:",
     "monaco-editor": "catalog:",
+    "splitpanes": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
-    "@types/lodash": "catalog:"
+    "@types/lodash": "catalog:",
+    "@types/splitpanes": "catalog:"
   }
 }

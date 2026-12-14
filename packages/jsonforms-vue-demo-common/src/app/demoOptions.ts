@@ -1,0 +1,39 @@
+import type { ValidationMode } from '@jsonforms/core';
+import { computed, watch, type Ref } from 'vue';
+import type { DemoMode } from './demoFormHost';
+import { demoEditorTabs } from './useDemoEditorModels';
+
+export const demoModeOptions: { label: string; value: DemoMode }[] = [
+  { label: 'System', value: 'system' },
+  { label: 'Light', value: 'light' },
+  { label: 'Dark', value: 'dark' },
+];
+export const demoValidationOptions: { label: string; value: ValidationMode }[] = [
+  { label: 'Validate and show', value: 'ValidateAndShow' },
+  { label: 'Validate and hide', value: 'ValidateAndHide' },
+  { label: 'No validation', value: 'NoValidation' },
+];
+export const demoLayoutOptions = [
+  { label: 'Default', value: '' },
+  { label: 'Demo and data', value: 'demo-and-data' },
+];
+
+export const demoLocaleOptions = () => [
+  { label: 'English (en)', value: 'en' },
+  { label: 'German (de)', value: 'de' },
+  { label: 'Bulgarian (bg)', value: 'bg' },
+  { label: 'Browser language', value: navigator.language },
+];
+
+export function useDemoEditorTabs(layout: Readonly<Ref<string>>, activeTab: Ref<string>) {
+  watch(layout, () => {
+    if (activeTab.value === 'data' && layout.value === 'demo-and-data') {
+      activeTab.value = 'demo';
+    }
+  });
+  return computed(() =>
+    layout.value === 'demo-and-data'
+      ? demoEditorTabs.filter((tab) => tab.key !== 'data')
+      : demoEditorTabs,
+  );
+}
