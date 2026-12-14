@@ -118,8 +118,7 @@ export function useCompositeCellSummary(cell: Ref<CompositeCell>) {
     const label = cell.value.schema.title ?? translate('composite.summary.details', 'details');
     return translate('composite.edit', `Edit ${label}`, { label }).replace('{label}', () => label);
   });
-  const detailErrors = computed(() => {
-    if (!form.core) return labelSummary.value ? '' : cell.value.errors;
+  const eligibleErrors = computed(() => {
     const path = cell.value.path;
     const base = path ? path.split('.') : [];
     const entries = displayableCellErrors(form.core, base);
@@ -127,8 +126,13 @@ export function useCompositeCellSummary(cell: Ref<CompositeCell>) {
     const eligible = labelSummary.value
       ? entries.filter(({ target }) => paths.some((scope) => hasPathPrefix(target, scope)))
       : entries;
+    return eligible.map(({ error }) => error);
+  });
+  const detailErrorCount = computed(() => eligibleErrors.value.length);
+  const detailErrors = computed(() => {
+    if (!form.core) return labelSummary.value ? '' : cell.value.errors;
     return getCombinedErrorMessage(
-      eligible.map(({ error }) => error),
+      eligibleErrors.value,
       getErrorTranslator()(state),
       getTranslator()(state),
       cell.value.schema,
@@ -152,6 +156,7 @@ export function useCompositeCellSummary(cell: Ref<CompositeCell>) {
   return {
     canOpen,
     detail,
+    detailErrorCount,
     detailErrors,
     editName,
     labelSummary,

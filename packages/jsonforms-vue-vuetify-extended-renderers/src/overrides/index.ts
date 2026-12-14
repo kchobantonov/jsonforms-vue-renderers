@@ -5,6 +5,7 @@ import {
   isColorControl,
   isConditionalObjectControl,
   isDurationControl,
+  isFileArrayControl,
   scalarCompositionRendererEntry,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
@@ -106,8 +107,16 @@ export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
         or(
           (ui) => ui.type === 'Control' && !!labelCellSummary(ui.options?.summary),
           and(
-            hasOption('detail'),
+            or(hasOption('detail'), optionIs('tableCell', true)),
             or(isObjectControl, isObjectArrayControl, isPrimitiveArrayControl),
+            not(
+              or(
+                isFileArrayControl,
+                isChipsChoiceArray,
+                isMultiSelectChoiceArray,
+                isCheckboxChoiceGroup,
+              ),
+            ),
           ),
         ),
       ),

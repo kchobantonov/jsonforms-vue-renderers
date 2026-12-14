@@ -89,6 +89,37 @@ async function selectPreview(page, preview) {
   assert.match(selection, /ortlan/);
 }
 
+async function verifyErrorSummary(form, activate) {
+  await form.evaluate((el) => {
+    el.locale = 'en';
+    el.translations = { en: { 'validation.cellErrorsCount': 'Review {count} issues' } };
+    el.additionalErrors = [
+      {
+        instancePath: '/0/contact/city',
+        keyword: 'host',
+        schemaPath: '#/city',
+        params: {},
+        message: 'Check the contact city',
+      },
+      {
+        instancePath: '/0/contact',
+        keyword: 'host',
+        schemaPath: '#/contact',
+        params: {},
+        message: 'Confirm this contact',
+      },
+    ];
+  });
+  const feedback = button(form, 'Review 2 issues');
+  await feedback.waitFor();
+  await activate(feedback);
+  await form.getByText('Review 2 issues', { exact: true }).waitFor();
+  const summary = form.locator('.jsonforms-cell-error-summary');
+  await summary.waitFor();
+  assert.equal(await summary.textContent(), 'Check the contact city\nConfirm this contact');
+  return { feedback, summary };
+}
+
 async function testVariant(page, tag, grid) {
   const form = await mount(page, tag, grid);
   const row = (index) =>
@@ -128,6 +159,11 @@ async function testVariant(page, tag, grid) {
   assert.equal(await form.locator('[data-container-validation]').count(), 0);
   await form.evaluate((el) => (el.additionalErrors = []));
   await cityError.waitFor({ state: 'hidden' });
+  const { feedback, summary } = await verifyErrorSummary(form, (trigger) => trigger.press('Enter'));
+  await page.keyboard.press('Escape');
+  await summary.waitFor({ state: 'hidden' });
+  assert.equal(await feedback.evaluate((el) => el.getRootNode().activeElement === el), true);
+  await form.evaluate((el) => (el.additionalErrors = []));
   assert.equal(await cell.locator('[data-composite-type]').count(), 0);
   assert.equal(await first.locator('[data-composite-type]').textContent(), '[]');
   assert.equal(
@@ -220,6 +256,9 @@ export async function testCompositeSummary(page, tag) {
 
 export async function testCompositeSummaryTouch(page, tag) {
   const form = await mount(page, tag, tag === 'jsonforms-vue-vuetify');
+  const { summary } = await verifyErrorSummary(form, (trigger) => trigger.tap());
+  await form.evaluate((el) => (el.additionalErrors = []));
+  await summary.waitFor({ state: 'hidden' });
   const cell = form.locator('[data-composite-cell]').filter({ hasText: 'Portland' });
   const actions = cell.locator('.jsonforms-composite-actions');
   await actions.waitFor();

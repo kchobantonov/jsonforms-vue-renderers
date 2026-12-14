@@ -1,14 +1,33 @@
 <template>
   <div class="jsonforms-shadcn-cell" :class="{ 'jsonforms-shadcn-cell-invalid': hasErrors }">
     <div class="jsonforms-shadcn-cell-control"><slot /></div>
-    <Tooltip v-if="hasErrors">
+    <Popover v-if="hasErrors && multiple" v-model:open="expanded">
+      <PopoverTrigger as-child>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          :aria-label="label"
+          class="jsonforms-shadcn-cell-error-button"
+          @click.stop
+        >
+          <CircleAlertIcon aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent :aria-label="summary">
+        <strong>{{ summary }}</strong>
+        <CellErrorSummary :errors="errors" />
+      </PopoverContent>
+    </Popover>
+    <Tooltip v-else-if="hasErrors">
       <TooltipTrigger>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
-          :aria-label="`Validation error: ${errors}`"
+          :aria-label="label"
           class="jsonforms-shadcn-cell-error-button"
+          @click.stop
         >
           <CircleAlertIcon aria-hidden="true" />
         </Button>
@@ -20,11 +39,15 @@
 
 <script setup lang="ts">
 import { CircleAlertIcon } from '@lucide/vue';
-import { computed } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@jsonforms-vue-shadcn-ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
-const props = defineProps<{ errors?: string }>();
-const hasErrors = computed(() => !!props.errors?.trim());
+import {
+  CellErrorSummary,
+  useCellErrorFeedback,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+const props = defineProps<{ errors?: string; errorCount?: number }>();
+const { hasErrors, multiple, expanded, summary, label } = useCellErrorFeedback(props);
 </script>
 
 <style scoped>
@@ -44,26 +67,6 @@ const hasErrors = computed(() => !!props.errors?.trim());
   border-color: var(--jsonforms-shadcn-danger, #dc2626);
 }
 .jsonforms-shadcn-cell-error-button {
-  display: inline-grid;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  place-items: center;
-  border: 0;
-  border-radius: 0.375rem;
-  background: transparent;
   color: var(--jsonforms-shadcn-danger, #dc2626);
-}
-.jsonforms-shadcn-cell-error-button:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-.jsonforms-shadcn-cell-error-button svg {
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
 }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <component :is="frame" :errors="detailErrors">
+  <component :is="frame" :errors="detailErrors" :error-count="detailErrorCount">
     <div class="jsonforms-composite-cell" data-composite-cell>
       <span v-if="typeIndicator" data-composite-type aria-hidden="true">
         {{ typeIndicator }}
@@ -105,6 +105,7 @@ const props = defineProps<{
 const {
   canOpen,
   detail,
+  detailErrorCount,
   detailErrors,
   editName,
   labelSummary,

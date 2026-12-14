@@ -1,7 +1,34 @@
 <template>
   <div class="jsonforms-vuetify-cell" :class="{ 'jsonforms-vuetify-cell-invalid': hasErrors }">
     <div class="jsonforms-vuetify-cell-control"><slot /></div>
-    <v-tooltip v-if="hasErrors" location="top" :text="errors">
+    <VOverlay
+      v-if="hasErrors && multiple"
+      v-model="expanded"
+      location-strategy="connected"
+      location="top"
+      scroll-strategy="reposition"
+      :scrim="false"
+    >
+      <template #activator="{ props: activatorProps, isActive }">
+        <VBtn
+          ref="trigger"
+          v-bind="activatorProps"
+          icon="mdi-alert-circle-outline"
+          variant="text"
+          density="compact"
+          size="small"
+          color="error"
+          :aria-label="label"
+          :aria-expanded="isActive"
+          @click.stop
+          @keydown.esc.stop="closeSummary"
+        />
+      </template>
+      <VCard role="region" :aria-label="summary" :title="summary" @keydown.esc.stop="closeSummary">
+        <VCardText><CellErrorSummary :errors="errors" /></VCardText>
+      </VCard>
+    </VOverlay>
+    <v-tooltip v-else-if="hasErrors" location="top" :text="errors" open-on-focus>
       <template #activator="{ props: activatorProps }"
         ><v-btn
           v-bind="activatorProps"
@@ -10,16 +37,28 @@
           density="compact"
           size="small"
           color="error"
-          :aria-label="`Validation error: ${errors}`"
+          :aria-label="label"
+          @click.stop
       /></template>
     </v-tooltip>
   </div>
 </template>
 <script setup lang="ts">
-import { computed } from 'vue';
-import { VBtn, VTooltip } from 'vuetify/components';
-const props = defineProps<{ errors?: string }>();
-const hasErrors = computed(() => !!props.errors?.trim());
+import { VBtn, VCard, VCardText, VOverlay, VTooltip } from 'vuetify/components';
+import { useTemplateRef } from 'vue';
+import {
+  CellErrorSummary,
+  useCellErrorFeedback,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+const props = defineProps<{ errors?: string; errorCount?: number }>();
+const { hasErrors, multiple, expanded, summary, label } = useCellErrorFeedback(props);
+const trigger = useTemplateRef<InstanceType<typeof VBtn>>('trigger');
+
+function closeSummary() {
+  if (!expanded.value) return;
+  expanded.value = false;
+  trigger.value?.$el.focus();
+}
 </script>
 <style scoped>
 .jsonforms-vuetify-cell {

@@ -35,6 +35,7 @@ import Numeric from '../src/overrides/NumericControlRenderer.vue';
 import ObjectRenderer from '../src/overrides/ObjectRenderer';
 import OneOfTabs from '../src/overrides/OneOfTabRenderer.vue';
 import Text from '../src/overrides/TextControlRenderer.vue';
+import TableCompositeCell from '../src/overrides/TableCompositeCellRenderer.vue';
 import VerticalLayout from '../src/overrides/VerticalLayoutRenderer.vue';
 import {
   AgGridArrayControlRenderer as AgGrid,
@@ -137,6 +138,30 @@ const cases: RoutingCase[] = [
     'file format stays ahead of the array table',
     { type: 'array', items: text },
     control({ format: 'file', columnDefs: [{ field: '' }] }),
+    File,
+  ],
+  [
+    'object-valued table cells use a compact summary without authored details',
+    { type: 'object', properties: { name: text } },
+    control({ table: true, tableCell: true }),
+    TableCompositeCell,
+  ],
+  [
+    'array-valued table cells use a compact summary without authored details',
+    { type: 'array', items: { type: 'object', properties: { name: text } } },
+    control({ table: true, tableCell: true }),
+    TableCompositeCell,
+  ],
+  [
+    'a table with a hidden label keeps the table renderer',
+    { type: 'array', items: { type: 'object', properties: { name: text } } },
+    { ...control({ table: true }), label: false },
+    ArrayTable,
+  ],
+  [
+    'file cells keep the file renderer',
+    { type: 'array', items: text },
+    control({ format: 'file', table: true, tableCell: true }),
     File,
   ],
   ['plain enum uses the local choice control', enumString, control(), EnumChoiceRenderer],

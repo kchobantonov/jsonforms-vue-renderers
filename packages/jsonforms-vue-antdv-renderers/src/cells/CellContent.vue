@@ -1,13 +1,34 @@
 <template>
   <div class="jsonforms-antdv-cell" :class="{ 'jsonforms-antdv-cell-invalid': hasErrors }">
     <div class="jsonforms-antdv-cell-control"><slot /></div>
-    <Tooltip v-if="hasErrors" :title="errors" placement="top">
+    <Popover v-if="hasErrors && multiple" v-model:open="expanded" trigger="click" :title="summary">
+      <template #content><CellErrorSummary :errors="errors" /></template>
       <Button
         type="text"
         danger
         size="small"
-        :aria-label="`Validation error: ${errors}`"
+        :aria-label="label"
+        :aria-expanded="expanded"
         class="jsonforms-antdv-cell-error"
+        @click.stop
+        @keydown.esc.stop="expanded = false"
+      >
+        <ExclamationCircleOutlined aria-hidden="true" />
+      </Button>
+    </Popover>
+    <Tooltip
+      v-else-if="hasErrors"
+      :title="errors"
+      placement="top"
+      :trigger="['hover', 'focus', 'click']"
+    >
+      <Button
+        type="text"
+        danger
+        size="small"
+        :aria-label="label"
+        class="jsonforms-antdv-cell-error"
+        @click.stop
       >
         <ExclamationCircleOutlined />
       </Button>
@@ -16,10 +37,13 @@
 </template>
 <script setup lang="ts">
 import { ExclamationCircleOutlined } from '@ant-design/icons-vue';
-import { Button, Tooltip } from 'ant-design-vue';
-import { computed } from 'vue';
-const props = defineProps<{ errors?: string }>();
-const hasErrors = computed(() => !!props.errors?.trim());
+import { Button, Popover, Tooltip } from 'ant-design-vue';
+import {
+  CellErrorSummary,
+  useCellErrorFeedback,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+const props = defineProps<{ errors?: string; errorCount?: number }>();
+const { hasErrors, multiple, expanded, summary, label } = useCellErrorFeedback(props);
 </script>
 <style scoped>
 .jsonforms-antdv-cell {

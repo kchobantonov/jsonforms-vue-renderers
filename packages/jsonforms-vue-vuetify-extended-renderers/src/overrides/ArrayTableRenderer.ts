@@ -33,7 +33,11 @@ export function resolveTableCellUiSchema(
     type: 'Control',
     scope,
     label: false,
-    options: { ...tableCellOptions(control.uischema.options, propertyName), table: true },
+    options: {
+      ...tableCellOptions(control.uischema.options, propertyName),
+      table: true,
+      tableCell: true,
+    },
   };
 }
 
