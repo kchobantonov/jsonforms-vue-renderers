@@ -69,6 +69,7 @@ import RecursiveTreeList from '../components/RecursiveTreeList.vue';
 import MixedTypeConfirmation from '../components/MixedTypeConfirmation.vue';
 import {
   branchValidator,
+  containsRemovalGuard,
   needsDestructiveConfirmation,
   usePendingEdits,
   recursiveNodes,
@@ -145,6 +146,10 @@ const rename = shallowRef<RecursiveNode>();
 const deletion = shallowRef<RecursiveNode>();
 const name = ref('');
 const renameError = ref('');
+const restrict = computed(() => {
+  const { config, uischema } = control.value;
+  return (uischema.options?.restrict ?? config?.restrict) !== false;
+});
 async function settleEdits() {
   return !pending.pending.value || (await pending.resolve());
 }
@@ -196,12 +201,29 @@ function canRename(node: RecursiveNode) {
   );
 }
 
+function childIndex(node: RecursiveNode) {
+  return Number(node.path.slice(node.path.lastIndexOf('.') + 1));
+}
+
+function childrenOf(parent: RecursiveNode) {
+  const children = (parent.data as Record<string, unknown>)[childrenProperty.value];
+  return Array.isArray(children) ? children : undefined;
+}
+
 function canDelete(node: RecursiveNode) {
-  return !!(
-    node.parent &&
-    writable(node) &&
-    node.parent.childCount > (node.parent.collection?.minItems ?? 0)
+  const { parent } = node;
+  if (!parent || !writable(node)) return false;
+  const children = childrenOf(parent);
+  return (
+    !!children && (!restrict.value || preservesChildMinimum(parent, children, childIndex(node)))
   );
+}
+
+function preservesChildMinimum(parent: RecursiveNode, children: unknown[], index: number) {
+  const { collection } = parent;
+  if (children.length <= (collection?.minItems ?? 0)) return false;
+  const permitsDelete = containsRemovalGuard(form.core?.ajv, collection, control.value.rootSchema);
+  return permitsDelete?.(children, [index]) !== false;
 }
 
 function current(request: RecursiveNode) {
@@ -262,9 +284,9 @@ function confirmDelete() {
   deletion.value = undefined;
   const target = request && current(request);
   if (!target || !canDelete(target) || !target.parent) return;
-  const items = (target.parent.data as Record<string, unknown>)[childrenProperty.value];
-  if (!Array.isArray(items)) return;
-  const index = Number(target.path.slice(target.path.lastIndexOf('.') + 1));
+  const items = childrenOf(target.parent);
+  if (!items) return;
+  const index = childIndex(target);
   handleChange(
     composePaths(target.parent.path, childrenProperty.value),
     items.filter((_, i) => i !== index),

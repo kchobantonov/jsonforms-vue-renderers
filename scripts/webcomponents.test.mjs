@@ -91,6 +91,7 @@ import {
 } from './test/monaco-themes.mjs';
 import { testMixedLayout, testMixedTree, testMixedTreePropertyNames } from './test/mixed-tree.mjs';
 import { testMixedTreeRenameComposition } from './test/mixed-tree-rename.mjs';
+import { testTreeContainsRemoval } from './test/tree-contains.mjs';
 import { testTemporalClock, testTemporalDateTime } from './test/temporal-clock.mjs';
 import { testPendingAction, testTableTextClear, testTextTable } from './test/text.mjs';
 import { testReadonlyValidity } from './test/readonly-validity.mjs';
@@ -157,7 +158,9 @@ const mixedFamily = ['antdv', 'shadcn', 'vuetify'].find((family) =>
 );
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
 const mixedRenameOnly = process.argv.includes('--mixed-rename-only');
+const treeContainsOnly = process.argv.includes('--tree-contains-only');
 const focusedRendererSuite = [
+  [treeContainsOnly, testTreeContainsRemoval],
   [mixedRenameOnly, testMixedTreeRenameComposition],
   [arrayChoicesOnly, testArrayChoices],
   [collectionsOnly, testCollectionPanels],
@@ -572,6 +575,7 @@ async function testFocusedSpec(page, tag, baseUrl) {
     await testMixedTreeRenameComposition(page, tag);
     await testMixedLayout(page, tag);
     await testMixedLayout(page, tag, 'tree');
+    await testTreeContainsRemoval(page, tag);
     await testUnrestrictedArray(page, tag);
     console.log(`Verified ${tag} mixed selection and structured panels`);
     return;
@@ -751,6 +755,7 @@ async function testElement(root, tag, browser) {
     await testScalarComposition(page, tag);
     await testBranchFeedback(page, tag);
     await testRecursiveTree(page, tag);
+    await testTreeContainsRemoval(page, tag);
     await testRecursiveObject(page, tag);
     await testSchemaResources(page, tag);
     await testTextTable(page, tag);

@@ -367,9 +367,9 @@ independently through `agGridOptions` and uses the same footer.
 When an AG Grid column filter or quick filter would hide a newly added
 row, Add clears those filters to reveal it.
 
-In restricted tables, collection editors, tuple tails, and array choice
-controls, deletion preserves
-a satisfied `contains` minimum when the active validator can evaluate the
+In restricted tables, collection editors, tuple tails, array choice
+controls, and mixed and recursive trees, deletion preserves a satisfied
+`contains` minimum when the active validator can evaluate the
 array on its own. Draft 2020-12 uses `minContains` when present. Validation
 feedback still reports matching violations when restriction is off, matching
 depends on the enclosing document, or the validator changes values during

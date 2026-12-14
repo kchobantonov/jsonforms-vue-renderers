@@ -804,7 +804,7 @@ corresponding browser scenarios listed above. Group and horizontal layout
 share rendering code with authored layout parts. Their registration stays with
 the local layouts while control replacements are grouped under `src/overrides/`.
 
-### Initial 1.2.0 capability evidence
+### Renderer capability evidence
 
 | Spec behavior                                                                       | Ant Design Vue | shadcn-vue  | Vuetify     |
 | ----------------------------------------------------------------------------------- | -------------- | ----------- | ----------- |
@@ -851,6 +851,7 @@ the local layouts while control replacements are grouped under `src/overrides/`.
 | Additional-property literal edits, atomic rename, and confirmed delete              | Supported      | Supported   | Supported   |
 | Overlapping dynamic patterns and combined scalar bounds                             | Supported      | Supported   | Supported   |
 | Mixed-tree name validation and cross-type rename                                    | Supported      | Supported   | Supported   |
+| Mixed and recursive tree removal preserves a satisfied matching minimum             | Supported      | Supported   | Supported   |
 | Pattern-derived validation on declared property controls                            | Supported      | Supported   | Supported   |
 | Additional-property pagination, off-page errors, and rename focus                   | Supported      | Supported   | Supported   |
 | Tuple dispatch, positional editing and trailing item pagination                     | Supported      | Supported   | Supported   |

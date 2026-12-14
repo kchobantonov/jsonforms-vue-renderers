@@ -35,6 +35,7 @@ import {
 
 import { hasNestedContent, needsDestructiveConfirmation } from '../interaction/confirmation';
 import { usePendingEdits } from '../interaction/pendingEdits';
+import { containsRemovalGuard } from '../collections/containsRemoval';
 import {
   additionalPropertyEditorSchema,
   additionalPropertyNameError,
@@ -424,6 +425,7 @@ export const buildMixedTreeFromData = (
   readonly: boolean,
   showPrimitives: boolean,
   restrict = true,
+  validator?: Ajv,
 ): MixedTreeNode[] => {
   const type = getJsonDataType(data);
   if (type !== 'object' && type !== 'array') return [];
@@ -475,6 +477,7 @@ export const buildMixedTreeFromData = (
     if (value === null || typeof value !== 'object') return node;
     const entries = Object.entries(value);
     const array = Array.isArray(value);
+    const canDeleteChild = childDeletionGuard(value, fragments, restrict, validator, rootSchema);
     const children = entries.flatMap(([key, child]) => {
       const childType = getJsonDataType(child);
       if (!showPrimitives && childType !== 'object' && childType !== 'array') return [];
@@ -495,11 +498,7 @@ export const buildMixedTreeFromData = (
           childTitle,
           locked,
           dynamic && (!restrict || !required),
-          array
-            ? canDeleteArrayItem(fragments, value.length, Number(key), restrict)
-            : !restrict ||
-                (!required &&
-                  fragments.every((schema) => entries.length > (schema.minProperties ?? 0))),
+          canDeleteChild(key, required),
           array ? 'array-item' : dynamic ? 'dynamic-property' : undefined,
         ),
       ];
@@ -511,15 +510,38 @@ export const buildMixedTreeFromData = (
   return [nodeFor(data, schema, [], label, readonly)];
 };
 
-function canDeleteArrayItem(
+function childDeletionGuard(
+  value: object,
   schemas: JsonSchema[],
-  length: number,
-  index: number,
   restrict: boolean,
+  validator: Ajv | undefined,
+  root: JsonSchema,
 ) {
-  return schemas.every(
-    (schema) => index >= tupleSize(schema) && (!restrict || length > (schema.minItems ?? 0)),
-  );
+  if (Array.isArray(value)) {
+    const canDeleteItem = arrayItemDeletionGuard(value, schemas, restrict, validator, root);
+    return (key: string) => canDeleteItem(Number(key));
+  }
+  const length = Object.keys(value).length;
+  const minimum = Math.max(0, ...schemas.map((schema) => schema.minProperties ?? 0));
+  return (_key: string, required: boolean) => !restrict || (!required && length > minimum);
+}
+
+function arrayItemDeletionGuard(
+  values: unknown[],
+  schemas: JsonSchema[],
+  restrict: boolean,
+  validator: Ajv | undefined,
+  root: JsonSchema,
+) {
+  const prefix = Math.max(0, ...schemas.map(tupleSize));
+  const minimum = restrict ? Math.max(0, ...schemas.map((schema) => schema.minItems ?? 0)) : 0;
+  const guards = restrict
+    ? schemas.map((schema) => containsRemovalGuard(validator, schema, root))
+    : [];
+  return (index: number) =>
+    index >= prefix &&
+    values.length > minimum &&
+    guards.every((guard) => guard?.(values, [index]) !== false);
 }
 
 function hasLiteralProperty(schemas: JsonSchema[], value: unknown) {
@@ -691,6 +713,7 @@ export const useMixedTree = (input: {
           input.control.value.readonly,
           true,
           input.restrict(),
+          input.validator(),
         )
       : [],
   );
