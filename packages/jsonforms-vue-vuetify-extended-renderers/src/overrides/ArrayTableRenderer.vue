@@ -7,32 +7,14 @@
     elevation="0"
     v-bind="vuetifyProps('v-card')"
   >
-    <v-card-title :class="styles.arrayList.title" v-bind="vuetifyProps('v-card-title')">
-      <v-toolbar flat :class="styles.arrayList.toolbar" v-bind="vuetifyProps('v-toolbar')">
-        <v-toolbar-title :class="styles.arrayList.label">{{ computedLabel }}</v-toolbar-title>
-        <v-spacer></v-spacer>
-        <ArrayPanelToggle :panel="panel" :label="computedLabel" />
-        <RowDetailActions :buttons="detailButtons" :state="detail" />
-        <v-tooltip location="bottom">
-          <template v-slot:activator="{ props }">
-            <v-btn
-              icon
-              variant="text"
-              elevation="0"
-              small
-              :aria-label="control.translations.addAriaLabel"
-              v-bind="props"
-              :class="styles.arrayList.addButton"
-              :disabled="!canAdd"
-              @click="addButtonClick"
-            >
-              <v-icon>{{ icons.current.value.itemAdd }}</v-icon>
-            </v-btn>
-          </template>
-          {{ control.translations.addTooltip }}
-        </v-tooltip>
-      </v-toolbar>
-    </v-card-title>
+    <ArrayTableToolbar
+      v-bind="{ label: computedLabel, panel, detail, canAdd, vuetifyProps }"
+      :buttons="detailButtons"
+      :styles="styles.arrayList"
+      :translations="control.translations"
+      :add-icon="icons.current.value.itemAdd"
+      @add="addButtonClick"
+    />
     <v-card-text v-bind="vuetifyProps('v-card-text')">
       <TableDetailFrame
         :control="control"
@@ -117,7 +99,7 @@ import CollectionPager from '../components/CollectionPager.vue';
 import TableDetailFrame from '../components/TableDetailFrame.vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
-import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import ArrayTableToolbar from '../components/ArrayTableToolbar.vue';
 import {
   ExtendedDispatchCell as DispatchCell,
   ExtendedDispatchRenderer as DispatchRenderer,
@@ -137,20 +119,7 @@ import { composePaths, createDefaultValue, type ControlElement } from '@jsonform
 import { rendererProps, useJsonFormsArrayControl } from '@jsonforms/vue';
 import { useIcons, useVuetifyArrayControl } from '@jsonforms/vue-vuetify';
 import { computed, ref, type ComponentPublicInstance } from 'vue';
-import {
-  VBtn,
-  VCard,
-  VCardText,
-  VCardTitle,
-  VContainer,
-  VIcon,
-  VRow,
-  VSpacer,
-  VTable,
-  VToolbar,
-  VToolbarTitle,
-  VTooltip,
-} from 'vuetify/components';
+import { VCard, VCardText, VContainer, VRow, VTable } from 'vuetify/components';
 import ArrayTableRowActions from './ArrayTableRowActions.vue';
 import {
   resolveTableCellUiSchema,

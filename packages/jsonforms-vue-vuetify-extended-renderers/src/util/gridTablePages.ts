@@ -201,9 +201,9 @@ export function useGridTablePages(
   }
   const revealIssue = (name: string) => revealRow(name, false);
   const revealFirstError = (index: number) => revealRow(String(index), true);
-  async function addAndReveal(add: () => void) {
+  async function addAndReveal(add: () => void, canAdd: () => boolean) {
     const scope = control.value.path;
-    if (!(await pending.resolve()) || control.value.path !== scope) return;
+    if (!(await pending.resolve()) || control.value.path !== scope || !canAdd()) return;
     const data = control.value.data;
     const index = Array.isArray(data) ? data.length : 0;
     added = { path: scope, index };

@@ -5,56 +5,33 @@
     elevation="0"
     v-bind="vuetifyProps('v-card')"
   >
-    <v-card-title :class="styles.arrayList.title" v-bind="vuetifyProps('v-card-title')">
-      <v-toolbar flat :class="styles.arrayList.toolbar" v-bind="vuetifyProps('v-toolbar')">
-        <v-toolbar-title :class="styles.arrayList.label">{{ computedLabel }}</v-toolbar-title>
-        <v-spacer></v-spacer>
-        <ArrayPanelToggle :panel="panel" :label="computedLabel" />
-        <RowDetailActions :buttons="detailButtons" :state="detail" />
-        <v-tooltip location="bottom">
-          <template v-slot:activator="{ props }">
-            <v-btn
-              icon
-              variant="text"
-              elevation="0"
-              small
-              :aria-label="control.translations.addAriaLabel"
-              v-bind="props"
-              :class="styles.arrayList.addButton"
-              :disabled="
-                !control.enabled ||
-                (appliedOptions.restrict &&
-                  control.arraySchema !== undefined &&
-                  control.arraySchema.maxItems !== undefined &&
-                  dataLength >= control.arraySchema.maxItems)
-              "
-              @click="addButtonClick"
-            >
-              <v-icon>{{ icons.current.value.itemAdd }}</v-icon>
-            </v-btn>
-          </template>
-          {{ control.translations.addTooltip }}
-        </v-tooltip>
-        <v-tooltip location="bottom">
-          <template v-slot:activator="{ props }">
-            <v-btn
-              v-bind="props"
-              icon
-              variant="text"
-              elevation="0"
-              small
-              :aria-label="control.translations.removeAriaLabel"
-              :class="styles.arrayList.itemDelete"
-              :disabled="!removal.canRemoveSelected.value"
-              @click="requestRowRemoval"
-            >
-              <v-icon class="notranslate">{{ icons.current.value.itemDelete }}</v-icon>
-            </v-btn>
-          </template>
-          {{ control.translations.removeTooltip }}
-        </v-tooltip>
-      </v-toolbar>
-    </v-card-title>
+    <ArrayTableToolbar
+      v-bind="{ label: computedLabel, panel, detail, canAdd, vuetifyProps }"
+      :buttons="detailButtons"
+      :styles="styles.arrayList"
+      :translations="control.translations"
+      :add-icon="icons.current.value.itemAdd"
+      @add="addButtonClick"
+    >
+      <v-tooltip location="bottom">
+        <template v-slot:activator="{ props }">
+          <v-btn
+            v-bind="props"
+            icon
+            variant="text"
+            elevation="0"
+            small
+            :aria-label="control.translations.removeAriaLabel"
+            :class="styles.arrayList.itemDelete"
+            :disabled="!removal.canRemoveSelected.value"
+            @click="requestRowRemoval"
+          >
+            <v-icon class="notranslate">{{ icons.current.value.itemDelete }}</v-icon>
+          </v-btn>
+        </template>
+        {{ control.translations.removeTooltip }}
+      </v-tooltip>
+    </ArrayTableToolbar>
 
     <v-card-text v-bind="vuetifyProps('v-card-text')">
       <TableDetailFrame
@@ -120,13 +97,13 @@
 
 <script lang="ts">
 import CollectionPager from '../components/CollectionPager.vue';
-import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import ArrayTableToolbar from '../components/ArrayTableToolbar.vue';
 import {
   ExtendedDispatchCell as DispatchCell,
-  RowDetailActions,
   fileControlTester,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
+  isControlEditable,
   useArrayPanelState,
   useRowDetails,
   type RowDetailState,
@@ -203,13 +180,9 @@ import {
   VCard,
   VCardActions,
   VCardText,
-  VCardTitle,
   VDialog,
   VIcon,
   VProgressCircular,
-  VSpacer,
-  VToolbar,
-  VToolbarTitle,
   VTooltip,
 } from 'vuetify/components';
 
@@ -284,19 +257,14 @@ const AgGridArrayControlRenderer = defineComponent({
     VCard,
     VCardActions,
     VCardText,
-    VCardTitle,
     VDialog,
     VIcon,
     VProgressCircular,
-    VSpacer,
-    VToolbar,
-    VToolbarTitle,
     VTooltip,
-    ArrayPanelToggle,
+    ArrayTableToolbar,
     VAgGrid,
     CollectionPager,
     TableDetailFrame,
-    RowDetailActions,
   },
   props: {
     ...rendererProps<ControlElement>(),
@@ -315,7 +283,17 @@ const AgGridArrayControlRenderer = defineComponent({
     const detail: RowDetailState = useRowDetails(input.control);
     const { highlight, selectGridRow } = useGridRowDetails(detail, gridHost, gridApi);
 
-    const suppressRowDrag = ref(!input.control.value.enabled);
+    const editable = computed(() => isControlEditable(input.control.value));
+    const dataLength = computed(() => input.control.value.data?.length ?? 0);
+    const canAdd = computed(
+      () =>
+        editable.value &&
+        input.appliedOptions.value.disableAdd !== true &&
+        (!input.appliedOptions.value.restrict ||
+          dataLength.value < (input.control.value.arraySchema?.maxItems ?? Infinity)),
+    );
+    const sortedGrid = ref(false);
+    const filteredGrid = ref(false);
 
     const schema = ref(input.control.value.schema);
     watch(
@@ -324,23 +302,15 @@ const AgGridArrayControlRenderer = defineComponent({
         schema.value = newSchema;
       },
     );
-    const showSortButtons = ref(input.appliedOptions.value.showSortButtons);
-    watch(
-      () => input.appliedOptions.value.showSortButtons,
-      (newValue) => {
-        showSortButtons.value = newValue;
-      },
-    );
-    const enabled = ref(input.control.value.enabled);
-    watch(
-      () => input.control.value.enabled,
-      (newValue) => {
-        enabled.value = newValue;
-      },
-    );
-
     const baseGridOptions = computed<GridOptions>(
       () => props.uischema?.options?.agGridOptions ?? {},
+    );
+    const suppressRowDrag = computed(
+      () =>
+        !editable.value ||
+        sortedGrid.value ||
+        filteredGrid.value ||
+        !!baseGridOptions.value.suppressRowDrag,
     );
     const paging = useGridTablePages(input.control, baseGridOptions, gridApi, detail, panel.expand);
     const rootSchema = computed(() => input.control.value.rootSchema);
@@ -444,7 +414,10 @@ const AgGridArrayControlRenderer = defineComponent({
           ...native,
         };
       });
-      const result = enabled.value && showSortButtons.value ? withDragColumn(columns) : columns;
+      const result =
+        editable.value && input.appliedOptions.value.showSortButtons
+          ? withDragColumn(columns)
+          : columns;
       return detail.options.value ? [...result, gridDetailColumn(detail)] : result;
     });
 
@@ -473,7 +446,7 @@ const AgGridArrayControlRenderer = defineComponent({
           ...baseOptions.defaultColDef,
         },
         components: { ...components, ...baseOptions.components },
-        suppressRowDrag: baseOptions.suppressRowDrag || suppressRowDrag.value,
+        suppressRowDrag: suppressRowDrag.value,
         getRowId,
       };
     });
@@ -489,7 +462,6 @@ const AgGridArrayControlRenderer = defineComponent({
       syncSelection(api);
       highlight();
     };
-    const dataLength = computed(() => input.control.value.data?.length || 0);
     const onGridReady = (event: GridReadyEvent) => {
       gridApi.value = event.api;
       paging.syncRows(event.api);
@@ -522,31 +494,26 @@ const AgGridArrayControlRenderer = defineComponent({
       removeTrigger = undefined;
       target?.focus({ preventScroll: true });
     }
-    const sortedGrid = ref(false);
-    const filteredGrid = ref(false);
-
     const onSelectionChanged = (event: SelectionChangedEvent) => {
       syncSelection(event.api);
     };
 
     const onSortChanged = (event: SortChangedEvent) => {
-      sortedGrid.value = event.api.getColumnState().filter((col) => col.sort).length > 0;
-
-      suppressRowDrag.value = filteredGrid.value || sortedGrid.value;
+      sortedGrid.value = event.api.getColumnState().some((col) => col.sort);
     };
 
     const onFilterChanged = (event: FilterChangedEvent) => {
       filteredGrid.value = Object.keys(event.api.getFilterModel()).length > 0;
-
-      suppressRowDrag.value = filteredGrid.value || sortedGrid.value;
     };
 
     const onRowDragEnd = (event: RowDragEndEvent) => {
+      if (suppressRowDrag.value) return;
       const from = event.node.sourceRowIndex;
       const to = event.overNode?.sourceRowIndex;
       if (from < 0 || to === undefined || to < 0 || from === to) return;
 
       void detail.mutateRows([from, to], ([source, target]) => {
+        if (suppressRowDrag.value) return;
         const { path } = input.control.value;
         const step = source > target ? -1 : 1;
         const move = source > target ? input.moveUp : input.moveDown;
@@ -557,8 +524,8 @@ const AgGridArrayControlRenderer = defineComponent({
 
     const rowSelection = ref<RowSelectionOptions | 'single' | 'multiple'>({
       mode: 'multiRow',
-      checkboxes: enabled.value,
-      headerCheckbox: enabled.value,
+      checkboxes: input.control.value.enabled,
+      headerCheckbox: input.control.value.enabled,
     });
 
     return {
@@ -573,7 +540,7 @@ const AgGridArrayControlRenderer = defineComponent({
       highlight,
       selectGridRow,
       modelUpdated,
-      dataLength,
+      canAdd,
       icons,
       gridOptions,
       gridRows,
@@ -594,11 +561,13 @@ const AgGridArrayControlRenderer = defineComponent({
     composePaths,
     createDefaultValue,
     addButtonClick() {
+      if (!this.canAdd) return;
       this.addAndReveal(
         this.addItem(
           this.control.path,
           createDefaultValue(this.control.schema, this.control.rootSchema),
         ),
+        () => this.canAdd,
       );
     },
   },

@@ -820,6 +820,7 @@ the local layouts while control replacements are grouped under `src/overrides/`.
 | Structural validation markers, including inactive tabs and steps                    | Supported      | Supported   | Supported   |
 | Outer array collapse with mounted editors and retained selection                    | Supported      | Supported   | Supported   |
 | AG Grid row details with independent selection and filtered-error access            | Unsupported    | Unsupported | Supported   |
+| AG Grid Add and row reordering honor live edit permissions                          | Unsupported    | Unsupported | Supported   |
 | Composite cell drafts, nested Apply, dismissal, and stale-target protection         | Supported      | Supported   | Supported   |
 | Detail dialog geometry, keyboard movement, and light/dark palettes                  | Supported      | Supported   | Supported   |
 | Composite summaries, localized previews, and dedicated Edit and Remove buttons      | Supported      | Supported   | Supported   |

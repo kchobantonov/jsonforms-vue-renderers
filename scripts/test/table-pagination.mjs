@@ -245,6 +245,67 @@ async function testPendingTableEdit(page, tag, grid) {
   await form.evaluate((el) => el.remove());
 }
 
+async function testGridMutationPermissions(page, tag) {
+  const initial = { applicants: data.applicants.slice(0, 2) };
+  const form = await mount(page, tag, {
+    data: initial,
+    config: { separateReadonlyFromDisabled: true },
+    options: { variant: 'ag-grid', showSortButtons: true },
+  });
+  const add = form.getByRole('button', { name: /^Add/ });
+  const drag = form.locator('.ag-row-drag').first();
+  const move = () =>
+    form.evaluate((el) => {
+      const api = el.pagingGrid;
+      api.dispatchEvent({
+        type: 'rowDragEnd',
+        api,
+        node: api.getDisplayedRowAtIndex(0),
+        overNode: api.getDisplayedRowAtIndex(1),
+      });
+    });
+  try {
+    await drag.waitFor();
+    assert.equal(await add.isEnabled(), true);
+    await form.evaluate((el) => {
+      el.readonly = true;
+    });
+    assert.equal(await add.isDisabled(), true);
+    await drag.waitFor({ state: 'hidden' });
+    await move();
+    assert.deepEqual(await form.evaluate((el) => el.tableChanges.at(-1)), initial);
+
+    await form.evaluate((el) => {
+      el.readonly = false;
+      el.uischema = { ...el.uischema, options: { ...el.uischema.options, disableAdd: true } };
+    });
+    await drag.waitFor();
+    assert.equal(await add.isDisabled(), true);
+    await move();
+    const host = await form.elementHandle();
+    try {
+      await page.waitForFunction(
+        ({ el, first }) => el.tableChanges.at(-1)?.applicants[0]?.name === first,
+        { el: host, first: initial.applicants[1].name },
+      );
+    } finally {
+      await host.dispose();
+    }
+    assert.deepEqual(await form.evaluate((el) => el.tableChanges.at(-1)), {
+      applicants: [...initial.applicants].reverse(),
+    });
+    await form.evaluate((el) => {
+      el.uischema = { ...el.uischema, options: { ...el.uischema.options, disableAdd: false } };
+    });
+    assert.equal(await add.isEnabled(), true);
+    await add.click();
+    await form.locator('.ag-center-cols-container .ag-row').nth(2).waitFor();
+    assert.equal(await form.evaluate((el) => el.tableChanges.at(-1).applicants.length), 3);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 export async function testTablePagination(page, tag) {
   await testOrdinaryPagination(page, tag);
   await testPageDefaults(page, tag);
@@ -252,5 +313,6 @@ export async function testTablePagination(page, tag) {
   if (tag.endsWith('vuetify')) {
     await testGridPagination(page, tag);
     await testPendingTableEdit(page, tag, true);
+    await testGridMutationPermissions(page, tag);
   }
 }
