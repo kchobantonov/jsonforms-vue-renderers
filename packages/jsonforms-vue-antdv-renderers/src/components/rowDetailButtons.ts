@@ -7,7 +7,7 @@ import {
 } from '@ant-design/icons-vue';
 import { Button } from 'ant-design-vue';
 
-export const detailButtons = {
+export const detailButtons: RowDetailButtons & Required<Pick<RowDetailButtons, 'remove'>> = {
   component: Button,
   trigger: { htmlType: 'button', size: 'small' },
   cancel: { htmlType: 'button' },
@@ -20,4 +20,4 @@ export const detailButtons = {
     close: CloseOutlined,
     resize: ExpandOutlined,
   },
-} satisfies RowDetailButtons;
+};
