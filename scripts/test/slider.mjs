@@ -45,6 +45,20 @@ export async function testSliderContract(page, tag) {
     .waitFor();
   await waitForValue(page, tag, undefined);
   assert.equal(await thumb.getAttribute('aria-valuetext'), 'Not set');
+  if (tag === 'jsonforms-vue-vuetify') {
+    // Clearing updates the field before Vuetify finishes moving the visible thumb.
+    const handle = await thumb.elementHandle();
+    try {
+      await page.waitForFunction((el) => {
+        const track = el.closest('.v-slider__container')?.querySelector('.v-slider-track');
+        if (!track) return false;
+        const thumb = el.getBoundingClientRect();
+        return Math.abs(thumb.left + thumb.width / 2 - track.getBoundingClientRect().left) < 1;
+      }, handle);
+    } finally {
+      await handle.dispose();
+    }
+  }
   await thumb.click();
   await waitForValue(page, tag, expected.minimumRelativeStepOrigin);
 

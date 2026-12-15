@@ -856,6 +856,14 @@ async function testTupleDialogSession(page, tag) {
   expected[1] = [];
   await waitForTuple(page, tag, 'positions', expected);
 
+  if (tag === 'jsonforms-vue-antdv') {
+    const tooltip = page.getByRole('tooltip').filter({ hasText: /^Edit Phones$/ });
+    await tooltip.waitFor();
+    assert.equal(
+      await tooltip.evaluate((element) => getComputedStyle(element).pointerEvents),
+      'none',
+    );
+  }
   await openAddress.click();
   await street.fill('Stale draft');
   await form.evaluate((el) => {

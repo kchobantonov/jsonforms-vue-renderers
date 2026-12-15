@@ -1,6 +1,11 @@
 <template>
   <span ref="anchor" class="tooltip-anchor">
-    <Tooltip :title="label" :trigger="['hover', 'focus']" :get-popup-container="popupContainer">
+    <Tooltip
+      :title="label"
+      :trigger="['hover', 'focus']"
+      :overlay-style="{ pointerEvents: 'none' }"
+      :get-popup-container="popupContainer"
+    >
       <slot />
     </Tooltip>
   </span>

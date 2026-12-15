@@ -174,6 +174,7 @@ async function testNumericTypes(page, tag) {
     },
     data: { count: 4, amount: 2.5 },
   });
+  const host = await form.elementHandle();
   try {
     const count = form.getByLabel('Whole count', { exact: true });
     const amount = form.getByLabel('Decimal amount', { exact: true });
@@ -184,9 +185,8 @@ async function testNumericTypes(page, tag) {
     await amount.fill('3');
     await amount.press('Tab');
     await page.waitForFunction(
-      (tag) =>
-        document.querySelector(tag)?.latestErrors?.some(({ keyword }) => keyword === 'oneOf'),
-      tag,
+      (el) => el.latestErrors?.some(({ keyword }) => keyword === 'oneOf'),
+      host,
     );
     await amount.fill('3.5');
     await amount.press('Tab');
@@ -202,5 +202,6 @@ async function testNumericTypes(page, tag) {
     assert.equal(await form.evaluate((el) => el.latestData.count), 5);
   } finally {
     await form.evaluate((el) => el.remove());
+    await host.dispose();
   }
 }

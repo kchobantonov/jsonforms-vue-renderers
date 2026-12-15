@@ -292,10 +292,12 @@ async function testCombinedConjuncts(page, tag) {
     await slider.press('ArrowRight');
     await assertDocument(page, form, { quantity: 12 });
     await slider.press('End');
-    await page.waitForFunction(
-      (tag) => document.querySelector(tag)?.latestData?.quantity === 18,
-      tag,
-    );
+    const element = await form.elementHandle();
+    try {
+      await page.waitForFunction((el) => el.latestData?.quantity === 18, element);
+    } finally {
+      await element.dispose();
+    }
     await assertDocument(page, form, { quantity: 18 });
   } finally {
     await form.evaluate((el) => el.remove());
