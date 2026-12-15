@@ -1,185 +1,77 @@
+import type { ErrorObject } from 'ajv';
 import type { Localize } from 'ajv-i18n/localize/types';
 
+type Params = ErrorObject['params'];
+type Message = string | ((params: Params) => string);
+
+const fallback = (keyword: string) =>
+  `трябва да премине валидацията на ключовата дума "${keyword}"`;
+const plural = (count: unknown, noun: string, suffix: string) =>
+  count != 1 ? noun + suffix : noun;
+const maximumItems = ({ limit }: Params) =>
+  `не трябва да има повече от ${limit} ${plural(limit, 'елемент', 'а')}`;
+const comparison = ({ comparison, limit }: Params) => `трябва да бъде ${comparison} ${limit}`;
+const dependencies = ({ depsCount, deps, property }: Params) =>
+  `трябва да има ${plural(depsCount, 'поле', 'та')} ${deps} когато полето ${property} е налично`;
+
+function discriminator({ error, tag }: Params) {
+  if (error === 'tag') return `полето "${tag}" трябва да бъде низ`;
+  if (error === 'mapping') return `стойноста на полето "${tag}" трябва да бъде в oneOf`;
+  return fallback('discriminator');
+}
+
+const messages: Record<string, Message> = {
+  additionalItems: maximumItems,
+  items: maximumItems,
+  additionalProperties: 'не трябва да има допълнителни полета',
+  anyOf: 'трябва да съответства на схема в "anyOf"',
+  const: 'трябва да бъде равно на константа',
+  contains: 'трябва да съдържа валиден елемент',
+  dependencies,
+  dependentRequired: dependencies,
+  discriminator,
+  enum: 'трябва да бъде равно на едно от разрешените стойности',
+  'false schema': 'схемата е равна на false',
+  format: ({ format }) => `трябва да съответства на формата "${format}"`,
+  formatMaximum: comparison,
+  formatExclusiveMaximum: comparison,
+  formatMinimum: comparison,
+  formatExclusiveMinimum: comparison,
+  if: ({ failingKeyword }) => `трябва да съответства на схемата "${failingKeyword}"`,
+  maximum: comparison,
+  exclusiveMaximum: comparison,
+  maxItems: maximumItems,
+  maxLength: ({ limit }) =>
+    `не трябва да бъде по-дълго от ${limit} ${plural(limit, 'символ', 'а')}`,
+  maxProperties: ({ limit }) =>
+    `не трябва да има повече от ${limit} ${plural(limit, 'поле', 'та')}`,
+  minimum: comparison,
+  exclusiveMinimum: comparison,
+  minItems: ({ limit }) => `не трябва да има по-малко от ${limit} ${plural(limit, 'елемент', 'а')}`,
+  minLength: ({ limit }) => `не трябва да бъде по-късо от ${limit} ${plural(limit, 'символ', 'а')}`,
+  minProperties: ({ limit }) =>
+    `не трябва да има по-малко от ${limit} ${plural(limit, 'поле', 'та')}`,
+  multipleOf: ({ multipleOf }) => `трябва да бъде кратно на ${multipleOf}`,
+  not: 'не трябва да бъде валидно съгласно схемата в "not"',
+  oneOf: 'трябва да съответства точно на една схема в "oneOf"',
+  pattern: ({ pattern }) => `трябва да съответства на шаблон "${pattern}"`,
+  patternRequired: ({ missingPattern }) =>
+    `трябва да има поле, което съответства на шаблон "${missingPattern}"`,
+  propertyNames: 'името на полето е невалидно',
+  required: ({ missingProperty }) => `трябва да има задължително поле ${missingProperty}`,
+  type: ({ type }) => `трябва да бъде ${type}`,
+  unevaluatedItems: maximumItems,
+  unevaluatedProperties: 'не трябва да има непроверени полета',
+  uniqueItems: ({ j, i }) =>
+    `не трябва да има дублиращи се елементи (елементи ## ${j} и ${i} са идентични)`,
+};
+
 export const localize_bg: Localize = (errors) => {
-  if (!(errors && errors.length)) return;
-  for (const e of errors) {
-    let out;
-    let n;
-    let cond;
-    switch (e.keyword) {
-      case 'additionalItems':
-      case 'items':
-        out = '';
-        n = e.params.limit;
-        out += 'не трябва да има повече от ' + n + ' елемент';
-        if (n != 1) {
-          out += 'а';
-        }
-        break;
-      case 'additionalProperties':
-        out = 'не трябва да има допълнителни полета';
-        break;
-      case 'anyOf':
-        out = 'трябва да съответства на схема в "anyOf"';
-        break;
-      case 'const':
-        out = 'трябва да бъде равно на константа';
-        break;
-      case 'contains':
-        out = 'трябва да съдържа валиден елемент';
-        break;
-      case 'dependencies':
-      case 'dependentRequired':
-        out = '';
-        n = e.params.depsCount;
-        out += 'трябва да има поле';
-        if (n != 1) {
-          out += 'та';
-        }
-        out += ' ' + e.params.deps + ' когато полето ' + e.params.property + ' е налично';
-        break;
-      case 'discriminator':
-        switch (e.params.error) {
-          case 'tag':
-            out = 'полето "' + e.params.tag + '" трябва да бъде низ';
-            break;
-          case 'mapping':
-            out = 'стойноста на полето "' + e.params.tag + '" трябва да бъде в oneOf';
-            break;
-          default:
-            out = 'трябва да премине валидацията на ключовата дума "' + e.keyword + '"';
-        }
-        break;
-      case 'enum':
-        out = 'трябва да бъде равно на едно от разрешените стойности';
-        break;
-      case 'false schema':
-        out = 'схемата е равна на false';
-        break;
-      case 'format':
-        out = 'трябва да съответства на формата "' + e.params.format + '"';
-        break;
-      case 'formatMaximum':
-      case 'formatExclusiveMaximum':
-        out = '';
-        cond = e.params.comparison + ' ' + e.params.limit;
-        out += 'трябва да бъде ' + cond;
-        break;
-      case 'formatMinimum':
-      case 'formatExclusiveMinimum':
-        out = '';
-        cond = e.params.comparison + ' ' + e.params.limit;
-        out += 'трябва да бъде ' + cond;
-        break;
-      case 'if':
-        out = 'трябва да съответства на схемата "' + e.params.failingKeyword + '"';
-        break;
-      case 'maximum':
-      case 'exclusiveMaximum':
-        out = '';
-        cond = e.params.comparison + ' ' + e.params.limit;
-        out += 'трябва да бъде ' + cond;
-        break;
-      case 'maxItems':
-        out = '';
-        n = e.params.limit;
-        out += 'не трябва да има повече от ' + n + ' елемент';
-        if (n != 1) {
-          out += 'а';
-        }
-        break;
-      case 'maxLength':
-        out = '';
-        n = e.params.limit;
-        out += 'не трябва да бъде по-дълго от ' + n + ' символ';
-        if (n != 1) {
-          out += 'а';
-        }
-        break;
-      case 'maxProperties':
-        out = '';
-        n = e.params.limit;
-        out += 'не трябва да има повече от ' + n + ' поле';
-        if (n != 1) {
-          out += 'та';
-        }
-        break;
-      case 'minimum':
-      case 'exclusiveMinimum':
-        out = '';
-        cond = e.params.comparison + ' ' + e.params.limit;
-        out += 'трябва да бъде ' + cond;
-        break;
-      case 'minItems':
-        out = '';
-        n = e.params.limit;
-        out += 'не трябва да има по-малко от ' + n + ' елемент';
-        if (n != 1) {
-          out += 'а';
-        }
-        break;
-      case 'minLength':
-        out = '';
-        n = e.params.limit;
-        out += 'не трябва да бъде по-късо от ' + n + ' символ';
-        if (n != 1) {
-          out += 'а';
-        }
-        break;
-      case 'minProperties':
-        out = '';
-        n = e.params.limit;
-        out += 'не трябва да има по-малко от ' + n + ' поле';
-        if (n != 1) {
-          out += 'та';
-        }
-        break;
-      case 'multipleOf':
-        out = 'трябва да бъде кратно на ' + e.params.multipleOf;
-        break;
-      case 'not':
-        out = 'не трябва да бъде валидно съгласно схемата в "not"';
-        break;
-      case 'oneOf':
-        out = 'трябва да съответства точно на една схема в "oneOf"';
-        break;
-      case 'pattern':
-        out = 'трябва да съответства на шаблон "' + e.params.pattern + '"';
-        break;
-      case 'patternRequired':
-        out = 'трябва да има поле, което съответства на шаблон "' + e.params.missingPattern + '"';
-        break;
-      case 'propertyNames':
-        out = 'името на полето е невалидно';
-        break;
-      case 'required':
-        out = 'трябва да има задължително поле ' + e.params.missingProperty;
-        break;
-      case 'type':
-        out = 'трябва да бъде ' + e.params.type;
-        break;
-      case 'unevaluatedItems':
-        out = '';
-        n = e.params.limit;
-        out += 'не трябва да има повече от ' + n + ' елемент';
-        if (n != 1) {
-          out += 'а';
-        }
-        break;
-      case 'unevaluatedProperties':
-        out = 'не трябва да има непроверени полета';
-        break;
-      case 'uniqueItems':
-        out =
-          'не трябва да има дублиращи се елементи (елементи ## ' +
-          e.params.j +
-          ' и ' +
-          e.params.i +
-          ' са идентични)';
-        break;
-      default:
-        out = 'трябва да премине валидацията на ключовата дума "' + e.keyword + '"';
-    }
-    e.message = out;
+  for (const error of errors ?? []) {
+    const message = Object.prototype.hasOwnProperty.call(messages, error.keyword)
+      ? messages[error.keyword]
+      : undefined;
+    error.message =
+      typeof message === 'function' ? message(error.params) : (message ?? fallback(error.keyword));
   }
 };
