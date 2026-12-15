@@ -84,7 +84,7 @@ import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { FieldDescription, FieldError } from '@jsonforms-vue-shadcn-ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 import { EyeIcon } from '@lucide/vue';
-import { computed, useTemplateRef } from 'vue';
+import { computed, ref } from 'vue';
 import ClearableField from '../../controls/ClearableField.vue';
 
 const props = defineProps<
@@ -97,7 +97,7 @@ const props = defineProps<
   }
 >();
 const showLabel = computed(() => !props.compact && !!props.label);
-const root = useTemplateRef('root');
+const root = ref<HTMLDivElement | null>(null);
 const contentProps = computed(() => {
   const modal = root.value?.closest('dialog');
   return modal ? { position: 'popper', collisionBoundary: [modal] } : {};

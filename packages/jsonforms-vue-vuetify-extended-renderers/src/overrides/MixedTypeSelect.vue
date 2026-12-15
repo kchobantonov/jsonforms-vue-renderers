@@ -41,7 +41,7 @@
 <script setup lang="ts">
 import { MixedTypeSelectRow } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useTranslator } from '@jsonforms/vue';
-import { computed, useTemplateRef } from 'vue';
+import { computed, ref } from 'vue';
 import { VBtn, VLabel, VMessages, VSelect, VTooltip } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
 
@@ -58,7 +58,7 @@ defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string | null]; navigate: [] }>();
 const t = useTranslator();
 const viewLabel = computed(() => t.value('mixed.viewInTree', 'View in tree'));
-const root = useTemplateRef('root');
+const root = ref<HTMLDivElement | null>(null);
 type MenuProps = InstanceType<typeof VSelect>['$props']['menuProps'];
 
 function menuProps(value: unknown): MenuProps {

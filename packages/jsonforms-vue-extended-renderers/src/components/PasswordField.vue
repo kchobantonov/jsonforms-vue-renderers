@@ -38,7 +38,7 @@
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
-import { computed, mergeProps, ref, useAttrs, useTemplateRef, watch } from 'vue';
+import { computed, mergeProps, ref, useAttrs, watch } from 'vue';
 import PasswordActions, { type PasswordActionAppearance } from './PasswordActions.vue';
 
 defineOptions({ inheritAttrs: false });
@@ -55,7 +55,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: [string]; clear: [] }>();
 const attrs = useAttrs();
-const field = useTemplateRef('field');
+const field = ref<HTMLDivElement | null>(null);
 const t = useTranslator();
 const revealed = ref(false);
 const active = ref<number>();

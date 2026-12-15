@@ -8,11 +8,11 @@
 
 <script setup lang="ts">
 import { Tooltip } from 'ant-design-vue';
-import { computed, useTemplateRef } from 'vue';
+import { computed, ref } from 'vue';
 
 defineProps<{ label: string }>();
 
-const anchor = useTemplateRef('anchor');
+const anchor = ref<HTMLSpanElement | null>(null);
 const popupContainer = computed(() => {
   const modal = anchor.value?.closest('dialog');
   return modal ? () => modal : undefined;
