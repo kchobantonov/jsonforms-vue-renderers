@@ -93,7 +93,9 @@ function readFontSheet(document: Document, url: string) {
 
   const reading = (async () => {
     try {
-      const response = await fetch(url, { headers: { Accept: 'text/css' } });
+      const view = document.defaultView;
+      const request = view?.fetch?.bind(view) ?? globalThis.fetch;
+      const response = await request(url, { headers: { Accept: 'text/css' } });
       if (!response.ok) return undefined;
       const resolvedUrl = response.url || url;
       return { ...readFontRules(document, await response.text(), resolvedUrl), url: resolvedUrl };
@@ -107,6 +109,14 @@ function readFontSheet(document: Document, url: string) {
     if (!sheet) cache.delete(url);
   });
   return reading;
+}
+
+function fontImportConditions(faces: string[], { media, supports }: FontImport): string[] {
+  if (!faces.length) return faces;
+  const rules = media ? `@media ${media} { ${faces.join('\n')} }` : faces.join('\n');
+  if (!supports) return media ? [rules] : faces;
+  const condition = /^[-\w]+\s*:/.test(supports) ? `(${supports})` : supports;
+  return [`@supports ${condition} { ${rules} }`];
 }
 
 async function importedFonts(
@@ -130,16 +140,7 @@ async function importedFonts(
   const nested = await Promise.all(
     sheet.imports.map((next) => importedFonts(document, next, sheet.url, ancestors, depth + 1)),
   );
-  let faces = [...nested.flat(), ...sheet.direct];
-  if (faces.length && rule.media) {
-    faces = [`@media ${rule.media} { ${faces.join('\n')} }`];
-  }
-  if (faces.length && rule.supports) {
-    const condition = rule.supports;
-    const declaration = /^[-\w]+\s*:/.test(condition);
-    faces = [`@supports ${declaration ? `(${condition})` : condition} { ${faces.join('\n')} }`];
-  }
-  return faces;
+  return fontImportConditions([...nested.flat(), ...sheet.direct], rule);
 }
 
 function collectFonts(document: Document, css: string) {
@@ -154,33 +155,39 @@ function setFontRules(
   document: FontDocument,
   id: string,
   owner: symbol,
-  rules: string[],
+  rules: string[] | undefined,
   beforeId?: string,
 ) {
   const registry = (document[registryKey] ??= new Map());
   let entry = registry.get(id);
   if (!entry) {
-    if (!rules.length) return;
+    if (!rules) return;
     const element = document.createElement('style');
     element.id = id;
     entry = { element, owners: new Map() };
     registry.set(id, entry);
   }
 
-  const { element, owners } = entry;
-  if (rules.length) owners.set(owner, rules);
-  else owners.delete(owner);
-  if (!owners.size) {
-    element.remove();
-    registry.delete(id);
-    return;
-  }
+  // Keep an import-only owner in order even before its first face arrives.
+  if (rules) entry.owners.set(owner, rules);
+  else entry.owners.delete(owner);
+  if (!entry.owners.size) registry.delete(id);
+  syncFontStyle(document, entry, beforeId ? registry.get(beforeId)?.element : undefined);
+}
 
+function syncFontStyle(
+  document: Document,
+  { element, owners }: FontStyle,
+  before?: HTMLStyleElement,
+) {
   // Keep the last occurrence of duplicate rules to preserve cascade order.
   const css = [...new Set([...owners.values()].flat().reverse())].reverse().join('\n');
+  if (!css) {
+    element.remove();
+    return;
+  }
   if (element.textContent !== css) element.textContent = css;
   if (element.parentNode !== document.head) {
-    const before = beforeId ? registry.get(beforeId)?.element : undefined;
     document.head.insertBefore(element, before?.parentNode === document.head ? before : null);
   }
 }
@@ -212,7 +219,7 @@ export function createWebComponentFonts(
 
   function dispose() {
     revision++;
-    if (document) setFontRules(document, customId, owner, []);
+    if (document) setFontRules(document, customId, owner, undefined);
     document = undefined;
     custom = '';
   }
@@ -228,7 +235,12 @@ export function createWebComponentFonts(
       custom = customCss;
       const current = ++revision;
       const { direct, imports } = collectFonts(nextDocument, customCss);
-      setFontRules(nextDocument, customId, owner, direct);
+      setFontRules(
+        nextDocument,
+        customId,
+        owner,
+        direct.length || imports.length ? direct : undefined,
+      );
       if (imports.length) {
         void Promise.all(imports).then((rules) => {
           if (current !== revision) return;

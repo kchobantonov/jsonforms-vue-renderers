@@ -19,7 +19,7 @@ import { containerValidation } from '@chobantonov/jsonforms-vue-renderer-common'
 
 const props = defineProps<{
   element: UISchemaElement;
-  path: string;
+  path: string | string[];
   kind?: 'section' | 'collection' | 'item';
 }>();
 const form = useJsonForms();

@@ -8,6 +8,11 @@ export function oneOfTriggers(form) {
 }
 
 export async function selectOneOf(page, selector, label) {
+  const option = await openSelect(page, selector);
+  await option(label).click();
+}
+
+export async function openSelect(page, selector) {
   const field = (className) =>
     selector.locator(
       `xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " ${className} ")][1]`,
@@ -15,16 +20,15 @@ export async function selectOneOf(page, selector, label) {
   const antd = field('ant-select');
   if (await antd.count()) {
     await antd.click();
-    await page
-      .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .getByText(label, { exact: true })
-      .click();
-    return;
+    return (label) =>
+      page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText(label, {
+        exact: true,
+      });
   }
 
   const vuetify = field('v-field');
   await ((await vuetify.count()) ? vuetify : selector).click();
-  await page.getByRole('option', { name: label, exact: true }).click();
+  return (label) => page.getByRole('option', { name: label, exact: true });
 }
 
 export async function waitForOneOfLabel(field, label) {

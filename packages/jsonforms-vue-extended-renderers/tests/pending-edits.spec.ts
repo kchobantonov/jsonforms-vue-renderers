@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json';
+import { Actions, coreReducer, resolveData, UPDATE_DATA, type CoreActions } from '@jsonforms/core';
+import { useDispatch } from '@jsonforms/vue';
 import { mount } from '@vue/test-utils';
-import { defineComponent, h, provide, ref } from 'vue';
+import { computed, defineComponent, h, provide, reactive, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useDeferredChange,
   observePendingEdits,
   usePendingEdits,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+import { useArrayCellEditScope } from '../src/util/useArrayCellEditScope';
 
 describe('pending edits', () => {
   const disposals: (() => void)[] = [];
@@ -98,6 +101,67 @@ describe('pending edits', () => {
     vi.advanceTimersByTime(300);
     expect(change.pendingValue.value).toBeUndefined();
     expect(dispatch.mock.calls).toEqual([['quantity', 'new text']]);
+  });
+
+  it('cancels drafts only in rows replaced during another cell write', () => {
+    const data = { groups: [{ enabled: false, rows: [{ note: 'One' }, { note: 'Two' }] }] };
+    const form = reactive({ core: coreReducer(undefined, Actions.init(data, {})) });
+    const dispatch = (action: CoreActions) => {
+      const next = coreReducer(form.core, action);
+      form.core =
+        action.type === UPDATE_DATA && action.path === 'groups.0.enabled'
+          ? coreReducer(
+              next,
+              Actions.update('groups.0.rows.1', () => ({ note: 'Two', replacement: true })),
+            )
+          : next;
+    };
+    let updateGroup!: typeof dispatch;
+    const drafts: ReturnType<typeof useDeferredChange>[] = [];
+    const rows = data.groups[0].rows.map((_, index) => {
+      const rowPath = `groups.0.rows.${index}`;
+      const editor = defineComponent(() => {
+        const dispatchCell = useDispatch();
+        const path = `${rowPath}.note`;
+        const target = computed(() => ({
+          path,
+          data: resolveData(form.core.data, path),
+          enabled: true,
+          readonly: false,
+        }));
+        drafts[index] = useDeferredChange(
+          target,
+          (path, value) => dispatchCell(Actions.update(path, () => value)),
+          300,
+        );
+        drafts[index].change?.(path, 'Draft');
+        return () => null;
+      });
+      return defineComponent(() => {
+        provide(
+          'dispatch',
+          useArrayCellEditScope(() => rowPath),
+        );
+        return () => h(editor);
+      });
+    });
+    const groupCell = defineComponent(() => {
+      updateGroup = useArrayCellEditScope(() => 'groups.0');
+      return () => null;
+    });
+    const host = defineComponent(() => {
+      provide('jsonforms', form);
+      provide('dispatch', dispatch);
+      return () => [h(groupCell), ...rows.map((row) => h(row))];
+    });
+    const view = mount(host);
+    disposals.push(() => view.unmount());
+    updateGroup(Actions.update('groups.0.enabled', () => true));
+    expect(drafts.map(({ pendingValue }) => pendingValue.value)).toEqual(['Draft', undefined]);
+    vi.runAllTimers();
+    expect(form.core.data.groups).toEqual([
+      { enabled: true, rows: [{ note: 'Draft' }, { note: 'Two', replacement: true }] },
+    ]);
   });
 
   it.each(['permission', 'path', 'replacement', 'disposal'])(

@@ -326,6 +326,69 @@ async function checkRegionIndicators(page, tag) {
   await removeForm(form);
 }
 
+export async function testGroupCollectionIndicators(page, tag) {
+  const schema = {
+    type: 'object',
+    properties: {
+      contacts: {
+        type: 'array',
+        items: { type: 'object', properties: { active: { type: 'boolean' } } },
+      },
+      unrelated: { type: 'string' },
+    },
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    data: { contacts: [{ active: 'invalid' }], unrelated: 'Present' },
+    uischema: {
+      type: 'Group',
+      label: 'Contacts section',
+      options: {
+        collapsible: true,
+        collapsed: true,
+        showDataIndicator: true,
+        showValidationIndicator: true,
+        showValidationIndicatorCount: true,
+      },
+      elements: [{ type: 'ListWithDetail', scope: '#/properties/contacts' }],
+    },
+  });
+  const disclosure = form
+    .getByRole('button', { name: 'Contacts section', exact: true })
+    .and(form.locator('[aria-expanded]'));
+  const present = form.getByRole('img', { name: 'Section contains data', exact: true });
+  const validation = form.getByRole('img', { name: '1 error in this section', exact: true });
+  try {
+    await validation.waitFor();
+    await present.waitFor({ timeout: 5000 });
+    await disclosure.waitFor({ timeout: 5000 });
+    assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+    if (tag.endsWith('antdv')) {
+      const controls = await disclosure.getAttribute('aria-controls');
+      assert.ok(controls);
+      const panel = form.locator(`[id="${controls}"]`);
+      await panel.waitFor({ state: 'attached' });
+      assert.equal(await panel.isVisible(), false);
+    }
+    await form.evaluate((el) => {
+      el.uischema = { ...el.uischema, label: 'Contact records' };
+    });
+    const renamed = form.getByRole('button', { name: 'Contact records', exact: true });
+    await renamed.waitFor({ timeout: 5000 });
+    assert.equal(await renamed.getAttribute('aria-expanded'), 'false');
+    assert.equal(await present.count(), 1);
+    assert.equal(await validation.count(), 1);
+    await changeData(form, { contacts: [{ active: false }], unrelated: 'Present' });
+    await validation.waitFor({ state: 'hidden' });
+    assert.equal(await present.count(), 1);
+    await changeData(form, { contacts: [], unrelated: 'Present' });
+    await present.waitFor({ state: 'hidden' });
+    assert.equal(await renamed.getAttribute('aria-expanded'), 'false');
+  } finally {
+    await removeForm(form);
+  }
+}
+
 async function checkGroupCollapseDefaults(page, tag, withRegion) {
   const authored = {
     type: 'Group',
@@ -433,6 +496,7 @@ export async function testGroupRegions(page, tag) {
   }
   await checkHeaderVisibility(page, tag);
   await checkRegionIndicators(page, tag);
+  await testGroupCollectionIndicators(page, tag);
   await checkPublishedCard(page, tag);
   await checkGroupCollapseDefaults(page, tag, false);
   await checkGroupCollapseDefaults(page, tag, true);

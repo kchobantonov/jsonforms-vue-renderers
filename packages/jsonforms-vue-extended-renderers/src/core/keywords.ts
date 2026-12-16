@@ -28,18 +28,28 @@ function providerFor(
   return factory(args);
 }
 
+function withTemporalArguments(
+  builtin: DynamicDefaultFunc | undefined,
+  extended: DynamicDefaultFunc,
+): DynamicDefaultFunc {
+  return (args) => (Object.keys(args ?? {}).length ? extended : (builtin ?? extended))(args);
+}
+
 function computedDefaults(): FuncKeywordDefinition {
+  const builtin = dynamicDefaults.DEFAULTS;
   const registry = {
-    ...dynamicDefaults.DEFAULTS,
+    ...builtin,
     dynamic,
     searchParams,
-    datetime: datetimeOffset,
-    date: dateOffset,
-    time: timeOffset,
+    datetime: withTemporalArguments(builtin.datetime, datetimeOffset),
+    date: withTemporalArguments(builtin.date, dateOffset),
+    time: withTemporalArguments(builtin.time, timeOffset),
     dateUnit,
   };
   return {
     ...dynamicDefaults(),
+    // Validate the initialized object in the same pass, starting with property counts.
+    before: 'maxProperties',
     compile(schema: Record<string, Provider>, _parent, { opts, compositeRule }) {
       if (!opts.useDefaults || compositeRule) return () => true;
       const providers = Object.entries(schema).map(

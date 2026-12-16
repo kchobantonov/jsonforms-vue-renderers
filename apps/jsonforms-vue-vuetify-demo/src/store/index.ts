@@ -3,6 +3,7 @@ import { getExamples } from '@/examples';
 import { themes } from '@/plugins/themes';
 import {
   createDemoExamples,
+  mergeDemoExamples,
   isDemoLocale,
   useDemoPreference,
   useDemoActiveTab,
@@ -24,6 +25,7 @@ const locale = useDemoPreference<string>('vuetify-example-locale', 'en', isDemoL
 const toExampleDescription = (example: DemoExample): ExampleDescription => ({
   name: example.name,
   label: example.label,
+  source: example.source,
   input: {
     schema: example.schema,
     uischema: example.uischema,
@@ -43,11 +45,7 @@ const sharedExamples = createDemoExamples(
   },
 ).map(toExampleDescription);
 const vuetifyExamples = getExamples();
-const examples = Array.from(
-  new Map(
-    [...sharedExamples, ...vuetifyExamples].map((example) => [example.name, example]),
-  ).values(),
-).sort((a, b) => a.label.localeCompare(b.label));
+const examples = mergeDemoExamples(sharedExamples, vuetifyExamples);
 
 const appstore = reactive({
   examples: markRaw(examples),

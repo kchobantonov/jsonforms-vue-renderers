@@ -73,25 +73,20 @@ watch(
 
 const themeInstance = useTheme();
 const isPreferredDark = useMediaQuery('(prefers-color-scheme: dark)');
-
-watch(
-  () => appStore.dark ?? isPreferredDark.value,
-  (dark) => {
-    const exists = (theme: string) => theme in themeInstance.themes.value;
-    appStore.theme = getLightDarkTheme(
-      dark,
-      appStore.theme,
-      exists,
-      (name) => themeInstance.themes.value[name].dark,
-    );
-  },
-  { immediate: true },
-);
+const activeTheme = computed(() => {
+  const themes = themeInstance.themes.value;
+  return getLightDarkTheme(
+    appStore.dark ?? isPreferredDark.value,
+    appStore.theme === 'system' ? '' : appStore.theme,
+    (name) => Object.prototype.hasOwnProperty.call(themes, name),
+    (name) => themes[name].dark,
+  );
+});
 </script>
 
 <template>
   <v-locale-provider :rtl="appStore.rtl" :locale="appStore.jsonforms.locale">
-    <v-theme-provider :theme="appStore.theme">
+    <v-theme-provider :theme="activeTheme">
       <v-app>
         <example-app-bar
           ref="appBar"

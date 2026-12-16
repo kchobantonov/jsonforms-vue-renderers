@@ -14,7 +14,8 @@ import {
   isConditionalLayout,
 } from './conditionalFields';
 import { useLabelEvaluator } from '../label/labelContent';
-import { LabelInterpolationContextKey, nearestArrayItem } from '../label/labelInterpolation';
+import { nearestArrayItem } from '../collections/arrayItemPath';
+import { LabelInterpolationContextKey } from '../label/labelInterpolation';
 import { labelSummaryText } from '../collections/tableSummaries';
 
 const regions = ['cover', 'header', 'footer'] as const;

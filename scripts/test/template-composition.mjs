@@ -378,10 +378,12 @@ async function testTemplateUrlPolicy(page, tag, lang) {
   const config = (urlPolicy) => ({
     jsonformsExtended: { security: { allowScriptEvaluation: true, urlPolicy } },
   });
+  const relationship = 'https://example.invalid/rels/ProjectDocs';
+  const attributes = `data-policy-link target="_BLANK" rel="External ${relationship} NoOpEnEr OpEnEr"`;
   const links =
     lang === 'vue'
-      ? '<a data-policy-link :href="data.href">Details</a><slot name="quantity" />'
-      : '<a data-policy-link href="{{data.href}}">Details</a>{{>quantity}}';
+      ? `<a ${attributes} :href="data.href">Details</a><slot name="quantity" />`
+      : `<a ${attributes} href="{{data.href}}">Details</a>{{>quantity}}`;
   const outputs = subscription.input.reads.map((path) => {
     const lookup = path.map((segment) => `[${JSON.stringify(segment)}]`).join('');
     return `<output data-template-value>{{ data${lookup} }}</output>`;
@@ -404,6 +406,7 @@ async function testTemplateUrlPolicy(page, tag, lang) {
     const link = form.locator('[data-policy-link]');
     await link.waitFor();
     assert.equal(await link.getAttribute('href'), href);
+    assert.equal(await link.getAttribute('rel'), `External ${relationship} NoOpEnEr noreferrer`);
     assert.deepEqual(
       await form.locator('[data-template-value]').allTextContents(),
       subscription.expected.initialValues,
@@ -415,14 +418,17 @@ async function testTemplateUrlPolicy(page, tag, lang) {
       .or(form.getByRole('textbox', { name: 'Quantity' }));
     await quantity.fill(unsavedInput);
     await quantity.evaluate((input) => (input.dataset.retainedDraft = 'true'));
+    async function assertDraftsRetained() {
+      assert.equal(await quantity.getAttribute('data-retained-draft'), 'true');
+      assert.equal(await quantity.inputValue(), vector.expected.unsavedInput);
+      assert.equal(await templateDraft.inputValue(), 'Local template text');
+      assert.ok(await quantity.evaluate((input) => input.getRootNode().activeElement === input));
+    }
     await form.evaluate((el, next) => (el.config = next), config(replacementUrlPolicy));
     await form.locator('[data-policy-link]:not([href])').waitFor();
     assert.equal(await link.getAttribute('href'), vector.expected.hrefAfterReplacement);
     assert.equal(await link.textContent(), 'Details');
-    assert.equal(await quantity.getAttribute('data-retained-draft'), 'true');
-    assert.equal(await quantity.inputValue(), vector.expected.unsavedInput);
-    assert.equal(await templateDraft.inputValue(), 'Local template text');
-    assert.ok(await quantity.evaluate((input) => input.getRootNode().activeElement === input));
+    await assertDraftsRetained();
     assert.equal(await form.evaluate((el) => el.latestData.quantity), 2);
     assert.equal(
       await form.evaluate(
@@ -433,10 +439,8 @@ async function testTemplateUrlPolicy(page, tag, lang) {
 
     await form.evaluate((el, next) => (el.config = next), config(initialUrlPolicy));
     await form.locator('[data-policy-link][href="/details"]').waitFor();
-    assert.equal(await quantity.getAttribute('data-retained-draft'), 'true');
-    assert.equal(await quantity.inputValue(), vector.expected.unsavedInput);
-    assert.equal(await templateDraft.inputValue(), 'Local template text');
-    assert.ok(await quantity.evaluate((input) => input.getRootNode().activeElement === input));
+    assert.equal(await link.getAttribute('rel'), `External ${relationship} NoOpEnEr noreferrer`);
+    await assertDraftsRetained();
 
     await form.evaluate((el, next) => (el.config = next), config(replacementUrlPolicy));
     await form.locator('[data-policy-link]:not([href])').waitFor();
@@ -614,6 +618,44 @@ export async function testVueTemplateEngineUnavailable(page, tag) {
   await form.evaluate((el) => el.remove());
 }
 
+export async function testRactiveEngineUnavailable(page, tag, url) {
+  let requests = 0;
+  await page.route(/\/(?:npm\.)?ractive(?:\.min)?-[^/]+\.js(?:\?.*)?$/, (route) => {
+    requests += 1;
+    return route.abort();
+  });
+  await page.goto(url);
+  await page.waitForFunction((name) => customElements.get(name), tag);
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { name: { type: 'string', title: 'Name' } } },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Control', scope: '#/properties/name' },
+        { type: 'TemplateLayout', lang: 'ractive', template: '<p>Rendered {{data.name}}</p>' },
+      ],
+    },
+    data: { name: 'Ada' },
+  });
+  const name = form.getByRole('textbox', { name: 'Name' });
+  await name.waitFor();
+  await form.locator('[data-template-diagnostic="template.evaluationDisabled"]').waitFor();
+  assert.equal(requests, 0);
+  await form.evaluate((element, config) => (element.config = config), engineConfig);
+
+  const diagnostic = form.locator('[data-template-diagnostic="template.engineLoadFailed"]');
+  await diagnostic.getByRole('alert').waitFor();
+  assert.match(await diagnostic.textContent(), /The Ractive template engine could not load/);
+  assert.equal(requests, 1);
+  assert.deepEqual(await form.evaluate((element) => element.diagnostics), [
+    'template.evaluationDisabled',
+    'template.engineLoadFailed',
+  ]);
+  await name.fill('Grace');
+  await name.press('Tab');
+  assert.equal(await name.inputValue(), 'Grace');
+}
+
 async function testRactiveRenderFailure(page, tag) {
   const form = await mountTemplateForm(page, tag, {
     schema: { type: 'object', properties: { name: { type: 'string' } } },
@@ -633,6 +675,40 @@ async function testRactiveRenderFailure(page, tag) {
   await form.evaluate((el) => el.remove());
 }
 
+async function testVueRenderRecovery(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { name: { type: 'string', title: 'Name' } } },
+    uischema: layout(
+      { type: 'Control', scope: '#/properties/name' },
+      {
+        type: 'TemplateLayout',
+        lang: 'vue',
+        template: '<p data-recovered-name>{{ data.name.toUpperCase() }}</p>',
+      },
+    ),
+    data: {},
+    config: engineConfig,
+  });
+  const field = form.getByRole('textbox', { name: 'Name', exact: true });
+  const diagnostic = form.locator('[data-template-diagnostic="template.renderFailed"]');
+  const rendered = form.locator('[data-recovered-name]');
+  try {
+    await diagnostic.and(form.getByRole('alert')).waitFor();
+    await field.fill('Ada');
+    await field.press('Tab');
+    await rendered.and(page.getByText('ADA', { exact: true })).waitFor();
+    await diagnostic.waitFor({ state: 'hidden' });
+
+    await form.evaluate((element) => (element.data = {}));
+    await diagnostic.waitFor();
+    await form.evaluate((element) => (element.data = { name: 'Grace' }));
+    await rendered.and(page.getByText('GRACE', { exact: true })).waitFor();
+    await diagnostic.waitFor({ state: 'hidden' });
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
 export async function testTemplateComposition(page, tag) {
   for (const lang of ['ractive', 'vue']) {
     await checkLiteralChildren(page, tag, lang);
@@ -647,5 +723,6 @@ export async function testTemplateComposition(page, tag) {
   await testRepeatedSlots(page, tag);
   await testPublishedLanguageResolution(page, tag);
   await testVueLanguageAndTrust(page, tag);
+  await testVueRenderRecovery(page, tag);
   await testRactiveRenderFailure(page, tag);
 }

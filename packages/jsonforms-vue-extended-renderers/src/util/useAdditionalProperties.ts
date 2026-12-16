@@ -7,19 +7,23 @@ import {
   type JsonSchema,
   type JsonSchema7,
 } from '@jsonforms/core';
-import { useJsonForms, useTranslator } from '@jsonforms/vue';
+import { useJsonForms, useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
 import {
   computed,
+  provide,
+  proxyRefs,
   ref,
   shallowRef,
   toRaw,
   watch,
   type ComponentPublicInstance,
   type ComputedRef,
+  type InjectionKey,
 } from 'vue';
 import {
   needsDestructiveConfirmation,
   type ConfirmationConfig,
+  type CollectionRemoveDialogState,
   usePendingEdits,
   additionalPropertyEditorSchema,
   additionalPropertyNameError,
@@ -35,6 +39,7 @@ import {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
 import { useCurrentConditionalProjection } from './useConditionalFields';
+import { usePropertyNameFeedback, useRejectedPropertyMessages } from './objectValidation';
 type AdditionalPropertiesConfig = ConfirmationConfig & {
   restrict?: boolean;
   allowEmptyPropertyNames?: boolean;
@@ -50,8 +55,37 @@ interface ObjectControl {
   uischema: ControlElement;
   config?: AdditionalPropertiesConfig;
   visible: boolean;
-  readonly: boolean;
+  readonly?: boolean;
   enabled: boolean;
+}
+
+export interface AdditionalPropertySectionProps {
+  input: Pick<ReturnType<typeof useJsonFormsControl>, 'control' | 'handleChange'>;
+  embedded?: boolean;
+}
+
+export function useAdditionalPropertySection(
+  props: AdditionalPropertySectionProps,
+  dynamicPropertyContext: InjectionKey<boolean>,
+) {
+  const t = useTranslator();
+  provide(dynamicPropertyContext, true);
+  const control = computed(() => props.input.control.value);
+  const editor = proxyRefs(
+    useAdditionalProperties(control, (path, data) => props.input.handleChange(path, data)),
+  );
+  const sectionTitle = computed(() => {
+    const additional = (control.value.schema as JsonSchema7).additionalProperties;
+    const title = typeof additional === 'object' && additional?.title;
+    if (typeof title === 'string' && title) return title;
+    if (props.embedded && !editor.rejectedProperties.length)
+      return t.value('additionalProperties.title', 'Additional properties');
+  });
+  return { control, editor, sectionTitle, t };
+}
+
+function literalValueOnChange(previous: unknown, value: unknown) {
+  return value === undefined && typeof previous === 'string' ? '' : value;
 }
 
 export function useAdditionalProperties(
@@ -60,11 +94,14 @@ export function useAdditionalProperties(
 ) {
   const t = useTranslator();
   const form = useJsonForms(true);
+  const rejectedProperties = useRejectedPropertyMessages(control);
+  const { nameMessage, formatNameErrors } = usePropertyNameFeedback(control);
   let fallbackAjv: ReturnType<typeof createAjv> | undefined;
   const pendingEdits = usePendingEdits();
   const data = computed(() => objectProperties(control.value.data));
   const schema = computed(() => control.value.schema as JsonSchema7);
   const rootSchema = computed(() => control.value.rootSchema);
+  const validator = computed(() => form?.core?.ajv);
   const options = computed(() => control.value.uischema.options);
   const config = computed(() => control.value.config);
   const enabled = computed(
@@ -83,6 +120,7 @@ export function useAdditionalProperties(
   const rows = new Map<string, HTMLElement>();
   let renameFocus: { name: string; path: string } | undefined;
   const deleteOpen = computed(() => !!deleteRequest.value);
+  let deleteFocus: { trigger: HTMLElement; section: HTMLElement | null; path: string } | undefined;
 
   const pagination = computed(
     () =>
@@ -97,6 +135,15 @@ export function useAdditionalProperties(
     pendingEdits.resolve,
     focusRow,
   );
+  const total = computed(() => keys.value.length);
+  const pagerProps = computed(() => ({
+    total: total.value,
+    page: pages.page.value,
+    pageCount: pages.pageCount.value,
+    pageSize: pages.pageSize.value,
+    pageSizes: pages.pageSizes.value,
+    issues: pages.issues.value,
+  }));
 
   function setRow(name: string, element: Element | ComponentPublicInstance | null) {
     if (element instanceof HTMLElement) rows.set(name, element);
@@ -119,12 +166,12 @@ export function useAdditionalProperties(
     createPropertyNameValidator(
       schema.value,
       rootSchema.value,
-      form?.core?.ajv ?? (fallbackAjv ??= createAjv()),
+      validator.value ?? (fallbackAjv ??= createAjv()),
+      formatNameErrors,
     ),
   );
 
   function nameError(name: string, previous?: string) {
-    if (name === previous) return '';
     return additionalPropertyNameError(
       name,
       schema.value,
@@ -133,6 +180,8 @@ export function useAdditionalProperties(
       validateName.value,
       t.value,
       reserved.value,
+      previous,
+      validator.value,
     );
   }
 
@@ -154,9 +203,7 @@ export function useAdditionalProperties(
 
   function canEdit(name: string) {
     return (
-      enabled.value &&
-      keys.value.includes(name) &&
-      !propertyValueReadonly(additionalPropertySchema(schema.value, rootSchema.value, name))
+      enabled.value && keys.value.includes(name) && !propertyValueReadonly(valueSchemaFor(name))
     );
   }
 
@@ -180,10 +227,7 @@ export function useAdditionalProperties(
   function addProperty() {
     if (addPropertyDisabled.value) return;
     const name = newPropertyName.value;
-    const valueSchema = additionalPropertyEditorSchema(
-      additionalPropertySchema(schema.value, rootSchema.value, name),
-      name,
-    );
+    const valueSchema = valueSchemaFor(name);
     const next = { ...data.value, [name]: createDefaultValue(valueSchema, rootSchema.value) };
     write(next);
     reveal(name, next);
@@ -234,8 +278,8 @@ export function useAdditionalProperties(
     reveal(nextName, next);
   }
 
-  function requestDelete(name: string) {
-    if (!canDelete(name)) return;
+  function requestDelete(name: string, event?: MouseEvent) {
+    if (deleteOpen.value || !canDelete(name)) return;
     const target = request(name);
     if (
       needsDestructiveConfirmation(
@@ -246,6 +290,10 @@ export function useAdditionalProperties(
         config.value,
       )
     ) {
+      const trigger = event?.currentTarget;
+      if (trigger instanceof HTMLElement) {
+        deleteFocus = { trigger, section: trigger.closest('section'), path: target.path };
+      }
       deleteRequest.value = target;
       return;
     }
@@ -268,9 +316,32 @@ export function useAdditionalProperties(
     if (target && isCurrent(target) && canDelete(target.name)) remove(target.name);
   }
 
+  function restoreDeleteFocus(event?: Event) {
+    const target = deleteFocus;
+    deleteFocus = undefined;
+    if (!target || target.path !== control.value.path || deleteOpen.value) return;
+    event?.preventDefault();
+    const { trigger, section } = target;
+    const destination = trigger.isConnected && !trigger.matches(':disabled') ? trigger : section;
+    destination?.focus({ preventScroll: true });
+  }
+
+  const deleteDialog = {
+    isConfirming: deleteOpen,
+    confirmation: computed(() => ({
+      title: t.value('confirm.delete.title', 'Delete property?'),
+      message: t.value('confirm.delete.message', 'Delete the selected property?'),
+      cancel: t.value('confirm.decline', 'Cancel'),
+      accept: t.value('confirm.accept', 'Confirm'),
+    })),
+    confirmRemoval: confirmDelete,
+    cancelRemoval: cancelDelete,
+    restoreFocus: restoreDeleteFocus,
+  } satisfies CollectionRemoveDialogState;
+
   function updateLiteralValue(name: string, previous: unknown, value: unknown): boolean {
     if (!canEdit(name) || !Object.is(toRaw(data.value[name]), toRaw(previous))) return false;
-    const next = value === undefined && typeof previous === 'string' ? '' : value;
+    const next = literalValueOnChange(previous, value);
     if (next === undefined) return false;
     write({ ...data.value, [name]: next });
     return true;
@@ -283,24 +354,31 @@ export function useAdditionalProperties(
 
   // A value-only write does not change the schema or VNode identity of a row.
   const schemaCache = new Map<string, JsonSchema>();
-  watch([schema, rootSchema], () => schemaCache.clear(), { flush: 'sync' });
+  watch([schema, rootSchema, validator], () => schemaCache.clear(), { flush: 'sync' });
+  function valueSchemaFor(name: string) {
+    const cached = schemaCache.get(name);
+    if (cached) return cached;
+    const valueSchema = additionalPropertyEditorSchema(
+      additionalPropertySchema(schema.value, rootSchema.value, name, validator.value),
+      name,
+    );
+    schemaCache.set(name, valueSchema);
+    return valueSchema;
+  }
+
   const items = computed(() =>
     visibleKeys.value.map((name) => {
-      const valueSchema =
-        schemaCache.get(name) ??
-        additionalPropertyEditorSchema(
-          additionalPropertySchema(schema.value, rootSchema.value, name),
-          name,
-        );
-      schemaCache.set(name, valueSchema);
+      const valueSchema = valueSchemaFor(name);
       const uischema = createControlElement('#');
       uischema.label = name || false;
       return {
         name,
+        nameError: nameMessage(name),
         schema: valueSchema,
         uischema,
         literal: requiresLiteralEditor(name),
         path: composePaths(control.value.path, name),
+        segments: [...(control.value.path ? control.value.path.split('.') : []), name],
         value: data.value[name],
         readonly: !canEdit(name),
       };
@@ -309,8 +387,10 @@ export function useAdditionalProperties(
 
   return {
     items,
+    rejectedProperties,
     enabled,
-    total: computed(() => keys.value.length),
+    total,
+    pagerProps,
     ...pages,
     setRow,
     restoreRenameFocus,
@@ -331,6 +411,7 @@ export function useAdditionalProperties(
     requestDelete,
     cancelDelete,
     confirmDelete,
+    deleteDialog,
     updateLiteralValue,
   };
 }

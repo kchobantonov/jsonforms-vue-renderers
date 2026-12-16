@@ -96,7 +96,8 @@ async function checkSharedGridRows(page, tag) {
       },
     },
   });
-  const row = (index) => form.locator(`.ag-center-cols-container .ag-row[row-index="${index}"]`);
+  const row = (index) =>
+    form.locator(`.ag-center-cols-container .ag-row[row-index="${index}"]:not(.ag-opacity-zero)`);
   const editor = (item) => item.getByPlaceholder('Shared name', { exact: true });
   const selection = (item) => item.getByRole('checkbox');
   try {

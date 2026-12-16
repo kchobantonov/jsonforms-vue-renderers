@@ -11,6 +11,7 @@ import {
   extendedVuetifyRenderers,
   LabelRenderer,
   mixedRendererEntry,
+  stringMaskControlRendererEntry,
   VerticalLayoutRenderer as UpstreamVerticalLayout,
 } from '@jsonforms/vue-vuetify';
 import { mount } from '@vue/test-utils';
@@ -95,6 +96,12 @@ const categorization = (variant?: string) =>
 
 type RoutingCase = [string, JsonSchema7, UISchemaElement, Component];
 const cases: RoutingCase[] = [
+  [
+    'AG Grid resolves a root reference to an array',
+    { $ref: '#/definitions/rows', definitions: { rows: nestedRows } },
+    control({ variant: 'ag-grid' }),
+    AgGrid,
+  ],
   ['plain label uses upstream', {}, { type: 'Label', text: 'Heading' }, LabelRenderer],
   [
     'custom layout types retain the upstream fallback',
@@ -134,6 +141,13 @@ const cases: RoutingCase[] = [
   ['ordinary text uses the local field', text, control(), Text],
   ['color stays ahead of ordinary text', color, control(), Color],
   ['duration stays ahead of ordinary text', text, control({ format: 'duration' }), Duration],
+  [
+    'duration stays ahead of a generic mask',
+    { type: 'string', format: 'duration' },
+    control({ mask: '##-##' }),
+    Duration,
+  ],
+  ['color stays ahead of a generic mask', text, control({ format: 'color', mask: '##-##' }), Color],
   ['cron stays ahead of ordinary text', text, control({ format: 'cron' }), Cron],
   ['code stays ahead of ordinary text', text, control({ format: 'code' }), Monaco],
   [
@@ -158,6 +172,12 @@ const cases: RoutingCase[] = [
     'a table with a hidden label keeps the table renderer',
     { type: 'array', items: { type: 'object', properties: { name: text } } },
     { ...control({ table: true }), label: false },
+    ArrayTable,
+  ],
+  [
+    'array-level detail options do not turn a table into a composite cell',
+    nestedRows,
+    control({ table: true, detail: 'DEFAULT' }),
     ArrayTable,
   ],
   [
@@ -260,12 +280,14 @@ const cases: RoutingCase[] = [
 ];
 
 describe('Vuetify extension registry', () => {
-  it('keeps the upstream entries and ordering with the local mixed replacement', () => {
+  it('preserves upstream ordering with local mixed and masked string rendering', () => {
     const inherited = vuetifyRenderersWithExtensions.filter((entry) =>
       extendedVuetifyRenderers.includes(entry),
     );
     expect(inherited).toEqual(
-      extendedVuetifyRenderers.filter((entry) => entry !== mixedRendererEntry),
+      extendedVuetifyRenderers.filter(
+        (entry) => entry !== mixedRendererEntry && entry !== stringMaskControlRendererEntry,
+      ),
     );
   });
 
@@ -282,4 +304,4 @@ describe('Vuetify extension registry', () => {
   });
 });
 
-sliderContractTests(vuetifyRenderersWithExtensions, [createVuetify()], 'unsupported');
+sliderContractTests(vuetifyRenderersWithExtensions, [createVuetify()], 'unsupported', false);

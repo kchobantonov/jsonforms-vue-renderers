@@ -3,6 +3,8 @@ import {
   getErrorTranslator,
   getTranslator,
   isControl,
+  isEnumControl,
+  isOneOfEnumControl,
   mapStateToLabelProps,
   type JsonFormsSubStates,
   type JsonFormsRendererRegistryEntry,
@@ -10,6 +12,7 @@ import {
   type ControlElement,
   type JsonSchema,
   type LabelElement,
+  type RankedTester,
   type UISchemaElement,
 } from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
@@ -19,6 +22,7 @@ import { hasExpressions, splitTemplate } from '../label/interpolate';
 import { resolveLabelContent } from '../label/labelContent';
 import { markdownPlainText } from '../label/markdownPresentation';
 import { compositeSummary } from '../composition/compositeSummary';
+import { resolveEditorDetail } from '../composition/editorDetail';
 import { displayableCellErrors } from '../validation/cellErrors';
 import { hasPathPrefix } from '../validation/errorPaths';
 
@@ -27,6 +31,18 @@ export function labelCellSummary(value: unknown): LabelElement | undefined {
     return value as LabelElement;
   }
 }
+
+export const compositeCellTester: RankedTester = (ui, schema, context) => {
+  if (labelCellSummary(ui.options?.summary)) return 30;
+  if (!Array.isArray(schema?.type) || schema.type.length < 2) return 1;
+
+  // A cell is already bound to its value schema. Keep closed choices in their
+  // specialized editor and open other multi-type values in the detail editor.
+  const control = { ...ui, type: 'Control', scope: '#' };
+  return isEnumControl(control, schema, context) || isOneOfEnumControl(control, schema, context)
+    ? 1
+    : 6;
+};
 
 export interface TableColumn {
   field: string;
@@ -105,10 +121,21 @@ export function useCompositeCellSummary(cell: Ref<CompositeCell>) {
     getTranslator()(state)(key, message, params) ?? message;
   const options = computed(() => cell.value.uischema.options);
   const labelSummary = computed(() => labelCellSummary(options.value?.summary));
-  const explicitDetail = computed<UISchemaElement | undefined>(() => options.value?.detail);
-  const detail = computed<UISchemaElement>(
-    () => explicitDetail.value ?? { type: 'Control', scope: '#', label: false },
+  const explicitDetail = computed<string | UISchemaElement | undefined>(
+    () => options.value?.detail,
   );
+  const detail = computed(() => {
+    const { schema, path, uischema } = cell.value;
+    return resolveEditorDetail(
+      explicitDetail.value,
+      form.uischemas ?? [],
+      schema,
+      path,
+      form.core?.schema ?? schema,
+      { type: 'Control', scope: '#', label: false },
+      uischema.scope,
+    );
+  });
   const canOpen = computed(() =>
     labelSummary.value
       ? !!explicitDetail.value && cell.value.enabled && !cell.value.readonly
@@ -122,7 +149,7 @@ export function useCompositeCellSummary(cell: Ref<CompositeCell>) {
     const path = cell.value.path;
     const base = path ? path.split('.') : [];
     const entries = displayableCellErrors(form.core, base);
-    const paths = explicitDetail.value ? exposedDetailPaths(explicitDetail.value, base) : [];
+    const paths = explicitDetail.value ? exposedDetailPaths(detail.value, base) : [];
     const eligible = labelSummary.value
       ? entries.filter(({ target }) => paths.some((scope) => hasPathPrefix(target, scope)))
       : entries;

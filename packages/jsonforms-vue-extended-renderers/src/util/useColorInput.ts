@@ -1,7 +1,11 @@
 import { useTranslator } from '@jsonforms/vue';
 import { computed, ref, watch, type Ref } from 'vue';
 import { parseColor, resolveColorSaveFormat, serializeColor, type RgbaColor } from '../core/color';
-import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  displayImported,
+  isReadonlyInputDisabled,
+  usePendingEdits,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 
 type ColorTarget = {
   path: string;
@@ -9,6 +13,7 @@ type ColorTarget = {
   enabled: boolean;
   readonly?: boolean;
   visible?: boolean;
+  config?: { separateReadonlyFromDisabled?: boolean };
 };
 type ColorOptions = { colorSaveFormat?: unknown; colorTextEntry?: boolean; placeholder?: string };
 const placeholders = { hex: '#RRGGBB', hex3: '#RGB', rgb: 'rgb(r, g, b)', hsb: 'hsb(h, s%, b%)' };
@@ -29,6 +34,17 @@ export function useColorInput(
     () =>
       (options.value.colorTextEntry ?? options.value.jsonformsExtended?.colorTextEntry) !== false,
   );
+  const inputDisabled = computed(() =>
+    isReadonlyInputDisabled({ ...target.value, readonly: target.value.readonly === true }),
+  );
+  const inspectPicker = computed(
+    () => !textEntry.value && target.value.readonly && !inputDisabled.value,
+  );
+  const readonlyValue = computed(() => {
+    if (!inspectPicker.value) return;
+    const { data } = target.value;
+    return data === undefined ? '' : displayImported(data);
+  });
   const editable = computed(
     () => target.value.enabled && !target.value.readonly && target.value.visible !== false,
   );
@@ -56,6 +72,13 @@ export function useColorInput(
       options.value.placeholder ??
       t.value(`color.placeholder.${format.value}`, placeholders[format.value]),
   );
+  const picker = computed(() => ({
+    color: color.value,
+    format: format.value,
+    disabled: !editable.value,
+    readonlyValue: readonlyValue.value,
+    error: error.value,
+  }));
 
   function reset() {
     draft.value = undefined;
@@ -110,6 +133,8 @@ export function useColorInput(
     error,
     flush,
     format,
+    inputDisabled,
+    picker,
     placeholder,
     text,
     textEntry,

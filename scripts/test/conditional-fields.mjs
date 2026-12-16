@@ -231,8 +231,9 @@ async function switchWithPendingDraft(retained, vat) {
   }
 }
 
-async function testAuthoredEditor(page, tag, layout, region) {
-  const controls = [control('vatNumber'), control('name'), control('name')];
+async function testAuthoredEditor(page, tag, layout, region, fixedPane = false) {
+  const vatOptions = fixedPane ? { layout: { width: '160px' } } : undefined;
+  const controls = [control('vatNumber', vatOptions), control('name'), control('name')];
   const category = { type: 'Category', name: 'editor', label: 'Editor', elements: controls };
   const grouped = region
     ? [{ type: 'VerticalLayout', slot: region, elements: controls }]
@@ -613,9 +614,52 @@ async function testEmptyGroupRegion(page, tag, region, collapsible) {
   }
 }
 
-export async function testConditionalFields(page, tag) {
-  await testPublishedBranches(page, tag);
-  await testStructuralOptions(page, tag);
+async function testConditionalProviderPolicy(page, tag) {
+  const data = { note: 'Kept' };
+  const form = await mountTemplateForm(page, tag, {
+    data,
+    validationMode: 'NoValidation',
+    schema: {
+      type: 'object',
+      properties: { note: { type: 'string' } },
+      if: {
+        type: 'object',
+        dynamicDefaults: { enabled: { func: 'dynamic', args: { func: '() => true' } } },
+        required: ['enabled'],
+      },
+      // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema conditional branch.
+      then: { properties: { authorized: { type: 'string' } } },
+      else: { properties: { fallback: { type: 'string' } } },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      options: { conditionalFields: true },
+      elements: [control('note'), control('authorized'), control('fallback')],
+    },
+  });
+  const allow = (enabled) =>
+    form.evaluate((el, enabled) => {
+      el.config = { jsonformsExtended: { security: { allowScriptEvaluation: enabled } } };
+    }, enabled);
+  const authorized = textbox(form, 'Authorized');
+  const fallback = textbox(form, 'Fallback');
+  try {
+    await fallback.waitFor();
+    assert.equal(await authorized.count(), 0);
+    await allow(true);
+    await authorized.waitFor();
+    assert.equal(await fallback.count(), 0);
+    assert.deepEqual(await form.evaluate((el) => el.data), data);
+    await allow(false);
+    await fallback.waitFor();
+    assert.equal(await authorized.count(), 0);
+    assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+  } finally {
+    await removeForm(form);
+  }
+}
+
+async function testPublishedPlacementVariants(page, tag) {
   for (const type of placement.input.layouts) {
     const variants = type === 'Categorization' ? placement.input.categoryVariants : [undefined];
     for (const variant of variants) {
@@ -626,6 +670,9 @@ export async function testConditionalFields(page, tag) {
       }
     }
   }
+}
+
+async function testAuthoredLayoutVariants(page, tag) {
   assert.equal(continuity.expected.duplicateOccurrencesRemainIndependent, true);
   for (const layout of [
     { type: 'VerticalLayout' },
@@ -639,8 +686,24 @@ export async function testConditionalFields(page, tag) {
     { type: 'Categorization', options: { initial: 'editor', variant: 'accordion' } },
   ])
     await testAuthoredEditor(page, tag, layout);
+  await testAuthoredEditor(
+    page,
+    tag,
+    { type: 'HorizontalLayout', options: { variant: 'splitter' } },
+    undefined,
+    true,
+  );
+  await testSharedSplitterSizing(page, tag);
   for (const region of ['header', 'footer'])
     await testAuthoredEditor(page, tag, { type: 'Group', label: 'Account' }, region);
+}
+
+export async function testConditionalFields(page, tag) {
+  await testConditionalProviderPolicy(page, tag);
+  await testPublishedBranches(page, tag);
+  await testStructuralOptions(page, tag);
+  await testPublishedPlacementVariants(page, tag);
+  await testAuthoredLayoutVariants(page, tag);
   await testEmptyLayoutSlot(page, tag);
   for (const region of emptyRegion.input.regions)
     for (const collapsible of emptyRegion.input.collapsible)
@@ -649,4 +712,48 @@ export async function testConditionalFields(page, tag) {
   await testRegisteredObjectDetail(page, tag);
   await testArrayItems(page, tag);
   await testConditionalDiscovery(page, tag);
+}
+
+async function testSharedSplitterSizing(page, tag) {
+  const layout = (label, fixedWidth = '160px') => ({
+    type: 'HorizontalLayout',
+    options: { variant: 'splitter', conditionalFields: true },
+    elements: [
+      control('vatNumber', { layout: { width: fixedWidth } }),
+      { ...control('name'), label },
+      control('purchaseOrder'),
+    ],
+  });
+  const form = await mountTemplateForm(page, tag, {
+    schema: fixtureSchema,
+    data: fixtureData,
+    uischema: layout('Original name'),
+  });
+  const split = form.locator('.jsonforms-shared-splitter');
+  const pane = split.locator('[data-split-pane="1"]');
+  const width = () => pane.evaluate((el) => el.getBoundingClientRect().width);
+  const resize = split.getByRole('separator', { name: 'Resize pane 2' });
+  try {
+    await resize.waitFor();
+    const initial = await width();
+    await resize.press('ArrowRight');
+    const resized = await width();
+    assert.ok(resized > initial);
+    await form.evaluate((el, ui) => (el.uischema = ui), layout('Updated name'));
+    await textbox(form, 'Updated name').waitFor();
+    assert.ok(Math.abs((await width()) - resized) < 1);
+    await setData(form, { ...fixtureData, customerType: 'personal' });
+    const vat = textbox(form, /^vat number/i);
+    await vat.waitFor({ state: 'hidden' });
+    await setData(form, fixtureData);
+    await vat.waitFor();
+    assert.ok(Math.abs((await width()) - resized) < 1);
+
+    const resizedBasis = await pane.evaluate((el) => el.style.flexBasis);
+    await form.evaluate((el, ui) => (el.uischema = ui), layout('Updated name', '200px'));
+    await split.locator('[data-split-pane="0"][style*="200px"]').waitFor();
+    assert.notEqual(await pane.evaluate((el) => el.style.flexBasis), resizedBasis);
+  } finally {
+    await removeForm(form);
+  }
 }

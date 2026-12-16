@@ -1,4 +1,8 @@
 <template>
+  <div class="example-source">
+    <label :for="sourceId">Example source</label>
+    <Select :id="sourceId" v-model:value="source" :options="sourceOptions" />
+  </div>
   <InputSearch
     v-model:value="search"
     aria-label="Search examples"
@@ -20,23 +24,30 @@
 </template>
 
 <script setup lang="ts">
-import { Button, Input } from 'ant-design-vue';
-import { computed } from 'vue';
+import { Button, Input, Select } from 'ant-design-vue';
+import { useId } from 'vue';
+import {
+  exampleSourceOptions,
+  type ExampleLink,
+  type ExampleSourceFilter,
+} from '@chobantonov/jsonforms-vue-demo-common';
 
 const InputSearch = Input.Search;
-const props = defineProps<{
-  examples: ReadonlyArray<{ name: string; label: string }>;
-  activeExample: string;
-}>();
+defineProps<{ matches: readonly ExampleLink[]; activeExample: string }>();
 const emit = defineEmits<{ select: [name: string] }>();
 const search = defineModel<string>({ required: true });
-const matches = computed(() => {
-  const term = search.value.trim().toLowerCase();
-  return props.examples.filter((example) => example.label.toLowerCase().includes(term));
-});
+const source = defineModel<ExampleSourceFilter>('source', { required: true });
+const sourceId = useId();
+const sourceOptions = [...exampleSourceOptions];
 </script>
 
 <style scoped>
+.example-source {
+  display: grid;
+  gap: 0.35rem;
+  margin-block-end: 0.5rem;
+}
+
 .example-links {
   display: grid;
   gap: 0.25rem;

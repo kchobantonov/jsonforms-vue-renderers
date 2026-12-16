@@ -5,16 +5,7 @@ import registry from '@chobantonov/jsonforms-extended-spec/examples/recursive-tr
 import data from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/data.json';
 import config from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/config.json';
 import translations from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/translations.json';
-import { createLocalizedExample, type DemoExample } from '../definitions';
-
-const uischemas = registry.map(({ match, uischema }) => {
-  const keys = match.schemaPointer
-    .slice(1)
-    .split('/')
-    .map((key) => key.replace(/~1/g, '/').replace(/~0/g, '~'));
-  const tester = `(schema) => ${JSON.stringify(keys)}.reduce((value, key) => value?.[key], schema) === ${JSON.stringify(match.equals)} ? ${match.rank} : -1`;
-  return { tester, uischema };
-}) as unknown as DemoExample['uischemas'];
+import { createLocalizedExample } from '../definitions';
 
 export const createSpecRecursiveTree = (getLocale: () => string) =>
   createLocalizedExample(
@@ -23,7 +14,7 @@ export const createSpecRecursiveTree = (getLocale: () => string) =>
       label: 'Spec · Recursive tree',
       schema: schema as unknown as JsonSchema,
       uischema: uischema as UISchemaElement,
-      uischemas,
+      uischemas: registry,
       data,
       config,
     },

@@ -3,19 +3,45 @@ import {
   findUISchema,
   type GroupLayout,
   type StatePropsOfControlWithDetail,
+  type UISchemaElement,
 } from '@jsonforms/core';
-import { computed, type Ref } from 'vue';
+import { computed, type Component, type Ref, type VNode } from 'vue';
+import isEqual from 'lodash/isEqual';
 import {
   showAdditionalPropertyEditor,
   setGeneratedConditionalPositions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
+import { objectTitle, provideObjectControl } from './objectValidation';
 import { useConditionalFields } from './useConditionalFields';
 
-export function useObjectDetail(control: Ref<StatePropsOfControlWithDetail>) {
+export function useObjectDetail(
+  control: Ref<StatePropsOfControlWithDetail>,
+  presentation: {
+    frame?: Component;
+    allowAdditionalPropertiesIfMissing?: () => unknown;
+    additional?: (
+      show: (allowWhenMissing: unknown) => boolean,
+      embedded: boolean,
+    ) => VNode | undefined;
+  } = {},
+) {
+  provideObjectControl(control, {
+    frame: presentation.frame,
+    hasAdditionalEditor: () =>
+      !!presentation.additional &&
+      showAdditional(presentation.allowAdditionalPropertiesIfMissing?.()),
+    additional:
+      presentation.additional &&
+      (() =>
+        presentation.additional?.(
+          showAdditional,
+          !!control.value.path || detail.value.type === 'Group',
+        )),
+  });
   const { boundary, schemaFor } = useConditionalFields(() => control.value, 'control');
-  const detail = computed(() => {
-    const { label, path, rootSchema, uischema, uischemas } = control.value;
+  const detail = computed<UISchemaElement>((previous) => {
+    const { path, rootSchema, uischema, uischemas } = control.value;
     const { original, projection } = boundary.value;
     const generate = () => {
       const generated = Generate.uiSchema(
@@ -24,11 +50,11 @@ export function useObjectDetail(control: Ref<StatePropsOfControlWithDetail>) {
         undefined,
         rootSchema,
       ) as GroupLayout;
-      if (path) generated.label = label;
+      if (path) generated.label = objectTitle(control.value);
       if (projection) setGeneratedConditionalPositions(generated.elements, projection);
       return generated;
     };
-    return findUISchema(
+    const next = findUISchema(
       uischemas ?? [],
       original,
       uischema.scope,
@@ -37,6 +63,7 @@ export function useObjectDetail(control: Ref<StatePropsOfControlWithDetail>) {
       uischema,
       rootSchema,
     );
+    return previous && isEqual(previous, next) ? previous : next;
   });
   const schema = computed(() => schemaFor(detail.value));
 

@@ -8,6 +8,12 @@
       @change="position = $event"
     />
     <div class="jsonforms-antdv-categorization-step">
+      <SectionValidationSummary
+        v-if="activeEntry"
+        :key="'summary-' + activeEntry.key"
+        :layout="input.layout.value"
+        :element="activeEntry.category.uischema"
+      />
       <DispatchRenderer
         v-if="activeEntry"
         v-bind="
@@ -33,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ContainerValidationIndicator,

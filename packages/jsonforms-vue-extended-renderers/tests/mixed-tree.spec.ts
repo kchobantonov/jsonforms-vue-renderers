@@ -298,16 +298,40 @@ it('intersects dynamic patterns after rename and preserves the original value', 
   }
 });
 
+it('applies Unicode patterns when renaming a mixed-tree property', async () => {
+  const schema: JsonSchema = {
+    type: 'object',
+    patternProperties: { '^\\p{Letter}+$': { type: 'integer', minimum: 2 } },
+    additionalProperties: false,
+  };
+  const { tree, find, control, close } = setup({ 東京: 5 }, schema);
+  try {
+    tree.toggleShowPrimitives();
+    const node = find('東京');
+    expect(node.control.schema).toMatchObject({ type: 'integer', minimum: 2 });
+    tree.startRename(node);
+    tree.renameValue.value = 'Éire';
+    tree.commitRename(node);
+    await nextTick();
+    expect(control.value.data).toEqual({ Éire: 5 });
+    expect(tree.selectedNode.value?.control.schema).toMatchObject({ type: 'integer', minimum: 2 });
+  } finally {
+    close();
+  }
+});
+
 it('uses the owning object’s conjunctive schemas for editing and tree mutations', () => {
   const account: JsonSchema7 = {
-    type: 'object',
-    allOf: [{ $ref: '#/definitions/fields' }, { $ref: '#/definitions/limits' }],
+    $ref: '#/definitions/fields',
+    allOf: [{ $ref: '#/definitions/limits' }],
+    propertyNames: { pattern: '^[^!]*$' },
   };
   const schema: JsonSchema = {
     type: 'object',
     properties: { account },
     definitions: {
       fields: {
+        type: 'object',
         properties: {
           'metric.total': { type: 'number', minimum: 2 },
           'metric.locked': { type: 'number' },
@@ -315,7 +339,6 @@ it('uses the owning object’s conjunctive schemas for editing and tree mutation
         required: ['metric.total'],
       },
       limits: {
-        propertyNames: { pattern: '^[^!]*$' },
         patternProperties: { '^metric': { maximum: 10 }, locked$: { readOnly: true } },
         minProperties: 3,
       },

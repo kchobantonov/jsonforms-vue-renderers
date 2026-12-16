@@ -20,11 +20,7 @@
         ><PlusIcon aria-hidden="true"
       /></Button>
     </header>
-    <CollectionFeedback :control="control" :reveal="collection.revealFirstError">
-      <template #reveal="{ label, reveal }">
-        <Button type="button" variant="ghost" size="sm" @click="reveal">{{ label }}</Button>
-      </template>
-    </CollectionFeedback>
+    <ArrayCollectionFeedback :control="control" :reveal="collection.revealFirstError" />
     <ArrayPanelBody :panel="panel">
       <div v-if="collection.dataLength === 0" :class="styles.listWithDetail.noData">
         {{ control.translations.noDataMessage }}
@@ -33,6 +29,7 @@
         v-else
         :panes="RowDetailSplitter"
         :item-detail="collection.detailProps"
+        :validation-summary="SectionValidationSummary"
         :detail-class="styles.listWithDetail.itemContent"
       >
         <div class="jsonforms-shadcn-list-with-detail-list" role="list">
@@ -85,6 +82,8 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
+import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import RowDetailSplitter from '../complex/RowDetailSplitter.vue';
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
@@ -95,7 +94,6 @@ import {
   ListDetailPanes,
   useArrayItems,
   ArrayPanelBody,
-  CollectionFeedback,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -115,7 +113,7 @@ const panel = useArrayPanelState(control);
 const collectionRoot = ref<HTMLElement>();
 const active = ref<number[]>([]);
 const model = useArrayItems(
-  input,
+  { ...input, dispatchSchema: () => props.schema },
   'listWithDetail',
   active,
   () => collectionRoot.value,
@@ -159,17 +157,22 @@ const collection = proxyRefs(model);
   background: var(--jsonforms-shadcn-muted-background);
 }
 .jsonforms-shadcn-list-with-detail-select {
+  display: flex;
   flex: 1;
   min-inline-size: 0;
+  align-items: center;
+  gap: 0.5rem;
   justify-content: flex-start;
 }
 .jsonforms-shadcn-list-with-detail-item-label {
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .jsonforms-shadcn-list-with-detail-actions {
   display: flex;
+  flex: none;
   gap: 0.25rem;
 }
 .jsonforms-shadcn-list-with-detail-item-content {

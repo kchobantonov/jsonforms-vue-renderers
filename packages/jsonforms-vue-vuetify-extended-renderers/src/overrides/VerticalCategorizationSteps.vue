@@ -17,6 +17,7 @@
         {{ category.label }}
         <ContainerValidationIndicator :element="category.uischema" :path="layout.path" />
       </template>
+      <SectionValidationSummary :layout="layout" :element="category.uischema" />
       <VCard elevation="0"><DispatchRenderer v-bind="categoryProps(category.uischema)" /></VCard>
       <template v-if="appliedOptions.showNavButtons" #actions>
         <VStepperActions
@@ -32,6 +33,7 @@
   </VStepperVertical>
 </template>
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ContainerValidationIndicator,

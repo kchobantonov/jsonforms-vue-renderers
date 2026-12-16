@@ -1,6 +1,8 @@
 import { assertCollectionPageSize, changeCollectionPageSize } from './collection-pager.mjs';
 import assert from 'node:assert/strict';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
+import { mountTemplateForm } from './template-composition.mjs';
+import { mixedTreeRows } from './mixed-tree.mjs';
 
 export async function testAdditionalProperties(page, tag) {
   const vector = behavior.find(({ id }) => id === 'port-literal-key');
@@ -13,7 +15,7 @@ export async function testAdditionalProperties(page, tag) {
           labels: {
             type: 'object',
             properties: { legacy: { type: 'object', properties: { key: { type: 'string' } } } },
-            additionalProperties: { type: 'string' },
+            additionalProperties: { type: 'string', title: 'Custom labels' },
           },
         },
       };
@@ -40,13 +42,17 @@ export async function testAdditionalProperties(page, tag) {
   );
 
   const form = page.locator(tag).last();
+  await form.getByText('Custom labels', { exact: true }).waitFor({ timeout: 5000 });
   const rows = form.locator('[class$="-additional-properties-item-row"]');
   const first = rows.first();
   await first.getByRole('textbox').fill('D');
   await first.getByRole('textbox').press('Tab');
   await waitForLabels(page, tag, vector.expected.data);
-  await rows.nth(1).getByRole('textbox').fill('Empty key value');
-  await rows.nth(1).getByRole('textbox').press('Tab');
+  const emptyRow = rows.nth(1);
+  const empty = emptyRow.getByRole('textbox');
+  await assertEmptyPropertyActions(emptyRow, tag);
+  await empty.fill('Empty key value');
+  await empty.press('Tab');
   const expected = { ...vector.expected.data, '': 'Empty key value' };
   await waitForLabels(page, tag, expected);
 
@@ -88,6 +94,131 @@ export async function testAdditionalProperties(page, tag) {
   await deletion.getByRole('button', { name: 'Confirm', exact: true }).click();
   await waitForLabels(page, tag, { ...rest, [name]: '' });
   await form.evaluate((element) => element.remove());
+}
+
+export async function assertEmptyPropertyActions(row, tag, removeName = 'Remove property') {
+  const value = row.getByRole('textbox');
+  await value.waitFor();
+  assert.equal(await row.getByText('""', { exact: true }).count(), 0);
+  const valueBounds = await value.boundingBox();
+  for (const name of ['Rename property', removeName]) {
+    const actionBounds = await row.getByRole('button', { name, exact: true }).boundingBox();
+    assert.ok(
+      actionBounds.y + actionBounds.height <= valueBounds.y + 1,
+      `${tag} ${name} above empty key value`,
+    );
+  }
+}
+
+export async function testAdditionalPropertyTypeRename(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      patternProperties: {
+        '^text_': { type: 'string' },
+        '^count_': { type: 'integer', minimum: 0 },
+      },
+      additionalProperties: false,
+    },
+    uischema: { type: 'Control', scope: '#' },
+    data: { text_quantity: 'five' },
+  });
+  const row = form.locator('[class$="-additional-properties-item-row"]');
+  try {
+    await row.getByRole('textbox', { name: 'text_quantity', exact: true }).waitFor();
+    await row.getByRole('button', { name: 'Rename property', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Rename property' });
+    await dialog.getByRole('textbox', { name: 'Property name' }).fill('count_quantity');
+    await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+
+    const numeric = row.getByLabel('count_quantity', { exact: true });
+    await numeric.waitFor();
+    assert.equal(await numeric.getAttribute('aria-invalid'), 'true');
+    assert.deepEqual(await form.evaluate((element) => element.latestData), {
+      count_quantity: 'five',
+    });
+    const hint = row.getByRole('button', { name: 'Stored value', exact: true });
+    await hint.hover();
+    await page
+      .locator('[role="tooltip"], [data-slot="tooltip-content"]')
+      .filter({ hasText: /^"five"$/, visible: true })
+      .first()
+      .waitFor();
+    await numeric.fill('5');
+    await numeric.press('Tab');
+    await hint.waitFor({ state: 'detached' });
+    assert.deepEqual(await form.evaluate((element) => element.latestData), { count_quantity: 5 });
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+export async function testUnicodePropertyPatterns(page, tag) {
+  const schema = {
+    type: 'object',
+    patternProperties: { '^\\p{Letter}+$': { type: 'integer', minimum: 0 } },
+    additionalProperties: false,
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    uischema: { type: 'Control', scope: '#' },
+    data: { 東京: 2 },
+  });
+  const read = () => form.evaluate((el) => ({ data: el.latestData, errors: el.latestErrors }));
+  try {
+    const draft = form.getByRole('textbox', { name: 'Property name', exact: true });
+    const add = form.getByRole('button', { name: 'Add property', exact: true });
+    await draft.fill('123');
+    assert.equal(await add.isDisabled(), true);
+    await draft.fill('Łódź');
+    assert.equal(await add.isEnabled(), true);
+    await add.click();
+    const field = form.getByLabel('Łódź', { exact: true });
+    assert.equal(await field.inputValue(), '0');
+    await field.fill('3');
+    await field.press('Tab');
+    const row = form
+      .locator('[class$="-additional-properties-item-row"]')
+      .filter({ has: page.getByLabel('Łódź', { exact: true }) });
+    await row.getByRole('button', { name: 'Rename property', exact: true }).click();
+    const dialog = form.getByRole('dialog', { name: 'Rename property' });
+    await dialog.getByRole('textbox', { name: 'Property name' }).fill('Ελλάδα');
+    await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    assert.deepEqual(await read(), { data: { 東京: 2, Ελλάδα: 3 }, errors: [] });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+  await testMixedUnicodePattern(page, tag, schema);
+}
+
+async function testMixedUnicodePattern(page, tag, schema) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { ...schema, type: ['object', 'null'] },
+    uischema: { type: 'Control', scope: '#' },
+    data: { 東京: 2 },
+  });
+  const family = tag.split('-').at(-1);
+  const tree = form.locator(`.jsonforms-${family}-mixed-tree-pane`);
+  const { descendants } = mixedTreeRows(tree, family);
+  try {
+    await tree.getByRole('button', { name: 'Show primitive values', exact: true }).click();
+    await descendants
+      .filter({ has: page.getByText('東京', { exact: true }) })
+      .getByRole('button', { name: 'Rename', exact: true })
+      .click();
+    const rename = tree.getByRole('textbox', { name: 'Rename', exact: true });
+    await rename.fill('Ελλάδα');
+    await rename.press('Enter');
+    await rename.waitFor({ state: 'hidden' });
+    assert.deepEqual(
+      await form.evaluate((el) => ({ data: el.latestData, errors: el.latestErrors })),
+      { data: { Ελλάδα: 2 }, errors: [] },
+    );
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 async function waitForLabels(page, tag, expected) {
@@ -282,4 +413,161 @@ async function waitForRowFocus(page, row) {
     (element) => element.getRootNode().activeElement === element,
     await row.elementHandle(),
   );
+}
+
+export async function testRejectedAdditionalProperties(page, tag) {
+  const closedObject = {
+    type: 'object',
+    patternProperties: { '^fixed/': { type: 'string' } },
+    additionalProperties: false,
+  };
+  const data = {
+    'profile/primary': { 'legacy.key': 'Preserve me' },
+    sibling: { 'raw/name': 'Keep me' },
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { 'profile/primary': closedObject, sibling: closedObject },
+    },
+    config: {
+      jsonformsExtended: {
+        confirmation: { renderers: { additionalProperties: { delete: 'always' } } },
+      },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Control', scope: '#/properties/profile~1primary', i18n: 'primary' },
+        { type: 'Control', scope: '#/properties/sibling', i18n: 'sibling' },
+      ],
+    },
+    data,
+    translations: {
+      en: {
+        'primary.error.custom': 'Use an approved profile key.',
+        'sibling.error.custom': 'Use an approved sibling key.',
+      },
+      bg: {
+        'additionalProperties.rejected': '{property} — {message}',
+        'primary.error.custom': 'Използвайте разрешен ключ.',
+      },
+    },
+  });
+  const messages = form.locator('[data-rejected-properties]');
+  const primary = messages.filter({ hasText: 'legacy.key' });
+  const sibling = messages.filter({ hasText: 'raw/name' });
+  await primary.getByText('"legacy.key": Use an approved profile key.', { exact: true }).waitFor();
+  await sibling.getByText('"raw/name": Use an approved sibling key.', { exact: true }).waitFor();
+  await form.evaluate((el) => {
+    el.locale = 'bg';
+  });
+  await primary.getByText('"legacy.key" — Използвайте разрешен ключ.', { exact: true }).waitFor();
+  await form.evaluate((el) => {
+    el.locale = 'en';
+    el.validationMode = 'ValidateAndHide';
+  });
+  await primary.waitFor({ state: 'hidden' });
+  assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+  await form.evaluate((el) => {
+    el.validationMode = 'ValidateAndShow';
+  });
+  await primary.waitFor();
+  const rows = form.locator('[class$="-additional-properties-item-row"]');
+  await rows.first().getByRole('button', { name: 'Rename property' }).click();
+  const rename = page.getByRole('dialog', { name: 'Rename property' });
+  await rename.getByRole('textbox', { name: 'Property name' }).fill('fixed/name');
+  await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+  await primary.waitFor({ state: 'hidden' });
+  await sibling.waitFor();
+  assert.deepEqual(await form.evaluate((el) => el.latestData), {
+    'profile/primary': { 'fixed/name': 'Preserve me' },
+    sibling: { 'raw/name': 'Keep me' },
+  });
+  await rows.last().getByRole('button', { name: 'Remove property' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete property?' })
+    .getByRole('button', { name: 'Confirm', exact: true })
+    .click();
+  await sibling.waitFor({ state: 'hidden' });
+  assert.deepEqual(await form.evaluate((el) => el.latestData), {
+    'profile/primary': { 'fixed/name': 'Preserve me' },
+    sibling: {},
+  });
+  await form.evaluate((el) => el.remove());
+}
+
+export async function testAdditionalPropertyNameValidation(page, tag) {
+  const original = { sensors: { 'sensor-x': 42 } };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      definitions: {
+        sensorKey: { type: 'string', allOf: [{ pattern: '^sensor-' }, { minLength: 9 }] },
+      },
+      properties: {
+        sensors: {
+          type: 'object',
+          propertyNames: { $ref: '#/definitions/sensorKey' },
+          additionalProperties: { type: 'integer' },
+        },
+      },
+    },
+    uischema: { type: 'Control', scope: '#/properties/sensors' },
+    translations: {
+      en: {
+        'error.minLength': 'Use at least {limit} characters for the key.',
+        'error.pattern': 'Prefix the key with sensor-.',
+      },
+      bg: { 'error.minLength': 'Въведете поне {limit} знака за ключа.' },
+    },
+    data: original,
+  });
+  const row = form.locator('[class$="-additional-properties-item-row"]');
+  const marker = row.locator('[data-property-name-error]');
+  const value = row.getByLabel('sensor-x', { exact: true });
+  await marker.waitFor();
+  assert.equal(
+    await marker.getAttribute('aria-label'),
+    '"sensor-x": Use at least 9 characters for the key.',
+  );
+  assert.notEqual(await value.getAttribute('aria-invalid'), 'true');
+  assert.equal(await form.locator('[data-object-validation]').count(), 0);
+  await row.focus();
+  await row.press('Tab');
+  assert.ok(await marker.evaluate((el) => el.getRootNode().activeElement === el));
+  const tooltip = tag.endsWith('shadcn')
+    ? page.locator('[data-slot="tooltip-content"]')
+    : page.getByRole('tooltip');
+  await tooltip
+    .filter({ hasText: 'Use at least 9 characters for the key.' })
+    .and(page.locator(':visible'))
+    .first()
+    .waitFor({ timeout: 5000 });
+
+  await row.getByRole('button', { name: 'Rename property' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rename property' });
+  const name = dialog.getByRole('textbox', { name: 'Property name' });
+  const confirm = dialog.getByRole('button', { name: 'Rename', exact: true });
+  await dialog.getByText('Use at least 9 characters for the key.', { exact: true }).waitFor();
+  assert.equal(await confirm.isDisabled(), true);
+  await name.fill('invalid-long-key');
+  await dialog.getByText('Prefix the key with sensor-.', { exact: true }).waitFor();
+  assert.equal(await confirm.isDisabled(), true);
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(await form.evaluate((el) => el.latestData), original);
+
+  await form.evaluate((el) => {
+    el.locale = 'bg';
+  });
+  await row
+    .getByRole('img', { name: '"sensor-x": Въведете поне 9 знака за ключа.', exact: true })
+    .waitFor();
+  await row.getByRole('button', { name: 'Rename property' }).click();
+  await name.fill('sensor-good');
+  await confirm.click();
+  await marker.waitFor({ state: 'hidden' });
+  assert.deepEqual(await form.evaluate((el) => el.latestData), { sensors: { 'sensor-good': 42 } });
+  await form.evaluate((el) => el.remove());
 }

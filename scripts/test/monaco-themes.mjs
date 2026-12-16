@@ -183,10 +183,38 @@ export async function testMonacoThemes(page, tag) {
     await firstInput.press('Escape');
     await maximize.waitFor();
     await waitForMonacoSurface(firstEditor, dark);
+    await testSharedMonacoColorScheme(page, firstForm, firstEditor, firstInput, light, dark);
+    await waitForMonacoSurface(secondEditor, light);
   }
   await firstForm.evaluate((el) => el.remove());
   await waitForMonacoSurface(secondEditor, light);
   await second.evaluate((el) => el.remove());
+}
+
+async function testSharedMonacoColorScheme(page, form, editor, input, light, dark) {
+  const root = form.locator('.jsonforms-monaco-editor').first();
+  const uri = await editor.getAttribute('data-uri');
+  const setScheme = (scheme) =>
+    root.evaluate((el, value) => (el.style.colorScheme = value), scheme);
+  await input.focus();
+  try {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await setScheme('light dark');
+    await waitForMonacoSurface(editor, light);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await waitForMonacoSurface(editor, dark);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await waitForMonacoSurface(editor, light);
+    await setScheme('dark light');
+    await waitForMonacoSurface(editor, light);
+    await setScheme('only dark');
+    await waitForMonacoSurface(editor, dark);
+    assert.equal(await editor.getAttribute('data-uri'), uri);
+    assert.ok(await input.evaluate((el) => el.getRootNode().activeElement === el));
+  } finally {
+    await setScheme('');
+    await page.emulateMedia({ colorScheme: null });
+  }
 }
 
 export async function testVuetifyPaletteLifecycle(page, tag) {
@@ -269,6 +297,42 @@ export async function testVuetifyPaletteLifecycle(page, tag) {
   } finally {
     if (form) await form.evaluate((el) => el.remove());
     await page.evaluate(() => window.paletteListenerProbe.restore());
+  }
+}
+
+export async function testVuetifyMonacoGlobalPalette(page, tag) {
+  const name = 'custom_theme';
+  const palette = (surface) => ({
+    theme: { defaultTheme: name, themes: { [name]: { dark: false, colors: { surface } } } },
+  });
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'string' },
+    uischema: {
+      type: 'Control',
+      scope: '#',
+      options: { format: 'code', vuetify: { 'v-monaco-editor': { useGlobalTheme: true } } },
+    },
+    data: 'Keep this editor model',
+    mode: 'light',
+    vuetifyOptions: palette('#123a56'),
+  });
+  try {
+    const editor = form.locator('.monaco-editor');
+    const input = editor.locator('textarea.inputarea');
+    await waitForMonacoSurface(editor, 'rgb(18, 58, 86)');
+    assert.equal(await editor.getAttribute('data-jsonforms-monaco-palette'), null);
+    const uri = await editor.getAttribute('data-uri');
+    await input.focus();
+    await form.evaluate((el, options) => (el.vuetifyOptions = options), palette('#264664'));
+    await waitForMonacoSurface(editor, 'rgb(38, 70, 100)');
+    assert.equal(await editor.getAttribute('data-uri'), uri);
+    assert.ok(await input.evaluate((el) => el.getRootNode().activeElement === el));
+    assert.equal(
+      (await editor.locator('.view-lines').textContent()).replace(/\u00a0/g, ' '),
+      'Keep this editor model',
+    );
+  } finally {
+    await form.evaluate((el) => el.remove());
   }
 }
 

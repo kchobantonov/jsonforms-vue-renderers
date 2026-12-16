@@ -9,7 +9,8 @@
   >
     <ExampleNavigation
       v-model="search"
-      :examples="examples"
+      v-model:source="source"
+      :matches="matches"
       :active-example="activeExample"
       @select="select"
     />
@@ -17,7 +18,8 @@
   <aside v-else-if="open" class="sidebar" :inert="inert">
     <ExampleNavigation
       v-model="search"
-      :examples="examples"
+      v-model:source="source"
+      :matches="matches"
       :active-example="activeExample"
       @select="select"
     />
@@ -25,12 +27,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { useExampleFilter, type ExampleLink } from '@chobantonov/jsonforms-vue-demo-common';
 import DemoDrawer from './DemoDrawer.vue';
 import ExampleNavigation from './ExampleNavigation.vue';
 
 const props = defineProps<{
-  examples: ReadonlyArray<{ name: string; label: string }>;
+  examples: readonly ExampleLink[];
   activeExample: string;
   compact: boolean;
   rtl: boolean;
@@ -38,7 +40,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ select: [name: string]; restoreFocus: [] }>();
 const open = defineModel<boolean>('open', { required: true });
-const search = ref('');
+const { search, source, matches } = useExampleFilter(() => props.examples);
 
 function select(name: string) {
   emit('select', name);

@@ -67,6 +67,27 @@ describe('Svelte layout parity', () => {
     expect(groupHasData(group, { unrelated: 'yes' })).toBe(false);
     expect(groupHasData(group, { rows: [{ 'a/b': false }] }, 'rows.0')).toBe(true);
   });
+  it('reads ListWithDetail scopes and ignores inherited values in a section', () => {
+    const section = (type: string, scope: string) => ({
+      type: 'Group',
+      elements: [{ type, scope }],
+    });
+    const list = section('ListWithDetail', '#/properties/contacts');
+    expect(groupHasData(list, { rows: [{ contacts: [{ active: false }] }] }, 'rows.0')).toBe(true);
+    expect(groupHasData(list, { rows: [{ contacts: [{ name: ' ' }] }] }, 'rows.0')).toBe(false);
+    expect(
+      groupHasData(
+        list,
+        { contacts: [{ active: false }] },
+        '',
+        (element) => element.type !== 'ListWithDetail',
+      ),
+    ).toBe(false);
+
+    const reserved = section('Control', '#/properties/constructor');
+    expect(groupHasData(reserved, {})).toBe(false);
+    expect(groupHasData(reserved, { constructor: 0 })).toBe(true);
+  });
   it.each([
     [undefined, '32px'],
     [64, '64px'],
@@ -93,6 +114,30 @@ describe('Svelte layout parity', () => {
     const empty = render({ type: 'ImageView', options: { src: 4 } });
     expect(empty.find('img').exists()).toBe(false);
     empty.unmount();
+  });
+  it('keeps a vertical separator intrinsic while honoring an authored width', () => {
+    const layout = resolveLayoutSizing(undefined, undefined, 'row');
+    const separator = { type: 'Separator', options: { vertical: true } };
+    expect(resolveLayoutItem(separator, 0, layout).style.flex).toBe('0 1 1px');
+    expect(resolveLayoutItem({ type: 'Separator' }, 1, layout).style.flex).toBe('1 1 0px');
+    const wide = { ...separator, options: { vertical: true, layout: { width: 8 } } };
+    expect(resolveLayoutItem(wide, 2, layout).style.flex).toBe('0 1 8px');
+
+    const view = render(separator);
+    expect(view.get('hr').attributes('aria-orientation')).toBe('vertical');
+    view.unmount();
+  });
+  it('ignores negative CSS lengths before applying gap and Spacer fallbacks', () => {
+    const layout = resolveLayoutSizing(
+      { gap: '-2rem' },
+      { jsonformsExtended: { layoutDefaults: { gap: 8 } } },
+      'row',
+    );
+    expect(layout.style.gap).toBe('8px');
+    expect(layout.diagnostics).toHaveLength(1);
+    const spacer = { type: 'Spacer', size: '-12px' };
+    expect(resolveLayoutItem(spacer, 0, layout).style.flex).toBe('0 1 32px');
+    expect(resolveLayoutItem({ ...spacer, size: 0 }, 1, layout).style.flex).toBe('0 1 0px');
   });
   it('reallocates hidden children before forming rows', async () => {
     const view = render(
@@ -225,5 +270,18 @@ describe('portable sizing hints', () => {
     expect(auto.diagnostics.map(({ code }) => code)).toEqual(['splitLayout.spanUnsupported']);
     expect(spacer({ span: 2, width: 100 }).style.flex).toBe('0 1 100px');
     expect(spacer({}).style.flex).toBe('0 1 32px');
+  });
+
+  it('allows native percentage panes when a child explicitly clears the horizontal minimum', () => {
+    const row = resolveLayoutSizing({ minItemWidth: 100 }, undefined, 'row', true);
+    const column = resolveLayoutSizing(undefined, undefined, 'column', true);
+    const control = (layout: Record<string, unknown>) => ({ type: 'Control', options: { layout } });
+    const flexible = control({ minWidth: 0, weight: 2 });
+    expect(resolveLayoutItem(flexible, 0, row).splitWeight).toBe(2);
+    expect(resolveLayoutItem(control({ weight: 2 }), 0, row).splitWeight).toBeUndefined();
+    expect(
+      resolveLayoutItem(control({ minWidth: 0, maxWidth: 0 }), 0, row).splitWeight,
+    ).toBeUndefined();
+    expect(resolveLayoutItem(flexible, 0, column).splitWeight).toBeUndefined();
   });
 });

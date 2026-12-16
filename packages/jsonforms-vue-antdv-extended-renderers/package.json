@@ -38,6 +38,9 @@
     "clean": "rimraf lib",
     "type-check": "vue-tsc --noEmit -p tsconfig.json"
   },
+  "dependencies": {
+    "@ant-design/icons-vue": "catalog:"
+  },
   "peerDependencies": {
     "@chobantonov/jsonforms-vue-antdv-renderers": "workspace:*",
     "@chobantonov/jsonforms-vue-extended-renderers": "workspace:*",

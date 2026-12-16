@@ -1,45 +1,40 @@
 <template>
   <PrimitivePresence
-    :path="path"
-    :input-id="typeof inputProps?.id === 'string' ? inputProps.id : undefined"
-    :value="value"
-    :kind="kind"
-    :disabled="disabled"
-    :clearable="clearable"
-    :clear-value="kind === 'null' ? nullClearValue : booleanClearValue"
+    v-bind="primitivePresenceProps(props, booleanClearValue, nullClearValue)"
     @change="$emit('change', $event)"
   >
-    <template #default="{ checked, indeterminate, describe, change }">
+    <template #default="{ checked, indeterminate, disabled, readonly, describe, change }">
       <component
         :is="toggle ? Switch : Checkbox"
         v-bind="inputProps"
+        :aria-readonly="readonly || undefined"
         :aria-describedby="describe(inputProps?.['aria-describedby'])"
         :model-value="!toggle && indeterminate ? 'indeterminate' : checked"
         :class="toggle ? 'jsonforms-shadcn-switch' : 'jsonforms-shadcn-checkbox'"
         :disabled="disabled"
         @update:model-value="change"
       />
-      <span v-if="label">{{ label }}</span>
+      <FieldLabel v-if="label" :for="inputId">{{ label }}</FieldLabel>
     </template>
   </PrimitivePresence>
 </template>
 
 <script setup lang="ts">
-import { PrimitivePresence } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  PrimitivePresence,
+  primitivePresenceProps,
+  type PrimitiveFieldProps,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { Checkbox } from '@jsonforms-vue-shadcn-ui/checkbox';
+import { FieldLabel } from '@jsonforms-vue-shadcn-ui/field';
 import { Switch } from '@jsonforms-vue-shadcn-ui/switch';
+import { computed } from 'vue';
 import { determineClearValue } from '../util';
 
-defineProps<{
-  value?: unknown;
-  path: string;
-  kind?: 'boolean' | 'null';
-  disabled?: boolean;
-  clearable?: boolean;
-  toggle?: boolean;
-  label?: string;
-  inputProps?: Record<string, unknown>;
-}>();
+const props = defineProps<PrimitiveFieldProps>();
+const inputId = computed(() =>
+  typeof props.inputProps?.id === 'string' ? props.inputProps.id : undefined,
+);
 defineEmits<{ change: [boolean | null | undefined] }>();
 const booleanClearValue = determineClearValue(false);
 const nullClearValue = determineClearValue(null);

@@ -54,29 +54,52 @@ describe('Monaco renderer helpers', () => {
     expect(resolveMonacoRowCount({ ...options, minRows: 6 }, 8)).toBe(6);
   });
 
-  it('abandons a pending initialization action if the user edits before its provider is ready', async () => {
-    vi.useFakeTimers();
-    try {
-      let version = 1;
-      let ready = false;
-      const model = { getVersionId: () => version, getLanguageId: () => 'json' };
-      const run = vi.fn();
-      const instance = {
-        getModel: () => model,
-        getAction: () => ({ isSupported: () => ready, run }),
-      } as unknown as editor.IStandaloneCodeEditor;
+  it.each(['model edit', 'read-only transition', 'disabled transition'])(
+    'abandons a pending initialization action after a %s',
+    async (reason) => {
+      vi.useFakeTimers();
+      try {
+        let version = 1;
+        let ready = false;
+        const options = { readOnly: false, domReadOnly: false };
+        let configurationChanged: () => void = () => undefined;
+        const dispose = vi.fn();
+        const model = { getVersionId: () => version, getLanguageId: () => 'json' };
+        const run = vi.fn();
+        const instance = {
+          getModel: () => model,
+          getAction: () => ({ isSupported: () => ready, run }),
+          getRawOptions: () => options,
+          onDidChangeConfiguration(listener: () => void) {
+            configurationChanged = listener;
+            return { dispose };
+          },
+        } as unknown as editor.IStandaloneCodeEditor;
 
-      const pending = runMonacoInitActions(instance, ['editor.action.formatDocument'], () => false);
-      version += 1;
-      ready = true;
-      await vi.advanceTimersByTimeAsync(25);
-      await pending;
+        const pending = runMonacoInitActions(
+          instance,
+          ['editor.action.formatDocument'],
+          () => false,
+        );
+        if (reason === 'model edit') version += 1;
+        else {
+          const permission = reason === 'read-only transition' ? 'readOnly' : 'domReadOnly';
+          options[permission] = true;
+          configurationChanged();
+          options[permission] = false;
+          configurationChanged();
+        }
+        ready = true;
+        await vi.advanceTimersByTimeAsync(25);
+        await pending;
 
-      expect(run).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        expect(run).not.toHaveBeenCalled();
+        expect(dispose).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });
 
 it('dispatches explicit code profiles for strings without a language', () => {

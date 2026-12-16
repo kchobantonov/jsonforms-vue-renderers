@@ -1,8 +1,12 @@
+import { useVuetifyControl } from '../util/controlFeedback';
 import {
+  choicePermissions,
+  isRadioChoiceEditable,
+  radioChoiceProps,
   resolveChoiceOrientation,
   useChoiceOptions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import type { ControlElement } from '@jsonforms/core';
+import type { ControlElement, ControlProps } from '@jsonforms/core';
 import {
   useJsonFormsEnumControl,
   useJsonFormsOneOfEnumControl,
@@ -14,12 +18,29 @@ import {
   AutocompleteOneOfEnumControlRenderer,
   RadioGroupControlRenderer,
   OneOfRadioGroupControlRenderer,
-  useVuetifyControl,
 } from '@jsonforms/vue-vuetify';
 import { computed, type Component } from 'vue';
 import { VAutocomplete, VRadioGroup, VSelect } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
 import { useVuetifyChoiceSearch } from '../util/choiceSearch';
+
+function radioGroupProps(
+  control: Pick<ControlProps, 'uischema' | 'label' | 'errors'> &
+    Parameters<typeof radioChoiceProps>[0],
+  native: Record<string, unknown>,
+) {
+  const orientation = resolveChoiceOrientation(control.uischema.options, control.config);
+  return {
+    inline: orientation === 'horizontal',
+    'aria-orientation': orientation,
+    'aria-label': control.label,
+    ...radioChoiceProps(control, native),
+    'aria-invalid': !!control.errors || undefined,
+    readonly: control.readonly || native.readonly === true,
+    editor: VRadioGroup,
+    group: true,
+  };
+}
 
 function enumRenderer(
   renderer: Component,
@@ -36,19 +57,60 @@ function enumRenderer(
     },
     setup(props: RendererProps<ControlElement>) {
       const binding = useVuetifyControl(useControl(props));
+      const radioProps = computed(() =>
+        radioGroupProps(binding.control.value, binding.vuetifyProps('v-radio-group')),
+      );
+      const searchable = computed(() => binding.appliedOptions.value.autocomplete === true);
+      const selectPath = computed(() => (searchable.value ? 'v-autocomplete' : 'v-select'));
+      const nativeSelect = computed(() => binding.vuetifyProps(selectPath.value));
+      const selectPermission = computed(() =>
+        choicePermissions(binding.control.value, nativeSelect.value),
+      );
       const choice = useChoiceOptions(
         binding.control,
-        binding.onChange,
+        (value) => {
+          const editable = radio
+            ? isRadioChoiceEditable(radioProps.value)
+            : selectPermission.value.editable;
+          if (editable) binding.onChange(value);
+        },
         radio ? undefined : determineClearValue(''),
       );
       const search = radio ? undefined : useVuetifyChoiceSearch();
+      function selectWidgetProps(path: string) {
+        if (path !== selectPath.value) return binding.vuetifyProps(path);
+        const { disabled, readonly } = selectPermission.value;
+        return {
+          ...(searchable.value ? search?.value : undefined),
+          ...nativeSelect.value,
+          disabled,
+          readonly,
+          'aria-invalid': !!binding.control.value.errors,
+          editor: searchable.value ? VAutocomplete : VSelect,
+          adornments: binding.appliedOptions.value,
+          canClear: choice.canClear.value,
+        };
+      }
+      function radioWidgetProps(path: string) {
+        if (path === 'v-radio-group') {
+          return {
+            ...radioProps.value,
+            clearable: binding.clearable.value,
+            canClear: choice.canClear.value,
+          };
+        }
+        const radioOption = /^v-radio\[(\d+)\]$/.exec(path);
+        if (!radioOption) return binding.vuetifyProps(path);
+        const indexed = choice.indexed.value[Number(radioOption[1])];
+        return binding.vuetifyProps(`v-radio[${String(indexed?.choiceValue)}]`);
+      }
       return {
         ...binding,
         appliedOptions: radio
           ? binding.appliedOptions
           : computed(() => ({
               ...binding.appliedOptions.value,
-              autocomplete: binding.appliedOptions.value.autocomplete === true,
+              autocomplete: searchable.value,
             })),
         control: computed(() => ({
           ...binding.control.value,
@@ -56,45 +118,7 @@ function enumRenderer(
           options: choice.indexed.value,
         })),
         onChange: choice.select,
-        vuetifyProps(path: string) {
-          if (path === 'v-autocomplete' && search) {
-            return {
-              ...search.value,
-              ...binding.vuetifyProps(path),
-              editor: VAutocomplete,
-              adornments: binding.appliedOptions.value,
-              canClear: choice.canClear.value,
-            };
-          }
-          if (path === 'v-select' && !radio) {
-            return {
-              ...binding.vuetifyProps(path),
-              editor: VSelect,
-              adornments: binding.appliedOptions.value,
-              canClear: choice.canClear.value,
-            };
-          }
-          if (path === 'v-radio-group' && radio) {
-            const { uischema, config } = binding.control.value;
-            const orientation = resolveChoiceOrientation(uischema.options, config);
-            return {
-              inline: orientation === 'horizontal',
-              'aria-orientation': orientation,
-              'aria-label': binding.control.value.label,
-              ...binding.vuetifyProps(path),
-              editor: VRadioGroup,
-              group: true,
-              clearable: binding.clearable.value,
-              canClear: choice.canClear.value,
-            };
-          }
-          const radioOption = /^v-radio\[(\d+)\]$/.exec(path);
-          if (radioOption && radio) {
-            const indexed = choice.indexed.value[Number(radioOption[1])];
-            return binding.vuetifyProps(`v-radio[${String(indexed?.choiceValue)}]`);
-          }
-          return binding.vuetifyProps(path);
-        },
+        vuetifyProps: radio ? radioWidgetProps : selectWidgetProps,
       };
     },
   } as unknown as Component;

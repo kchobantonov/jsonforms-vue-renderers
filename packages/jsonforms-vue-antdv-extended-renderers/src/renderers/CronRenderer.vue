@@ -8,15 +8,12 @@
     <InputAdornmentFrame family="antdv" :options="appliedOptions" :invalid="!!errors">
       <ClearableTextField :show="canClear" :clear-label="clearLabel" restore-focus @clear="clear">
         <Input
-          :id="`${control.id}-input`"
+          ref="expression"
           :class="styles.control.input"
-          :disabled="!control.enabled"
-          :readonly="control.readonly"
           :autofocus="appliedOptions.focus"
           :placeholder="appliedOptions.placeholder ?? '0 0/15 * * * *'"
           :required="control.required"
-          :aria-invalid="!!errors"
-          v-bind="antdvProps('Input')"
+          v-bind="inputProps"
           :status="errors ? 'error' : undefined"
           :allow-clear="false"
           :value="text"
@@ -26,7 +23,45 @@
         >
           <template #prefix>
             <Popover :open="open" trigger="click" placement="bottomLeft" @update:open="toggle">
-              <template #content><CronPicker :editor="editor" /></template>
+              <template #content>
+                <CronPicker :editor="editor" :widgets="pickerWidgets">
+                  <template #period="period">
+                    <Select
+                      :id="period.id"
+                      :aria-labelledby="period.labelId"
+                      :value="period.value"
+                      :options="period.options"
+                      :placeholder="period.placeholder"
+                      :disabled="period.disabled"
+                      :get-popup-container="cronPopupContainer"
+                      @update:value="period.change"
+                    />
+                  </template>
+                  <template #choices="row">
+                    <ClearableTextField
+                      :show="row.canReset"
+                      :clear-label="row.resetLabel"
+                      trailing-icon
+                      restore-focus
+                      @clear="row.reset"
+                    >
+                      <Select
+                        :id="row.id"
+                        :aria-labelledby="row.labelId"
+                        :value="row.selected"
+                        :options="row.choices"
+                        :placeholder="row.every"
+                        :disabled="row.disabled"
+                        :get-popup-container="cronPopupContainer"
+                        style="inline-size: 100%"
+                        mode="multiple"
+                        max-tag-count="responsive"
+                        @update:value="row.change"
+                      />
+                    </ClearableTextField>
+                  </template>
+                </CronPicker>
+              </template>
               <Button type="text" size="small" :disabled="!editable" :aria-label="pickerLabel">
                 <span aria-hidden="true">◷</span>
               </Button>
@@ -47,25 +82,38 @@ import {
 import {
   CronPicker,
   InputAdornmentFrame,
-  useCronInput,
+  useCronField,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { Button, Input, Popover } from 'ant-design-vue';
-import { computed } from 'vue';
+import { Button, Input, Popover, Select } from 'ant-design-vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const binding = useJsonFormsControl(props as RendererProps<ControlElement>);
 const { control, controlWrapper, styles, appliedOptions, antdvProps, handleFocus, handleBlur } =
   useAntdvControl(binding);
-const editor = useCronInput(control, appliedOptions, (value) =>
-  binding.handleChange(control.value.path, value),
+const { editor, inputProps, errors, blur } = useCronField(
+  control,
+  appliedOptions,
+  binding.handleChange,
+  () => antdvProps('Input'),
+  handleBlur,
 );
 const { canClear, clearLabel, clear, text, open, toggle, editable, pickerLabel, change } = editor;
-const errors = computed(() => control.value.errors || editor.error.value);
+const pickerWidgets = {
+  input: {
+    component: Input,
+    model: 'value' as const,
+    props: { size: 'small' },
+    errorProps: { status: 'error' },
+    clearWrapper: ClearableTextField,
+  },
+  button: Button,
+  cancelProps: { type: 'default', size: 'small' },
+  confirmProps: { type: 'primary', size: 'small' },
+};
 
-function blur() {
-  editor.flush();
-  handleBlur();
+function cronPopupContainer(trigger: HTMLElement) {
+  return trigger.closest<HTMLElement>('.ant-popover') ?? trigger.parentElement ?? trigger;
 }
 </script>

@@ -1,36 +1,36 @@
 <template>
   <ControlWrapper
-    v-bind="{ ...controlWrapper, errors: colorError || controlWrapper.errors }"
+    v-bind="{ ...controlWrapper, errors: colorInput.error || controlWrapper.errors }"
     :styles="styles"
     :applied-options="appliedOptions"
     :is-focused="isFocused"
   >
     <div class="jsonforms-color-field">
-      <span v-if="!textEntry">{{ computedLabel }}</span>
+      <span v-if="!colorInput.textEntry">{{ computedLabel }}</span>
       <SharedColorPicker
         v-if="!inlinePicker"
         v-bind="pickerProps"
         v-on="pickerEvents"
-        :id="textEntry ? undefined : `${control.id}-input`"
+        :id="colorInput.textEntry ? undefined : `${control.id}-input`"
       />
       <VTextField
-        v-if="textEntry"
+        v-if="colorInput.textEntry"
         :id="`${control.id}-input`"
         class="jsonforms-color-text"
-        :model-value="textValue"
-        :disabled="!control.enabled"
+        :model-value="colorInput.text"
+        :disabled="colorInput.inputDisabled"
         :readonly="control.readonly"
-        :placeholder="placeholder"
+        :placeholder="colorInput.placeholder"
         v-bind="vuetifyProps('v-text-field')"
-        :error-messages="colorError || control.errors"
+        :error-messages="colorInput.error || control.errors"
         :label="computedLabel"
         :hint="control.description"
         :persistent-hint="persistentHint()"
         :autofocus="appliedOptions.focus"
         :class="styles.control.input"
         :required="control.required"
-        :clearable="clearable && editable"
-        @update:model-value="changeText($event ?? '')"
+        :clearable="clearable && colorInput.editable"
+        @update:model-value="colorInput.changeText($event ?? '')"
         @focus="handleFocus"
         @blur="flushAndBlur"
       >
@@ -43,22 +43,23 @@
         </template>
       </VTextField>
     </div>
-    <p v-if="!textEntry && colorError" role="alert">{{ colorError }}</p>
+    <p v-if="!colorInput.textEntry && colorInput.error" role="alert">{{ colorInput.error }}</p>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import {
   InputAdornmentGroup,
   SharedColorPicker,
   useColorInput,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { normalizeInputAdornments } from '@chobantonov/jsonforms-vue-renderer-common';
+import { useInputAdornments } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
+import { ControlWrapper, determineClearValue } from '@jsonforms/vue-vuetify';
 import { VTextField } from 'vuetify/components';
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
@@ -77,37 +78,25 @@ const {
   vuetifyProps,
 } = useVuetifyControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 
-const {
-  changeColor,
-  changeText,
-  clear,
-  color,
-  editable,
-  error: colorError,
-  flush,
-  format,
-  placeholder,
-  text: textValue,
-  textEntry,
-} = useColorInput(control, appliedOptions, onChange, clearValue);
-const startAdornments = computed(() =>
-  normalizeInputAdornments(appliedOptions.value.startAdornment),
-);
-const endAdornments = computed(() => normalizeInputAdornments(appliedOptions.value.endAdornment));
+const colorInput = reactive(useColorInput(control, appliedOptions, onChange, clearValue));
+const { startAdornments, endAdornments } = useInputAdornments(() => appliedOptions.value);
 const inlinePicker = computed(
-  () => textEntry.value && (startAdornments.value.length > 0 || endAdornments.value.length > 0),
+  () =>
+    colorInput.textEntry && (startAdornments.value.length > 0 || endAdornments.value.length > 0),
 );
 const pickerProps = computed(() => ({
   label: control.value.label,
-  color: color.value,
-  format: format.value,
-  disabled: !editable.value,
-  clearable: clearable.value && !!textValue.value,
-  error: colorError.value,
+  ...colorInput.picker,
+  clearable: clearable.value && !!colorInput.text,
 }));
-const pickerEvents = { change: changeColor, clear, focus: handleFocus, blur: handleBlur };
+const pickerEvents = {
+  change: colorInput.changeColor,
+  clear: colorInput.clear,
+  focus: handleFocus,
+  blur: handleBlur,
+};
 function flushAndBlur() {
-  flush();
+  colorInput.flush();
   handleBlur();
 }
 </script>

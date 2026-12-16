@@ -69,12 +69,11 @@ export const searchParams = (args: ProviderArgs) => {
 };
 
 function temporal(defaultFormat: string) {
-  return (args: ProviderArgs) => {
+  return (args: ProviderArgs) => () => {
     const date = nowOffset(args);
-    const result = date.isValid()
+    return date.isValid()
       ? date.local().format(stringArg(args, 'format') ?? defaultFormat)
       : undefined;
-    return () => result;
   };
 }
 
@@ -82,11 +81,10 @@ export const datetimeOffset = temporal('YYYY-MM-DDTHH:mm:ss.SSS');
 export const timeOffset = temporal('HH:mm:ss.SSS');
 export const dateOffset = temporal('YYYY-MM-DD');
 
-export const dateUnit = (args: ProviderArgs) => {
+export const dateUnit = (args: ProviderArgs) => () => {
   const date = nowOffset(args);
   const unit = (stringArg(args, 'unit') ?? 'millisecond') as UnitType;
-  const result = date.isValid() ? date.local().get(unit) : undefined;
-  return () => result;
+  return date.isValid() ? date.local().get(unit) : undefined;
 };
 
 function nowOffset(args: ProviderArgs) {

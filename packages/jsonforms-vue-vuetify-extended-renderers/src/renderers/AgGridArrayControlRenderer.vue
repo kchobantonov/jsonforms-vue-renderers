@@ -34,6 +34,14 @@
     </ArrayTableToolbar>
 
     <v-card-text v-bind="vuetifyProps('v-card-text')">
+      <VAlert v-if="addedHidden" type="info" variant="tonal" density="compact" role="status">
+        {{ t('collection.addedHidden', 'The new item is hidden by the current filter.') }}
+        <template #append>
+          <VBtn variant="text" @click="revealFilteredAddition">
+            {{ t('collection.clearFilters', 'Clear filters') }}
+          </VBtn>
+        </template>
+      </VAlert>
       <TableDetailFrame
         :control="control"
         :panel="panel"
@@ -96,6 +104,7 @@
 </template>
 
 <script lang="ts">
+import { useVuetifyArrayControl } from '../util/controlFeedback';
 import CollectionPager from '../components/CollectionPager.vue';
 import ArrayTableToolbar from '../components/ArrayTableToolbar.vue';
 import {
@@ -103,6 +112,8 @@ import {
   fileControlTester,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
+  createArrayItemValue,
+  CellFeedbackIdScope,
   isControlEditable,
   useArrayPanelState,
   useRowDetails,
@@ -113,7 +124,6 @@ import {
   tableColumns,
   useLabelEvaluator,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { resolveTableCellUiSchema } from '../overrides/ArrayTableRenderer';
 import VAgGrid from '../components/VAgGrid/VAgGrid.vue';
 import { useIcons } from '../icons';
 import { useGridTablePages } from '../util/gridTablePages';
@@ -121,9 +131,11 @@ import TableDetailFrame from '../components/TableDetailFrame.vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import { gridDetailColumn, useGridRowDetails } from '../util/gridRowDetails';
 import { gridRowValue, useGridRows } from '../util/gridRows';
+import { useGridNativeEditing } from '../util/gridNativeEditing';
 import { useGridRowRemoval } from '../util/useGridRowRemoval';
 import {
   fileColumnOptions,
+  gridCellBinding,
   gridLeaves,
   isFormColumn,
   mapGridColumns,
@@ -133,8 +145,6 @@ import {
 } from '../util/gridTableColumns';
 import {
   composePaths,
-  createDefaultValue,
-  Resolve,
   type ControlElement,
   type JsonSchema,
   type mapStateToArrayControlProps,
@@ -146,7 +156,7 @@ import {
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import { useVuetifyArrayControl } from '@jsonforms/vue-vuetify';
+
 import type {
   CellRendererSelectorResult,
   ColDef,
@@ -159,6 +169,7 @@ import type {
   RowSelectionOptions,
   SelectionChangedEvent,
   SortChangedEvent,
+  ValueGetterFunc,
 } from 'ag-grid-community';
 import isEqual from 'lodash/isEqual';
 import startCase from 'lodash/startCase';
@@ -167,6 +178,7 @@ import {
   defineComponent,
   h,
   inject,
+  provide,
   nextTick,
   ref,
   shallowRef,
@@ -176,6 +188,7 @@ import {
   type PropType,
 } from 'vue';
 import {
+  VAlert,
   VBtn,
   VCard,
   VCardActions,
@@ -188,16 +201,14 @@ import {
 
 type ArrayControl = ReturnType<typeof mapStateToArrayControlProps>;
 
-function resolveCellSchema(
-  control: Pick<ArrayControl, 'schema' | 'rootSchema'>,
-  propertyName: string,
-): JsonSchema {
-  if (!propertyName) return control.schema;
-  return (
-    Resolve.schema(control.schema, `#/properties/${propertyName}`, control.rootSchema) ??
-    control.schema.properties?.[propertyName] ??
-    control.schema
-  );
+const gridScopes = new WeakMap<GridApi, number>();
+let nextGridScope = 0;
+
+function gridCellScope(params: ICellRendererParams, field: string) {
+  let scope = gridScopes.get(params.api);
+  if (scope === undefined) gridScopes.set(params.api, (scope = nextGridScope++));
+  const column = params.column?.getColId() ?? field;
+  return [scope, params.node.id ?? '', column].map(encodeURIComponent).join(':');
 }
 
 const components = {
@@ -218,15 +229,23 @@ const components = {
       },
     },
     setup({ params }) {
+      // AG Grid mounts cell components outside the grid's Vue component tree.
+      provide(CellFeedbackIdScope, gridCellScope(params, params.propertyName));
       return () => {
         const { propertyName, rowBound, node, control: currentControl, sourceIndex } = params;
         const index = sourceIndex(node.id);
         if (index === undefined) return null;
         const control = currentControl.value;
         const arrayItemPath = composePaths(control.path, String(index));
+        const { schema, ui, authoredSchema } = gridCellBinding(
+          control,
+          propertyName,
+          rowBound ? '#' : undefined,
+        );
         return h(DispatchCell, {
-          schema: resolveCellSchema(control, rowBound ? '' : propertyName),
-          uischema: resolveTableCellUiSchema(control, propertyName, rowBound),
+          schema,
+          authoredSchema,
+          uischema: ui,
           path: composePaths(arrayItemPath, rowBound ? '' : propertyName),
           arrayItemPath,
           enabled: control.enabled,
@@ -253,6 +272,7 @@ const components = {
 const AgGridArrayControlRenderer = defineComponent({
   name: 'AgGridArrayControlRenderer',
   components: {
+    VAlert,
     VBtn,
     VCard,
     VCardActions,
@@ -274,24 +294,19 @@ const AgGridArrayControlRenderer = defineComponent({
     const input = useVuetifyArrayControl(useJsonFormsArrayControl(props));
     const form = useJsonForms();
     const hostContext = inject(LabelInterpolationContextKey, undefined);
-    const { gridRows, getRowId, sourceIndex } = useGridRows(() => input.control.value.data);
-
     const gridApi = shallowRef<GridApi | null>(null);
     const selectedIndexes = ref<number[]>([]);
     const gridHost = ref<HTMLElement>();
     const panel = useArrayPanelState(input.control);
     const detail: RowDetailState = useRowDetails(input.control);
+    const { gridRows, getRowId, sourceIndex } = useGridRows(
+      () => input.control.value.data,
+      detail.isScopedRowUpdate,
+    );
     const { highlight, selectGridRow } = useGridRowDetails(detail, gridHost, gridApi);
 
     const editable = computed(() => isControlEditable(input.control.value));
     const dataLength = computed(() => input.control.value.data?.length ?? 0);
-    const canAdd = computed(
-      () =>
-        editable.value &&
-        input.appliedOptions.value.disableAdd !== true &&
-        (!input.appliedOptions.value.restrict ||
-          dataLength.value < (input.control.value.arraySchema?.maxItems ?? Infinity)),
-    );
     const sortedGrid = ref(false);
     const filteredGrid = ref(false);
 
@@ -320,6 +335,13 @@ const AgGridArrayControlRenderer = defineComponent({
         baseGridOptions.value.columnDefs ??
         tableColumns(schema.value, props.uischema.options?.columnDefs),
     );
+    const nativeEditing = useGridNativeEditing(
+      input.control,
+      authoredColumns,
+      sourceIndex,
+      gridApi,
+      detail.dispatchRowEdit,
+    );
     const formColumns = computed(() =>
       gridLeaves(authoredColumns.value).filter((column) => isFormColumn(column, schema.value)),
     );
@@ -347,36 +369,39 @@ const AgGridArrayControlRenderer = defineComponent({
       { flush: 'post' },
     );
 
+    const summaryValueGetter =
+      (summary: NonNullable<ReturnType<typeof labelCellSummary>>): ValueGetterFunc =>
+      ({ data, node }) => {
+        if (!node || node.sourceRowIndex < 0) return '';
+        return labelSummaryText(
+          form,
+          summary,
+          composePaths(input.control.value.path, String(node.sourceRowIndex)),
+          gridRowValue(data),
+          toValue(hostContext),
+          evaluator.value,
+        );
+      };
+
     const gridValueOptions = (
-      defaults: ColDef | undefined,
+      { filter, valueGetter }: ColDef,
       rowBound: boolean,
       summary: ReturnType<typeof labelCellSummary>,
     ): ColDef => {
       if (!summary) {
-        return rowBound
-          ? { valueGetter: defaults?.valueGetter ?? (({ data }) => gridRowValue(data)) }
-          : {};
+        return rowBound ? { valueGetter: valueGetter ?? (({ data }) => gridRowValue(data)) } : {};
       }
       return {
-        filter: defaults?.filter ?? 'agTextColumnFilter',
-        valueGetter:
-          defaults?.valueGetter ??
-          (({ data, node }) => {
-            if (!node || node.sourceRowIndex < 0) return '';
-            return labelSummaryText(
-              form,
-              summary,
-              composePaths(input.control.value.path, String(node.sourceRowIndex)),
-              gridRowValue(data),
-              toValue(hostContext),
-              evaluator.value,
-            );
-          }),
+        filter: filter ?? 'agTextColumnFilter',
+        valueGetter: valueGetter ?? summaryValueGetter(summary),
       };
     };
 
+    const showDragColumn = computed(
+      () => editable.value && input.appliedOptions.value.showSortButtons,
+    );
     const columnDefs = computed<GridColumn[]>(() => {
-      const defaults = baseGridOptions.value.defaultColDef;
+      const defaults = baseGridOptions.value.defaultColDef ?? {};
       const columnControl = {
         schema: schema.value,
         uischema: props.uischema,
@@ -384,11 +409,13 @@ const AgGridArrayControlRenderer = defineComponent({
       };
       const columns = mapGridColumns(authoredColumns.value, (column) => {
         const { scope, ...native } = column;
-        if (!isFormColumn(column, schema.value)) return native;
+        if (!isFormColumn(column, schema.value)) return nativeEditing.unboundColumn(native);
         const { field } = column;
-        const rowBound = scope === '#' || field === '';
-        const cellSchema = resolveCellSchema(columnControl, rowBound ? '' : field);
-        const cellUi = resolveTableCellUiSchema(columnControl, field, rowBound);
+        const {
+          rowBound,
+          schema: cellSchema,
+          ui: cellUi,
+        } = gridCellBinding(columnControl, field, scope);
         const summary = labelCellSummary(cellUi.options?.summary);
         const file =
           fileControlTester({ ...cellUi, scope: '#' }, cellSchema, {
@@ -407,17 +434,14 @@ const AgGridArrayControlRenderer = defineComponent({
         return {
           headerName: cellSchema.title ?? startCase(field),
           autoHeight: true,
-          editable: defaults?.editable ?? false,
-          ...(file && fileColumnOptions(defaults)),
+          ...fileColumnOptions(file, defaults),
           ...gridValueOptions(defaults, rowBound, summary),
           ...rendererDefaults(native, defaults, cellRendererSelector, !!summary),
           ...native,
+          editable: nativeEditing.allowEdit(native, defaults),
         };
       });
-      const result =
-        editable.value && input.appliedOptions.value.showSortButtons
-          ? withDragColumn(columns)
-          : columns;
+      const result = showDragColumn.value ? withDragColumn(columns) : columns;
       return detail.options.value ? [...result, gridDetailColumn(detail)] : result;
     });
 
@@ -447,6 +471,26 @@ const AgGridArrayControlRenderer = defineComponent({
         },
         components: { ...components, ...baseOptions.components },
         suppressRowDrag: suppressRowDrag.value,
+        readOnlyEdit: true,
+        onCellEditingStarted(event) {
+          nativeEditing.start(event);
+          const notify =
+            (gridProps.value as GridOptions).onCellEditingStarted ??
+            baseOptions.onCellEditingStarted;
+          notify?.(event);
+        },
+        onCellEditingStopped(event) {
+          nativeEditing.stop(event);
+          const notify =
+            (gridProps.value as GridOptions).onCellEditingStopped ??
+            baseOptions.onCellEditingStopped;
+          notify?.(event);
+        },
+        onCellEditRequest(event) {
+          const notify =
+            (gridProps.value as GridOptions).onCellEditRequest ?? baseOptions.onCellEditRequest;
+          nativeEditing.request(event, notify);
+        },
         getRowId,
       };
     });
@@ -462,8 +506,11 @@ const AgGridArrayControlRenderer = defineComponent({
       syncSelection(api);
       highlight();
     };
+    const isGridSorted = (api: GridApi) => api.getColumnState().some((col) => col.sort);
     const onGridReady = (event: GridReadyEvent) => {
       gridApi.value = event.api;
+      sortedGrid.value = isGridSorted(event.api);
+      filteredGrid.value = event.api.isAnyFilterPresent();
       paging.syncRows(event.api);
       paging.syncPage(event.api);
     };
@@ -479,6 +526,13 @@ const AgGridArrayControlRenderer = defineComponent({
         input.removeItems?.(path, indices)();
         gridApi.value?.deselectAll();
       },
+      () => props.schema,
+    );
+    const canAdd = computed(
+      () =>
+        editable.value &&
+        input.appliedOptions.value.disableAdd !== true &&
+        dataLength.value < removal.bounds.value.maxItems,
     );
     let removeTrigger: HTMLButtonElement | undefined;
     function requestRowRemoval(event: MouseEvent) {
@@ -499,24 +553,31 @@ const AgGridArrayControlRenderer = defineComponent({
     };
 
     const onSortChanged = (event: SortChangedEvent) => {
-      sortedGrid.value = event.api.getColumnState().some((col) => col.sort);
+      sortedGrid.value = isGridSorted(event.api);
     };
 
     const onFilterChanged = (event: FilterChangedEvent) => {
-      filteredGrid.value = Object.keys(event.api.getFilterModel()).length > 0;
+      filteredGrid.value = event.api.isAnyFilterPresent();
     };
 
-    const onRowDragEnd = (event: RowDragEndEvent) => {
-      if (suppressRowDrag.value) return;
-      const from = event.node.sourceRowIndex;
+    function dragDestination(event: RowDragEndEvent, from: number) {
       const to = event.overNode?.sourceRowIndex;
-      if (from < 0 || to === undefined || to < 0 || from === to) return;
+      return to === from ? undefined : to;
+    }
+
+    const onRowDragEnd = (event: RowDragEndEvent) => {
+      const canReorder = () =>
+        !suppressRowDrag.value && !event.api.isAnyFilterPresent() && !isGridSorted(event.api);
+      if (!canReorder()) return;
+      const from = event.node.sourceRowIndex;
+      const to = dragDestination(event, from);
+      if (to === undefined) return;
 
       void detail.mutateRows([from, to], ([source, target]) => {
-        if (suppressRowDrag.value) return;
+        if (!canReorder()) return;
         const { path } = input.control.value;
-        const step = source > target ? -1 : 1;
-        const move = source > target ? input.moveUp : input.moveDown;
+        const step = Math.sign(target - source);
+        const move = step < 0 ? input.moveUp : input.moveDown;
         for (let index = source; index !== target; index += step) move?.(path, index)();
         event.api.clearFocusedCell();
       });
@@ -559,14 +620,13 @@ const AgGridArrayControlRenderer = defineComponent({
   },
   methods: {
     composePaths,
-    createDefaultValue,
     addButtonClick() {
       if (!this.canAdd) return;
       this.addAndReveal(
-        this.addItem(
-          this.control.path,
-          createDefaultValue(this.control.schema, this.control.rootSchema),
-        ),
+        () => {
+          const { path, schema, rootSchema } = this.control;
+          this.addItem(path, createArrayItemValue(schema, rootSchema))();
+        },
         () => this.canAdd,
       );
     },

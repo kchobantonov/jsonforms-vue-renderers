@@ -1,35 +1,44 @@
 <template>
   <Card v-if="showRegions" :class="input.styles.group.root" v-bind="input.antdvProps('Card')">
-    <GroupRegions :layout="input.layout.value" :group="group" :item-class="input.styles.group.item">
+    <GroupRegions
+      :validation-summary="SectionValidationSummary"
+      :layout="input.layout.value"
+      :group="group"
+      :item-class="input.styles.group.item"
+    >
       <template #disclosure="disclosure">
         <GroupDisclosure v-bind="{ ...disclosure, ...disclosureOptions }" />
       </template>
     </GroupRegions>
   </Card>
-  <Collapse
-    v-else-if="showCollapse"
-    :active-key="expandedKeys"
-    @change="group.toggle()"
-    :class="input.styles.group.root"
-    v-bind="input.antdvProps('Collapse')"
-  >
-    <CollapsePanel
-      key="group"
-      :header="groupLabel"
-      :force-render="true"
-      @keydown.space="activateCollapseHeader"
+  <template v-else-if="showCollapse">
+    <Collapse
+      :active-key="expandedKeys"
+      @change="group.toggle()"
+      :class="input.styles.group.root"
+      v-bind="{ ...$attrs, ...input.antdvProps('Collapse') }"
     >
-      <template #extra
-        ><GroupIndicators :layout="input.layout.value" :has-data="group.hasData.value"
-      /></template>
-      <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
-    </CollapsePanel>
-  </Collapse>
+      <CollapsePanel
+        key="group"
+        v-collapse-panel-accessibility="{ label: groupLabel, contentId: group.contentId }"
+        :header="groupHeading"
+        :force-render="true"
+        @keydown.space="activateCollapseHeader"
+      >
+        <template #extra
+          ><GroupIndicators :layout="input.layout.value" :has-data="group.hasData.value"
+        /></template>
+        <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
+      </CollapsePanel>
+    </Collapse>
+    <SectionValidationSummary :layout="input.layout.value" />
+  </template>
   <fieldset v-else-if="showBare" :class="[groupClasses, input.styles.group.bare]">
     <legend v-if="showLegend" :class="input.styles.group.label">
       {{ input.layout.value.label
       }}<GroupIndicators :layout="input.layout.value" :has-data="group.hasData.value" />
     </legend>
+    <SectionValidationSummary :layout="input.layout.value" />
     <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
   </fieldset>
   <Card
@@ -44,11 +53,13 @@
         :has-data="group.hasData.value"
         :show-validation="!!input.layout.value.label"
     /></template>
+    <SectionValidationSummary :layout="input.layout.value" />
     <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
   </Card>
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import { type Layout } from '@jsonforms/core';
 import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { DownOutlined, RightOutlined } from '@ant-design/icons-vue';
@@ -64,7 +75,10 @@ import {
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { hasGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useAntdvLayout } from '../util';
-import { activateCollapseHeader } from './common';
+import {
+  activateCollapseHeader,
+  collapsePanelAccessibility as vCollapsePanelAccessibility,
+} from './common';
 
 const disclosureOptions = {
   button: Button,
@@ -79,6 +93,9 @@ const itemProps = useGroupItems(input.layout);
 const group = useGroupState(input.layout, input.appliedOptions);
 const expandedKeys = computed(() => (group.collapsed.value ? [] : ['group']));
 const groupLabel = computed(() => input.layout.value.label || 'Group');
+const groupHeading = computed(() =>
+  group.ownsObject.value ? input.layout.value.label : groupLabel.value,
+);
 const showLegend = computed(() => !!input.layout.value.label || group.hasData.value);
 const showRegions = computed(
   () => input.layout.value.visible && hasGroupRegions(input.layout.value.uischema),

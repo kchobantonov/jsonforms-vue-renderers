@@ -2,6 +2,7 @@ import type { JsonFormsI18nState } from '@jsonforms/core';
 import type { Ajv, ErrorObject, Plugin } from 'ajv';
 import localize from 'ajv-i18n/localize';
 import { computed, type Ref } from 'vue';
+import { normalizeLocale } from '../locale';
 import { localize_bg } from './bg';
 
 type I18n = Readonly<Ref<JsonFormsI18nState | undefined>>;
@@ -11,20 +12,18 @@ export interface I18NOptions {
   i18n?: I18n;
 }
 
-function getLocalizer(locale: string) {
-  return Object.prototype.hasOwnProperty.call(localize, locale)
-    ? localize[locale as keyof typeof localize]
-    : undefined;
-}
+const localizers = new Map(
+  Object.entries(localize).map(([locale, translate]) => [normalizeLocale(locale), translate]),
+);
 
 function localizedMessage(error: ErrorObject, locale: string | undefined) {
   if (!locale) return error.message;
-  const normalized = locale.replace(/_/g, '-');
-  const [language = ''] = normalized.toLowerCase().split('-');
+  const normalized = normalizeLocale(locale);
+  const [language = ''] = normalized.split('-');
   if (language === 'bg' && error.keyword === 'required') return 'полето е задължително';
 
   const translator =
-    language === 'bg' ? localize_bg : (getLocalizer(normalized) ?? getLocalizer(language));
+    language === 'bg' ? localize_bg : (localizers.get(normalized) ?? localizers.get(language));
   if (!translator) return error.message;
 
   const translated = { ...error };

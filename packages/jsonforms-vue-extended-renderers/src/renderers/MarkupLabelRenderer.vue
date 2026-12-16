@@ -8,12 +8,14 @@
   </span>
   <MarkupText
     v-else-if="label.visible"
+    :class="{ 'jsonforms-card-markup': presentationOnly }"
     :text="content.text"
     :substitutions="content.substitutions"
-    :options="uischema.options"
+    :options="markupOptions"
     :config="label.config"
     :typography="typography"
     :typography-class="typographyClass"
+    :interactive="!presentationOnly"
   />
 </template>
 
@@ -37,11 +39,15 @@ const props = defineProps({
   ...rendererProps<LabelElement>(),
   typography: [Object, Function] as PropType<Component>,
   typographyClass: String,
+  presentationOnly: Boolean,
 });
 const { label } = useJsonFormsLabel(props as RendererProps<LabelElement>);
 const form = useJsonForms();
 const hostContext = inject(LabelInterpolationContextKey, undefined);
 const options = computed(() => props.uischema.options);
+const markupOptions = computed(() =>
+  props.presentationOnly ? { ...options.value, typography: false } : options.value,
+);
 const needsEvaluator = computed(
   () =>
     label.value.visible &&

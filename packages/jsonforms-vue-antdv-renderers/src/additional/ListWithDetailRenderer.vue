@@ -24,11 +24,7 @@
         /></Button>
       </Space>
     </template>
-    <CollectionFeedback :control="control" :reveal="collection.revealFirstError">
-      <template #reveal="{ label, reveal }">
-        <Button type="link" html-type="button" @click="reveal">{{ label }}</Button>
-      </template>
-    </CollectionFeedback>
+    <ArrayCollectionFeedback :control="control" :reveal="collection.revealFirstError" />
     <ArrayPanelBody :panel="panel">
       <Empty
         v-if="collection.dataLength === 0"
@@ -38,6 +34,7 @@
       <ListDetailPanes
         v-else
         :item-detail="collection.detailProps"
+        :validation-summary="SectionValidationSummary"
         :detail-class="styles.listWithDetail.itemContent"
       >
         <div class="jsonforms-antdv-list-with-detail-list" role="list">
@@ -95,6 +92,8 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
+import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
@@ -103,7 +102,6 @@ import {
   ListDetailPanes,
   useArrayItems,
   ArrayPanelBody,
-  CollectionFeedback,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -125,7 +123,7 @@ const listRadius = computed(() => token.value.borderRadius + 'px');
 const collectionRoot = ref<ComponentPublicInstance>();
 const active = ref<number[]>([]);
 const model = useArrayItems(
-  input,
+  { ...input, dispatchSchema: () => props.schema },
   'listWithDetail',
   active,
   () => collectionRoot.value?.$el,

@@ -137,7 +137,10 @@ it('checks fitting alternatives without writing defaults to an unselected value'
         required: ['kind', 'email'],
       },
       {
-        properties: { kind: { const: 'postal', default: 'postal' }, street: { type: 'string' } },
+        properties: {
+          kind: { const: 'postal', default: 'postal' },
+          street: { type: 'string', default: '' },
+        },
         required: ['kind', 'street'],
       },
     ],

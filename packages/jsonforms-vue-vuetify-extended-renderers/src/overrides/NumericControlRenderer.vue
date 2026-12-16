@@ -3,15 +3,14 @@
     :is="wrapper"
     v-bind="wrapperProps"
     :errors="errors"
+    :error-id="asCell ? cellErrorId : undefined"
     :class="$attrs.class"
     :style="$attrs.style"
   >
     <VTextField
-      ref="field"
       :id="`${control.id}-input`"
-      class="jsonforms-vuetify-number"
       :class="controlBinding?.styles.control.input"
-      :disabled="!control.enabled"
+      :disabled="isReadonlyInputDisabled(control)"
       :readonly="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
@@ -37,18 +36,23 @@
         <VIcon v-if="fieldOptions.prependInnerIcon" :icon="fieldOptions.prependInnerIcon" />
       </template>
       <template #append-inner>
-        <VBtn
-          v-if="editable && clearable && control.data != null"
-          class="jsonforms-vuetify-number-clear"
-          type="button"
-          variant="text"
-          density="compact"
-          size="x-small"
-          icon="mdi-close-circle"
-          :aria-label="t('control.clearValue', 'Clear value')"
-          @mousedown.prevent
-          @click.stop="clearAndFocus"
-        />
+        <VTooltip
+          v-if="storedValue.display.value !== undefined"
+          :text="storedValue.display.value"
+          open-on-focus
+        >
+          <template #activator="{ props: activator }">
+            <VBtn
+              v-bind="activator"
+              type="button"
+              variant="text"
+              size="x-small"
+              icon="mdi-information-outline"
+              :aria-label="storedValue.label.value"
+              :aria-describedby="storedValue.id"
+            />
+          </template>
+        </VTooltip>
         <div v-if="editable" class="jsonforms-vuetify-steps">
           <VBtn
             type="button"
@@ -71,39 +75,48 @@
         </div>
         <InputAdornmentGroup :entries="endAdornments" edge="end" />
       </template>
+      <template v-if="editable && clearable && text !== ''" #clear="{ props: actions }">
+        <TextClearButton
+          :icon="fieldOptions.clearIcon"
+          compact
+          @focus="actions.onFocus"
+          @blur="actions.onBlur"
+          @clear="clearAndFocus"
+        />
+      </template>
     </VTextField>
+    <span v-if="storedValue.display.value !== undefined" :id="storedValue.id" hidden>
+      {{ storedValue.label.value }} {{ storedValue.display.value }}
+    </span>
+    <span v-if="!asCell && cellErrorId" :id="cellErrorId" hidden>{{ errors }}</span>
   </component>
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import { InputAdornmentGroup } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  normalizeInputAdornments,
-  useNumericInput,
+  isReadonlyInputDisabled,
+  useInputAdornments,
+  useControlOrCell,
+  useNumberControlInput,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import {
-  rendererProps,
-  useJsonFormsCell,
-  useJsonFormsControl,
-  useTranslator,
-  type RendererProps,
-} from '@jsonforms/vue';
-import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
+import { rendererProps } from '@jsonforms/vue';
+import { ControlWrapper, determineClearValue } from '@jsonforms/vue-vuetify';
 import CellContent from '../cells/CellContent.vue';
 import { useVuetifyExtendedCell } from '../cells/common';
-import { computed, useTemplateRef } from 'vue';
-import { VBtn, VIcon, VTextField } from 'vuetify/components';
+import TextClearButton from '../components/TextClearButton.vue';
+import { computed } from 'vue';
+import { VBtn, VIcon, VTextField, VTooltip } from 'vuetify/components';
 
 defineOptions({ inheritAttrs: false });
-const t = useTranslator();
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
-const field = useTemplateRef<InstanceType<typeof VTextField>>('field');
-const renderer = props as RendererProps<ControlElement>;
-const controlBinding = props.asCell ? undefined : useVuetifyControl(useJsonFormsControl(renderer));
-const cellBinding = props.asCell ? useVuetifyExtendedCell(useJsonFormsCell(renderer)) : undefined;
-const binding = (cellBinding ?? controlBinding)!;
-const control = (cellBinding?.cell ?? controlBinding?.control)!;
+const { binding, controlBinding, control } = useControlOrCell(
+  props,
+  useVuetifyControl,
+  useVuetifyExtendedCell,
+);
 const wrapper = props.asCell ? CellContent : ControlWrapper;
 const wrapperProps = computed(() =>
   controlBinding
@@ -117,19 +130,40 @@ const wrapperProps = computed(() =>
 );
 const { clearable, appliedOptions, vuetifyProps, onChange, handleFocus, handleBlur } = binding;
 const fieldOptions = computed(() => vuetifyProps('v-text-field'));
-const startAdornments = computed(() =>
-  normalizeInputAdornments(appliedOptions.value.startAdornment),
-);
-const endAdornments = computed(() => normalizeInputAdornments(appliedOptions.value.endAdornment));
-const integer = computed(() => control.value.schema.type === 'integer');
-const { text, error, editable, step, change, stepBy, clear } = useNumericInput(
+const { startAdornments, endAdornments } = useInputAdornments(() => appliedOptions.value);
+const {
+  text,
+  error,
+  errors,
+  cellErrorId,
+  integer,
+  editable,
+  step,
+  change,
+  stepBy,
+  clear,
+  storedValue,
+} = useNumberControlInput(
   control,
   appliedOptions,
-  integer,
   onChange,
   determineClearValue(0),
+  () => props.asCell || props.uischema.options?.tableCell === true,
 );
-const errors = computed(() => error.value || control.value.errors);
+const hideDetails = computed(
+  () => props.asCell || (appliedOptions.value.hideControlFeedback && !error.value) || undefined,
+);
+const describedBy = computed(() => {
+  if (storedValue.display.value === undefined && !cellErrorId.value) return {};
+  const { id = `${control.value.id}-input` } = fieldOptions.value;
+  return {
+    'aria-describedby': storedValue.describedBy(
+      fieldOptions.value['aria-describedby'],
+      !hideDetails.value && !cellErrorId.value && `${id}-messages`,
+      cellErrorId.value,
+    ),
+  };
+});
 const presentation = computed(() => {
   const { hideLabel, hideControlFeedback } = appliedOptions.value;
   return {
@@ -137,30 +171,19 @@ const presentation = computed(() => {
     'aria-label': hideLabel ? controlBinding?.control.value.label : undefined,
     error: !!errors.value,
     errorMessages: hideControlFeedback ? error.value : errors.value,
-    hideDetails: props.asCell || (hideControlFeedback && !error.value) || undefined,
+    hideDetails: hideDetails.value,
     ...fieldOptions.value,
+    ...describedBy.value,
   };
 });
 
-function clearAndFocus() {
-  (field.value?.$el as HTMLElement | undefined)?.querySelector('input')?.focus();
+function clearAndFocus(input: HTMLInputElement | HTMLTextAreaElement | null) {
+  input?.focus();
   clear();
 }
 </script>
 
 <style scoped>
-.jsonforms-vuetify-number-clear {
-  opacity: 0;
-}
-.jsonforms-vuetify-number:hover .jsonforms-vuetify-number-clear,
-.jsonforms-vuetify-number:focus-within .jsonforms-vuetify-number-clear {
-  opacity: 1;
-}
-@media (hover: none) {
-  .jsonforms-vuetify-number-clear {
-    opacity: 1;
-  }
-}
 .jsonforms-vuetify-steps {
   display: flex;
   flex-direction: column;

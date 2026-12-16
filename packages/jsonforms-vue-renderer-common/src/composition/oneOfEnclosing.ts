@@ -6,13 +6,39 @@ import {
   type Layout,
   type UISchemaElement,
 } from '@jsonforms/core';
+import { useJsonForms } from '@jsonforms/vue';
 import isPlainObject from 'lodash/isPlainObject';
 import { computed } from 'vue';
+import { withReferenceProperties } from './branchReference';
+import { branchDiscriminatorKeys } from './choiceCards';
 
-export function useOneOfEnclosing(getSchema: () => JsonSchema) {
+export function useReferencedEnclosingSchema(
+  getControl: () => { schema: JsonSchema; rootSchema: JsonSchema },
+  getAuthored: () => JsonSchema | undefined,
+) {
+  const form = useJsonForms();
+  return computed<JsonSchema>(() => {
+    const { schema, rootSchema } = getControl();
+    return withReferenceProperties(schema, getAuthored(), rootSchema, form.core?.ajv);
+  });
+}
+
+export function useOneOfEnclosing(
+  getSchema: () => JsonSchema,
+  getBranches: () => JsonSchema[] = () => [],
+) {
   const schema = computed<JsonSchema>(() => {
     const { properties, required } = getSchema();
-    return { type: 'object', properties, required } as JsonSchema;
+    const discriminators = branchDiscriminatorKeys(getBranches());
+    if (!discriminators.length) return { type: 'object', properties, required } as JsonSchema;
+    const enclosing = (key: string) => !discriminators.includes(key);
+    return {
+      type: 'object',
+      properties:
+        properties &&
+        Object.fromEntries(Object.entries(properties).filter(([key]) => enclosing(key))),
+      required: required?.filter(enclosing),
+    } as JsonSchema;
   });
   const fields = computed(() => Object.keys(schema.value.properties ?? {}));
   const layout = computed<Layout | undefined>(() => {

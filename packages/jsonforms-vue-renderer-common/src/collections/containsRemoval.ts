@@ -3,7 +3,7 @@ import type { Ajv, ValidateFunction } from 'ajv';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import { branchValidator } from '../composition/branchValidation';
-import { hasSchemaKeyword, schemaConjunction } from '../objects/schemaConjunction';
+import { hasSchemaKeyword, localSchemaAt, schemaConjunction } from '../objects/schemaConjunction';
 
 function probe(validate: ValidateFunction, values: readonly unknown[]): boolean | undefined {
   const copy = cloneDeep(values);
@@ -17,15 +17,15 @@ function probe(validate: ValidateFunction, values: readonly unknown[]): boolean 
   }
 }
 
-function requiresDocument(value: unknown, seen = new WeakSet<object>()): boolean {
+function requiresDocument(value: unknown, root: JsonSchema, seen = new WeakSet<object>()): boolean {
   if (!value || typeof value !== 'object' || seen.has(value)) return false;
   seen.add(value);
-  return (
-    '$data' in value ||
-    '$dynamicRef' in value ||
-    '$recursiveRef' in value ||
-    Object.values(value).some((child) => requiresDocument(child, seen))
-  );
+  if (['$data', '$dynamicRef', '$recursiveRef'].some((keyword) => keyword in value)) return true;
+  if ('$ref' in value && typeof value.$ref === 'string') {
+    const target = localSchemaAt(value.$ref, root);
+    if (target === undefined || requiresDocument(target, root, seen)) return true;
+  }
+  return Object.values(value).some((child) => requiresDocument(child, root, seen));
 }
 
 type ContainsSchema = JsonSchema7 & { minContains?: number };
@@ -50,6 +50,7 @@ function collectMinimumSchemas(ajv: Ajv, schema: JsonSchema, root: JsonSchema) {
   return fragments
     .map((fragment) => containsMinimumSchema(ajv, fragment))
     .filter((constraint) => constraint !== undefined)
+    .filter((constraint) => !requiresDocument(constraint, root))
     .filter(
       (constraint) => !hasEmbeddedResources || !hasSchemaKeyword(constraint, (s) => '$ref' in s),
     );
@@ -70,10 +71,7 @@ export function containsTransitionGuard(
   if ((schema as JsonSchema7).contains === undefined && !schema.$ref && !schema.allOf?.length)
     return;
   const context = rootSchema ?? schema;
-  const constraints = collectMinimumSchemas(ajv, schema, context);
-  if (!constraints.length || requiresDocument(context)) return;
-  const validators = constraints
-    .filter((constraint) => !requiresDocument(constraint))
+  const validators = collectMinimumSchemas(ajv, schema, context)
     .map((constraint) => branchValidator(ajv, constraint, context))
     .filter(isSynchronous);
   if (!validators.length) return;

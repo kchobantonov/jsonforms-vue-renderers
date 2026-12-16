@@ -31,7 +31,6 @@
 
 <script setup lang="ts">
 import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { createMaskFormat, useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import {
   rendererProps,
@@ -44,13 +43,12 @@ import isArray from 'lodash/isArray';
 import isString from 'lodash/isString';
 import { computed, mergeProps } from 'vue';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
-import { determineClearValue, useShadcnControl } from '../util';
+import { determineClearValue, useShadcnTextControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import ClearableField from './ClearableField.vue';
 import { inputId, isDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const clearValue = determineClearValue('');
 const {
   control,
   clearable,
@@ -58,15 +56,14 @@ const {
   shadcnProps,
   controlWrapper,
   handleBlur,
-  flushTextChange,
-  pendingTextValue,
   handleFocus,
-  onChange,
   styles,
-} = useShadcnControl(
+  maskFormat,
+  text: { value, events: textInput, commitText, clearText },
+} = useShadcnTextControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => value || clearValue,
-  300,
+  determineClearValue(''),
+  { mask: true },
 );
 
 const suggestions = computed(() => {
@@ -74,11 +71,4 @@ const suggestions = computed(() => {
   return isArray(values) && every(values, isString) ? values : undefined;
 });
 const t = useTranslator();
-const maskFormat = computed(() => createMaskFormat(appliedOptions.value));
-const {
-  value,
-  events: textInput,
-  commitText,
-  clearText,
-} = useTextInput(control, appliedOptions, flushTextChange, onChange, maskFormat, pendingTextValue);
 </script>

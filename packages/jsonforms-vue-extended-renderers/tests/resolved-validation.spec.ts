@@ -6,9 +6,54 @@ import Ajv2020 from 'ajv/dist/2020';
 import { defineComponent, h, markRaw, ref, shallowReactive, toRaw } from 'vue';
 import { expect, it, vi } from 'vitest';
 import { createAjv } from '../src/core/validate';
-import type { JsonFormsProps } from '../src/core/types';
-import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { ActionEvent, FormContext, JsonFormsProps } from '../src/core/types';
+import { UIDiagnosticKey, usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useResolvedJsonForms } from '../src/webcomponent/useResolvedJsonForms';
+
+it('reports a missing action callback once until the host supplies a callback', async () => {
+  const state: JsonFormsProps = { data: { status: 'Idle' }, renderers: [] };
+  const report = vi.fn();
+  const element = { type: 'Button' };
+  let callback: ActionEvent['callback'];
+  let fireAction!: NonNullable<FormContext['fireActionEvent']>;
+  const wrapper = mount(
+    defineComponent(() => {
+      const host = useResolvedJsonForms<FormContext>({
+        state: () => state,
+        emit: (...event) => {
+          if (event[0] === 'handle-action') event[1].callback = callback;
+        },
+        createAjv: (i18n, dialect) => createAjv(i18n, undefined, dialect),
+      });
+      fireAction = host.context.value.fireActionEvent!;
+      return () => h('button');
+    }),
+    { global: { provide: { [UIDiagnosticKey]: report } } },
+  );
+  try {
+    const trigger = () => fireAction('save', {}, wrapper.element, element);
+    await trigger();
+    await trigger();
+    expect(report).toHaveBeenCalledExactlyOnceWith({
+      code: 'action.unhandled',
+      message: 'The host did not register a callback for this action.',
+      severity: 'warning',
+      details: { action: 'save', element: 'Button' },
+    });
+
+    const rejection = new Error('Callback rejected');
+    callback = vi.fn().mockRejectedValue(rejection);
+    await expect(trigger()).rejects.toBe(rejection);
+    expect(callback).toHaveBeenCalledOnce();
+    expect(report).toHaveBeenCalledOnce();
+
+    callback = undefined;
+    await trigger();
+    expect(report).toHaveBeenCalledTimes(2);
+  } finally {
+    wrapper.unmount();
+  }
+});
 
 it('publishes combined validity from a direct Vue form as editor state changes', async () => {
   const blocked = ref(false);
@@ -155,76 +200,101 @@ it('refreshes inferred schema on external data and preserves explicit schema and
   }
 });
 
-it('renders a missing host resource after validator replacement and keeps validation on the authored schema', async () => {
-  const reference = 'https://example.test/forms/item.json';
-  const schema: JsonSchema = {
-    type: 'object',
-    properties: { name: { $ref: reference } },
-  };
-  const uischema = { type: 'Control', scope: '#/properties/name' } as ControlElement;
-  const state = shallowReactive<JsonFormsProps>({
-    schema,
-    data: { name: 'original' },
-    uischema,
-    renderers: [
-      {
-        tester: rankWith(2, uiTypeIs('Control')),
-        renderer: defineComponent({
-          props: rendererProps<ControlElement>(),
-          setup(props) {
-            const { control, handleChange } = useJsonFormsControl(props);
-            return () =>
-              h('input', {
-                value: control.value.data,
-                'data-constraint': control.value.schema.minLength,
-                onInput: (event: Event) =>
-                  handleChange(control.value.path, (event.target as HTMLInputElement).value),
-              });
-          },
-        }),
-      },
-    ],
-  });
-  const events = vi.fn();
-  const wrapped = mount(
-    defineComponent(() => {
-      const host = useResolvedJsonForms({
-        state: () => state,
-        emit: events,
-        createAjv: (i18n, dialect) => createAjv(i18n, undefined, dialect),
-      });
-      return () =>
-        host.resolvedSchema.error
-          ? h('div', { role: 'alert' }, host.resolvedSchema.error)
-          : h(JsonForms, { ...host.properties.value, onChange: host.onChange });
-    }),
-  );
-  try {
-    expect(wrapped.get('[role="alert"]').text()).toContain(reference);
-    expect(events).not.toHaveBeenCalled();
-    const validator = createAjv().addSchema({ $id: reference, type: 'string', minLength: 3 });
-    const compile = vi.spyOn(validator, 'compile');
-    state.ajv = validator;
-    await flushPromises();
-    const input = wrapped.get('input');
-    expect(input.attributes('data-constraint')).toBe('3');
-    const compiled = compile.mock.calls.map(([candidate]) => candidate);
-    expect(compiled).toContain(schema);
-    expect(compiled.some((candidate) => candidate !== schema)).toBe(false);
-    await input.setValue('x');
-    await flushPromises();
-    expect(events.mock.lastCall).toMatchObject([
-      'change',
-      {
-        data: { name: 'x' },
-        errors: [{ instancePath: '/name', schemaPath: reference + '/minLength' }],
-      },
-    ]);
-    expect(schema.properties?.name).toEqual({ $ref: reference });
-  } finally {
-    wrapped.unmount();
-  }
-});
+it.each(['item.json', 'nested/item.json', 'back-reference.json'])(
+  'renders supplied resource %s after validator replacement and validates with the authored schema',
+  async (resource) => {
+    const base = 'https://example.test/forms/';
+    const reference = base + resource;
+    const backReference = resource === 'back-reference.json';
+    const limits: JsonSchema = { type: 'string', minLength: 3 };
+    const schema: JsonSchema = {
+      ...(backReference ? { $id: base + 'root.json', definitions: { limits } } : {}),
+      type: 'object',
+      properties: { name: { $ref: reference } },
+    };
+    const uischema = { type: 'Control', scope: '#/properties/name' } as ControlElement;
+    const state = shallowReactive<JsonFormsProps>({
+      schema,
+      data: { name: 'original' },
+      uischema,
+      renderers: [
+        {
+          tester: rankWith(2, uiTypeIs('Control')),
+          renderer: defineComponent({
+            props: rendererProps<ControlElement>(),
+            setup(props) {
+              const { control, handleChange } = useJsonFormsControl(props);
+              return () =>
+                h('input', {
+                  value: control.value.data,
+                  'data-constraint': control.value.schema.minLength,
+                  onInput: (event: Event) =>
+                    handleChange(control.value.path, (event.target as HTMLInputElement).value),
+                });
+            },
+          }),
+        },
+      ],
+    });
+    const events = vi.fn();
+    const wrapped = mount(
+      defineComponent(() => {
+        const host = useResolvedJsonForms({
+          state: () => state,
+          emit: events,
+          createAjv: (i18n, dialect) => createAjv(i18n, undefined, dialect),
+        });
+        return () =>
+          host.resolvedSchema.error
+            ? h('div', { role: 'alert' }, host.resolvedSchema.error)
+            : h(JsonForms, { ...host.properties.value, onChange: host.onChange });
+      }),
+    );
+    try {
+      expect(wrapped.get('[role="alert"]').text()).toContain(reference);
+      expect(events).not.toHaveBeenCalled();
+      const validator = createAjv(undefined, { addUsedSchema: backReference });
+      if (backReference) {
+        validator.addSchema({ $id: reference, $ref: 'root.json#/definitions/limits' });
+      } else if (resource.startsWith('nested/')) {
+        validator.addSchema({ $id: base + 'limits.json', ...limits });
+        validator.addSchema({
+          $id: base + 'parent.json',
+          definitions: { item: { $id: resource, $ref: '../limits.json' } },
+        });
+      } else {
+        validator.addSchema({ $id: reference, ...limits });
+      }
+      const compile = vi.spyOn(validator, 'compile');
+      state.ajv = validator;
+      await flushPromises();
+      const input = wrapped.get('input');
+      expect(input.attributes('data-constraint')).toBe('3');
+      const compiled = compile.mock.calls.map(([candidate]) => candidate);
+      expect(compiled).toContain(schema);
+      expect(compiled.some((candidate) => candidate !== schema)).toBe(false);
+      await input.setValue('x');
+      await flushPromises();
+      expect(events.mock.lastCall).toMatchObject([
+        'change',
+        {
+          data: { name: 'x' },
+          errors: [
+            {
+              instancePath: '/name',
+              schemaPath: backReference
+                ? 'root.json#/definitions/limits/minLength'
+                : reference + '/minLength',
+            },
+          ],
+        },
+      ]);
+      expect(schema.properties?.name).toEqual({ $ref: reference });
+    } finally {
+      wrapped.unmount();
+    }
+  },
+);
 
 it('uses an explicit schema URL as the base for relative supplied resources', async () => {
   const schema: JsonSchema = { type: 'object', properties: { name: { $ref: 'item.json' } } };

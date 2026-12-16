@@ -444,6 +444,7 @@ async function testPanel(page, tag) {
   assert.equal(await rows(form).first().getAttribute('aria-current'), 'true');
   const divider = form.getByRole('separator', { name: 'Resize table and details' });
   assert.equal(await divider.getAttribute('aria-orientation'), 'vertical');
+  await assertControlsTable(divider);
   await divider.press('ArrowRight');
   assert.equal(await divider.getAttribute('aria-valuenow'), '63');
   await notes(pane(form, 1)).fill('Updated in panel');
@@ -468,6 +469,7 @@ async function testPanel(page, tag) {
   await pane(form, 2).waitFor({ state: 'hidden' });
   await form.getByRole('button', { name: 'Show details' }).click();
   await pane(form, 2).waitFor();
+  await assertControlsTable(divider);
   assert.equal(await rows(form).nth(1).getAttribute('aria-current'), 'true');
   assert.equal(await divider.getAttribute('aria-valuenow'), '63');
   if (tag !== 'jsonforms-vue-antdv') await testResponsiveSplitter(page, form, divider, tag);
@@ -497,6 +499,7 @@ async function testPanel(page, tag) {
   const horizontal = resizableBottom.getByRole('separator', { name: 'Resize table and details' });
   await horizontal.waitFor();
   assert.equal(await horizontal.getAttribute('aria-orientation'), 'horizontal');
+  await assertControlsTable(horizontal);
   const bounds = await horizontal.boundingBox();
   await page.mouse.move(bounds.x + 25, bounds.y + bounds.height / 2);
   await page.mouse.down();
@@ -504,6 +507,17 @@ async function testPanel(page, tag) {
   await page.mouse.up();
   assert.ok(Number(await horizontal.getAttribute('aria-valuenow')) > 60);
   await remove(resizableBottom);
+}
+
+async function assertControlsTable(separator) {
+  assert.equal(
+    await separator.evaluate((element) => {
+      const id = element.getAttribute('aria-controls');
+      const table = id && element.getRootNode().getElementById(id);
+      return Boolean(table && table.classList.contains('jsonforms-detail-table-region'));
+    }),
+    true,
+  );
 }
 
 async function testResponsiveSplitter(page, form, divider, tag) {
@@ -545,6 +559,106 @@ async function testReadonly(page, tag) {
   await modal.getByRole('button', { name: 'Close', exact: true }).click();
   await modal.waitFor({ state: 'hidden' });
   await remove(form);
+}
+
+async function testLiveTablePermissions(page, tag) {
+  const ui = fixture.elements.find(({ label }) => label === 'Dialog').elements[0];
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    uischema: { ...ui, options: { ...ui.options, showSortButtons: true } },
+    config: { ...config, separateReadonlyFromDisabled: true },
+    data,
+  });
+  const add = form.getByRole('button', { name: /^Add to .* button$/ });
+  const firstRow = rows(form).first();
+  const move = firstRow.getByRole('button', { name: 'Move item down', exact: true });
+  const deletion = removeRow(form);
+  try {
+    await move.waitFor();
+    assert.ok(await move.isEnabled());
+    assert.ok(await deletion.isEnabled());
+    await form.evaluate((element) => (element.readonly = true));
+    await move.waitFor({ state: 'hidden' });
+    await deletion.waitFor({ state: 'hidden' });
+    assert.ok(await add.isDisabled());
+
+    const modal = await open(form, 1);
+    assert.equal(await notes(modal).inputValue(), data.applicants[0].notes);
+    assert.equal(await notes(modal).isEditable(), false);
+    await modal.getByRole('button', { name: 'Close', exact: true }).press('Enter');
+    await modal.waitFor({ state: 'hidden' });
+    await waitForFocus(button(form, 1));
+    assert.deepEqual(await form.evaluate((element) => element.latestData), data);
+
+    await form.evaluate((element) => (element.readonly = false));
+    await move.waitFor();
+    assert.ok(await move.isEnabled());
+    assert.ok(await deletion.isEnabled());
+    assert.ok(await add.isEnabled());
+  } finally {
+    await remove(form);
+  }
+}
+
+async function testDetailReadonlyPrecedence(page, tag) {
+  const ui = fixture.elements.find(({ label }) => label === 'Dialog').elements[0];
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      ...schema,
+      properties: {
+        ...schema.properties,
+        applicants: { ...schema.properties.applicants, readOnly: true },
+      },
+    },
+    uischema: {
+      ...ui,
+      options: {
+        ...ui.options,
+        readonly: false,
+        rowDetail: {
+          ...ui.options.rowDetail,
+          detail: {
+            type: 'Control',
+            scope: '#/properties/notes',
+            options: { multi: true, readonly: false },
+          },
+        },
+      },
+    },
+    config: { ...config, separateReadonlyFromDisabled: true },
+    data,
+  });
+  try {
+    const modal = await open(form, 1);
+    const field = notes(modal);
+    await field.fill('Private draft');
+    await modal.getByRole('button', { name: 'Apply', exact: true }).waitFor();
+    await form.evaluate((element) => {
+      const current = element.latestData;
+      const [first, ...rest] = current.applicants;
+      element.data = { ...current, applicants: [{ ...first, notes: 'Host replacement' }, ...rest] };
+    });
+    await modal.getByText('This row changed.', { exact: false }).waitFor();
+    await field.and(modal.locator('[readonly]')).waitFor();
+    assert.equal(await field.isEditable(), false);
+    assert.equal(
+      await modal.getByRole('button', { name: 'Apply', exact: true }).isDisabled(),
+      true,
+    );
+    await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+    await open(form, 1);
+    assert.equal(await field.inputValue(), 'Host replacement');
+    await field.fill('Applied after reopening');
+    await modal.getByRole('button', { name: 'Apply', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(
+      await form.evaluate((element) => element.latestData.applicants[0].notes),
+      'Applied after reopening',
+    );
+  } finally {
+    await remove(form);
+  }
 }
 
 async function testGrid(page, tag) {
@@ -594,6 +708,28 @@ async function testGrid(page, tag) {
   await remove(gridDialog);
 }
 
+export async function testGridDetailToggle(page, tag) {
+  if (tag !== 'jsonforms-vue-vuetify') return;
+  const form = await mount(page, tag, 'AG Grid: Side panel');
+  const currentRow = form.locator('.ag-row[aria-current="true"]');
+  try {
+    await button(form, 1).press('Enter');
+    await pane(form, 1).waitFor();
+    await currentRow.first().waitFor();
+    await form.evaluate((el) => {
+      const options = { ...el.uischema.options };
+      delete options.rowDetail;
+      el.uischema = { ...el.uischema, options };
+    });
+    await pane(form, 1).waitFor({ state: 'hidden' });
+    await form.locator('.ag-center-cols-container [row-index="0"]').waitFor();
+    await currentRow.first().waitFor({ state: 'detached' });
+    assert.equal(await form.locator('.jsonforms-detail-current-row').count(), 0);
+  } finally {
+    await remove(form);
+  }
+}
+
 async function testRowDetailIdentity(page, tag, grid = false) {
   const form = await mount(page, tag, grid ? 'AG Grid: Dialog' : 'Dialog');
   const target = data.applicants[0];
@@ -628,17 +764,80 @@ async function testRowDetailIdentity(page, tag, grid = false) {
   await remove(form);
 }
 
+export async function testEqualGridRows(page, tag) {
+  if (tag !== 'jsonforms-vue-vuetify') return;
+  const form = await mount(page, tag, 'AG Grid: Dialog');
+  const host = await form.elementHandle();
+  try {
+    await page.waitForFunction((el) => el.detailGrid, host);
+    await form.evaluate((el) => {
+      const row = el.rowChanges.at(-1).applicants[0];
+      el.data = { applicants: [{ ...row }, { ...row }] };
+    });
+    await page.waitForFunction((el) => el.detailGrid.getDisplayedRowCount() === 2, host);
+    const id = await form.evaluate((el) => {
+      const row = el.detailGrid.getDisplayedRowAtIndex(0);
+      row.setSelected(true);
+      return row.id;
+    });
+    await form
+      .locator(`.ag-pinned-right-cols-container [row-id="${id}"]`)
+      .getByRole('button', { name: 'Edit details for row 1', exact: true })
+      .press('Enter');
+    const modal = dialog(form, 1);
+    await modal.waitFor();
+    await notes(modal).fill('Draft for the retained row');
+    await swapFirstRows(form);
+    const moved = dialog(form, 2);
+    await moved.waitFor();
+    assert.equal(await notes(moved).inputValue(), 'Draft for the retained row');
+    await moved.getByRole('button', { name: 'Apply', exact: true }).click();
+    await moved.waitFor({ state: 'hidden' });
+    await expectChange(page, tag, 1, 'Draft for the retained row');
+    await page.waitForFunction(
+      (el) => el.detailGrid.getDisplayedRowAtIndex(1).data.notes === 'Draft for the retained row',
+      host,
+    );
+    assert.deepEqual(
+      await form.evaluate((el) => el.detailGrid.getSelectedNodes().map(({ id }) => id)),
+      [id],
+    );
+    assert.equal(
+      await form.evaluate((el) => el.rowChanges.at(-1).applicants[0].notes),
+      data.applicants[0].notes,
+    );
+
+    await form.evaluate((el) => {
+      const [first, selected] = el.rowChanges.at(-1).applicants;
+      el.previousGridRow = el.detailGrid.getDisplayedRowAtIndex(1).data;
+      el.data = { applicants: [first, { ...selected }] };
+    });
+    await page.waitForFunction(
+      (el) => el.detailGrid.getDisplayedRowAtIndex(1).data !== el.previousGridRow,
+      host,
+    );
+    assert.deepEqual(await form.evaluate((el) => el.detailGrid.getSelectedNodes()), []);
+  } finally {
+    await host.dispose();
+    await remove(form);
+  }
+}
+
 export async function testTableRowDetails(page, tag) {
   await testDialog(page, tag);
   await testCellDialogGeometry(page, tag);
   await testRowDetailIdentity(page, tag);
   await testPanel(page, tag);
   await testReadonly(page, tag);
+  await testLiveTablePermissions(page, tag);
+  await testDetailReadonlyPrecedence(page, tag);
   await testObjectRowRemoval(page, tag);
   await testScalarRowRemoval(page, tag);
   if (tag === 'jsonforms-vue-vuetify') {
     await testGrid(page, tag);
+    await testGridDetailToggle(page, tag);
     await testCellDialogGeometry(page, tag, true);
     await testRowDetailIdentity(page, tag, true);
+    await testEqualGridRows(page, tag);
   }
 }

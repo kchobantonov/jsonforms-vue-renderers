@@ -14,7 +14,68 @@ import interpolationTranslations from '@chobantonov/jsonforms-extended-spec/exam
 import presentationConfig from '@chobantonov/jsonforms-extended-spec/examples/presentation/config.json' with { type: 'json' };
 import presentationData from '@chobantonov/jsonforms-extended-spec/examples/presentation/data.json' with { type: 'json' };
 import presentationSchema from '@chobantonov/jsonforms-extended-spec/examples/presentation/schema.json' with { type: 'json' };
+import presentationTranslations from '@chobantonov/jsonforms-extended-spec/examples/presentation/translations.json' with { type: 'json' };
 import presentationUI from '@chobantonov/jsonforms-extended-spec/examples/presentation/uischema.json' with { type: 'json' };
+
+export async function testPresentationDemo(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?webcomponent=${webcomponent}#/examples/presentation-renderers?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  await page
+    .getByRole('img', { name: 'Blue circle beside the words Presentation renderers' })
+    .waitFor();
+  await expectSpacerHeights(page, [32, 64]);
+
+  await page.goto(
+    `${url}?webcomponent=${webcomponent}#/examples/spec-presentation?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const image = page.getByRole('img', { name: 'Course completion badge' });
+  await image.waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  assert.equal(await image.getAttribute('src'), presentationData.badgeImage);
+  const field = page.getByRole('textbox', { name: 'Badge image URL' });
+  const failure = page.getByRole('alert').filter({ hasText: 'Course completion badge' });
+  await field.fill('https://example.invalid/missing-badge.png');
+  await field.press('Tab');
+  await failure.getByText(/could not be loaded/).waitFor({ timeout: 5000 });
+  await field.fill('');
+  await field.press('Tab');
+  await image.waitFor({ state: 'hidden' });
+  await failure.waitFor({ state: 'hidden' });
+  await field.fill(presentationData.badgeImage);
+  await field.press('Tab');
+  await image.waitFor();
+  await selectPresentationTab(page, 'Link');
+  await expectPresentationLinks(page, 'en');
+  await selectPresentationTab(page, 'Spacer and Separator');
+  await expectSeparatorOrientation(page, tag);
+  await expectSpacerHeights(page, [32, 64, 0]);
+}
+
+async function selectPresentationTab(page, name) {
+  await page
+    .getByRole('tab', { name, exact: true })
+    .or(page.getByRole('button', { name, exact: true }))
+    .click();
+}
+
+async function expectSpacerHeights(page, expected) {
+  const space = await page.locator('.jsonforms-spacer').evaluateAll((elements) =>
+    elements.map((element) => {
+      const parent = element.parentElement;
+      const slot = parent.matches('.jsonforms-portable-layout-item') ? parent : element;
+      return {
+        height: slot.getBoundingClientRect().height,
+        hidden: element.getAttribute('aria-hidden'),
+      };
+    }),
+  );
+  assert.deepEqual(
+    space.map(({ height }) => height),
+    expected,
+  );
+  assert.ok(space.every(({ hidden }) => hidden === 'true'));
+}
 
 async function testPortablePresentationPolicy(page, tag) {
   const url = behavior.find(({ id }) => id === 'url-script');
@@ -57,7 +118,10 @@ async function testPortablePresentationPolicy(page, tag) {
 }
 
 export async function testPresentation(page, tag) {
+  await testLinks(page, tag);
+  await testSeparators(page, tag);
   await testPortablePresentationPolicy(page, tag);
+  await testImageViewSourceResolution(page, tag);
   const form = await mount(page, tag, {
     schema: markupSchema,
     data: markupData,
@@ -121,15 +185,226 @@ export async function testPresentation(page, tag) {
     el.data = { ...el.data, badgeImage: 7 };
   });
   await scoped.waitFor({ state: 'detached' });
-  await expectDiagnostics(presentation, ['image.sourceType']);
+  await expectDiagnostics(presentation, ['image.nonStringSource']);
+  const unavailable = presentation
+    .getByRole('alert')
+    .filter({ hasText: 'Course completion badge' });
+  await unavailable.getByText(/needs a valid image address/).waitFor({ timeout: 5000 });
+  const nativeAlert = tag.endsWith('-antdv')
+    ? '.ant-alert-warning'
+    : tag.endsWith('-vuetify')
+      ? '.v-alert'
+      : '[data-slot="alert"]';
+  assert.equal(await unavailable.and(presentation.locator(nativeAlert)).count(), 1);
   await presentation.evaluate((el) => {
     el.config = {};
   });
   await presentation
     .getByRole('img', { name: 'Blue circle beside the words Course handbook' })
     .waitFor({ state: 'detached' });
-  await expectDiagnostics(presentation, ['image.urlPolicy']);
+  await expectDiagnostics(presentation, ['image.urlRefused']);
+  const blocked = presentation
+    .getByRole('alert')
+    .filter({ hasText: 'Blue circle beside the words Course handbook' });
+  await blocked.getByText(/image is blocked/i).waitFor({ timeout: 5000 });
+  await presentation.evaluate((el, config) => {
+    el.config = config;
+    el.data = { ...el.data, badgeImage: '' };
+  }, presentationConfig);
+  await blocked.waitFor({ state: 'hidden' });
+  await unavailable.waitFor({ state: 'hidden' });
   await presentation.evaluate((el) => el.remove());
+}
+
+async function expectPresentationLinks(root, locale) {
+  const catalog = presentationTranslations[locale];
+  const name = (key) => ({ name: catalog[`${key}.label`], exact: true });
+  const handbook = root.getByRole('link', name('handbook'));
+  const documentation = root.getByRole('link', name('jsonformsDocs'));
+  const email = root.getByRole('link', name('emailHr'));
+  await handbook.waitFor();
+  assert.equal(await handbook.getAttribute('href'), '/handbook');
+  assert.equal(await documentation.getAttribute('target'), '_blank');
+  assert.match(await documentation.getAttribute('rel'), /\bnoopener\b/i);
+  assert.equal(await email.getAttribute('href'), 'mailto:hr@example.com');
+  await root.getByRole('link', { name: 'Untranslated link', exact: true }).waitFor();
+  await root.getByText('Not yet published', { exact: true }).waitFor();
+  assert.equal(await root.getByRole('link', { name: 'Not yet published', exact: true }).count(), 0);
+}
+
+async function testLinks(page, tag) {
+  const { elements } = presentationUI.elements[1].elements.find(({ name }) => name === 'link');
+  const relation = 'https://example.com/rels/ProjectDocs';
+  const link = {
+    type: 'Link',
+    label: 'Custom link',
+    href: '/project-docs',
+    target: '_BLANK',
+    rel: `External ${relation} NoOpEnEr OpEnEr`,
+  };
+  const form = await mount(page, tag, {
+    schema: presentationSchema,
+    data: presentationData,
+    translations: presentationTranslations,
+    uischema: { type: 'VerticalLayout', elements: [...elements, link] },
+  });
+  try {
+    const custom = form.getByRole('link', { name: 'Custom link', exact: true });
+    assert.equal(await custom.getAttribute('target'), '_blank');
+    assert.equal(await custom.getAttribute('rel'), `External ${relation} NoOpEnEr noreferrer`);
+    await expectPresentationLinks(form, 'en');
+    await form.evaluate((element) => (element.locale = 'bg'));
+    await expectPresentationLinks(form, 'bg');
+
+    await form.evaluate((element) => {
+      element.config = { jsonformsExtended: { security: { urlPolicy: { allowRelative: false } } } };
+    });
+    await custom.waitFor({ state: 'hidden' });
+    await form.getByText('Custom link', { exact: true }).waitFor();
+
+    await form.evaluate(
+      (element, definition) => {
+        element.config = {};
+        element.uischema = definition;
+      },
+      { ...link, rel: ['external'] },
+    );
+    assert.equal(await custom.getAttribute('rel'), 'noopener noreferrer');
+    await expectDiagnostics(form, ['link.relType']);
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testSeparators(page, tag) {
+  const spacing = presentationUI.elements[1].elements.find(({ name }) => name === 'spacing');
+  const form = await mount(page, tag, {
+    schema: presentationSchema,
+    data: presentationData,
+    uischema: { type: 'VerticalLayout', elements: spacing.elements },
+  });
+  try {
+    await expectSeparatorOrientation(form, tag);
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function expectSeparatorOrientation(root, tag) {
+  const separator = (orientation) =>
+    root
+      .getByRole('separator')
+      .and(root.locator(`.jsonforms-separator[aria-orientation="${orientation}"]`));
+  const horizontal = separator('horizontal').last();
+  const vertical = separator('vertical');
+  await horizontal.waitFor({ timeout: 5000 });
+  await vertical.waitFor({ timeout: 5000 });
+  const horizontalSize = await horizontal.boundingBox();
+  const verticalSize = await vertical.boundingBox();
+  assert.ok(horizontalSize.width > horizontalSize.height);
+  assert.ok(
+    verticalSize.height > 20 && verticalSize.width <= 2,
+    `Expected a narrow divider that fills the row, got ${verticalSize.width} × ${verticalSize.height}`,
+  );
+  const dividesRow = await vertical.evaluate((element) => {
+    const item = element.parentElement;
+    const previous = item.previousElementSibling.getBoundingClientRect();
+    const next = item.nextElementSibling.getBoundingClientRect();
+    const divider = element.getBoundingClientRect();
+    return previous.right <= divider.left && divider.right <= next.left;
+  });
+  assert.ok(dividesRow);
+  assert.equal(await vertical.getAttribute('tabindex'), null);
+
+  const native = tag.endsWith('-antdv')
+    ? '.ant-divider-vertical'
+    : tag.endsWith('-vuetify')
+      ? '.v-divider--vertical'
+      : '[data-orientation="vertical"]';
+  assert.equal(await vertical.and(root.locator(native)).count(), 1);
+}
+
+async function testImageViewSourceResolution(page, tag) {
+  const images = /\/(literal|allowed-type|missing-alt|legacy)\.png$/;
+  await page.route(images, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+    }),
+  );
+  const form = await mount(page, tag, {
+    schema: {
+      type: 'object',
+      definitions: { number: { type: 'number' } },
+      properties: {
+        'badge.icon': { type: 'string' },
+        badge: { type: 'object', properties: { icon: { type: 'string' } } },
+        count: { type: 'number' },
+        numberThroughRef: { allOf: [{ $ref: '#/definitions/number' }] },
+        nonStringChoice: { anyOf: [{ type: 'integer' }, { const: false }] },
+        exceptStrings: { not: { type: 'string' } },
+        nullableString: { anyOf: [{ type: 'null' }, { type: 'string', minLength: 50 }] },
+      },
+    },
+    data: {
+      'badge.icon': '/literal.png',
+      badge: { icon: '/nested.png' },
+      count: 2,
+      numberThroughRef: '/wrong-number.png',
+      nonStringChoice: '/wrong-choice.png',
+      exceptStrings: '/wrong-negation.png',
+      nullableString: '/allowed-type.png',
+      unknown: '/undeclared.png',
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'ImageView', scope: '#/properties/badge.icon', alt: 'Literal dotted key' },
+        { type: 'ImageView', scope: '#/properties/count', alt: 'Numeric scope' },
+        {
+          type: 'ImageView',
+          scope: '#/properties/numberThroughRef',
+          alt: 'Referenced numeric scope',
+        },
+        { type: 'ImageView', scope: '#/properties/nonStringChoice', alt: 'Non-string choice' },
+        { type: 'ImageView', scope: '#/properties/exceptStrings', alt: 'Negated string type' },
+        { type: 'ImageView', scope: '#/properties/nullableString', alt: 'Nullable string type' },
+        { type: 'ImageView', scope: '#/properties/unknown', alt: 'Unresolved scope' },
+        { type: 'ImageView', alt: 'Missing source' },
+        { type: 'ImageView', src: '/missing-alt.png' },
+        { type: 'ImageView', src: '', scope: '#/properties/badge.icon', alt: 'Explicit blank' },
+        { type: 'ImageView', src: 1, scope: '#/properties/badge.icon', alt: 'Invalid source' },
+        { type: 'ImageView', options: { src: '/legacy.png', alt: 'Legacy fallback' } },
+      ],
+    },
+  });
+  try {
+    const literal = form.getByRole('img', { name: 'Literal dotted key' });
+    assert.equal(await literal.getAttribute('src'), '/literal.png');
+    const sources = await form
+      .locator('img')
+      .evaluateAll((images) => images.map((image) => image.getAttribute('src')));
+    assert.deepEqual(sources, [
+      '/literal.png',
+      '/allowed-type.png',
+      '/missing-alt.png',
+      '/legacy.png',
+    ]);
+    await expectDiagnostics(form, [
+      'image.scopeNotString',
+      'image.noSource',
+      'image.missingAlt',
+      'image.nonStringSource',
+    ]);
+    const scopeErrors = await form.evaluate(
+      (element) =>
+        element.presentationDiagnostics.filter((code) => code === 'image.scopeNotString').length,
+    );
+    assert.equal(scopeErrors, 5);
+  } finally {
+    await form.evaluate((element) => element.remove());
+    await page.unroute(images);
+  }
 }
 
 export async function testLabelInterpolation(page, tag) {
@@ -138,7 +413,12 @@ export async function testLabelInterpolation(page, tag) {
   const form = await mount(page, tag, {
     schema: interpolationSchema,
     data: interpolationData,
-    config: interpolationConfig,
+    config: {
+      jsonformsExtended: {
+        ...interpolationConfig.jsonformsExtended,
+        security: { allowScriptEvaluation: true },
+      },
+    },
     translations: interpolationTranslations,
     uischema: {
       type: 'VerticalLayout',
@@ -148,8 +428,13 @@ export async function testLabelInterpolation(page, tag) {
         {
           type: 'Label',
           text: 'Host: {greeting}',
-          options: { interpolate: true, textParams: { greeting: '{context.greeting}' } },
+          options: {
+            template: true,
+            interpolate: true,
+            textParams: { greeting: '{context.greeting}' },
+          },
         },
+        { type: 'Label', text: 'Legacy: {{ data.customerName }}', options: { template: true } },
       ],
     },
     interpolationContext: { greeting: 'Ready' },
@@ -164,6 +449,7 @@ export async function testLabelInterpolation(page, tag) {
   assert.equal(decodeURIComponent(href.slice('#/users/'.length)), interpolationData.accountId);
   assert.doesNotMatch(href.slice('#/users/'.length), /[/?#&]/);
   await form.getByText('Host: Ready').waitFor();
+  await form.getByText('Legacy: {{ data.customerName }}', { exact: true }).waitFor();
 
   for (const [index, locale] of localeCase.input.hostLocaleSequence.entries()) {
     await form.evaluate((el, locale) => (el.locale = locale), locale);

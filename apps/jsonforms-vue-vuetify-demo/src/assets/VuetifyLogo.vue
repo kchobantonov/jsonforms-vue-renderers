@@ -24,6 +24,7 @@
 
 <script lang="ts" setup>
 import { themeColorToHex } from '@/plugins/themes';
+import { shiftHexColor } from '@chobantonov/jsonforms-vue-demo-common';
 import { computed, ref, watch } from 'vue';
 import { useTheme } from 'vuetify';
 
@@ -34,51 +35,10 @@ const props = defineProps<{
   animate?: boolean;
 }>();
 
-// Custom color manipulation functions
-function lighten(color: string, percent: number): string {
-  const num = parseInt(color.slice(1, 7), 16);
-  const amt = Math.round(2.55 * percent);
-  const R = (num >> 16) + amt;
-  const G = ((num >> 8) & 0x00ff) + amt;
-  const B = (num & 0x0000ff) + amt;
-  return (
-    '#' +
-    (
-      0x1000000 +
-      (R < 255 ? (R < 1 ? 0 : R) : 255) * 0x10000 +
-      (G < 255 ? (G < 1 ? 0 : G) : 255) * 0x100 +
-      (B < 255 ? (B < 1 ? 0 : B) : 255)
-    )
-      .toString(16)
-      .slice(1)
-      .toUpperCase()
-  );
-}
-
-function darken(color: string, percent: number): string {
-  const num = parseInt(color.slice(1, 7), 16);
-  const amt = Math.round(2.55 * percent);
-  const R = (num >> 16) - amt;
-  const G = ((num >> 8) & 0x00ff) - amt;
-  const B = (num & 0x0000ff) - amt;
-  return (
-    '#' +
-    (
-      0x1000000 +
-      (R < 255 ? (R < 1 ? 0 : R) : 255) * 0x10000 +
-      (G < 255 ? (G < 1 ? 0 : G) : 255) * 0x100 +
-      (B < 255 ? (B < 1 ? 0 : B) : 255)
-    )
-      .toString(16)
-      .slice(1)
-      .toUpperCase()
-  );
-}
-
 const primaryColor = computed(() => themeColorToHex(theme.current.value.colors.primary));
-const primaryLightColor = computed(() => lighten(primaryColor.value, 20)); // Lighten by 2 steps
-const primaryDarkColor = computed(() => darken(primaryColor.value, 20)); // Darken by 2 steps
-const primaryLighterColor = computed(() => lighten(primaryColor.value, 40)); // Lighten by 4 steps
+const primaryLightColor = computed(() => shiftHexColor(primaryColor.value, 20));
+const primaryDarkColor = computed(() => shiftHexColor(primaryColor.value, -20));
+const primaryLighterColor = computed(() => shiftHexColor(primaryColor.value, 40));
 
 const play = ref(props.animate);
 if (props.animate) {

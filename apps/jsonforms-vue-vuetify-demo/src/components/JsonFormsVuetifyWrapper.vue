@@ -1,5 +1,6 @@
 <script lang="ts">
 import { encodeDemoElementData } from '@chobantonov/jsonforms-vue-demo-common';
+import type { JsonFormsValidityEvent } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type {
   JsonFormsUISchemaRegistryEntry,
   JsonSchema,
@@ -29,7 +30,7 @@ import { VProgressLinear } from 'vuetify/components';
 export default defineComponent({
   name: 'JsonFormsVuetifyWrapper',
   components: { VProgressLinear },
-  emits: ['change', 'handle-action'],
+  emits: ['change', 'handle-action', 'validity-change'],
   props: {
     data: { type: [String, Number, Boolean, Array, Object] as PropType<any> },
     schema: { type: [Object, Boolean] as PropType<JsonSchema> },
@@ -96,12 +97,17 @@ export default defineComponent({
       const details = (e as CustomEvent).detail as any[];
       emit('handle-action', details[0]);
     };
+    const handleValidityChange = (event: Event) => {
+      const { detail } = event as CustomEvent<JsonFormsValidityEvent | [JsonFormsValidityEvent]>;
+      emit('validity-change', Array.isArray(detail) ? detail[0] : detail);
+    };
 
     const initializeElement = ({ el }: VNode) => {
       const element = el as HTMLElement;
       assignAll(element, { ...attrs, ...props });
       element.addEventListener('change', handleChange);
       element.addEventListener('handle-action', handleAction);
+      element.addEventListener('validity-change', handleValidityChange);
     };
 
     // Load the web component
@@ -146,6 +152,7 @@ export default defineComponent({
       if (!elRef.value) return;
       elRef.value.removeEventListener('change', handleChange);
       elRef.value.removeEventListener('handle-action', handleAction);
+      elRef.value.removeEventListener('validity-change', handleValidityChange);
     });
 
     return () => {

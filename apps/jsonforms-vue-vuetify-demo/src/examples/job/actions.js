@@ -15,7 +15,9 @@ const changeLang = (event /*: ActionEvent*/) => {
 };
 
 const toggleDarkMode = (event) => {
-  event.context.vuetify.dark = !event.context.vuetify.dark;
+  const { toggleDemoMode, vuetify } = event.context;
+  if (typeof toggleDemoMode === 'function') toggleDemoMode();
+  else if (vuetify) vuetify.dark = !vuetify.dark;
 };
 
 export const onHandleAction = (customEvent /*: ActionEvent | CustomEvent */) => {

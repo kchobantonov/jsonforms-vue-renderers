@@ -1,8 +1,9 @@
+import { useVuetifyArrayControl } from '../util/controlFeedback';
 import { useArrayItems } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayItemLabel, useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
-import { useIcons, useVuetifyArrayControl } from '@jsonforms/vue-vuetify';
+import { useIcons } from '@jsonforms/vue-vuetify';
 import type { Ref } from 'vue';
 import type { TableRowAction } from './ArrayTableRenderer';
 
@@ -19,7 +20,7 @@ export function useVuetifyCollection(
   const style = catalog === 'listWithDetail' ? styles.listWithDetail : styles.arrayList;
   const panel = useArrayPanelState(control);
   const collection = useArrayItems(
-    input,
+    { ...input, dispatchSchema: () => props.schema },
     catalog,
     active,
     focusFallback,

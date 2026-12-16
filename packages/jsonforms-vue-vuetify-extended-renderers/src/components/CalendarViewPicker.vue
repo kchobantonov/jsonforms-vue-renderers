@@ -36,8 +36,9 @@
 import { CalendarPeriodPicker } from '@chobantonov/jsonforms-vue-extended-renderers';
 import dayjs from 'dayjs';
 import { computed, inject } from 'vue';
-import { useDate, useLocale } from 'vuetify';
+import { useLocale } from 'vuetify';
 import { VBtn, VCard, VCardActions, VCardTitle, VDatePicker } from 'vuetify/components';
+import { useAllowedCalendarDates, type CalendarDateRule } from '../util/allowedCalendarDates';
 import { calendarViewKey } from '../util/calendarView';
 
 defineOptions({ inheritAttrs: false });
@@ -48,7 +49,7 @@ const props = defineProps<{
   max?: string;
   disabled?: boolean;
   readonly?: boolean;
-  allowedDates?: unknown[] | ((date: unknown) => boolean);
+  allowedDates?: CalendarDateRule;
 }>();
 const emit = defineEmits<{ 'update:modelValue': [date: unknown] }>();
 const inherited = inject(calendarViewKey, undefined);
@@ -57,18 +58,5 @@ const date = computed(() =>
   props.modelValue ? dayjs(props.modelValue).format('YYYY-MM-DD') : undefined,
 );
 const locale = useLocale();
-const adapter = useDate();
-const allows = computed(() => {
-  const rule = props.allowedDates;
-  if (typeof rule === 'function') return (date: string) => rule(adapter.date(date));
-  if (!rule?.length) return undefined;
-  const days = new Set(
-    rule.flatMap((value) => {
-      if (value == null) return [];
-      const date = adapter.date(value);
-      return date != null && adapter.isValid(date) ? [adapter.toISO(date)] : [];
-    }),
-  );
-  return (date: string) => days.has(date);
-});
+const allows = useAllowedCalendarDates(() => props.allowedDates);
 </script>

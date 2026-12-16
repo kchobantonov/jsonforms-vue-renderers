@@ -1,0 +1,7 @@
+:host([data-jsonforms-color-scheme='light']) {
+  color-scheme: light;
+}
+
+:host([data-jsonforms-color-scheme='dark']) {
+  color-scheme: dark;
+}

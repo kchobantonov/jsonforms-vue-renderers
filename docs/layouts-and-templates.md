@@ -13,10 +13,18 @@ UI Schema options override form configuration defaults.
 
 - Set the top-level `size` on a `Spacer`. It accepts CSS lengths or numeric pixels and defaults
   to 32 px. It sets the width in a portable row and the height in a portable
-  column or when used on its own.
-- Set `options.src` and `options.alt` on an `ImageView`. Its image sizes to the
-  container and appears when a source is available.
-- `Separator` renders a horizontal rule. All presentation elements honor visibility rules.
+  column or when used on its own. Use `size: 0` for zero intrinsic space or pair
+  it with `options.layout.weight` to fill a share of the remaining space. Surrounding
+  layout gaps still apply.
+- Set a top-level `src` or `scope` and provide `alt` on an `ImageView`. The image
+  fits its container when its source passes the URL policy. A scoped schema must
+  admit strings. Set `alt: ""` for a decorative image. A blocked or failed
+  image shows an alert in place. Clearing the bound source removes the image quietly.
+- A `Link` with an empty or blocked `href` renders its label as plain text.
+  Use an explicit `i18n` prefix to translate the label. Links with `target: "_blank"`
+  preserve authored `rel` tokens except `opener` and ensure `noopener noreferrer`.
+- `Separator` is horizontal by default. Use `options.vertical: true` to divide
+  a row with a usable height. All presentation elements honor visibility rules.
 - `Group` opts into collapse with `options.collapsible: true`. The collapse default
   follows the precedence described in the Group Layout demo. Set
   `showDataIndicator: true` to mark meaningful bound descendant data, including false and
@@ -41,7 +49,15 @@ UI Schema options override form configuration defaults.
   layout. Panes start at their authored dimensions or share the remaining
   space by weight. A span falls back to Auto, and wrapping produces an
   authoring diagnostic. Vertical splitters default to `20rem` and accept
-  `height` and `minHeight` overrides. Pointer and keyboard resizing update local pane sizes.
+  `height` and `minHeight` overrides. Vertical Auto panes keep their natural
+  height, and weighted panes divide the height left over after content and gaps.
+  shadcn-vue uses Reka UI for horizontal percentage panes and the shared
+  splitter where sizing depends on content, fixed lengths, or constraints.
+  The choice follows authored pane sizes, so hiding a conditional pane keeps
+  the splitter and its remaining editors mounted.
+  Pointer and keyboard resizing update local pane sizes. The shared splitter
+  keeps a resized pair while its panes stay adjacent, including through label
+  updates. Changing authored sizing resets the local override.
   Set `resizable: false` for stationary dividers. Vuetify retains its native
   renderer for the legacy `SplitLayout` element.
 
@@ -76,7 +92,9 @@ The **Spec · Label Markup** and **Spec · Presentation** demos cover these
 behaviors. Custom elements emit `ui-diagnostic` for unsupported or disabled
 markup and blocked URLs. In a Vue app, provide a handler with `UIDiagnosticKey`.
 
-The **Spec · Label Interpolation** demo uses CEL for translated Labels.
+The **Spec · Label Interpolation** demo uses `MarkupLabelRenderer` for
+translated Labels, following the same CEL interpolation contract as React
+and Svelte.
 Set `options.interpolate` to evaluate placeholders from declared
 `options.textParams`. Set `config.jsonformsExtended.dynamicValues.enabled`
 to let parameter expressions read form, row, configuration, and host values.
@@ -87,6 +105,12 @@ active form locale. Set `options.textParamSpans` or its
 `data-text-param` attributes for named substitutions.
 `dateTime(value)` formats an RFC 3339 string or CEL timestamp in the
 viewer's time zone. Invalid date-time expressions emit a Label diagnostic.
+
+To migrate a legacy `TemplateLabelRenderer` label, replace
+`options.template: true` with `options.interpolate: true`. Replace
+`{{ data.name }}` with `{name}` and set `options.textParams.name` to `"{data.name}"`.
+For translated labels, use the top-level `i18n` key and update translated
+messages to use the same placeholders.
 
 Use `options.part: "summary prominent"` to expose a layout slot as
 `[data-part~="summary"]` or `[data-part~="prominent"]` to host styles. The
@@ -102,10 +126,31 @@ on Groups, tabs, steps, and collection toolbars. Opt in with
 `options.showValidationIndicator` or `config.jsonformsExtended.showValidationIndicator`.
 Use `showValidationIndicatorCount` to display a count. Markers include errors in
 hidden descendants and inactive panels. They follow the schema validation mode
-and continue to show host-supplied errors. Expandable arrays and ListWithDetail
+and continue to show host-supplied errors. **Show error details** is available
+for Groups and in the selected tab, accordion panel, or step. It lists
+separate errors with translated field labels and one-based array row numbers.
+Tree actions honor child collection and label constraints declared on the
+enclosing schema as well as on the selected branch. Configured child and label
+property names are literal members, including names that contain dots. A required discriminator
+can identify the branch while a descendant is still invalid.
+The recursive Tree editor shows error details for the selected node, including
+its descendants. Changing the selected node updates the scope of the summary.
+Use `recursiveTree.detail` for an inline layout relative to the selected node.
+`GENERATE` bypasses registered layouts, while `REGISTERED` tries the registry
+before using the normal editor. Detail mode names are case-insensitive.
+Expandable arrays and ListWithDetail
 use each item's detail layout for local indicator options. Hiding the collection
 toolbar marker leaves item feedback and the collection's own error messages
 available.
+
+Errors owned by an object itself, such as `minProperties`, appear beside the
+title of its Group detail or above the fields in other detail layouts.
+Required-property errors stay with the missing field.
+
+A bound object’s Group detail contains both its declared fields and Additional
+Properties. Other nested object details use one frame with the resolved
+object title, when shown. An empty static layout is omitted for dynamic-only
+objects, and a standalone VerticalLayout stays unframed.
 
 ## Templates, slots, and conditional fields
 
@@ -146,6 +191,11 @@ for hosts that omit the namespaced setting.
 
 The Ractive and Vue profiles execute trusted template source. Enable them
 with `config.jsonformsExtended.security.allowScriptEvaluation: true`.
+The engines load when a permitted template needs them. An unavailable engine
+reports `template.engineLoadFailed`. A parse or rendering error reports
+`template.renderFailed`.
+After a Vue render error, an edit or host data replacement retries the template
+with the updated form data.
 Ractive provides partials and template expressions. Vue adds native Vue
 directives, event expressions, and registered components. Both profiles
 can render raw markup and call host functions. Delegate form edits to JSON

@@ -1,30 +1,27 @@
 <template>
-  <AntdvCellContent :errors="colorError || cell.errors">
+  <AntdvCellContent :errors="colorInput.error || cell.errors">
     <div class="jsonforms-color-field">
       <SharedColorPicker
-        :id="textEntry ? undefined : antdvCellInputId(cell)"
-        :color="color"
-        :format="format"
-        :disabled="!editable"
-        :clearable="clearable && !!textValue"
-        :error="colorError"
-        @change="changeColor"
-        @clear="clear"
+        :id="colorInput.textEntry ? undefined : antdvCellInputId(cell)"
+        v-bind="colorInput.picker"
+        :clearable="clearable && !!colorInput.text"
+        @change="colorInput.changeColor"
+        @clear="colorInput.clear"
         @focus="handleFocus"
         @blur="handleBlur"
       />
       <Input
-        v-if="textEntry"
+        v-if="colorInput.textEntry"
         :id="antdvCellInputId(cell)"
         :class="'jsonforms-color-text'"
-        :value="textValue"
-        :disabled="!cell.enabled"
+        :value="colorInput.text"
+        :disabled="colorInput.inputDisabled"
         :readonly="cell.readonly"
-        :placeholder="placeholder"
+        :placeholder="colorInput.placeholder"
         v-bind="antdvProps('Input')"
-        :status="colorError || cell.errors ? 'error' : undefined"
-        :allow-clear="clearable && editable"
-        @update:value="changeText($event ?? '')"
+        :status="colorInput.error || cell.errors ? 'error' : undefined"
+        :allow-clear="clearable && colorInput.editable"
+        @update:value="colorInput.changeText($event ?? '')"
         @focus="handleFocus"
         @blur="flushAndBlur"
       />
@@ -33,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import { reactive } from 'vue';
 import { SharedColorPicker, useColorInput } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   AntdvCellContent,
@@ -48,21 +46,9 @@ const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
 const { cell, antdvProps, appliedOptions, clearable, handleBlur, handleFocus, onChange } =
   useAntdvCell(useJsonFormsCell(props as RendererProps<ControlElement>));
-const {
-  changeColor,
-  changeText,
-  clear,
-  color,
-  editable,
-  error: colorError,
-  flush,
-  format,
-  placeholder,
-  text: textValue,
-  textEntry,
-} = useColorInput(cell, appliedOptions, onChange, clearValue);
+const colorInput = reactive(useColorInput(cell, appliedOptions, onChange, clearValue));
 function flushAndBlur() {
-  flush();
+  colorInput.flush();
   handleBlur();
 }
 </script>

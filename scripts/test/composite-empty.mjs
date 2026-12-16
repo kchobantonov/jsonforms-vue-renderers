@@ -2,25 +2,27 @@ import assert from 'node:assert/strict';
 import { mountTemplateForm } from './template-composition.mjs';
 
 function emptyFixture(modern) {
-  const phoneSchema = (title) => ({
-    type: 'array',
-    title,
-    items: { type: 'string' },
+  const phoneSchema = (definition) => ({
+    $ref: `#/definitions/${definition}`,
     allOf: [{ $ref: '#/definitions/matchingPhones' }],
   });
-  const prefix = [phoneSchema('Tuple phones'), { type: 'string' }];
+  const prefix = [phoneSchema('tuplePhones'), { type: 'string' }];
   return {
     schema: {
       $schema: modern
         ? 'https://json-schema.org/draft/2020-12/schema'
         : 'http://json-schema.org/draft-07/schema#',
       type: 'object',
-      definitions: { matchingPhones: { contains: { const: '555' }, minContains: 0 } },
+      definitions: {
+        tuplePhones: { type: 'array', title: 'Tuple phones', items: { type: 'string' } },
+        tablePhones: { type: 'array', title: 'Table phones', items: { type: 'string' } },
+        matchingPhones: { contains: { const: '555' }, minContains: 0 },
+      },
       properties: {
         tuple: { type: 'array', ...(modern ? { prefixItems: prefix } : { items: prefix }) },
         table: {
           type: 'array',
-          items: { type: 'object', properties: { phones: phoneSchema('Table phones') } },
+          items: { type: 'object', properties: { phones: phoneSchema('tablePhones') } },
         },
       },
     },
@@ -69,11 +71,13 @@ async function clearContents(page, form, label, restricted, changePolicy = false
   const dialog = await openDetail(page, form, label);
   const clear = dialog.getByRole('button', { name: 'Clear', exact: true });
   await clear.waitFor();
-  assert.equal(await clear.isDisabled(), restricted, label);
   if (restricted) {
+    assert.equal(await clear.isDisabled(), true, label);
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   } else {
-    await clear.click();
+    await clear.click({ timeout: 5000 }).catch(async (error) => {
+      throw new Error(`${label}: ${await dialog.innerText()}`, { cause: error });
+    });
     if (changePolicy) await checkTightenedRestriction(form, dialog);
     await apply(dialog);
   }
@@ -107,6 +111,52 @@ export async function testCompositeEmptyDialect(page, tag) {
     }
   }
   await testStagedRemove(page, tag);
+  await testReadonlyReferences(page, tag);
+  if (tag.endsWith('-vuetify')) await testGridEmpty(page, tag);
+}
+
+async function testReadonlyReferences(page, tag) {
+  const fixture = emptyFixture(true);
+  fixture.config.separateReadonlyFromDisabled = true;
+  fixture.schema.properties.tuple.prefixItems[0].readOnly = true;
+  fixture.schema.properties.table.items.properties.phones.readOnly = true;
+  const form = await mountTemplateForm(page, tag, fixture);
+  try {
+    for (const label of ['Tuple phones', 'Table phones']) {
+      const dialog = await openDetail(page, form, label);
+      const clear = dialog.getByRole('button', { name: 'Clear', exact: true });
+      assert.equal(await clear.isDisabled(), true);
+      const input = dialog.getByRole('textbox');
+      assert.equal(await input.isEditable(), false);
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await dialog.waitFor({ state: 'hidden' });
+    }
+    assert.deepEqual(await dataOf(form), fixture.data);
+    await form.evaluate((el) => (el.config = { ...el.config, readonly: false }));
+    for (const label of ['Tuple phones', 'Table phones']) {
+      await clearContents(page, form, label, false);
+    }
+    assert.deepEqual(await dataOf(form), { tuple: [[], 'keep'], table: [{ phones: [] }] });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testGridEmpty(page, tag) {
+  const fixture = emptyFixture(true);
+  fixture.schema.definitions.matchingPhones.minContains = 1;
+  fixture.uischema.elements = [fixture.uischema.elements[1]];
+  fixture.uischema.elements[0].options.variant = 'ag-grid';
+  const form = await mountTemplateForm(page, tag, fixture);
+  try {
+    await clearContents(page, form, 'Table phones', true);
+    assert.deepEqual(await dataOf(form), fixture.data);
+    await setRestrict(form, false);
+    await clearContents(page, form, 'Table phones', false, true);
+    assert.deepEqual((await dataOf(form)).table, [{ phones: [] }]);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 async function testStagedRemove(page, tag) {

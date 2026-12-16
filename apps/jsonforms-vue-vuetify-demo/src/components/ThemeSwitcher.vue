@@ -51,7 +51,6 @@ const darkModeValue = computed({
 
 // Switch theme function
 function switchTheme(themeName: string) {
-  theme.change(themeName);
   appStore.theme = themeName;
 }
 </script>
@@ -106,16 +105,16 @@ function switchTheme(themeName: string) {
           <v-label class="text-caption mb-2">{{ 'Available Themes' }}</v-label>
           <v-list density="compact" class="py-0">
             <v-list-item
-              v-for="theme in availableThemes"
-              :key="theme.name"
-              :active="appStore.theme === theme.name"
-              @click="switchTheme(theme.name)"
+              v-for="palette in availableThemes"
+              :key="palette.name"
+              :active="theme.name.value === palette.name"
+              @click="switchTheme(palette.name)"
               density="compact"
             >
               <template v-slot:prepend>
                 <div class="d-flex align-center">
                   <div
-                    v-for="color in theme.colorPreview.slice(0, 3)"
+                    v-for="color in palette.colorPreview.slice(0, 3)"
                     :key="color"
                     class="theme-preview-dot"
                     :style="{ backgroundColor: color }"
@@ -124,11 +123,11 @@ function switchTheme(themeName: string) {
               </template>
 
               <v-list-item-title class="text-body-2">
-                {{ theme.displayName }}
+                {{ palette.displayName }}
               </v-list-item-title>
 
               <template v-slot:append>
-                <v-icon v-if="appStore.theme === theme.name" size="small" color="primary">
+                <v-icon v-if="theme.name.value === palette.name" size="small" color="primary">
                   mdi-check-circle
                 </v-icon>
               </template>

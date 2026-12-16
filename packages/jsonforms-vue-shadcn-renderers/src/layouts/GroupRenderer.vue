@@ -4,7 +4,12 @@
     :class="[input.styles.group.root, 'bg-card text-card-foreground rounded-xl border shadow-sm']"
     v-bind="input.shadcnProps('Group')"
   >
-    <GroupRegions :layout="input.layout.value" :group="group" :item-class="input.styles.group.item">
+    <GroupRegions
+      :validation-summary="SectionValidationSummary"
+      :layout="input.layout.value"
+      :group="group"
+      :item-class="input.styles.group.item"
+    >
       <template #disclosure="disclosure">
         <GroupDisclosure v-bind="{ ...disclosure, ...disclosureOptions }" />
       </template>
@@ -27,6 +32,7 @@
         :toggle="group.toggle"
       />
     </FieldLegend>
+    <SectionValidationSummary :layout="input.layout.value" />
     <div :id="group.contentId" :hidden="group.collapsed.value">
       <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
     </div>
@@ -34,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import { type Layout } from '@jsonforms/core';
 import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { ChevronDownIcon, ChevronRightIcon } from '@lucide/vue';

@@ -1,13 +1,14 @@
+import { useVuetifyControlFeedback } from '../util/controlFeedback';
 import ClearableField from '../components/ClearableField.vue';
+import { provideTemporalPicker, TemporalPickerMenu } from '../components/TemporalPickerMenu';
 import {
   explicitClockViews,
-  isClockSelectionAllowed,
   useClockPickerBounds,
-  type ClockPickerBounds,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { TimeControlRenderer } from '@jsonforms/vue-vuetify';
+import { TimeControlRenderer, useIcons } from '@jsonforms/vue-vuetify';
 import { computed, provide, type Component } from 'vue';
 import ClockViewPicker from '../components/ClockViewPicker.vue';
+import { provideTimeConfirmation, TimeConfirmEdit } from '../components/TimeConfirmEdit';
 import { clockViewsKey } from '../util/clockViews';
 import { vuetifyClockWindow } from '../util/clockPicker';
 import {
@@ -18,7 +19,7 @@ import {
 } from '../util/temporalInput';
 
 type TimePickerBinding = {
-  clockBounds: ClockPickerBounds;
+  allowsTime: (value: string) => boolean;
   pickerUsesSeconds: boolean;
   clockWindow: { min?: string; max?: string };
 };
@@ -32,10 +33,22 @@ const renderer: Component = {
   components: {
     ...TimeControlRenderer.components,
     VTextField: ClearableField,
+    VMenu: TemporalPickerMenu,
     VTimePicker: ClockViewPicker,
+    VConfirmEdit: TimeConfirmEdit,
   },
   setup(...args: Parameters<typeof setup>) {
-    const binding = setup(...args) as Extract<ReturnType<typeof setup>, { control: unknown }>;
+    const native = setup(...args) as Extract<ReturnType<typeof setup>, { control: unknown }>;
+    const binding = { ...native, ...useVuetifyControlFeedback(native) };
+    const icons = useIcons();
+    provideTemporalPicker(
+      () => {
+        const icon = binding.appliedOptions.value.pickerIcon;
+        return typeof icon === 'string' ? icon : icons.current.value.clock;
+      },
+      'time.choose',
+      'Choose time',
+    );
     const clockViews = computed(() => explicitClockViews(binding.appliedOptions.value.views));
     const pickerUsesSeconds = computed(
       () => !!clockViews.value || binding.timeFormat.value.includes('s'),
@@ -47,10 +60,15 @@ const renderer: Component = {
       'time',
       pickerUsesSeconds,
     );
+    const { allows } = provideTimeConfirmation(
+      computed(() => binding.appliedOptions.value.showActions === true),
+      clockBounds,
+      () => binding.vuetifyProps('v-time-picker'),
+    );
     return {
       ...binding,
       ...useVuetifyTemporalInput(binding, 'time', () => binding.timeFormat.value),
-      clockBounds,
+      allowsTime: allows,
       pickerUsesSeconds,
       clockWindow: computed(() =>
         vuetifyClockWindow(clockBounds.value, binding.vuetifyProps('v-time-picker')),
@@ -73,7 +91,7 @@ const renderer: Component = {
   methods: {
     ...TimeControlRenderer.methods,
     onPickerChange(this: TimePickerBinding & TemporalInputBinding, value: string | null) {
-      if (value && !isClockSelectionAllowed(this.clockBounds, value)) return;
+      if (value && !this.allowsTime(value)) return;
       this.discardTemporalDraft();
       onPickerChange?.call(this, value);
     },

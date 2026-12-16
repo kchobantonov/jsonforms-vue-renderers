@@ -1,4 +1,5 @@
 import sharedExtendedRendererStyles from '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline';
+import { webComponentPresentationStyles } from '@chobantonov/jsonforms-vue-extended-renderers';
 import jsonFormsVuetifyStyles from '@chobantonov/jsonforms-vue-vuetify-extended-renderers/lib/jsonforms-vue-vuetify-extended.css?inline';
 import jsonFormsVueVuetifyStyles from '@jsonforms/vue-vuetify/lib/jsonforms-vue-vuetify.css?inline';
 import vuetifyStyles from 'vuetify/dist/vuetify.min.css?inline';
@@ -71,6 +72,7 @@ export const styles = [
   vuetifyStyles,
   vuetifyLabsStyles,
   sharedExtendedRendererStyles,
+  webComponentPresentationStyles,
   jsonFormsVuetifyStyles,
   jsonFormsVueVuetifyStyles,
   customVuetifyStyles,

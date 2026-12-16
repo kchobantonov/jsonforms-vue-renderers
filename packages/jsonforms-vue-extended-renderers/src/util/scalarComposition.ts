@@ -1,4 +1,5 @@
 import { Resolve, type JsonSchema } from '@jsonforms/core';
+import { toRaw } from 'vue';
 import {
   commonMultipleOf,
   numericBounds,
@@ -13,6 +14,11 @@ const scalarTypes = new Set(['string', 'number', 'integer', 'boolean', 'null']);
 const jsonTypes = [...scalarTypes, 'object', 'array'];
 const temporalFormats = new Set(['date', 'time', 'date-time']);
 const temporalLimits = new Set<string>(temporalLimitKeywords);
+const fallbackSchemas = new WeakSet<JsonSchema>();
+const referenceMetadata = new Set(['$ref', '$schema', '$defs', 'definitions', '$anchor']);
+const displayAnnotations = new Set<string>(
+  presentationAnnotationKeys.filter((keyword) => keyword !== 'default'),
+);
 const assertions = new Set([
   'type',
   'minimum',
@@ -26,12 +32,18 @@ const assertions = new Set([
   ...presentationAnnotationKeys,
 ]);
 
-function resolvePart(part: JsonSchema, root: JsonSchema): JsonSchema | undefined {
+type ScalarResolution = { root: JsonSchema; ignoreRefSiblings?: boolean };
+
+function resolvePart(part: JsonSchema, resolution: ScalarResolution): JsonSchema | undefined {
   if (typeof part === 'boolean') return undefined;
   if (!part?.$ref) return part;
-  if (!part.$ref.startsWith('#/') || Object.keys(part).length !== 1) return undefined;
+  const { $ref, ...siblings } = part;
+  if (!$ref.startsWith('#/')) return undefined;
+  const { root, ignoreRefSiblings } = resolution;
   try {
-    return Resolve.schema(root, part.$ref, root);
+    const target = Resolve.schema(root, $ref, root);
+    if (!target || ignoreRefSiblings || !Object.keys(siblings).length) return target;
+    return { allOf: [target, siblings] } as JsonSchema;
   } catch {
     return undefined;
   }
@@ -39,13 +51,13 @@ function resolvePart(part: JsonSchema, root: JsonSchema): JsonSchema | undefined
 
 function compatible(
   schema: JsonSchema,
-  root: JsonSchema,
+  resolution: ScalarResolution,
   shape: { type: string; format?: string },
   ancestors: ReadonlySet<JsonSchema>,
 ): boolean {
-  const part = resolvePart(schema, root);
-  if (!part || ancestors.has(part)) return false;
-  const next = new Set(ancestors).add(part);
+  const part = resolvePart(schema, resolution);
+  if (!part || ancestors.has(schema) || ancestors.has(part)) return false;
+  const next = new Set(ancestors).add(schema).add(part);
   return Object.entries(part).every(([key, value]) => {
     if (key === 'type') return [value].flat().every((type) => scalarTypes.has(type));
     if (key === 'format') return value === shape.format;
@@ -54,7 +66,7 @@ function compatible(
       return (
         Array.isArray(value) &&
         value.length > 0 &&
-        value.every((child) => compatible(child, root, shape, next))
+        value.every((child) => compatible(child, resolution, shape, next))
       );
     }
     return assertions.has(key);
@@ -68,13 +80,13 @@ function declaredTypes(type: JsonSchema['type']) {
 
 function permittedTypes(
   schema: JsonSchema,
-  root: JsonSchema,
+  resolution: ScalarResolution,
   ancestors: ReadonlySet<JsonSchema>,
 ): readonly string[] {
-  const part = resolvePart(schema, root);
-  if (!part || ancestors.has(part)) return jsonTypes;
-  const next = new Set(ancestors).add(part);
-  const domain = (child: JsonSchema) => permittedTypes(child, root, next);
+  const part = resolvePart(schema, resolution);
+  if (!part || ancestors.has(schema) || ancestors.has(part)) return jsonTypes;
+  const next = new Set(ancestors).add(schema).add(part);
+  const domain = (child: JsonSchema) => permittedTypes(child, resolution, next);
   const declared = declaredTypes(part.type);
   const intersection = (part.allOf ?? []).map(domain);
   const alternatives = [part.anyOf, part.oneOf].filter((branches) => branches !== undefined);
@@ -84,8 +96,8 @@ function permittedTypes(
   return declared.filter((type) => restrictions.every((types) => types.includes(type)));
 }
 
-function inferType(schema: JsonSchema, root: JsonSchema) {
-  const possible = permittedTypes(schema, root, new Set());
+function inferType(schema: JsonSchema, resolution: ScalarResolution) {
+  const possible = permittedTypes(schema, resolution, new Set());
   const editors = new Set(
     possible.map((type) => (type === 'integer' && possible.includes('number') ? 'number' : type)),
   );
@@ -101,15 +113,15 @@ function hasSpecializedControl(schema: JsonSchema) {
   );
 }
 
-function scalarShape(schema: JsonSchema, root: JsonSchema, conjuncts: JsonSchema[]) {
+function scalarShape(schema: JsonSchema, resolution: ScalarResolution, conjuncts: JsonSchema[]) {
   if (hasSpecializedControl(schema)) return undefined;
   const parts = combinators.flatMap<JsonSchema>((keyword) => schema[keyword] ?? []);
   if (!parts.length) return undefined;
-  const type = inferType(schema, root);
+  const type = inferType(schema, resolution);
   if (typeof type !== 'string' || !scalarTypes.has(type)) return undefined;
   const format = temporalFormat(schema, type, conjuncts);
   const shape = { type, format };
-  return parts.every((part) => compatible(part, root, shape, new Set([schema])))
+  return parts.every((part) => compatible(part, resolution, shape, new Set([schema])))
     ? shape
     : undefined;
 }
@@ -121,23 +133,55 @@ function temporalFormat(schema: JsonSchema, type: string, conjuncts: JsonSchema[
 }
 
 export function scalarCompositionType(schema: JsonSchema, root: JsonSchema) {
-  return scalarShape(schema, root, scalarConjuncts(schema, root))?.type;
+  if (fallbackSchemas.has(toRaw(schema))) return undefined;
+  return scalarShape(schema, { root }, scalarConjuncts(schema, root))?.type;
 }
 
-export function scalarConjuncts(schema: JsonSchema, root: JsonSchema): JsonSchema[] {
+export function scalarCompositionFallback(schema: JsonSchema): JsonSchema {
+  const fallback = { ...schema };
+  fallbackSchemas.add(fallback);
+  return fallback;
+}
+
+export function scalarReferenceComposition(
+  resolved: JsonSchema,
+  authored: JsonSchema | undefined,
+  ignoreRefSiblings = false,
+): JsonSchema {
+  if (!authored || ignoreRefSiblings || !resolved || resolved.$ref) return resolved;
+  const siblings = Object.fromEntries(
+    Object.entries(authored).filter(([key]) => !referenceMetadata.has(key)),
+  ) as JsonSchema;
+  const keys = Object.keys(siblings);
+  if (!keys.length) return resolved;
+  if (keys.every((key) => displayAnnotations.has(key)) && !combinators.some((key) => resolved[key]))
+    return resolved;
+  return { ...resolved, allOf: [...(resolved.allOf ?? []), siblings] } as JsonSchema;
+}
+
+export function scalarConjuncts(
+  schema: JsonSchema,
+  root: JsonSchema,
+  ignoreRefSiblings = false,
+): JsonSchema[] {
   const seen = new Set<JsonSchema>([schema]);
   function collect(part: JsonSchema): JsonSchema[] {
-    const resolved = resolvePart(part, root);
-    if (!resolved || seen.has(resolved)) return [];
+    const resolved = resolvePart(part, { root, ignoreRefSiblings });
+    if (!resolved || seen.has(part) || seen.has(resolved)) return [];
+    seen.add(part);
     seen.add(resolved);
     return [resolved, ...(resolved.allOf ?? []).flatMap(collect)];
   }
   return (schema.allOf ?? []).flatMap(collect);
 }
 
-export function scalarCompositionSchema(schema: JsonSchema, root: JsonSchema) {
-  const branches = scalarConjuncts(schema, root);
-  const shape = scalarShape(schema, root, branches);
+export function scalarCompositionSchema(
+  schema: JsonSchema,
+  root: JsonSchema,
+  ignoreRefSiblings = false,
+) {
+  const branches = scalarConjuncts(schema, root, ignoreRefSiblings);
+  const shape = scalarShape(schema, { root, ignoreRefSiblings }, branches);
   if (!shape) return undefined;
   const { type, format } = shape;
   const conjuncts = [schema, ...branches];

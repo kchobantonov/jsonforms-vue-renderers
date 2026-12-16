@@ -6,6 +6,9 @@ export async function testMixedNestedNavigation(page, tag) {
   const form = await mountTemplateForm(page, tag, {
     schema: {
       type: 'object',
+      $defs: {
+        contactFields: { properties: { channel: { type: 'string' } } },
+      },
       properties: {
         payload: {
           type: ['object', 'string'],
@@ -17,9 +20,10 @@ export async function testMixedNestedNavigation(page, tag) {
               properties: {
                 city: { type: 'string', title: 'City' },
                 contactMethods: {
-                  type: ['array', 'null'],
+                  type: ['array', 'null', 'object'],
                   title: 'Contact methods',
                   items: { type: 'string' },
+                  allOf: [{ $ref: '#/$defs/contactFields' }],
                 },
               },
             },
@@ -42,11 +46,17 @@ export async function testMixedNestedNavigation(page, tag) {
     await view.focus();
     await description.waitFor();
     assert.equal(await description.count(), 1);
-    await page
+    const tooltip = page
       .locator('[role="tooltip"], [data-slot="tooltip-content"]')
       .filter({ hasText: 'View in tree', visible: true })
-      .first()
-      .waitFor({ timeout: 5000 });
+      .first();
+    await tooltip.waitFor({ timeout: 5000 });
+    if (tag.endsWith('antdv')) {
+      assert.equal(
+        await tooltip.evaluate((element) => getComputedStyle(element).pointerEvents),
+        'none',
+      );
+    }
     await view.press('Enter');
 
     const city = detail.getByRole('textbox', { name: 'City', exact: true });
@@ -82,15 +92,26 @@ export async function testMixedNestedNavigation(page, tag) {
       1,
     );
     assert.equal(await view.count(), 0);
+    const search = tree.getByRole('textbox', { name: 'Search tree...' });
+    await search.fill('contactMethods');
     await selectOneOf(page, methodType, 'null');
     const confirmation = page.getByRole('dialog', { name: 'Change value type?', exact: true });
     await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click();
     await confirmation.waitFor({ state: 'hidden' });
     await methodType.waitFor();
-    assert.equal(
-      await form.evaluate((element) => element.latestData.payload.profile.contactMethods),
-      null,
-    );
+    const readProfile = () => form.evaluate((element) => element.latestData.payload.profile);
+    assert.deepEqual(await readProfile(), { city: 'Bergen', contactMethods: null });
+    await tree.getByText('contactMethods', { exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(await search.inputValue(), 'contactMethods');
+
+    await selectOneOf(page, methodType, 'array');
+    await tree.getByText('contactMethods', { exact: true }).waitFor();
+    assert.deepEqual(await readProfile(), {
+      city: 'Bergen',
+      contactMethods: [],
+    });
+    assert.equal(await search.inputValue(), 'contactMethods');
+    await methodType.waitFor();
   } finally {
     await form.evaluate((element) => element.remove());
   }

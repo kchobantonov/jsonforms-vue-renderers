@@ -12,13 +12,15 @@
     >
       <TimePicker
         :id="inputId(cell)"
-        :disabled="isInputDisabled(cell)"
         :autofocus="appliedOptions.focus"
         :placeholder="appliedOptions.placeholder"
         :value="value"
         :format="format"
         style="width: 100%"
+        :use12-hours="columns.use12Hours"
         v-bind="antdvProps('TimePicker')"
+        :disabled="isReadonlyInputDisabled(cell) || antdvProps('TimePicker').disabled === true"
+        :input-read-only="cell.readonly || antdvProps('TimePicker').inputReadOnly"
         :input-render="
           (input: Record<string, unknown>) =>
             inputRender(input, antdvProps('TimePicker').inputRender)
@@ -43,54 +45,31 @@
 </template>
 
 <script setup lang="ts">
+import { isReadonlyInputDisabled } from '@chobantonov/jsonforms-vue-renderer-common';
 import ClearableTextField from '../controls/ClearableTextField.vue';
-import { useAntdvTemporalInput } from '../util/temporalInput';
+import { useAntdvTemporalCell } from '../util/temporalBinding';
 import { type ControlElement } from '@jsonforms/core';
-import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
+import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { TimePicker } from 'ant-design-vue';
-import type { Dayjs } from 'dayjs';
-import { computed } from 'vue';
-import { useTimePickerSelection } from '../util/temporalPanel';
-import { useAntdvClockPicker } from '../util/clockPicker';
-import { determineClearValue, expandLocaleFormat } from '../util';
 import CellContent from './CellContent.vue';
-import { pickerOutput, pickerValue, timeFormats } from '../controls/common';
-import { inputId, isInputDisabled, useAntdvCell } from './common';
+import { inputId } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const clearValue = determineClearValue('');
-const { cell, antdvProps, appliedOptions, clearable, handleBlur, handleFocus, onChange } =
-  useAntdvCell(
-    useJsonFormsCell(props as RendererProps<ControlElement>),
-    (value) => value || clearValue,
-  );
-const format = computed(() => expandLocaleFormat(appliedOptions.value.timeFormat ?? 'LT'));
-const saveFormat = computed(() => appliedOptions.value.timeSaveFormat ?? 'HH:mm:ssZ');
-const { bounds, columns, disabledTime } = useAntdvClockPicker(
+const {
   cell,
   appliedOptions,
+  antdvProps,
+  clearable,
+  handleBlur,
+  handleFocus,
   format,
-  'time',
-  () => antdvProps('TimePicker'),
-);
-const value = computed(() =>
-  pickerValue(cell.value.data, format.value, saveFormat.value, timeFormats),
-);
-function commit(next: string | undefined) {
-  if (!Object.is(next ?? clearValue, cell.value.data)) onChange(next ?? clearValue);
-}
-const { inputRender, inputError, discardInput, canClearInput } = useAntdvTemporalInput(
-  cell,
+  inputRender,
+  inputError,
+  canClearInput,
   value,
-  format,
-  saveFormat,
-  'time',
-  commit,
-);
-const selection = useTimePickerSelection(appliedOptions, bounds, change);
-function change(next: unknown) {
-  if (next && typeof next !== 'string' && !selection.allows(next as Dayjs)) return;
-  discardInput();
-  commit(pickerOutput(next, saveFormat.value, clearValue));
-}
+  columns,
+  disabledTime,
+  selection,
+  change,
+} = useAntdvTemporalCell(props as RendererProps<ControlElement>, 'time');
 </script>

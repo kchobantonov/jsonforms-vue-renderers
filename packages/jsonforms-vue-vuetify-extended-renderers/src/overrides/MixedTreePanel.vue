@@ -1,51 +1,61 @@
 <template>
-  <MixedTreeSplitPane class="jsonforms-vuetify-mixed-workspace" :initial-width="28">
-    <template #tree>
+  <div ref="workspace" class="jsonforms-vuetify-mixed-workspace">
+    <VSplitPanePair
+      :label="t('mixed.resize', 'Resize tree pane')"
+      :initial-size="28"
+      :min-size="15"
+      :max-size="70"
+      :stacked="stacked"
+    >
       <MixedTreeViewport pane="tree" class="jsonforms-vuetify-mixed-tree-pane">
         <MixedTreeNavigator :tree="tree" />
       </MixedTreeViewport>
-    </template>
-    <template #detail>
-      <MixedTreeViewport pane="detail" class="jsonforms-vuetify-mixed-detail-pane">
-        <MixedTreeBreadcrumbs :items="breadcrumbs" @navigate="selectSegments" />
-        <MixedTreeDetail
-          v-if="selectedNode && detail"
-          :key="selectedNode.nodeId"
-          :node="selectedNode"
-          :detail="detail"
-          :root-value="rootValue"
-          :root-schema="rootSchema"
-          :renderers="renderers"
-          :cells="cells"
-          :update-node="updateIsolatedNode"
-          :dynamic-property-context="IsDynamicPropertyContext"
-          @navigate="selectSegments"
+      <template #details>
+        <MixedTreeViewport
+          pane="detail"
+          class="jsonforms-vuetify-mixed-detail-pane"
+          :class="{ 'mt-2': stacked }"
         >
-          <template #type-selector="{ selector }">
-            <MixedTypeSelect
-              :id="selector.id"
-              :items="selector.items"
-              :label="selector.label"
-              :disabled="selector.disabled"
-              compact
-              :model-value="selector.value"
-              item-title="label"
-              :nested="false"
-              density="compact"
-              hide-details
-            />
-          </template>
-        </MixedTreeDetail>
-      </MixedTreeViewport>
-    </template>
-  </MixedTreeSplitPane>
+          <MixedTreeBreadcrumbs :items="breadcrumbs" @navigate="selectSegments" />
+          <MixedTreeDetail
+            v-if="selectedNode && detail"
+            :key="selectedNode.nodeId"
+            :node="selectedNode"
+            :detail="detail"
+            :root-value="rootValue"
+            :root-schema="rootSchema"
+            :renderers="renderers"
+            :cells="cells"
+            :update-node="updateIsolatedNode"
+            :dynamic-property-context="IsDynamicPropertyContext"
+            @navigate="selectSegments"
+          >
+            <template #type-selector="{ selector }">
+              <MixedTypeSelect
+                :id="selector.id"
+                :items="selector.items"
+                :label="selector.label"
+                :disabled="selector.disabled"
+                compact
+                :model-value="selector.value"
+                item-title="label"
+                :nested="false"
+                density="compact"
+                hide-details
+              />
+            </template>
+          </MixedTreeDetail>
+        </MixedTreeViewport>
+      </template>
+    </VSplitPanePair>
+  </div>
 </template>
 
 <script setup lang="ts">
 import {
   MixedTreeDetail,
-  MixedTreeSplitPane,
   MixedTreeViewport,
+  usePaneStacking,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   type MixedTreeNodeControl,
@@ -57,6 +67,9 @@ import type {
   JsonSchema,
 } from '@jsonforms/core';
 import { IsDynamicPropertyContext } from '@jsonforms/vue-vuetify';
+import { useTranslator } from '@jsonforms/vue';
+import { useTemplateRef } from 'vue';
+import VSplitPanePair from '../components/VSplitPanePair.vue';
 import MixedTreeBreadcrumbs from './MixedTreeBreadcrumbs.vue';
 import MixedTreeNavigator from './MixedTreeNavigator.vue';
 import MixedTypeSelect from './MixedTypeSelect.vue';
@@ -70,37 +83,16 @@ const props = defineProps<{
   cells: JsonFormsCellRendererRegistryEntry[];
 }>();
 const { breadcrumbs, selectSegments, selectedNode, updateIsolatedNode } = props.tree;
+const t = useTranslator();
+const workspace = useTemplateRef<HTMLElement>('workspace');
+const stacked = usePaneStacking(workspace, (width, element) => {
+  const rootFontSize = parseFloat(getComputedStyle(element.ownerDocument.documentElement).fontSize);
+  return width <= 38 * rootFontSize;
+});
 </script>
 
 <style scoped>
 .jsonforms-vuetify-mixed-workspace {
-  gap: 0.5rem;
-}
-
-.jsonforms-vuetify-mixed-workspace[hidden] {
-  display: none;
-}
-
-.jsonforms-vuetify-mixed-tree-pane,
-.jsonforms-vuetify-mixed-detail-pane {
-  min-width: 0;
-}
-
-.jsonforms-vuetify-mixed-workspace :deep(.mixed-tree-splitter) {
-  border-radius: 3px;
-  background: rgba(var(--v-theme-on-surface), 0.12);
-}
-
-.jsonforms-vuetify-mixed-workspace :deep(.mixed-tree-splitter):focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-}
-
-@container (max-width: 38rem) {
-  .jsonforms-vuetify-mixed-workspace {
-    --mixed-tree-columns: minmax(0, 1fr);
-  }
-  .jsonforms-vuetify-mixed-workspace :deep(.mixed-tree-splitter) {
-    display: none;
-  }
+  min-inline-size: 0;
 }
 </style>

@@ -15,7 +15,7 @@
         :min="track.minimum"
         :max="track.maximum"
         :step="widgetStep"
-        :disabled="disabled"
+        :disabled="unavailable"
         @update:model-value="change($event?.[0])"
         @pointerup="confirmPointer"
       />
@@ -68,7 +68,7 @@ const widgetLimited = computed(() => {
   const positions = step ? [minimum, maximum, step] : [widgetStep.value];
   return positions.some((value) => Number(value.toFixed(digits)) !== value);
 });
-const { track, field, disabled, canClear, change, confirm, clear, confirmKey, commitSingleKey } =
+const { track, field, unavailable, canClear, change, confirm, clear, confirmKey, commitSingleKey } =
   useSliderControl(binding, slider, widgetLimited, determineClearValue(0));
 
 function confirmPointer(event: PointerEvent) {

@@ -1,4 +1,7 @@
+import type { UISchemaElement } from '@jsonforms/core';
 import { Mask, type MaskOptions, type MaskTokens } from 'maska';
+import isEqual from 'lodash/isEqual';
+import { computed, type Ref } from 'vue';
 
 const defaultTokens: MaskTokens = {
   '#': { pattern: /[0-9]/ },
@@ -60,25 +63,34 @@ type MaskSettings = {
   returnMaskedValue?: boolean;
 };
 
-export function createMaskFormat(options: MaskSettings) {
-  if (!isMaskPattern(options.mask)) return;
+function resolveMaskSettings(options: MaskSettings, mask: unknown) {
+  if (!isMaskPattern(mask)) return;
   const { tokens, invalid } = maskTokens(options.tokens ?? options.maskReplacers);
-  const engine = new Mask({
-    mask: options.mask,
-    tokens,
-    tokensReplace: options.tokensReplace !== false,
-    eager: options.eager === true,
-    reversed: options.reversed === true,
-  });
+  return {
+    maskOptions: {
+      mask: typeof mask === 'string' ? mask : [...mask],
+      tokens,
+      tokensReplace: options.tokensReplace !== false,
+      eager: options.eager === true,
+      reversed: options.reversed === true,
+    },
+    invalid,
+    returnMaskedValue: options.returnMaskedValue === true,
+  };
+}
+
+function createResolvedMaskFormat(settings: NonNullable<ReturnType<typeof resolveMaskSettings>>) {
+  const { maskOptions, invalid, returnMaskedValue } = settings;
+  const engine = new Mask(maskOptions);
   const masked = (value: string) => (value === '' ? '' : engine.masked(value));
   const stored = (value: string) => {
     if (invalid || !value) return value;
-    return options.returnMaskedValue ? masked(value) : engine.unmasked(value);
+    return returnMaskedValue ? masked(value) : engine.unmasked(value);
   };
 
   return {
     invalid,
-    placeholder: typeof options.mask === 'string' ? options.mask : undefined,
+    placeholder: typeof maskOptions.mask === 'string' ? maskOptions.mask : undefined,
     stored,
     display(value: string) {
       if (invalid) return value;
@@ -90,6 +102,23 @@ export function createMaskFormat(options: MaskSettings) {
       return editMask(engine, raw, masked(raw), caret, inputType);
     },
   };
+}
+
+export function createMaskFormat(options: MaskSettings) {
+  const settings = resolveMaskSettings(options, options.mask);
+  return settings && createResolvedMaskFormat(settings);
+}
+
+export function useMaskFormat(
+  options: Readonly<Ref<MaskSettings>>,
+  control?: Readonly<Ref<{ uischema: UISchemaElement }>>,
+) {
+  const settings = computed<ReturnType<typeof resolveMaskSettings>>((previous) => {
+    const mask = control ? control.value.uischema.options?.mask : options.value.mask;
+    const next = resolveMaskSettings(options.value, mask);
+    return isEqual(next, previous) ? previous : next;
+  });
+  return computed(() => settings.value && createResolvedMaskFormat(settings.value));
 }
 
 function editMask(

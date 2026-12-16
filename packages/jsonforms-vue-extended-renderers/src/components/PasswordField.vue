@@ -74,13 +74,14 @@ const actions = computed(() => ({
   disabled: props.disabled,
   readonly: props.readonly,
   revealed: revealed.value,
-  showClear: !!(props.clearable && props.value),
+  showClear: !!(props.clearable && props.value && !props.disabled && !props.readonly),
   revealLabel: revealLabel.value,
   clearLabel: clearLabel.value,
   onToggle: toggleReveal,
   onClear: clear,
 }));
 function clear() {
+  if (!actions.value.showClear) return;
   emit('clear');
   field.value?.querySelector('input')?.focus();
 }
@@ -115,6 +116,16 @@ function changeCode(event: Event) {
 </script>
 
 <style scoped>
+@media (hover: hover) {
+  .jsonforms-password-field {
+    --jsonforms-password-clear-opacity: 0;
+    --jsonforms-password-clear-events: none;
+  }
+  .jsonforms-password-field:is(:hover, :focus-within) {
+    --jsonforms-password-clear-opacity: 1;
+    --jsonforms-password-clear-events: auto;
+  }
+}
 .jsonforms-password-field,
 .jsonforms-password-code {
   display: flex;

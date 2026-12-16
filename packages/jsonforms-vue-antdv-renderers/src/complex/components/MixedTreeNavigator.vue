@@ -34,12 +34,13 @@
           :renaming="renamingNodeId === node.nodeId"
           @toggle-primitives="toggleShowPrimitives"
           @start-rename="startRename(node)"
+          :rename-error="renameError"
+          :name-error="propertyNameMessage(node)"
           :rename-input-events="renameInputEvents"
           @delete="deleteNode(node)"
         />
       </template>
     </Tree>
-    <div v-if="renameError" role="alert" class="rename-error">{{ renameError }}</div>
   </MixedTreeViewport>
 </template>
 
@@ -69,6 +70,7 @@ const {
   openedNodeIds,
   primitiveToggleLabel,
   renameError,
+  propertyNameMessage,
   renameInputEvents,
   renameValue,
   renamingNodeId,
@@ -130,10 +132,5 @@ function expand(keys: Array<string | number>) {
 
 .jsonforms-antdv-mixed-tree {
   min-width: 0;
-}
-
-.rename-error {
-  color: v-bind('token.colorError');
-  font-size: v-bind('token.fontSizeSM + "px"');
 }
 </style>

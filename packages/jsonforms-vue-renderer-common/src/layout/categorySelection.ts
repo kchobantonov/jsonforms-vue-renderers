@@ -14,9 +14,10 @@ import {
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { authoredLayoutChildren, conditionalChildIndex } from './conditionalFields';
 import { useCollapsedOption } from './collapseOptions';
+import { usePendingEdits } from '../interaction/pendingEdits';
 import { presentationWarning, watchUIDiagnostics } from '../validation/uiDiagnostics';
 
 export const categorizationAccordionTester = rankWith(
@@ -46,6 +47,7 @@ export function useCategorySelection(props: RendererProps<Layout>, accordion = f
   const binding = useJsonFormsLayout(props);
   const { layout } = binding;
   const form = useJsonForms();
+  const pending = usePendingEdits(form);
   const translate = useTranslator();
   const entries = computed(() => {
     const { elements } = layout.value.uischema as Categorization;
@@ -111,9 +113,39 @@ export function useCategorySelection(props: RendererProps<Layout>, accordion = f
     return [];
   });
 
-  function select(key: string | null | undefined) {
-    if (accordion && !key) selected.value = null;
-    else if (entries.value.some((entry) => entry.key === key)) selected.value = key;
+  function isAvailable(key: string | null | undefined) {
+    return key === null ? accordion : entries.value.some((entry) => entry.key === key);
+  }
+
+  let navigating = false;
+  let disposed = false;
+  onScopeDispose(() => (disposed = true));
+
+  async function settleNavigation(previous: typeof selected.value, next: typeof selected.value) {
+    const path = layout.value.path;
+    navigating = true;
+    try {
+      if (
+        (await pending.resolve()) &&
+        !disposed &&
+        selected.value === previous &&
+        layout.value.path === path &&
+        layout.value.visible &&
+        isAvailable(next)
+      ) {
+        selected.value = next;
+      }
+    } finally {
+      navigating = false;
+    }
+  }
+
+  async function select(key: string | null | undefined) {
+    const next = accordion && !key ? null : key;
+    const previous = selected.value;
+    if (disposed || navigating || next === previous || !isAvailable(next)) return;
+    if (pending.pending.value) await settleNavigation(previous, next);
+    else selected.value = next;
   }
   const activeKey = computed(() => activeEntry.value?.key);
   const position = computed({

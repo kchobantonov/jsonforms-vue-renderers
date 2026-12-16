@@ -2,9 +2,7 @@
   <component :is="wrapper" v-bind="wrapperProps">
     <PrimitiveField
       :kind="kind"
-      :value="control.data"
-      :path="control.path"
-      :disabled="!control.enabled || control.readonly"
+      v-bind="primitiveFieldState(control)"
       :clearable="clearable"
       :toggle="toggle"
       :label="label"
@@ -15,9 +13,11 @@
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
+import { primitiveFieldState } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { ControlWrapper, useVuetifyControl } from '@jsonforms/vue-vuetify';
+import { ControlWrapper } from '@jsonforms/vue-vuetify';
 import { computed, type PropType } from 'vue';
 import CellContent from '../cells/CellContent.vue';
 import PrimitiveField from '../components/PrimitiveField.vue';

@@ -24,8 +24,9 @@
         />
       </div>
     </div>
+    <component :is="validationSummary" :layout="layout" />
     <div :id="group.contentId" :hidden="group.collapsed.value">
-      <div v-if="placement.body.length" data-group-region="body">
+      <div v-if="placement.body.length || group.ownsObject.value" data-group-region="body">
         <GroupItems
           :layout="layout"
           :items="placement.body"
@@ -43,7 +44,7 @@
 <script setup lang="ts">
 import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import type { Layout, LayoutProps, UISchemaElement } from '@jsonforms/core';
-import { toRef } from 'vue';
+import { toRef, type Component } from 'vue';
 import { useGroupRegions } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useGroupItemSizing, type useGroupState } from '../util/layoutState';
 import GroupIndicators from './GroupIndicators.vue';
@@ -53,6 +54,7 @@ const props = defineProps<{
   layout: LayoutProps & { uischema: Layout };
   group: ReturnType<typeof useGroupState>;
   itemClass?: string;
+  validationSummary?: Component;
 }>();
 const currentLayout = toRef(props, 'layout');
 const { placement, name } = useGroupRegions(currentLayout);

@@ -12,20 +12,35 @@ import {
   type ControlElement,
   type JsonSchema,
 } from '@jsonforms/core';
-import { rendererProps, useJsonFormsControl } from '@jsonforms/vue';
+import { rendererProps, useJsonForms, useJsonFormsControl } from '@jsonforms/vue';
 import { computed } from 'vue';
-import { scalarCompositionSchema } from '../util/scalarComposition';
+import {
+  authoredReferenceSchema,
+  useAuthoredReadonly,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  scalarCompositionFallback,
+  scalarCompositionSchema,
+  scalarReferenceComposition,
+} from '../util/scalarComposition';
 import { provideScalarCompositionFeedback } from '../util/scalarCompositionFeedback';
 
 const props = defineProps(rendererProps<ControlElement>());
-const { control } = useJsonFormsControl(props);
+const binding = useJsonFormsControl(props);
+const authored = () => authoredReferenceSchema(props.schema, props.uischema);
+const control = useAuthoredReadonly(binding.control, authored);
+const form = useJsonForms();
+const ignoreRefSiblings = computed(() => form.core?.ajv?.opts.ignoreKeywordsWithRef ?? false);
+const source = computed(() => ({
+  ...control.value,
+  schema: scalarReferenceComposition(control.value.schema, authored(), ignoreRefSiblings.value),
+}));
 const projected = computed(() =>
-  scalarCompositionSchema(control.value.schema, control.value.rootSchema),
+  scalarCompositionSchema(source.value.schema, source.value.rootSchema, ignoreRefSiblings.value),
 );
 const delegate = computed(() => {
   const { label, path, required, enabled, readonly, renderers, cells, uischema } = control.value;
-  const presentation = projected.value;
-  if (!presentation) return undefined;
+  const presentation = projected.value ?? scalarCompositionFallback(control.value.schema);
   const shown = createLabelDescriptionFrom(uischema, presentation).show;
   const pieces = toDataPathSegments(uischema.scope);
   const property = pieces.pop();
@@ -55,5 +70,5 @@ const delegate = computed(() => {
   };
 });
 
-provideScalarCompositionFeedback(control, projected);
+provideScalarCompositionFeedback(source, projected);
 </script>

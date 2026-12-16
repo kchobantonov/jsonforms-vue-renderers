@@ -8,7 +8,8 @@ const rootCondition = {
     properties: {
       name: {
         type: 'string',
-        allOf: [{ transform: ['trim', 'toUpperCase'] }, { const: 'ORIGINAL' }],
+        transform: ['trim', 'toUpperCase'],
+        const: 'ORIGINAL',
       },
       ruleDefault: { type: 'string', default: 'only in the predicate' },
     },

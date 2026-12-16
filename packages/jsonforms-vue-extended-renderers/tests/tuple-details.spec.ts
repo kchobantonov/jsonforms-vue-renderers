@@ -71,3 +71,12 @@ it('takes a zero matching minimum only from a supporting dialect', () => {
   expect(canEmptyCompositeValue(value, constraint, root, createAjv(), true)).toBe(false);
   expect(canEmptyCompositeValue(value, constraint, root, modern, true)).toBe(true);
 });
+
+it('checks required children on an authored reference to an object editor', () => {
+  const object: JsonSchema = { type: 'object', properties: { city: { type: 'string' } } };
+  const root = { definitions: { object } };
+  const reference = { $ref: '#/definitions/object', required: ['city'] };
+  const value = { city: 'Paris' };
+  expect(canEmptyCompositeValue(value, object, root, undefined, true, reference)).toBe(false);
+  expect(canEmptyCompositeValue(value, object, root, undefined, false, reference)).toBe(true);
+});

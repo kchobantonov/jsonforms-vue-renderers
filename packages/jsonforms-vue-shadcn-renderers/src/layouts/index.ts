@@ -9,6 +9,7 @@ export { default as ArrayLayoutRenderer } from './ArrayLayoutRenderer.vue';
 import { createRecursiveTreeRendererEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayLayoutRenderer from './ArrayLayoutRenderer.vue';
 import RecursiveTreeNavigation from './components/RecursiveTreeNavigation.vue';
 import { arrayLayoutRendererEntry } from './ArrayLayoutRenderer.entry';
@@ -23,6 +24,7 @@ import { verticalLayoutRendererEntry } from './VerticalLayoutRenderer.entry';
 export const layoutRenderers = [
   createRecursiveTreeRendererEntry(ArrayLayoutRenderer, {
     tree: RecursiveTreeNavigation,
+    removeDialog: CollectionRemoveDialog,
     button: Button,
     buttonProps: {
       action: { type: 'button', variant: 'ghost', size: 'sm' },

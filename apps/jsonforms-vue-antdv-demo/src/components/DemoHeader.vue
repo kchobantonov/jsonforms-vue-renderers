@@ -101,11 +101,13 @@ import {
   SettingOutlined,
   UploadOutlined,
 } from '@ant-design/icons-vue';
-import { demoModeOptions as modeOptions } from '@chobantonov/jsonforms-vue-demo-common';
+import {
+  demoModeOptions as modeOptions,
+  WebComponentLogo,
+} from '@chobantonov/jsonforms-vue-demo-common';
 import { Button, Popover, Segmented, Tooltip } from 'ant-design-vue';
 import { computed, ref } from 'vue';
 import AntDesignVueLogo from '../assets/AntDesignVueLogo.vue';
-import WebComponentLogo from '../assets/WebComponentLogo.vue';
 
 const props = defineProps<{
   sidebarOpen: boolean;

@@ -1,11 +1,18 @@
-import { getTranslator, type JsonSchema7, type StatePropsOfArrayControl } from '@jsonforms/core';
+import {
+  getTranslator,
+  type JsonSchema,
+  type JsonSchema7,
+  type StatePropsOfArrayControl,
+} from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
-import { computed, ref, shallowRef, watch, type Ref } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
 import { needsDestructiveConfirmation } from '../interaction/confirmation';
 import { usePendingEdits } from '../interaction/pendingEdits';
 import { containsRemovalGuard } from './containsRemoval';
+import { arrayItemConstraints } from './arrayItemConstraints';
+import { authoredReferenceSchema } from '../objects/schemaConjunction';
 import type { RowDetailState } from './rowDetails';
 
 interface RowRemoval {
@@ -19,10 +26,11 @@ interface RowRemoval {
 export function useArrayRowRemoval(
   control: Readonly<Ref<StatePropsOfArrayControl>>,
   options: Readonly<Ref<Record<string, unknown>>>,
-  detail: Pick<RowDetailState, 'mutateRows'> | undefined,
+  mutation: Pick<RowDetailState, 'mutateRows'> | undefined,
   remove: (path: string, indices: number[]) => void,
   catalog: 'arrayTable' | 'agGrid' | 'arrayLayout' | 'listWithDetail',
   focusFallback?: () => HTMLElement | undefined,
+  dispatchSchema?: () => JsonSchema,
 ) {
   const form = useJsonForms();
   const pending = usePendingEdits(form);
@@ -35,6 +43,8 @@ export function useArrayRowRemoval(
     accept: text('confirm.accept', 'Confirm'),
   }));
   let trigger: HTMLElement | undefined;
+  let disposed = false;
+  onScopeDispose(() => (disposed = true));
   const request = shallowRef<RowRemoval>();
   const removing = ref(false);
   const rows = computed<unknown[]>(() =>
@@ -51,27 +61,46 @@ export function useArrayRowRemoval(
       options.value.disableRemove !== true
     );
   });
-  const minimum = computed(() =>
-    options.value.restrict === true ? (control.value.arraySchema?.minItems ?? 0) : 0,
+  const constraintSchema = computed(() => {
+    const { arraySchema, uischema } = control.value;
+    const authored = dispatchSchema?.();
+    return (authored && authoredReferenceSchema(authored, uischema)) ?? arraySchema;
+  });
+  const bounds = computed(() =>
+    options.value.restrict === true
+      ? arrayItemConstraints(
+          constraintSchema.value,
+          control.value.rootSchema,
+          form.core?.ajv,
+          control.value.arraySchema,
+        )
+      : arrayItemConstraints(undefined),
   );
-
   const containsGuard = computed(() =>
     options.value.restrict === true
-      ? containsRemovalGuard(form.core?.ajv, control.value.arraySchema, control.value.rootSchema)
+      ? containsRemovalGuard(form.core?.ajv, constraintSchema.value, control.value.rootSchema)
       : undefined,
   );
 
   function canRemove(indices: readonly number[]) {
     return (
+      !disposed &&
       permitsRemoval.value &&
       indices.length > 0 &&
       indices.every((index) => index >= 0 && index < rows.value.length) &&
-      rows.value.length - indices.length >= minimum.value &&
+      rows.value.length - indices.length >= bounds.value.minItems &&
       (containsGuard.value?.(rows.value, indices) ?? true)
     );
   }
   const canRemoveAny = computed(() => rows.value.some((_, index) => canRemove([index])));
   const isConfirming = computed(() => request.value !== undefined);
+
+  function matchesConfirmedValues(indices: readonly number[], target: RowRemoval) {
+    return isEqual(
+      indices.map((index) => rows.value[index]),
+      target.values,
+    );
+  }
 
   function targetIsCurrent(target: RowRemoval) {
     return (
@@ -79,10 +108,7 @@ export function useArrayRowRemoval(
       target.path === control.value.path &&
       target.rows === rows.value &&
       canRemove(target.indices) &&
-      isEqual(
-        target.indices.map((index) => rows.value[index]),
-        target.values,
-      )
+      matchesConfirmedValues(target.indices, target)
     );
   }
 
@@ -99,12 +125,16 @@ export function useArrayRowRemoval(
     removing.value = true;
     try {
       const commit = (indices: number[]) => {
-        if (canRemove(indices) && (!prompted || targetIsCurrent(target))) {
+        if (
+          target.path === control.value.path &&
+          canRemove(indices) &&
+          (!prompted || matchesConfirmedValues(indices, target))
+        ) {
           remove(target.path, indices);
         }
       };
-      if (detail) {
-        await detail.mutateRows(target.indices, commit);
+      if (mutation) {
+        await mutation.mutateRows(target.indices, commit);
       } else if ((await pending.resolve()) && targetIsCurrent(target)) {
         commit(target.indices);
       }
@@ -156,6 +186,7 @@ export function useArrayRowRemoval(
   }
 
   return {
+    bounds,
     canRemove,
     canRemoveAny,
     isConfirming,

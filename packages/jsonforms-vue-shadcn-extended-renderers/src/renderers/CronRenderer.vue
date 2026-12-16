@@ -8,48 +8,83 @@
     <Popover :open="open" @update:open="toggle">
       <InputAdornmentFrame family="shadcn" :options="appliedOptions" :invalid="!!errors">
         <ClearableField
-          class="cron-field"
+          class="schedule-picker-field"
           :show="canClear"
           :clear-label="clearLabel"
           @clear="clearAndFocus"
         >
           <Input
-            :id="`${control.id}-input`"
+            ref="expression"
             :class="styles.control.input"
-            class="cron-input"
-            :disabled="!control.enabled"
-            :readonly="control.readonly"
+            class="schedule-picker-input"
             :autofocus="appliedOptions.focus"
             :placeholder="appliedOptions.placeholder ?? '0 0/15 * * * *'"
             :required="control.required"
-            :aria-invalid="!!errors"
-            v-bind="shadcnProps('input')"
+            v-bind="inputProps"
             :model-value="text"
             @update:model-value="change(String($event ?? ''))"
             @focus="handleFocus"
             @blur="blur"
           />
-          <PopoverTrigger as-child>
-            <Button
-              type="button"
-              variant="ghost"
-              class="cron-trigger"
-              size="icon"
-              :disabled="!editable"
-              :aria-label="pickerLabel"
-            >
-              <Clock3Icon aria-hidden="true" />
-            </Button>
-          </PopoverTrigger>
+          <SchedulePickerTrigger :disabled="!editable" :label="pickerLabel" />
         </ClearableField>
       </InputAdornmentFrame>
       <PopoverContent
         align="start"
         :side-offset="4"
-        class="cron-popover"
+        class="schedule-picker-popover"
         @close-auto-focus="focusAfterClear"
       >
-        <CronPicker :editor="editor" />
+        <CronPicker :editor="editor" :widgets="pickerWidgets">
+          <template #period="period">
+            <Select
+              :model-value="period.value ?? ''"
+              :disabled="period.disabled"
+              @update:model-value="period.change"
+            >
+              <SelectTrigger :id="period.id" :aria-labelledby="period.labelId">
+                <SelectValue :placeholder="period.placeholder" />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem
+                  v-for="option in period.options"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </template>
+          <template #choices="row">
+            <ClearableField
+              :show="row.canReset"
+              :clear-label="row.resetLabel"
+              select
+              @clear="row.reset"
+            >
+              <Select
+                :model-value="row.selected"
+                :disabled="row.disabled"
+                multiple
+                @update:model-value="row.change"
+              >
+                <SelectTrigger :id="row.id" :aria-labelledby="row.labelId">
+                  <SelectValue :placeholder="row.every" />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectItem
+                    v-for="option in row.choices"
+                    :key="option.value"
+                    :value="option.value"
+                  >
+                    {{ option.label }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </ClearableField>
+          </template>
+        </CronPicker>
       </PopoverContent>
     </Popover>
   </ControlWrapper>
@@ -59,7 +94,7 @@
 import {
   CronPicker,
   InputAdornmentFrame,
-  useCronInput,
+  useCronField,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   ClearableField,
@@ -68,59 +103,38 @@ import {
 } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@jsonforms-vue-shadcn-ui/popover';
-import { Clock3Icon } from '@lucide/vue';
+import { Popover, PopoverContent } from '@jsonforms-vue-shadcn-ui/popover';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@jsonforms-vue-shadcn-ui/select';
+import { usePickerClearFocus } from '../util/usePickerClearFocus';
+import SchedulePickerTrigger from '../components/SchedulePickerTrigger.vue';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { computed } from 'vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const binding = useJsonFormsControl(props as RendererProps<ControlElement>);
 const { control, controlWrapper, styles, appliedOptions, shadcnProps, handleFocus, handleBlur } =
   useShadcnControl(binding);
-const editor = useCronInput(control, appliedOptions, (value) =>
-  binding.handleChange(control.value.path, value),
+const { editor, inputProps, errors, blur } = useCronField(
+  control,
+  appliedOptions,
+  binding.handleChange,
+  () => shadcnProps('input'),
+  handleBlur,
 );
 const { canClear, clearLabel, clear, text, open, toggle, editable, pickerLabel, change } = editor;
-const errors = computed(() => control.value.errors || editor.error.value);
-let clearedInput: HTMLInputElement | HTMLTextAreaElement | null = null;
-
-function clearAndFocus(input: HTMLInputElement | HTMLTextAreaElement | null) {
-  if (open.value) clearedInput = input;
-  else input?.focus();
-  clear();
-}
-
-function focusAfterClear(event: Event) {
-  if (!clearedInput) return;
-  event.preventDefault();
-  clearedInput.focus();
-  clearedInput = null;
-}
-
-function blur() {
-  editor.flush();
-  handleBlur();
-}
+const { clearAndFocus, focusAfterClear } = usePickerClearFocus(open, canClear, clear);
+const pickerWidgets = {
+  input: { component: Input, clearWrapper: ClearableField },
+  button: Button,
+  cancelProps: { type: 'button', variant: 'outline', size: 'sm' },
+  confirmProps: { type: 'button', size: 'sm' },
+};
 </script>
 
-<style scoped>
-.cron-field {
-  position: relative;
-}
-.cron-input {
-  padding-inline-start: 2.5rem;
-}
-.cron-trigger {
-  position: absolute;
-  inset-inline-start: 0.25rem;
-  inset-block: 0;
-  margin-block: auto;
-  inline-size: 2rem;
-  block-size: 2rem;
-}
-.cron-popover {
-  width: auto;
-  padding: 0;
-}
-</style>
+<style src="./schedulePickerField.css" scoped></style>

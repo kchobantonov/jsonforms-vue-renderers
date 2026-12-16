@@ -22,7 +22,7 @@ export const defaultJsonFormsOptions = {
   hideAvatar: false,
   hideArraySummaryValidation: false,
   enableFilterErrorsBeforeTouch: false,
-  filterErrorKeywordsBeforeTouch: ['required'],
+  filterErrorKeywordsBeforeTouch: [],
   allowAdditionalPropertiesIfMissing: false,
   hideCheckboxLabel: false,
 } as const;
@@ -101,6 +101,13 @@ export const useLabelAppliedOptions = <
 
 export const isControlEditable = (control: { enabled: boolean; readonly: boolean }) =>
   control.enabled && !control.readonly;
+
+export const isReadonlyInputDisabled = (control: {
+  enabled: boolean;
+  readonly: boolean;
+  config?: { separateReadonlyFromDisabled?: boolean };
+}) =>
+  !control.enabled || (control.readonly && control.config?.separateReadonlyFromDisabled !== true);
 
 export const determineClearValue = (useDefaultValue: boolean, defaultValue: any) =>
   useDefaultValue ? defaultValue : undefined;

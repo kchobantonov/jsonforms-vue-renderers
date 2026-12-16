@@ -1,9 +1,9 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <ClearableField checkbox :show="canClear" @clear="clear">
-      <div v-bind="groupAttrs" :aria-describedby="describedBy" :aria-invalid="invalid">
+    <ClearableField checkbox :show="choice.canClear.value" @clear="choice.clear">
+      <div v-bind="choice.groupAttrs.value" :aria-describedby="describedBy" :aria-invalid="invalid">
         <label
-          v-for="(option, index) in options"
+          v-for="(option, index) in choice.options.value"
           :key="index"
           class="jsonforms-shadcn-checkbox-row"
         >
@@ -11,10 +11,11 @@
             :id="index === 0 ? inputId(control) : undefined"
             class="jsonforms-shadcn-checkbox"
             :model-value="option.checked"
-            :disabled="option.disabled"
             :aria-label="option.label"
             v-bind="shadcnProps('CheckboxRoot')"
-            @update:model-value="toggle(option.value, $event === true)"
+            :disabled="option.disabled || shadcnProps('CheckboxRoot').disabled === true"
+            :aria-readonly="choice.inspectReadonly.value || undefined"
+            @update:model-value="choice.toggle(option.value, $event === true)"
             @focus="handleFocus"
             @blur="handleBlur"
           />
@@ -26,8 +27,8 @@
       :buttons="arrayChoiceButtons"
       :id="feedbackId"
       :entries="entries"
-      :removable="canRemoveAt"
-      @remove="removeImported"
+      :removable="choice.canRemoveAt"
+      @remove="choice.removeImported"
     />
   </ControlWrapper>
 </template>
@@ -59,7 +60,6 @@ const {
   onChange,
   styles,
 } = useShadcnControl(useJsonFormsMultiEnumControl(props as RendererProps<ControlElement>));
-const { groupAttrs, options, toggle, canRemoveAt, removeImported, canClear, clear } =
-  useCheckboxChoices(control, appliedOptions, onChange);
+const choice = useCheckboxChoices(control, appliedOptions, onChange, () => props.schema);
 const { id: feedbackId, entries, describedBy, invalid } = useArrayChoiceFeedback(control, true);
 </script>

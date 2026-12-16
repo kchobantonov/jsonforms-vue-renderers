@@ -96,6 +96,27 @@ it('intersects all matching patterns independently of order and fallback', () =>
   ).toBe(true);
 });
 
+it('keeps property admission and the value editor aligned when the host changes its validator', async () => {
+  const schema: JsonSchema = {
+    type: 'object',
+    patternProperties: { '^.$': { type: 'integer', minimum: 2 } },
+    additionalProperties: false,
+  };
+  const key = '𐐀';
+  const { core, editor, control } = setup(schema, { [key]: 3 });
+  const valueSchema = () => editor.items.value[0].schema;
+  expect(valueSchema()).toMatchObject({ type: 'integer', minimum: 2 });
+
+  core.ajv = markRaw(createAjv({ unicodeRegExp: false }));
+  await nextTick();
+  expect(core.ajv.validate(schema, control.data)).toBe(false);
+  expect(valueSchema()).not.toMatchObject({ type: 'integer' });
+  editor.openRename(key);
+  expect(editor.renameDisabled.value).toBe(true);
+  editor.renameValue.value = 'A';
+  expect(editor.renameDisabled.value).toBe(false);
+});
+
 it('reserves declared names, rejects invalid drafts, and retains exact own keys', async () => {
   const { control, editor } = setup(
     {

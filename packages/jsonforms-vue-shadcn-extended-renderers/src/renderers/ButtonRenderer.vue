@@ -4,67 +4,54 @@
       v-bind="componentProps"
       type="button"
       class="jsonforms-shadcn-extended-button"
-      :class="colorClass"
       :style="{ inlineSize: button.fullWidth ? '100%' : undefined }"
-      :disabled="!button.enabled || loading"
+      :disabled="!button.enabled || loading || nativeOptions.disabled === true"
       :aria-busy="loading || undefined"
       @click="click"
     >
       <span v-if="button.icon" aria-hidden="true" class="jsonforms-shadcn-extended-button-icon">
         {{ button.icon }}
       </span>
-      {{ loading ? `${button.label ?? 'Running'}...` : button.label }}
+      {{ loading && !iconActionLabel ? `${button.label ?? 'Running'}...` : button.label }}
     </Button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { usePendingEdits } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  nativeActionButtonOptions,
+  useButtonAction,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { rendererProps, type RendererProps } from '@jsonforms/vue';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
-import { useFormContext, useJsonFormsButton } from '../util';
-import { type ActionEvent, type ButtonElement } from './types';
-import { mapButtonColorToShadcnClass } from './buttonColors';
+import { useFormContext } from '../util';
+import type { ButtonElement } from './types';
+import { mapButtonAppearance } from './buttonColors';
 
 const props = defineProps(rendererProps<ButtonElement>());
-const { button, runScript } = useJsonFormsButton(props as RendererProps<ButtonElement>);
-const context = useFormContext();
-const loading = ref(false);
-const { resolve: resolvePendingEdits } = usePendingEdits();
-const colorClass = computed(() => mapButtonColorToShadcnClass(button.value.color));
-const componentProps = computed(() => {
-  const configured = button.value.uischema.options?.button;
-  return configured && typeof configured === 'object' ? configured : {};
+const { button, iconActionLabel, loading, click } = useButtonAction(
+  props as RendererProps<ButtonElement>,
+  useFormContext(),
+);
+const nativeOptions = computed(() =>
+  nativeActionButtonOptions(button.value.uischema.options?.button),
+);
+const appearance = computed(() => mapButtonAppearance(button.value.color));
+const accent = computed(() => {
+  const style = appearance.value;
+  return nativeOptions.value.variant === undefined && 'accent' in style ? style.accent : undefined;
 });
-
-const click = async (event: MouseEvent) => {
-  if (loading.value || !button.value.enabled || !context) return;
-  const element = event.currentTarget as Element;
-  loading.value = true;
-  try {
-    if (!(await resolvePendingEdits()) || !button.value.enabled || !button.value.visible) return;
-    if (button.value.action !== undefined) {
-      await context.value.fireActionEvent?.(
-        button.value.action,
-        button.value.params,
-        element,
-        button.value.uischema,
-      );
-    } else if (button.value.script) {
-      const actionEvent: ActionEvent = {
-        action: '',
-        context: context.value,
-        params: button.value.params ? { ...button.value.params } : {},
-        $el: element,
-        element: button.value.uischema,
-      };
-      await runScript(actionEvent);
-    }
-  } finally {
-    loading.value = false;
-  }
-};
+const componentProps = computed(() => {
+  return {
+    variant: appearance.value.variant,
+    size: iconActionLabel.value ? ('icon' as const) : undefined,
+    'aria-label': iconActionLabel.value,
+    title: iconActionLabel.value,
+    ...nativeOptions.value,
+    class: [nativeOptions.value.class, accent.value],
+  };
+});
 </script>
 
 <style scoped>

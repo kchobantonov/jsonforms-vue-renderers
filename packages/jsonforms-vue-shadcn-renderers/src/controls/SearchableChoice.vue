@@ -13,6 +13,7 @@
         v-model="inputText"
         class="jsonforms-shadcn-select-trigger"
         :aria-invalid="invalid"
+        :aria-describedby="describedBy"
         :auto-focus="autofocus"
         :placeholder="placeholder"
         :display-value="displayValue"
@@ -66,6 +67,7 @@ const props = withDefaults(
     options: { label: string; value: string }[];
     disabled?: boolean;
     invalid?: boolean;
+    describedBy?: string;
     autofocus?: boolean;
     placeholder?: string;
   }>(),

@@ -22,11 +22,17 @@ export function resolvePageSize(pagination: CollectionPagination) {
   return validSize(size) ?? 5;
 }
 
-export function resolvePageChoices(pagination: CollectionPagination, size: number) {
+export function resolvePageChoices(
+  pagination: CollectionPagination,
+  size: number,
+  initialSize = size,
+) {
   const choices =
     pagination && typeof pagination === 'object' ? pagination.pageSizeOptions : undefined;
   const valid = Array.isArray(choices) ? choices.filter(validSize) : [];
-  return [...new Set([size, ...(valid.length ? valid : defaultPageSizes)])].sort((a, b) => a - b);
+  return [...new Set([size, initialSize, ...(valid.length ? valid : defaultPageSizes)])].sort(
+    (a, b) => a - b,
+  );
 }
 
 export interface CollectionPageIssue {
@@ -61,7 +67,7 @@ export function useCollectionPages(
   );
   const pageSizes = computed(() => {
     if (!enabled.value) return [];
-    return resolvePageChoices(pagination.value, pageSize.value);
+    return resolvePageChoices(pagination.value, pageSize.value, defaultSize.value);
   });
   const visibleKeys = computed(() =>
     enabled.value
@@ -101,14 +107,20 @@ export function useCollectionPages(
     if (enabled.value && index >= 0) page.value = Math.floor(index / pageSize.value);
   }
 
-  async function revealIssue(name: string) {
+  async function revealRow(resolveName: () => string | undefined) {
     const scope = path.value;
     if (!(await settle()) || path.value !== scope) return;
-    const issue = issues.value.find((issue) => issue.name === name);
-    if (!issue) return;
-    page.value = issue.page;
+    const name = resolveName();
+    if (name === undefined) return;
+    const index = keys.value.indexOf(name);
+    if (index < 0) return;
+    revealIndex(index);
     await nextTick();
-    if (path.value === scope) await focusRow(name);
+    if (path.value === scope && visibleKeys.value.includes(name)) await focusRow(name);
+  }
+
+  function revealIssue(name: string) {
+    return revealRow(() => issues.value.find((issue) => issue.name === name)?.name);
   }
 
   return {
@@ -122,6 +134,7 @@ export function useCollectionPages(
     revealIndex,
     issues,
     revealIssue,
+    revealRow,
   };
 }
 

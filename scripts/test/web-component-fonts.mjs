@@ -68,6 +68,11 @@ export async function testWebComponentFonts(page, tag) {
       false,
     );
     await page.evaluate((tag) => {
+      const originalLabel = document.createElement('label');
+      originalLabel.id = 'font-host-label';
+      originalLabel.style.fontFamily = 'serif';
+      originalLabel.textContent = 'Host text';
+      document.body.append(originalLabel);
       for (const [index, family] of ['DirectTestFont', 'ImportedTestFont'].entries()) {
         const form = Object.assign(document.createElement(tag), {
           id: `font-form-${index}`,
@@ -93,29 +98,89 @@ export async function testWebComponentFonts(page, tag) {
     await page.waitForFunction((tag) => {
       const styles = document.head.querySelectorAll(`style[id="${tag}-fonts-custom"]`);
       const css = styles[0]?.textContent ?? '';
+      const uniqueFaces = ['DirectTestFont', 'ImportedTestFont'];
+      const expectedFragments = [
+        'InstanceTestFont0',
+        'InstanceTestFont1',
+        new URL('./fonts/patrick-hand.ttf', location.href).href,
+        '@media screen',
+      ];
       return (
         styles.length === 1 &&
-        css.includes('InstanceTestFont0') &&
-        css.includes('InstanceTestFont1') &&
-        css.match(/DirectTestFont/g)?.length === 1 &&
-        css.match(/ImportedTestFont/g)?.length === 1 &&
-        css.includes(new URL('./fonts/patrick-hand.ttf', location.href).href) &&
-        css.includes('@media screen') &&
+        uniqueFaces.every((family) => css.split(family).length === 2) &&
+        expectedFragments.every((fragment) => css.includes(fragment)) &&
         !css.includes('--imported-form-style')
       );
     }, tag);
     await assertRenderedFont(page, `${tag}#font-form-0`, 'DirectTestFont');
     await assertRenderedFont(page, `${tag}#font-form-1`, 'ImportedTestFont');
+    assert.equal(
+      await page
+        .locator('#font-host-label')
+        .evaluate((label) => getComputedStyle(label).fontFamily),
+      'serif',
+    );
     await page.evaluate(() => document.getElementById('font-form-0')?.remove());
     await page.waitForFunction((tag) => {
       const css = document.getElementById(`${tag}-fonts-custom`)?.textContent ?? '';
       return css.includes('InstanceTestFont1') && !css.includes('InstanceTestFont0');
     }, tag);
     await assertRenderedFont(page, `${tag}#font-form-1`, 'ImportedTestFont');
+
+    await page.evaluate(async () => {
+      const frame = document.createElement('iframe');
+      frame.id = 'font-target-document';
+      frame.srcdoc = '<!doctype html><body></body>';
+      const loaded = new Promise((resolve) =>
+        frame.addEventListener('load', resolve, { once: true }),
+      );
+      document.body.append(frame);
+      await loaded;
+      const child = frame.contentWindow;
+      const fetchFromFrame = child.fetch.bind(child);
+      child.fetch = (url, options) => {
+        if (new URL(url, child.document.baseURI).pathname.endsWith('/fonts/form.css')) {
+          frame.dataset.fontImport = 'requested';
+        }
+        return fetchFromFrame(url, options);
+      };
+      frame.contentDocument.body.append(document.getElementById('font-form-1'));
+    });
+    await page.waitForFunction((tag) => {
+      const style = `${tag}-fonts-custom`;
+      const destination = document.getElementById('font-target-document').contentDocument;
+      return (
+        !document.getElementById(style) &&
+        destination.getElementById(style)?.textContent.includes('ImportedTestFont')
+      );
+    }, tag);
+    assert.equal(
+      await page.locator('#font-target-document').getAttribute('data-font-import'),
+      'requested',
+    );
+    const adopted = page.frameLocator('#font-target-document').locator(`${tag}#font-form-1`);
+    const face = await adopted.evaluate(async (element) => {
+      const document = element.ownerDocument;
+      const label = element.shadowRoot.querySelector('label:not([aria-hidden="true"])');
+      return {
+        family: document.defaultView.getComputedStyle(label).fontFamily.split(',')[0],
+        status: (await document.fonts.load('16px "ImportedTestFont"', 'Font check')).map(
+          (face) => face.status,
+        ),
+      };
+    });
+    assert.deepEqual(face, { family: 'ImportedTestFont', status: ['loaded'] });
+    await adopted.evaluate((element) => element.remove());
+    await page.waitForFunction((tag) => {
+      const destination = document.getElementById('font-target-document').contentDocument;
+      return !destination.getElementById(`${tag}-fonts-custom`);
+    }, tag);
   } finally {
     await page.evaluate(() => {
       document.getElementById('font-form-0')?.remove();
       document.getElementById('font-form-1')?.remove();
+      document.getElementById('font-target-document')?.remove();
+      document.getElementById('font-host-label')?.remove();
     });
     await page.unroute(cssRoute);
     await page.unroute(nestedCssRoute);
@@ -168,13 +233,14 @@ export async function testWebComponentFontImports(browser) {
     ],
     [
       '/fonts/outer.css',
-      '@import url("./nested/faces.css") screen; @font-face { font-family: OuterFace; src: url("./outer.ttf"); }',
+      '@import url("./nested/faces.css") supports(display: grid) screen; @font-face { font-family: OuterFace; src: url("./outer.ttf"); }',
     ],
     [
       '/fonts/nested/faces.css',
       '@font-face { font-family: NestedFace; src: url("../nested-face.ttf"); }',
     ],
     ['/fonts/bundled.css', '@font-face { font-family: OverrideFace; src: url("./bundled.ttf"); }'],
+    ['/fonts/early.css', '@font-face { font-family: InstanceOverride; src: url("./early.ttf"); }'],
   ]);
   try {
     await page.route(`${root}/**`, (route) => {
@@ -211,18 +277,29 @@ export async function testWebComponentFontImports(browser) {
         '@import url("/fonts/bundled.css");',
         '@font-face { font-family: OverrideFace; src: url("/fonts/custom.ttf"); }',
       );
+      createFonts('font-instances').update(document, '', '@import url("/fonts/early.css");');
+      createFonts('font-instances').update(
+        document,
+        '',
+        '@font-face { font-family: InstanceOverride; src: url("/fonts/later.ttf"); }',
+      );
     });
     // Get both the base and custom sheets before requesting any OverrideFace
     // glyphs. This distinguishes which source actually wins the cascade.
     await page.waitForFunction(() =>
       document.getElementById('font-order-fonts')?.textContent?.includes('bundled.ttf'),
     );
+    await page.waitForFunction(() =>
+      document.getElementById('font-instances-fonts-custom')?.textContent?.includes('early.ttf'),
+    );
     await page.evaluate(async () => {
-      const sample = document.createElement('span');
-      sample.textContent = 'Font check';
-      sample.style.font = '16px OverrideFace, monospace';
-      document.body.append(sample);
-      sample.getBoundingClientRect();
+      for (const family of ['OverrideFace', 'InstanceOverride']) {
+        const sample = document.createElement('span');
+        sample.textContent = 'Font check';
+        sample.style.font = `16px ${family}, monospace`;
+        document.body.append(sample);
+        sample.getBoundingClientRect();
+      }
       await document.fonts.ready;
     });
 
@@ -230,6 +307,11 @@ export async function testWebComponentFontImports(browser) {
     if (!requests.includes('/fonts/custom.ttf') || requests.includes('/fonts/bundled.ttf')) {
       faults.push(importOrder.expected.renderedOverride);
     }
+    assert.ok(requests.includes('/fonts/later.ttf'), 'The later instance retains font precedence');
+    assert.ok(
+      !requests.includes('/fonts/early.ttf'),
+      'The earlier import must not override the later instance',
+    );
     const expanded = await page
       .waitForFunction(
         () => {
@@ -242,6 +324,7 @@ export async function testWebComponentFontImports(browser) {
             precedes(sheet('a'), 'CycleB', 'CycleA') &&
             precedes(sheet('b'), 'CycleA', 'CycleB') &&
             nested.includes('@media screen') &&
+            nested.includes('@supports (display: grid)') &&
             precedes(nested, 'NestedFace', 'OuterFace') &&
             nested.includes(new URL('/fonts/nested-face.ttf', location.href).href)
           );

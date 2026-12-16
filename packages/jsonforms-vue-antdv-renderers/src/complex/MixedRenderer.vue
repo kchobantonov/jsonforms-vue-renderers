@@ -4,12 +4,7 @@
       v-if="!showStructuredPanel"
       :id="`${control.id}-input-selector`"
       class="jsonforms-antdv-mixed-selector-field"
-      v-bind="selectorPresentation"
-      :value="selectValue"
-      :items="mixedTypeOptions"
-      :clearable="canClear"
-      :disabled="!control.enabled || control.readonly"
-      :invalid="!!control.errors"
+      v-bind="selectorProps"
       @change="handleSelectChange"
       @focus="handleFocus"
       :nested="isNestedComplexType"
@@ -37,86 +32,30 @@
       :buttons="detailButtons"
       :model="mixed"
     />
-    <Collapse
+    <MixedExpansionPanel
       v-if="showStructuredPanel"
-      :active-key="expanded ? ['value'] : []"
-      :collapsible="collapsible ? undefined : 'disabled'"
-      :class="['jsonforms-antdv-mixed-panel', { 'jsonforms-antdv-mixed-tree-panel': showTreeView }]"
-      expand-icon-position="end"
-      @change="expanded = Array.isArray($event) && $event.includes('value')"
+      v-model="expanded"
+      :collapsible="collapsible"
+      :tree="showTreeView"
     >
-      <CollapsePanel key="value" :show-arrow="collapsible" @keydown.space="activateCollapseHeader">
-        <template #header>
-          <div @click.stop @keypress.stop>
-            <MixedTypeSelect
-              :id="`${control.id}${showTreeView ? '-tree' : ''}-input-selector`"
-              class="jsonforms-antdv-mixed-selector-field jsonforms-antdv-mixed-structured-selector"
-              v-bind="selectorPresentation"
-              :value="selectValue"
-              :items="mixedTypeOptions"
-              :clearable="canClear"
-              :disabled="!control.enabled || control.readonly"
-              :invalid="!!control.errors"
-              @change="handleSelectChange"
-              @focus="handleFocus"
-              @blur="handleBlur"
-            />
-          </div>
-        </template>
-        <MixedTreeSplitPane
-          v-if="showTreeView"
-          class="jsonforms-antdv-mixed-tree-layout"
-          :initial-width="25"
-        >
-          <template #tree><MixedTreeNavigator :mixed="mixed" /></template>
-          <template #detail>
-            <MixedTreeViewport pane="detail" class="jsonforms-antdv-mixed-detail-pane">
-              <MixedTreeBreadcrumbs :items="breadcrumbs" @navigate="selectSegments" />
-              <MixedTreeDetail
-                v-if="selectedNode && detail"
-                :key="selectedNode.nodeId"
-                :node="selectedNode"
-                :detail="detail"
-                :root-value="control.data"
-                :root-schema="control.rootSchema"
-                :renderers="control.renderers"
-                :cells="control.cells"
-                :update-node="updateIsolatedNode"
-                :dynamic-property-context="IsDynamicPropertyContext"
-                content-class="jsonforms-antdv-mixed-content"
-                @navigate="selectSegments"
-              >
-                <template #type-selector="{ selector }">
-                  <MixedTypeSelect v-bind="selector" compact />
-                </template>
-              </MixedTreeDetail>
-            </MixedTreeViewport>
-          </template>
-        </MixedTreeSplitPane>
-        <DispatchRenderer
-          v-else-if="schema && uischema"
-          class="jsonforms-antdv-mixed-content"
-          :schema="schema"
-          :uischema="uischema"
-          :path="selected?.path ?? props.path"
-          :renderers="control.renderers"
-          :cells="control.cells"
-          :enabled="control.enabled"
-          :readonly="control.readonly"
+      <template #selector>
+        <MixedTypeSelect
+          :id="structuredSelectorId"
+          class="jsonforms-antdv-mixed-selector-field jsonforms-antdv-mixed-structured-selector"
+          v-bind="selectorProps"
+          @change="handleSelectChange"
+          @focus="handleFocus"
+          @blur="handleBlur"
         />
-      </CollapsePanel>
-    </Collapse>
+      </template>
+      <MixedTreePanel v-if="showTreeView" :mixed="mixed" :control="control" />
+      <DispatchRenderer v-else class="jsonforms-antdv-mixed-content" v-bind="structuredBranch!" />
+    </MixedExpansionPanel>
 
     <DispatchRenderer
-      v-else-if="showStandaloneBranch && schema && uischema"
+      v-else-if="standaloneBranch"
       class="jsonforms-antdv-mixed-content"
-      :schema="schema"
-      :uischema="uischema"
-      :path="selected?.path ?? props.path"
-      :renderers="control.renderers"
-      :cells="control.cells"
-      :enabled="control.enabled"
-      :readonly="control.readonly"
+      v-bind="standaloneBranch"
     />
   </div>
 </template>
@@ -126,30 +65,24 @@ import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
-  MixedTreeDetail,
-  MixedTreeSplitPane,
-  MixedTreeViewport,
   MixedConfirmationDialogs,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
-import { Collapse, CollapsePanel, theme } from 'ant-design-vue';
 import { computed, useTemplateRef, provide } from 'vue';
 import MixedConfirmationDialog from './components/MixedConfirmationDialog.vue';
 import { detailButtons } from '../components/rowDetailButtons';
-import MixedTreeBreadcrumbs from './components/MixedTreeBreadcrumbs.vue';
-import MixedTreeNavigator from './components/MixedTreeNavigator.vue';
-import { activateCollapseHeader } from '../layouts/common';
+import MixedTreePanel from './components/MixedTreePanel.vue';
+import MixedExpansionPanel from './components/MixedExpansionPanel.vue';
 import MixedTypeSelect from './components/MixedTypeSelect.vue';
 import { IsDynamicPropertyContext, useAntdvControl } from '../util';
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 const mixedRoot = useTemplateRef<HTMLElement>('mixedRoot');
-const { token } = theme.useToken();
 
 provide(IsDynamicPropertyContext, true);
 
-const { control, appliedOptions, clearable, handleBlur, handleFocus } = input;
+const { appliedOptions, clearable, handleBlur, handleFocus } = input;
 const mixed = useMixedControl({
   ...input,
   mixedRoot,
@@ -159,28 +92,34 @@ const mixed = useMixedControl({
 });
 
 const {
+  control,
   collapsible,
   expanded,
   canClear,
   selectValue,
-  selected,
   mixedTypeOptions,
-  schema,
-  uischema,
-  showStandaloneBranch,
-  detail,
   primitiveBranch,
+  structuredBranch,
+  standaloneBranch,
   showStructuredPanel,
   selectorPresentation,
   handleSelectChange,
-  breadcrumbs,
   isNestedComplexType,
-  selectedNode,
-  selectSegments,
   selectCurrentPath,
   showTreeView,
-  updateIsolatedNode,
 } = mixed;
+
+const structuredSelectorId = computed(
+  () => `${control.value.id}${showTreeView.value ? '-tree' : ''}-input-selector`,
+);
+const selectorProps = computed(() => ({
+  ...selectorPresentation.value,
+  value: selectValue.value,
+  items: mixedTypeOptions.value,
+  clearable: canClear.value,
+  disabled: !control.value.enabled || control.value.readonly,
+  invalid: !!control.value.errors,
+}));
 </script>
 
 <style scoped>
@@ -194,10 +133,6 @@ const {
 .jsonforms-antdv-mixed-selector-field {
   display: grid;
   gap: 0.35rem;
-  min-width: 0;
-}
-
-.jsonforms-antdv-mixed-panel {
   min-width: 0;
 }
 
@@ -218,35 +153,6 @@ const {
   order: 2;
 }
 
-.jsonforms-antdv-mixed-tree-layout {
-  min-height: 18rem;
-  min-width: 0;
-}
-
-.jsonforms-antdv-mixed-tree-pane,
-.jsonforms-antdv-mixed-detail-pane {
-  min-width: 0;
-  border: 1px solid v-bind('token.colorBorderSecondary');
-  border-radius: v-bind('token.borderRadiusLG + "px"');
-  background: v-bind('token.colorBgContainer');
-  padding: 0.75rem;
-}
-
-.jsonforms-antdv-mixed-tree-layout :deep(.mixed-tree-splitter) {
-  align-self: stretch;
-  width: 6px;
-  background: linear-gradient(v-bind('token.colorBorder'), v-bind('token.colorBorder')) center / 1px
-    100% no-repeat;
-}
-
-.jsonforms-antdv-mixed-tree-layout :deep(.mixed-tree-splitter):hover,
-.jsonforms-antdv-mixed-tree-layout :deep(.mixed-tree-splitter):focus-visible {
-  background:
-    linear-gradient(v-bind('token.colorPrimary'), v-bind('token.colorPrimary')) center / 2px 100%
-      no-repeat,
-    rgb(22 119 255 / 0.08);
-}
-
 .jsonforms-antdv-mixed-content {
   min-width: 0;
 }
@@ -254,15 +160,5 @@ const {
 .jsonforms-antdv-mixed-selector-field
   :deep(.jsonforms-mixed-type-value > .jsonforms-antdv-control-item) {
   margin-block-end: 0;
-}
-
-@media (max-width: 720px) {
-  .jsonforms-antdv-mixed-tree-layout {
-    --mixed-tree-columns: minmax(0, 1fr);
-  }
-
-  .jsonforms-antdv-mixed-tree-layout :deep(.mixed-tree-splitter) {
-    display: none;
-  }
 }
 </style>

@@ -71,10 +71,8 @@
 </template>
 
 <script setup lang="ts">
-import { resolveData, update } from '@jsonforms/core';
+import { update } from '@jsonforms/core';
 import { useDispatch, useJsonForms } from '@jsonforms/vue';
-import cloneDeep from 'lodash/cloneDeep';
-import isEqual from 'lodash/isEqual';
 import {
   computed,
   onBeforeUnmount,
@@ -98,6 +96,7 @@ import CompositeDetailDialog from './CompositeDetailDialog.vue';
 import MixedTypeConfirmation from './MixedTypeConfirmation.vue';
 import TableLabelSummary from './TableLabelSummary.vue';
 import type { RowDetailButtons } from './rowDetailButtons';
+import { captureCompositeTarget, isCompositeTargetCurrent } from '../util/compositeTarget';
 
 const props = defineProps<{
   cell: CompositeCell;
@@ -128,7 +127,7 @@ const pending = usePendingEdits(parent);
 const open = ref(false);
 const trigger = ref<HTMLElement>();
 const confirmationId = useId();
-const confirmation = shallowRef<{ path: string; source: unknown; snapshot: unknown }>();
+const confirmation = shallowRef<ReturnType<typeof captureCompositeTarget>>();
 let alive = true;
 
 const options = computed(() => ({ ...parent.config, ...props.cell.uischema.options }));
@@ -181,25 +180,21 @@ function openDetail(event: MouseEvent) {
 }
 
 function removalCurrent(request: NonNullable<typeof confirmation.value>) {
-  const current = resolveData(parent.core?.data, request.path);
   return (
     alive &&
     canRemove.value &&
-    props.cell.path === request.path &&
-    Object.is(request.source, current) &&
-    isEqual(request.snapshot, current)
+    isCompositeTargetCurrent(request, parent.core?.data, props.cell.path)
   );
 }
 
 async function requestRemoval() {
   if (!canRemove.value || confirmation.value) return;
   const path = props.cell.path;
-  const source = resolveData(parent.core?.data, path);
-  const request = { path, source, snapshot: cloneDeep(source) };
+  const request = captureCompositeTarget(parent.core?.data, path);
   if (!(await pending.resolve()) || !removalCurrent(request)) return;
   if (
     needsDestructiveConfirmation(
-      source,
+      request.source,
       'delete',
       'compositeCell',
       options.value as ConfirmationOptions,

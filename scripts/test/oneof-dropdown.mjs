@@ -7,6 +7,7 @@ import uischema from '@chobantonov/jsonforms-extended-spec/examples/combinators/
 import removal from '@chobantonov/jsonforms-extended-spec/examples/destructive-confirmation/schema.json' with { type: 'json' };
 
 import { oneOfTriggers, selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
+import { mountTemplateForm } from './template-composition.mjs';
 
 const contactControl = uischema.elements[1].elements[0].elements[1];
 const messages = translations.bg;
@@ -49,6 +50,9 @@ async function mount(
 export async function testOneOfDropdown(page, tag) {
   await testEmptyBranchDraft(page, tag);
   await testTabbedSelection(page, tag);
+  await testUnselectedTabs(page, tag);
+  await testReferencedOneOfReadonly(page, tag);
+  await testReferencedEnclosingFields(page, tag);
   const form = await mount(page, tag);
   const selector = oneOfTriggers(form);
   const email = form.getByRole('textbox', { name: /^(Email address|Имейл адрес)$/ });
@@ -166,6 +170,129 @@ export async function testOneOfDropdown(page, tag) {
   }
 }
 
+async function testReferencedOneOfReadonly(page, tag) {
+  for (const { format, scoped } of [
+    { scoped: true },
+    {},
+    { format: 'tabs' },
+    { format: 'cards' },
+  ]) {
+    const reference = {
+      $ref: '#/$defs/contact',
+      allOf: [{ readOnly: true }],
+    };
+    const form = await mountTemplateForm(page, tag, {
+      schema: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        $defs: { contact: schema.properties.contact },
+        ...(scoped ? { type: 'object', properties: { contact: reference } } : reference),
+      },
+      uischema: {
+        type: 'Control',
+        scope: scoped ? '#/properties/contact' : '#',
+        options: { format, confirmation: { branchChange: 'always' } },
+      },
+      config: { separateReadonlyFromDisabled: true },
+      data: scoped ? { contact: data.contact } : data.contact,
+    });
+    const email = form.getByRole('textbox', { name: /Email address/ });
+    const confirm = page.getByRole('dialog', { name: 'Change selection?', exact: true });
+    try {
+      await email.waitFor({ timeout: 5000 }).catch(async (error) => {
+        const fields = await form.evaluate((el) =>
+          [...el.shadowRoot.querySelectorAll('input, [role="tab"], [role="radio"], label')].map(
+            (field) => [field.tagName, field.textContent, field.getAttribute('aria-selected')],
+          ),
+        );
+        throw new Error(
+          `${tag} ${format ?? 'dropdown'} ${scoped ? 'property' : 'root'}: ${JSON.stringify(fields)}`,
+          { cause: error },
+        );
+      });
+      assert.equal(await email.isEditable(), false);
+      await form.evaluate((el) => {
+        el.uischema = { ...el.uischema, options: { ...el.uischema.options, readonly: false } };
+      });
+      assert.equal(await email.isEditable(), true);
+      if (format === 'cards') {
+        await form.getByRole('radio', { name: 'Phone contact', exact: true }).press('Space');
+      } else if (format === 'tabs') {
+        await form.getByRole('tab', { name: 'Phone contact', exact: true }).click();
+      } else {
+        await selectOneOf(page, oneOfTriggers(form), 'Phone contact');
+      }
+      await confirm.waitFor();
+      await form.evaluate((el) => (el.readonly = true));
+      await confirm.waitFor({ state: 'hidden' });
+      assert.equal(await email.isEditable(), false);
+      assert.deepEqual(
+        await form.evaluate(
+          (el, scoped) => (scoped ? el.latestData.contact : el.latestData),
+          scoped,
+        ),
+        data.contact,
+      );
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
+  }
+}
+
+async function testReferencedEnclosingFields(page, tag) {
+  const contact = schema.properties.contact;
+  for (const format of ['dropdown', 'tabs', 'cards']) {
+    const form = await mountTemplateForm(page, tag, {
+      schema: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        $ref: '#/$defs/contact',
+        properties: { alias: { type: 'string' } },
+        $defs: {
+          phone: { ...contact.oneOf[1], type: 'object' },
+          contact: {
+            ...contact,
+            oneOf: [
+              contact.oneOf[0],
+              {
+                $ref: '#/$defs/phone',
+                readOnly: true,
+                properties: { extension: { type: 'string', default: '42' } },
+                required: ['extension'],
+              },
+            ],
+          },
+        },
+      },
+      uischema: { type: 'Control', scope: '#', options: { format } },
+      data: { ...data.contact, alias: 'Ada' },
+      validationMode: 'NoValidation',
+    });
+    try {
+      const phone = 'Phone contact';
+      if (format === 'cards') await form.getByRole('radio', { name: phone }).press('Space');
+      else if (format === 'tabs') await form.getByRole('tab', { name: phone }).click();
+      else await selectOneOf(page, oneOfTriggers(form), phone);
+      const confirm = page.getByRole('dialog', { name: 'Change selection?' });
+      await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
+      const alias = form.getByRole('textbox', { name: 'Alias', exact: true });
+      await alias.waitFor({ timeout: 5000 });
+      assert.equal(await alias.inputValue(), 'Ada');
+      const extension = form.getByRole('textbox', { name: 'Extension', exact: true });
+      assert.equal(await extension.inputValue({ timeout: 5000 }), '42');
+      assert.equal(await extension.isEditable(), false);
+      assert.equal(await alias.isEditable(), true);
+      await form.evaluate((el) => (el.config = { readonly: false }));
+      assert.equal(await extension.isEditable(), true);
+      const next = await form.evaluate((el) => el.latestData);
+      assert.equal(next.alias, 'Ada');
+      assert.equal(next.extension, '42');
+      assert.equal(next.name, data.contact.name);
+      assert.equal(next.email, undefined);
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
+  }
+}
+
 async function testEmptyBranchDraft(page, tag) {
   const contact = {
     oneOf: [
@@ -230,6 +357,44 @@ async function testTabbedSelection(page, tag) {
       kind: 'phone',
       phone: '',
     });
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testUnselectedTabs(page, tag) {
+  const contact = { name: 'Shared contact name' };
+  const form = await mount(page, tag, undefined, contact, { format: 'tabs' });
+  const emailTab = form.getByRole('tab', { name: messages['Email contact'] });
+  const name = form.getByRole('textbox', { name: /^(Contact name|Име за контакт)$/ });
+  const emailInput = form.getByRole('textbox', { name: /^(Email address|Имейл адрес)$/ });
+  const selected = form.getByRole('tab', { selected: true });
+  try {
+    await emailTab.waitFor();
+    assert.deepEqual(await selected.allTextContents(), [], `${tag} selects a branch on mount`);
+    assert.equal(await emailInput.count(), 0);
+    const focusedTab = emailTab.and(page.locator(':focus'));
+    await name.focus();
+    for (let step = 0; step < 3 && (await focusedTab.count()) === 0; step++) {
+      await page.keyboard.press('Tab');
+    }
+    await focusedTab.waitFor();
+    assert.equal(await selected.count(), 0);
+    assert.deepEqual(await form.evaluate((element) => element.latest.contact), contact);
+
+    await page.keyboard.press('Enter');
+    await emailInput.waitFor();
+    await emailTab.and(page.locator(':focus')).waitFor();
+    assert.equal(await emailTab.getAttribute('aria-selected'), 'true');
+    assert.deepEqual(await form.evaluate((element) => element.latest.contact), {
+      ...contact,
+      kind: 'email',
+    });
+    await form.evaluate((element, contact) => {
+      element.data = { contact };
+    }, contact);
+    await selected.waitFor({ state: 'hidden' });
+    await emailInput.waitFor({ state: 'hidden' });
   } finally {
     await form.evaluate((element) => element.remove());
   }

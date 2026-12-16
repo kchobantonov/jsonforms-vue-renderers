@@ -7,6 +7,9 @@ import {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
   and,
+  hasType,
+  isControl,
+  Resolve,
   formatIs,
   getAjv,
   getCells,
@@ -87,7 +90,7 @@ export interface ButtonElement extends BaseUISchemaElement, Internationalizable 
   color?: ButtonSemanticColor;
   params?: Record<string, unknown>;
   action?: string;
-  script?: string;
+  script?: string | ((this: ActionEvent, event: ActionEvent) => void | Promise<void>);
 }
 
 export interface TemplateLayout extends Layout {
@@ -221,6 +224,12 @@ interface OwnPropsOfButton extends OwnPropsOfRenderer {
   uischema: ButtonElement;
 }
 
+function buttonCommand({ action, name, script }: ButtonElement) {
+  if (typeof script === 'string' || typeof script === 'function')
+    return { action: action ?? undefined, script };
+  return { action: action ?? name ?? '', script: undefined };
+}
+
 const mapStateToButtonProps = (state: JsonFormsState, ownProps: OwnPropsOfButton) => {
   const data = getData(state);
   const config = getConfig(state);
@@ -232,13 +241,10 @@ const mapStateToButtonProps = (state: JsonFormsState, ownProps: OwnPropsOfButton
   const translator = getTranslator()(state);
   const prefix = getI18nKeyPrefixBySchema(undefined, uischema);
   const key = prefix ? `${prefix}.label` : (uischema.label ?? '');
-  const script = typeof uischema.script === 'string' ? uischema.script : undefined;
-
   return {
     label: translator(key, uischema.label, { uischema }),
     icon: uischema.icon,
-    action: uischema.action ?? (script === undefined ? (uischema.name ?? '') : undefined),
-    script,
+    ...buttonCommand(uischema),
     fullWidth: uischema.options?.fullWidth === true,
     params: uischema.params,
     color: uischema.color,
@@ -258,12 +264,12 @@ export const useJsonFormsButton = (props: RendererProps<ButtonElement>) => {
   const blocked = computed(
     () =>
       control.value.action === undefined &&
-      control.value.script !== undefined &&
+      typeof control.value.script === 'string' &&
       !allowsScriptEvaluation(control.value.config),
   );
   const button = computed(() => ({
     ...control.value,
-    enabled: control.value.enabled && !blocked.value,
+    enabled: control.value.enabled && !blocked.value && props.uischema.options?.disabled !== true,
   }));
   watchUIDiagnostics(() => {
     const { action, script, visible } = control.value;
@@ -287,6 +293,10 @@ export const useJsonFormsButton = (props: RendererProps<ButtonElement>) => {
   async function runScript(event: ActionEvent) {
     const { action, enabled, script, visible } = button.value;
     if (action !== undefined || !enabled || !visible || script === undefined) return;
+    if (typeof script === 'function') {
+      await script.call(event, event);
+      return;
+    }
     let execute;
     try {
       execute = new AsyncFunction(script);
@@ -364,7 +374,10 @@ export const langIs =
     );
   };
 
-export const isArrayControl = and(uiTypeIs('Control'), schemaTypeIs('array'));
+export const isArrayControl: Tester = (ui, schema, context) =>
+  isControl(ui) &&
+  !!ui.scope &&
+  hasType(Resolve.schema(schema, ui.scope, context?.rootSchema ?? schema), 'array');
 
 export const isBase64FileControl = and(
   uiTypeIs('Control'),

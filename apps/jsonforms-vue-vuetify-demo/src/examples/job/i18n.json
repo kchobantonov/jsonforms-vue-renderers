@@ -162,7 +162,9 @@
     },
     "static-text": {
       "English": "English",
+      "current-locale": "Locale",
       "Bulgarian": "Български",
+      "actions": { "toggle-theme": "Toggle Theme" },
       "group": {
         "address-information": "Address Information"
       },
@@ -343,7 +345,9 @@
     "Job Application": "Кандидатстване за работа",
     "static-text": {
       "English": "English",
+      "current-locale": "Език",
       "Bulgarian": "Български",
+      "actions": { "toggle-theme": "Смени тема" },
       "group": {
         "address-information": "Информация за адреса"
       },

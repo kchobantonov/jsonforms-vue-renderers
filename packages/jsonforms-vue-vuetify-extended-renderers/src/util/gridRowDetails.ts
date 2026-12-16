@@ -73,15 +73,14 @@ export function useGridRowDetails(
 ) {
   function applyHighlight() {
     const container = host.value;
-    const api = grid.value;
-    if (!container || !api || !detail.options.value) return;
+    if (!container) return;
     const index = detail.visible.value ? detail.selectedIndex.value : undefined;
-    const row =
+    const rowId =
       index === undefined
         ? undefined
-        : api.getRenderedNodes().find((node) => node.sourceRowIndex === index);
+        : grid.value?.getRenderedNodes().find((node) => node.sourceRowIndex === index)?.id;
     for (const element of container.querySelectorAll('.ag-row[row-id]')) {
-      const current = row?.id !== undefined && element.getAttribute('row-id') === row.id;
+      const current = element.getAttribute('row-id') === rowId;
       element.classList.toggle('jsonforms-detail-current-row', current);
       if (current) element.setAttribute('aria-current', 'true');
       else element.removeAttribute('aria-current');

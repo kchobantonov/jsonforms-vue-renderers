@@ -10,12 +10,13 @@
       v-else-if="complex"
       :value="data[index]"
       :schema="editorSchema"
+      :authored-schema="typeof schema === 'object' ? schema : undefined"
       :root-schema="rootSchema"
       :uischema="uischema"
       :path="path"
       :fallback-label="label"
       :enabled="enabled"
-      :readonly="readonly || propertyReadonly"
+      :readonly="positionReadonly"
       :position-options="positionOptions"
       :commit-error="draft?.message"
       :commit="commitDetail"
@@ -27,7 +28,7 @@
       :uischema="uischema"
       :path="path"
       :enabled="enabled"
-      :readonly="readonly || propertyReadonly"
+      :readonly="positionReadonly"
       :renderers="form.renderers"
       :cells="form.cells"
     />
@@ -40,6 +41,7 @@ import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatch
 import {
   UPDATE_DATA,
   composePaths,
+  isInherentlyReadonly,
   resolveData,
   setDataAt,
   unsetDataAt,
@@ -53,6 +55,7 @@ import {
   fillTuplePrefix,
   recursiveTreeNavigation,
   resolveTupleValue,
+  schemaIsReadonly,
   tupleEditorSchema,
   tupleEmptyValue,
   tuplePositionLabel,
@@ -61,6 +64,7 @@ import {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
 import type { TuplePositionBinding } from '../util/tupleLayout';
+import { documentSegments, IsolatedDocumentKey } from '../util/isolatedDocument';
 import TupleComplexPosition from './TupleComplexPosition.vue';
 import RecursiveChildLink from './RecursiveChildLink.vue';
 
@@ -76,13 +80,10 @@ const dispatch = useDispatch();
 const t = useTranslator();
 const path = computed(() => composePaths(props.parentPath, String(props.index)));
 const navigation = inject(recursiveTreeNavigation, undefined);
-const childLink = computed(() => !!navigation?.label(path.value));
+const document = inject(IsolatedDocumentKey, undefined);
+const childLink = computed(() => !!navigation?.label(documentSegments(document, path.value)));
 const childLinkUi = { type: 'RecursiveChildLink' };
 const actualSchema = computed(() => resolveTupleValue(props.schema, props.rootSchema));
-const propertyReadonly = computed(() => {
-  const schema = actualSchema.value;
-  return typeof schema === 'object' && 'readOnly' in schema && schema.readOnly === true;
-});
 const label = computed(() => tuplePositionLabel(props.index, t.value));
 const editorSchema = computed(() => tupleEditorSchema(actualSchema.value, label.value));
 const uischema = computed<ControlElement>(() => ({
@@ -92,11 +93,23 @@ const uischema = computed<ControlElement>(() => ({
   rule: undefined,
   label: props.authored?.label ?? (props.index >= props.prefix.length ? label.value : undefined),
 }));
+const positionReadonly = computed(() => {
+  const { schema, rootSchema } = props;
+  const locked = typeof schema === 'object' && schemaIsReadonly(schema, rootSchema, form.core?.ajv);
+  return isInherentlyReadonly(
+    { jsonforms: form },
+    { path: path.value, readonly: props.readonly },
+    uischema.value,
+    locked ? { readOnly: true } : editorSchema.value,
+    form.core?.data,
+    form.config,
+  );
+});
 const complex = computed(
   () => editorSchema.value.type === 'object' || editorSchema.value.type === 'array',
 );
 const draft = shallowRef<{ message: string; value: unknown; resumable: boolean }>();
-const editable = computed(() => props.enabled && !props.readonly && !propertyReadonly.value);
+const editable = computed(() => props.enabled && !positionReadonly.value);
 
 function commit(value: unknown, resumable = true): boolean {
   const filled = fillTuplePrefix(currentValues(), props.index, props.prefix, props.rootSchema);
@@ -119,8 +132,7 @@ function commit(value: unknown, resumable = true): boolean {
 }
 
 function commitDetail(value: unknown) {
-  if (!editable.value) return false;
-  return commit(value === undefined ? tupleEmptyValue(actualSchema.value) : value, false);
+  return editable.value && commitPosition(value, false);
 }
 
 function currentValues(): unknown[] {
@@ -131,26 +143,32 @@ function currentValues(): unknown[] {
 function handlePositionUpdate(relative: string, updater: (value: unknown) => unknown) {
   if (!editable.value) return;
   const previous = currentValues()[props.index];
-  const next = updater(cloneDeep(relative ? resolveData(previous, relative) : previous));
-  if (relative) {
-    const base =
-      previous ??
-      (Array.isArray(editorSchema.value.items) || editorSchema.value.type === 'array' ? [] : {});
-    commit(
-      next === undefined
-        ? unsetDataAt(base, relative)
-        : setDataAt(base, relative, next, editorSchema.value),
-    );
+  if (!relative) {
+    commitPosition(updater(cloneDeep(previous)));
     return;
   }
+  const next = updater(cloneDeep(resolveData(previous, relative)));
+  const base = previous ?? emptyChildContainer(editorSchema.value);
+  commit(
+    next === undefined
+      ? unsetDataAt(base, relative)
+      : setDataAt(base, relative, next, editorSchema.value),
+  );
+}
+
+function emptyChildContainer(schema: JsonSchema) {
+  return Array.isArray(schema.items) || schema.type === 'array' ? [] : {};
+}
+
+function commitPosition(next: unknown, resumable = true) {
   const value = next === undefined ? tupleEmptyValue(actualSchema.value) : next;
-  if (value !== undefined) commit(value);
-  else
-    draft.value = {
-      message: t.value('tuple.valueRequired', 'Enter a value for this position.'),
-      value: undefined,
-      resumable: false,
-    };
+  if (value !== undefined) return commit(value, resumable);
+  draft.value = {
+    message: t.value('tuple.valueRequired', 'Enter a value for this position.'),
+    value: undefined,
+    resumable: false,
+  };
+  return false;
 }
 
 provide('dispatch', (action: Parameters<typeof dispatch>[0]) => {

@@ -1,10 +1,7 @@
-import {
-  isStringControl,
-  rankWith,
-  type JsonFormsCellRendererRegistryEntry,
-} from '@jsonforms/core';
+import { textCellTester } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { JsonFormsCellRendererRegistryEntry } from '@jsonforms/core';
 import cell from './TextCellRenderer.vue';
 export const textCellRendererEntry: JsonFormsCellRendererRegistryEntry = {
   cell,
-  tester: rankWith(1, isStringControl),
+  tester: textCellTester,
 };

@@ -34,15 +34,19 @@
       <JsonTypeIcon class="jsonforms-shadcn-mixed-tree-type" :type="node.jsonType" />
       <span class="jsonforms-shadcn-mixed-tree-label-text">{{ node.title }}</span>
     </Button>
-    <Input
-      v-else
-      v-model="renameValue"
-      class="jsonforms-shadcn-input jsonforms-shadcn-mixed-rename-input"
-      :aria-label="t('mixed.rename', 'Rename')"
-      autofocus
-      @click.stop
-      v-on="renameInputEvents(node)"
-    />
+    <Field v-else class="jsonforms-mixed-rename-field">
+      <Input
+        v-model="renameValue"
+        class="jsonforms-shadcn-input jsonforms-shadcn-mixed-rename-input"
+        :aria-label="t('mixed.rename', 'Rename')"
+        :aria-invalid="!!renameError"
+        autofocus
+        @click.stop
+        v-on="renameInputEvents(node)"
+      />
+      <FieldError :errors="renameErrors" />
+    </Field>
+    <PropertyNameIndicator :name="nodeName" :message="nameError" :tooltip="ActionTooltip" />
     <div class="jsonforms-shadcn-mixed-tree-actions">
       <Tooltip v-if="depth === 0">
         <TooltipTrigger as-child>
@@ -94,10 +98,12 @@
 </template>
 
 <script setup lang="ts">
-import { JsonTypeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
+import ActionTooltip from '../../components/ActionTooltip.vue';
+import { JsonTypeIcon, PropertyNameIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { MixedTreeNode, useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import { Field, FieldError } from '@jsonforms-vue-shadcn-ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 import { ChevronRightIcon, EyeIcon, EyeOffIcon, PencilIcon, Trash2Icon } from '@lucide/vue';
 import { computed } from 'vue';
@@ -106,6 +112,8 @@ import { useTranslator } from '@jsonforms/vue';
 const props = defineProps<{
   renameInputEvents: ReturnType<typeof useMixedControl>['renameInputEvents'];
   node: MixedTreeNode;
+  nameError?: string;
+  renameError?: string;
   depth: number;
   primitiveToggleLabel: string;
   showPrimitives: boolean;
@@ -115,6 +123,8 @@ const props = defineProps<{
   renaming: boolean;
 }>();
 const t = useTranslator();
+const renameErrors = computed(() => [{ message: props.renameError }]);
+const nodeName = computed(() => props.node.segments[props.node.segments.length - 1] ?? '');
 const expandable = computed(() => !!props.node.children?.length);
 const renameValue = defineModel<string>('renameValue', { required: true });
 const emit = defineEmits<{
@@ -126,6 +136,12 @@ const emit = defineEmits<{
 </script>
 
 <style scoped>
+.jsonforms-mixed-rename-field {
+  flex: 1;
+  min-inline-size: 0;
+  margin-block-end: 0;
+}
+
 .jsonforms-shadcn-mixed-tree-row:focus-visible {
   outline: 2px solid var(--jsonforms-shadcn-ring);
   outline-offset: -2px;

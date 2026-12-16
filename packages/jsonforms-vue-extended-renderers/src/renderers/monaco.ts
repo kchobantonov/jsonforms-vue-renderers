@@ -84,19 +84,34 @@ export async function runMonacoInitActions(
   if (!model) return;
   const language = model.getLanguageId();
   let version = model.getVersionId();
-  const targetChanged = () =>
+  const { readOnly = false, domReadOnly = false } = editor.getRawOptions();
+  let permissionsChanged = false;
+  const permissionListener = editor.onDidChangeConfiguration(() => {
+    const { readOnly: nextReadOnly = false, domReadOnly: nextDomReadOnly = false } =
+      editor.getRawOptions();
+    if (readOnly !== nextReadOnly || domReadOnly !== nextDomReadOnly) {
+      permissionsChanged = true;
+    }
+  });
+  const stale = () =>
     disposed() ||
+    permissionsChanged ||
     editor.getModel() !== model ||
-    model.getLanguageId() !== language ||
-    model.getVersionId() !== version;
+    model.getLanguageId() !== language;
+  const targetChanged = () => stale() || model.getVersionId() !== version;
 
-  for (const id of actions) {
-    if (targetChanged()) return;
-    const action = editor.getAction(id);
-    if (!action || !(await waitForMonacoAction(action, targetChanged)) || targetChanged()) continue;
-    await action.run();
-    if (disposed() || editor.getModel() !== model) return;
-    version = model.getVersionId();
+  try {
+    for (const id of actions) {
+      if (targetChanged()) return;
+      const action = editor.getAction(id);
+      if (!action || !(await waitForMonacoAction(action, targetChanged)) || targetChanged())
+        continue;
+      await action.run();
+      if (stale()) return;
+      version = model.getVersionId();
+    }
+  } finally {
+    permissionListener.dispose();
   }
 }
 

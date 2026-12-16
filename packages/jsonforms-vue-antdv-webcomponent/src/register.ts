@@ -6,6 +6,7 @@ import Antd from 'ant-design-vue';
 import { defineCustomElement } from 'vue';
 import {
   registerVueFormElement,
+  webComponentPresentationStyles,
   type FormElementRegistration,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import JsonFormsAntdvElementComponent from './web-components/JsonFormsAntdv.ce.vue';
@@ -21,6 +22,7 @@ component.styles = [
   antdResetStyles,
   rendererStyles,
   sharedExtendedRendererStyles,
+  webComponentPresentationStyles,
   extendedRendererStyles,
 ];
 

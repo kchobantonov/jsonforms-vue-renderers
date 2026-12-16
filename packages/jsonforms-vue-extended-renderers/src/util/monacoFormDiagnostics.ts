@@ -65,7 +65,7 @@ function observeDiagnostics(
     clear();
     const model = instance.getModel();
     const pending = reader;
-    if (!model || !pending?.supported) return;
+    if (!model || !pending?.enabled()) return;
     const language = model.getLanguageId();
     if (
       language === 'json' &&

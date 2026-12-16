@@ -1,51 +1,49 @@
 <template>
   <ControlWrapper v-bind="editorWrapper" :styles="styles" :applied-options="appliedOptions">
     <MonacoEditor
-      v-bind="monacoOptions"
+      v-bind="inputProps"
       :id="`${control.id}-input`"
       :label="editorWrapper.computedLabel"
       class="jsonforms-antdv-monaco"
-      :model-value="editorValue"
-      :language="language"
-      :disabled="!control.enabled"
-      :readonly="control.readonly"
       :invalid="!!editorWrapper.errors"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
-      :json-schema="editorSchema"
-      :diagnostics-target="diagnosticsTarget"
       @update:model-value="updateValue"
       @focus="handleFocus"
       @blur="handleBlur"
-    />
+    >
+      <template #maximize="{ label, disabled, maximized, toggle }">
+        <Button
+          html-type="button"
+          size="small"
+          :aria-label="label"
+          :title="label"
+          :disabled="disabled"
+          @mousedown.prevent
+          @click="toggle"
+        >
+          <template #icon>
+            <FullscreenExitOutlined v-if="maximized" aria-hidden="true" />
+            <FullscreenOutlined v-else aria-hidden="true" />
+          </template>
+        </Button>
+      </template>
+    </MonacoEditor>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
-import { MonacoEditor, useMonacoControl } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { MonacoEditor, useMonacoField } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { FullscreenExitOutlined, FullscreenOutlined } from '@ant-design/icons-vue';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { ControlWrapper, useAntdvControl } from '@chobantonov/jsonforms-vue-antdv-renderers';
-import { computed } from 'vue';
+import { Button } from 'ant-design-vue';
 
 const props = defineProps(rendererProps<ControlElement>());
-const {
-  control,
-  controlWrapper,
-  styles,
-  appliedOptions,
-  onChange,
-  handleChange,
-  handleFocus,
-  handleBlur,
-} = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
-const editor = useMonacoControl(control, handleChange, onChange);
-const { language, editorValue, editorSchema, diagnosticsTarget, monacoOptions, updateValue } =
-  editor;
-const editorWrapper = computed(() => ({
-  ...controlWrapper.value,
-  errors: editor.draftMessage.value || controlWrapper.value.errors,
-}));
+const binding = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
+const { control, styles, appliedOptions, handleFocus, handleBlur } = binding;
+const { inputProps, updateValue, editorWrapper } = useMonacoField(binding);
 </script>
 
 <style scoped>
@@ -56,7 +54,5 @@ const editorWrapper = computed(() => ({
   --jsonforms-monaco-radius: 6px;
   --jsonforms-monaco-background: light-dark(#ffffff, #141414);
   --jsonforms-monaco-foreground: light-dark(rgb(0 0 0 / 88%), rgb(255 255 255 / 85%));
-  --jsonforms-monaco-button-background: light-dark(#ffffff, #1f1f1f);
-  --jsonforms-monaco-button-hover-background: light-dark(#f5f5f5, #303030);
 }
 </style>

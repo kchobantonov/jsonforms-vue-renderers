@@ -1,7 +1,6 @@
 import {
   and,
   hasOption,
-  not,
   optionIs,
   or,
   rankWith,
@@ -17,8 +16,11 @@ const tester = rankWith(
   3,
   and(
     uiTypeIs('Label'),
-    not(optionIs('template', true)),
-    or(hasOption('markup'), hasOption('typography'), optionIs('interpolate', true)),
+    or(
+      ({ options }) => options?.markup !== undefined && options.markup !== 'plain',
+      hasOption('typography'),
+      optionIs('interpolate', true),
+    ),
   ),
 );
 

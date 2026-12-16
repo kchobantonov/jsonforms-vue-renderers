@@ -1,6 +1,7 @@
 import vue from '@vitejs/plugin-vue';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { rendererFileName } from '../../scripts/renderer-build';
 import packageJson from './package.json';
 
 export default defineConfig({
@@ -11,8 +12,7 @@ export default defineConfig({
       entry: resolve(__dirname, 'src/index.ts'),
       name: 'JsonFormsVueAntdvExtendedRenderers',
       formats: ['es', 'cjs'],
-      fileName: (format) =>
-        `jsonforms-vue-antdv-extended.${format === 'es' ? 'esm.js' : format === 'cjs' ? 'cjs' : format + '.js'}`,
+      fileName: rendererFileName('jsonforms-vue-antdv-extended'),
       cssFileName: 'jsonforms-vue-antdv-extended-renderers',
     },
     rollupOptions: {

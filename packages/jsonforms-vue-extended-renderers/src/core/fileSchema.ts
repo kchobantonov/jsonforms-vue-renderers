@@ -1,11 +1,10 @@
 import {
-  and,
+  isControl,
   rankWith,
   optionIs,
   Resolve,
-  schemaMatches,
-  uiTypeIs,
   type JsonSchema,
+  type Tester,
 } from '@jsonforms/core';
 
 function isFileString(schema: JsonSchema) {
@@ -34,12 +33,14 @@ export function resolveFileItemSchema(
   return item?.type === 'string' ? item : undefined;
 }
 
-export const isFileArrayControl = and(uiTypeIs('Control'), (ui, schema, context) =>
-  schemaMatches((candidate, root) => {
-    const item = resolveFileItemSchema(candidate, root);
-    return !!item && (isFileString(item) || optionIs('format', 'file')(ui, schema, context));
-  })(ui, schema, context),
-);
+export const isFileArrayControl: Tester = (ui, schema, context) => {
+  if (!isControl(ui) || !ui.scope) return false;
+  const root = context?.rootSchema ?? schema;
+  // Cell dispatch supplies the value schema while retaining the column's scope.
+  const candidate = Resolve.schema(schema, ui.scope, root) ?? schema;
+  const item = candidate && resolveFileItemSchema(candidate, root);
+  return !!item && (isFileString(item) || optionIs('format', 'file')(ui, schema, context));
+};
 
 import { isBase64FileControl } from './types';
 

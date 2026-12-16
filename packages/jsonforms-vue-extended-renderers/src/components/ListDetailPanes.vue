@@ -16,7 +16,12 @@
       <template #details>
         <div class="jsonforms-list-detail-editor">
           <slot name="details">
-            <ListItemDetail v-if="itemDetail" v-bind="itemDetail" :class="detailClass" />
+            <ListItemDetail
+              v-if="itemDetail"
+              v-bind="itemDetail"
+              :class="detailClass"
+              :validation-summary="validationSummary"
+            />
           </slot>
         </div>
       </template>
@@ -27,9 +32,10 @@
 <script setup lang="ts">
 import { getTranslator } from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
-import { computed, ref, watchEffect, type Component } from 'vue';
+import { computed, ref, type Component } from 'vue';
 import ListItemDetail from './ListItemDetail.vue';
 import RowDetailNativePanes from './RowDetailNativePanes.vue';
+import { usePaneStacking } from '../util/useSplitPanePair';
 
 defineProps<{
   panes?: Component;
@@ -38,6 +44,7 @@ defineProps<{
     'control' | 'index' | 'schema' | 'layout'
   >;
   detailClass?: string;
+  validationSummary?: Component;
 }>();
 const form = useJsonForms();
 const label = computed(() => {
@@ -45,20 +52,7 @@ const label = computed(() => {
   return getTranslator()({ jsonforms: form })('collection.resizeListDetails', fallback) ?? fallback;
 });
 const frame = ref<HTMLElement>();
-const stacked = ref(false);
-
-watchEffect((onCleanup) => {
-  const element = frame.value;
-  if (!element) return;
-  const update = (width: number) => {
-    stacked.value = width < 560;
-  };
-  update(element.clientWidth);
-  if (typeof ResizeObserver === 'undefined') return;
-  const observer = new ResizeObserver(([entry]) => update(entry.contentRect.width));
-  observer.observe(element);
-  onCleanup(() => observer.disconnect());
-});
+const stacked = usePaneStacking(frame, (width) => width < 560);
 </script>
 
 <style>

@@ -13,10 +13,17 @@ export { default as MonacoEditor } from './MonacoEditor.vue';
 export { default as SlotElementComponent } from './SlotElement.vue';
 export { default as TemplateCompiler } from './TemplateCompiler.vue';
 export { default as FileAttachmentList } from './FileAttachmentList.vue';
+export { default as FileDisplayName } from './FileDisplayName.vue';
 export { default as FileCellFeedback } from './FileCellFeedback.vue';
 export { default as DurationPicker } from './DurationPicker.vue';
 export { default as CronPicker } from './CronPicker.vue';
 export { default as PrimitivePresence } from './PrimitivePresence.vue';
+export {
+  primitiveFieldState,
+  primitivePresenceProps,
+  useBooleanFieldPresentation,
+  type PrimitiveFieldProps,
+} from './primitiveField';
 export { default as CellErrorSummary } from './CellErrorSummary.vue';
 export { default as CellFeedbackFrame } from './CellFeedbackFrame.vue';
 export { useCellErrorFeedback } from './useCellErrorFeedback';

@@ -23,7 +23,6 @@
         <DatePicker
           :id="inputId(control)"
           :class="styles.control.input"
-          :disabled="isReadonlyDisabled(control)"
           :autofocus="appliedOptions.focus"
           :placeholder="appliedOptions.placeholder"
           :status="inputError || control.errors ? 'error' : undefined"
@@ -32,6 +31,8 @@
           :picker="picker"
           style="width: 100%"
           v-bind="antdvProps('DatePicker')"
+          :disabled="isReadonlyInputDisabled(control) || antdvProps('DatePicker').disabled === true"
+          :input-read-only="control.readonly || antdvProps('DatePicker').inputReadOnly"
           :input-render="
             (input: Record<string, unknown>) =>
               inputRender(input, antdvProps('DatePicker').inputRender)
@@ -54,79 +55,31 @@
 
 <script setup lang="ts">
 import ClearableTextField from './ClearableTextField.vue';
-import { useAntdvTemporalInput } from '../util/temporalInput';
+import { useAntdvTemporalControl } from '../util/temporalBinding';
 import { type ControlElement } from '@jsonforms/core';
 import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
-import {
-  datePickerView,
-  formatCalendarPeriodDate,
-  useDatePickerBounds,
-} from '@chobantonov/jsonforms-vue-renderer-common';
-import dayjs, { type Dayjs } from 'dayjs';
-import { useDatePickerSelection } from '../util/datePickerSelection';
-import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
+import { isReadonlyInputDisabled } from '@chobantonov/jsonforms-vue-renderer-common';
+import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { DatePicker } from 'ant-design-vue';
-import { computed } from 'vue';
-import { determineClearValue, expandLocaleFormat, useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
-import { dateFormats, inputId, isReadonlyDisabled, pickerOutput, pickerValue } from './common';
+import { inputId } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const clearValue = determineClearValue('');
 const {
   control,
   appliedOptions,
   antdvProps,
   clearable,
-  controlWrapper,
   handleBlur,
   handleFocus,
-  onChange,
+  controlWrapper,
   styles,
-} = useAntdvControl(
-  useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => value || clearValue,
-);
-const format = computed(() => expandLocaleFormat(appliedOptions.value.dateFormat ?? 'L'));
-const saveFormat = computed(() => appliedOptions.value.dateSaveFormat ?? 'YYYY-MM-DD');
-const picker = computed(() => {
-  const view = datePickerView(appliedOptions.value.views, format.value);
-  return view === 'day' ? 'date' : view;
-});
-const value = computed(() =>
-  pickerValue(control.value.data, format.value, saveFormat.value, dateFormats),
-);
-const bounds = useDatePickerBounds(control, appliedOptions);
-function isDateDisabled(date: Dayjs) {
-  return (
-    !formatCalendarPeriodDate(date, picker.value, bounds.value) ||
-    antdvProps('DatePicker').disabledDate?.(date) === true
-  );
-}
-function commit(next: string | undefined) {
-  if (!Object.is(next ?? clearValue, control.value.data)) onChange(next ?? clearValue);
-}
-const { inputRender, inputError, discardInput, canClearInput } = useAntdvTemporalInput(
-  control,
-  value,
   format,
-  saveFormat,
-  'date',
-  commit,
-);
-const selection = useDatePickerSelection(
-  appliedOptions,
-  value,
-  change,
-  (next) => !isDateDisabled(typeof next === 'string' ? dayjs(next) : next),
-);
-function change(next: Dayjs | string | null) {
-  if (next && typeof next !== 'string' && picker.value !== 'date') {
-    const allowed = formatCalendarPeriodDate(next, picker.value, bounds.value);
-    if (!allowed) return;
-    next = allowed;
-  }
-  discardInput();
-  commit(pickerOutput(next, saveFormat.value, clearValue));
-}
+  inputRender,
+  inputError,
+  canClearInput,
+  picker,
+  selection,
+  isDateDisabled,
+} = useAntdvTemporalControl(props as RendererProps<ControlElement>, 'date');
 </script>

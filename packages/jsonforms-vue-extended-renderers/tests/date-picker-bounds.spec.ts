@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import dayjs from 'dayjs';
+import { createAjv } from '../src/core/validate';
 import {
   isPickerDateAllowed,
+  materializeIsolatedTemporalBounds,
   resolveDatePickerBounds,
+  resolveTemporalLimit,
   parseTemporalText,
   formatCalendarPeriodDate,
 } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -57,12 +60,101 @@ describe('date picker schema bounds', () => {
     expect(isPickerDateAllowed('2026-02-02', empty)).toBe(false);
     expect(isPickerDateAllowed('2026-01-31', empty)).toBe(false);
   });
+
+  it('resolves the root value and relative property names as temporal bounds', () => {
+    const root = date({ formatExclusiveMinimum: { $data: '' } }, '');
+    expect(resolveDatePickerBounds(root, '2026-10-19', true).min).toBe('2026-10-20');
+
+    const byKey = date({ formatMinimum: { $data: '1#' } }, '2026-10-19.to');
+    const data = { '2026-10-19': { to: '2026-10-18' } };
+    expect(resolveDatePickerBounds(byKey, data, true).min).toBe('2026-10-19');
+    expect(resolveTemporalLimit({ $data: '1#' }, [{ to: '2026-10-18' }], '0.to')).toBe(0);
+    expect(resolveTemporalLimit({ $data: '2#' }, data, '2026-10-19.to')).toBeUndefined();
+  });
+
+  it('materializes external temporal bounds and keeps references within the isolated value', () => {
+    const inner = {
+      type: 'string' as const,
+      format: 'date',
+      formatMinimum: { $data: '2/from' },
+      formatExclusiveMinimum: { $data: '1/local' },
+      formatMaximum: { $data: '/limit' },
+    };
+    const schema: import('@jsonforms/core').JsonSchema = {
+      type: 'object',
+      properties: { until: { allOf: [inner] } },
+    };
+    const source = { limit: '2026-10-24', booking: { from: '2026-10-20' } };
+    const resolved = materializeIsolatedTemporalBounds(schema, () => source, [
+      'booking',
+      'period.key',
+    ]);
+    expect(resolved.properties?.until.allOf).toEqual([
+      {
+        ...inner,
+        formatMinimum: '2026-10-20',
+        formatMaximum: '2026-10-24',
+      },
+    ]);
+    expect(schema.properties?.until.allOf?.[0]).toEqual(inner);
+  });
+
+  it('resolves the same referenced bound at each isolated instance depth', () => {
+    const schema: import('@jsonforms/core').JsonSchema = {
+      type: 'object',
+      definitions: {
+        'bounded date/~': { type: 'string', format: 'date', formatMinimum: { $data: '2/from' } },
+      },
+      properties: {
+        direct: { $ref: '#/definitions/bounded%20date~1~0' },
+        nested: {
+          type: 'object',
+          properties: { until: { $ref: '#/definitions/bounded%20date~1~0' } },
+        },
+      },
+    };
+    const resolved = materializeIsolatedTemporalBounds(schema, () => ({ from: '2026-10-20' }), [
+      'booking.dates',
+    ]);
+    const validate = createAjv().compile(resolved);
+    expect(validate({ direct: '2026-10-19' })).toBe(false);
+    expect(validate({ direct: '2026-10-20' })).toBe(true);
+    expect(validate({ from: '2026-10-22', nested: { until: '2026-10-21' } })).toBe(false);
+    expect(validate({ from: '2026-10-22', nested: { until: '2026-10-22' } })).toBe(true);
+    expect(schema.definitions?.['bounded date/~']).toHaveProperty('formatMinimum', {
+      $data: '2/from',
+    });
+  });
+
+  it('preserves recursive references when a descendant date uses an absolute bound', () => {
+    const schema: import('@jsonforms/core').JsonSchema = {
+      $ref: '#/definitions/node',
+      definitions: {
+        node: {
+          type: 'object',
+          properties: {
+            date: { type: 'string', format: 'date', formatMaximum: { $data: '/limit' } },
+            child: { $ref: '#/definitions/node' },
+          },
+        },
+      },
+    };
+    const resolved = materializeIsolatedTemporalBounds(schema, () => ({ limit: '2026-10-22' }), [
+      'literal.key',
+    ]);
+    const validate = createAjv().compile(resolved);
+    expect(validate({ child: { child: { date: '2026-10-22' } } })).toBe(true);
+    expect(validate({ child: { child: { date: '2026-10-23' } } })).toBe(false);
+  });
 });
 
 it('checks exact calendar and clock values even with an explicit offset', () => {
   const format = 'YYYY-MM-DD HH:mm Z';
   expect(parseTemporalText('2026-05-11 12:30 +05:30', format)?.toISOString()).toBe(
     '2026-05-11T07:00:00.000Z',
+  );
+  expect(parseTemporalText('2026-03-08 02:30 +01:00', format)?.toISOString()).toBe(
+    '2026-03-08T01:30:00.000Z',
   );
   expect(parseTemporalText('2026-02-31 12:30 +05:30', format)).toBeUndefined();
   expect(parseTemporalText('2026-05-11 12:60 +05:30', format)).toBeUndefined();

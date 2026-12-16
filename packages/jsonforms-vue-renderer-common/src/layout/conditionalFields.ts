@@ -50,9 +50,13 @@ function resolveReference(schema: SchemaNode, root: JsonSchema, failed: () => vo
   failed();
 }
 
+function hasConditionalBranch(node: SchemaNode): node is SchemaNode & { if: JsonSchema | boolean } {
+  return node.if !== undefined && (node.then !== undefined || node.else !== undefined);
+}
+
 function declaresFields(node: SchemaNode, inAllOf: boolean) {
   return (
-    (node.if !== undefined && (node.then !== undefined || node.else !== undefined)) ||
+    hasConditionalBranch(node) ||
     Object.keys(node.dependencies ?? {}).length > 0 ||
     (inAllOf && (Object.keys(node.properties ?? {}).length > 0 || !!node.required?.length))
   );
@@ -85,7 +89,7 @@ function buildPlan(schema: JsonSchema, root: JsonSchema): ConditionalPlan {
   let hasFields = false;
 
   function buildBranch(node: SchemaNode): Branch | undefined {
-    if (node.if === undefined) return;
+    if (!hasConditionalBranch(node)) return;
     return {
       condition: node.if,
       whenTrue: visit(node.then, false),

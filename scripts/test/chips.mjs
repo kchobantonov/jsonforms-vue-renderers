@@ -115,8 +115,39 @@ export async function testChips(page, tag) {
     await entry.and(form.locator(':disabled, [aria-disabled="true"]')).waitFor();
   }
   assert.equal(await form.getByRole('button', { name: /^Remove / }).count(), 0);
+  await verifyReadonlyChips(form);
   await form.evaluate((el) => el.remove());
   await testChipsInBrowserDialog(page, tag);
+}
+
+async function verifyReadonlyChips(form) {
+  const scans = form.locator('input[id="#/properties/scans-input"]');
+  await form.evaluate((el) => {
+    el.config = { ...el.config, separateReadonlyFromDisabled: true };
+    el.readonly = false;
+    el.data = { ...el.chipChanges, tags: [], labels: [...el.chipChanges.labels, 'Legacy label'] };
+  });
+  const data = await form.evaluate((el) => el.data);
+  await scans.fill('Do not commit this draft');
+  await form.evaluate((el) => (el.readonly = true));
+  const group = (field) => form.locator(`[role="group"][id="#/properties/${field}-input"]`);
+  await group('scans').and(form.page().locator(':focus')).waitFor({ timeout: 5000 });
+  for (const field of ['tags', 'scans', 'labels', 'bonded']) {
+    const fieldGroup = group(field);
+    assert.equal(await fieldGroup.getAttribute('tabindex'), '0');
+    assert.ok(await fieldGroup.getAttribute('aria-label'));
+    await fieldGroup.focus();
+    for (const key of ['Backspace', 'Delete', 'Enter', 'x']) await fieldGroup.press(key);
+  }
+  assert.equal(await group('tags').getByRole('listitem').count(), 0);
+  await group('labels').getByText('Legacy label', { exact: true }).waitFor();
+  assert.equal(await group('labels').getByRole('status').count(), 1);
+  assert.equal(await form.locator('.jsonforms-chip-entry').count(), 0);
+  assert.deepEqual(await form.evaluate((el) => el.chipChanges), data);
+  await group('scans').focus();
+  await form.evaluate((el) => (el.readonly = false));
+  await scans.and(form.page().locator(':focus')).waitFor({ timeout: 5000 });
+  assert.equal(await scans.inputValue(), '');
 }
 
 async function testChipsInBrowserDialog(page, tag) {

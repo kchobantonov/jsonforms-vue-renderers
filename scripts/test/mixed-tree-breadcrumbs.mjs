@@ -26,6 +26,10 @@ export async function testMixedTreeBreadcrumbs(page, tag) {
     const current = path.locator('[aria-current="page"]');
     const rootIcon = current.getByRole('img', { name: 'array type' });
     await rootIcon.waitFor();
+    const treeRoot = tree.locator('[data-mixed-tree-root]');
+    await treeRoot.getByRole('img', { name: 'array type' }).waitFor();
+    assert.equal(await treeRoot.getByText('[]', { exact: true }).count(), 0);
+    await treeRoot.getByRole('button', { name: 'Show primitive values' }).waitFor();
     assert.equal(await path.getByRole('link').count(), 0);
     assert.equal(await current.getByText('[]', { exact: true }).count(), 0);
 

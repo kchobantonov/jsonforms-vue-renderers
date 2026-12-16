@@ -28,6 +28,32 @@ export async function testSliderContract(page, tag) {
   });
   const thumb = form.getByRole('slider', { name: 'Quantity' });
   await thumb.waitFor();
+  const vuetify = tag === 'jsonforms-vue-vuetify';
+  const clear = form.getByRole('button', { name: 'Clear value' });
+  const unset = (
+    vuetify ? form.locator('.v-messages__message') : form.locator('[data-slider-value]')
+  ).filter({ hasText: /^Not set$/ });
+  if (vuetify) {
+    const label = thumb.locator('.v-slider-thumb__label');
+    const bounds = form.locator('.v-slider-track__tick-label');
+    assert.deepEqual(await bounds.allTextContents(), ['0.1', '4.1']);
+    assert.equal(await clear.count(), 0);
+    await label.waitFor({ state: 'hidden' });
+    await thumb.hover();
+    await label.waitFor();
+    assert.equal(await label.textContent(), '0.5');
+    await page.mouse.move(0, 0);
+    await label.waitFor({ state: 'hidden' });
+  }
+  if (tag.endsWith('antdv')) {
+    assert.deepEqual(await form.locator('.ant-slider-mark-text').allTextContents(), ['0.1', '4.1']);
+    const tooltip = form.locator('.ant-slider-tooltip').filter({ hasText: /^0\.5$/ });
+    await tooltip.waitFor({ state: 'hidden' });
+    await thumb.hover();
+    await tooltip.waitFor();
+    await page.mouse.move(0, 0);
+    await tooltip.waitFor({ state: 'hidden' });
+  }
   assert.equal(await thumb.getAttribute('aria-valuetext'), '0.5');
   await waitForValue(page, tag, 0.5);
   await thumb.press('ArrowRight');
@@ -35,18 +61,38 @@ export async function testSliderContract(page, tag) {
   const rail = form.locator('.ant-slider-rail, [data-slot="slider-track"], .v-slider-track');
   const bounds = await rail.boundingBox();
   assert.ok(bounds);
-  await page.mouse.click(bounds.x + bounds.width - 1, bounds.y + bounds.height / 2);
+  const end = { x: bounds.x + bounds.width - 1, y: bounds.y + bounds.height / 2 };
+  if (vuetify) {
+    const label = thumb.locator('.v-slider-thumb__label');
+    await thumb.hover();
+    await page.mouse.down();
+    try {
+      // A drag can continue after the pointer leaves the thumb. The native
+      // label should follow the value until the drag ends.
+      await page.mouse.move(end.x, end.y + 40, { steps: 4 });
+      await label.filter({ hasText: /^4\.1$/ }).waitFor();
+    } finally {
+      await page.mouse.up();
+    }
+    await page.mouse.move(0, 0);
+    await label.waitFor({ state: 'hidden' });
+  } else {
+    await page.mouse.click(end.x, end.y);
+  }
   await waitForValue(page, tag, 4.1);
 
-  await form.getByRole('button', { name: 'Clear value' }).click();
-  await form
-    .locator('[data-slider-value]')
-    .filter({ hasText: /^Not set$/ })
-    .waitFor();
+  await inspectReadonlySlider(page, form, thumb, bounds, tag);
+
+  if (vuetify) {
+    await form.evaluate((el) => (el.data = {}));
+  } else {
+    await clear.click();
+  }
+  await unset.waitFor();
   await waitForValue(page, tag, undefined);
   assert.equal(await thumb.getAttribute('aria-valuetext'), 'Not set');
-  if (tag === 'jsonforms-vue-vuetify') {
-    // Clearing updates the field before Vuetify finishes moving the visible thumb.
+  if (vuetify) {
+    // The unset message can update before Vuetify finishes moving the native thumb.
     const handle = await thumb.elementHandle();
     try {
       await page.waitForFunction((el) => {
@@ -66,13 +112,43 @@ export async function testSliderContract(page, tag) {
     el.schema = next;
     el.data = {};
   }, schema(input.singlePosition));
-  await form
-    .locator('[data-slider-value]')
-    .filter({ hasText: /^Not set$/ })
-    .waitFor();
+  await unset.waitFor();
   await thumb.click();
   await waitForValue(page, tag, expected.singlePositionCommit);
   await form.evaluate((el) => {
     el.remove();
   });
+}
+
+async function inspectReadonlySlider(page, form, thumb, rail, tag) {
+  await form.evaluate((el) => (el.readonly = true));
+  assert.ok(await thumb.isDisabled());
+  await form.evaluate((el) => (el.config = { separateReadonlyFromDisabled: true }));
+  assert.ok(await thumb.isEnabled());
+  assert.equal(await thumb.getAttribute('aria-readonly'), 'true');
+  await thumb.focus();
+  assert.ok(await thumb.evaluate((el) => el.getRootNode().activeElement === el));
+  const position = await thumb.getAttribute('aria-valuenow');
+  for (const key of ['ArrowLeft', 'ArrowDown', 'Home', 'End', 'PageDown', 'Space']) {
+    await thumb.press(key);
+    assert.equal(await thumb.getAttribute('aria-valuenow'), position);
+    await waitForValue(page, tag, 4.1);
+  }
+
+  const handle = await thumb.boundingBox();
+  assert.ok(handle);
+  const left = rail.x + 1;
+  const middle = rail.y + rail.height / 2;
+  await page.mouse.click(left, middle);
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(left, middle, { steps: 3 });
+  await page.mouse.up();
+  assert.equal(await thumb.getAttribute('aria-valuenow'), position);
+  assert.equal(await thumb.getAttribute('aria-valuetext'), '4.1');
+  assert.equal(await form.getByRole('button', { name: 'Clear value' }).count(), 0);
+  await waitForValue(page, tag, 4.1);
+
+  await form.evaluate((el) => (el.readonly = false));
+  assert.equal(await thumb.getAttribute('aria-readonly'), null);
 }

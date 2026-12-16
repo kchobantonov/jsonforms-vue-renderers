@@ -17,30 +17,31 @@
         </label>
       </slot>
       <template v-if="pageCount > 1">
-        <component
-          :is="button?.component ?? 'button'"
-          v-bind="buttonAttrs"
-          :disabled="page === 0"
-          @click="$emit('page', page - 1)"
+        <slot
+          name="page-navigation"
+          :previous-label="previousLabel"
+          :next-label="nextLabel"
+          :page-label="pageLabel"
+          :change="changePage"
         >
-          {{ t('collection.previous', 'Previous page') }}
-        </component>
-        <span aria-live="polite">
-          {{
-            t('collection.page', `Page ${page + 1} of ${pageCount}`, {
-              current: page + 1,
-              pages: pageCount,
-            })
-          }}
-        </span>
-        <component
-          :is="button?.component ?? 'button'"
-          v-bind="buttonAttrs"
-          :disabled="page + 1 >= pageCount"
-          @click="$emit('page', page + 1)"
-        >
-          {{ t('collection.next', 'Next page') }}
-        </component>
+          <component
+            :is="button?.component ?? 'button'"
+            v-bind="buttonAttrs"
+            :disabled="page === 0"
+            @click="changePage(page - 1)"
+          >
+            {{ previousLabel }}
+          </component>
+          <component
+            :is="button?.component ?? 'button'"
+            v-bind="buttonAttrs"
+            :disabled="page + 1 >= pageCount"
+            @click="changePage(page + 1)"
+          >
+            {{ nextLabel }}
+          </component>
+        </slot>
+        <span aria-live="polite">{{ pageLabel(page + 1) }}</span>
       </template>
       <component
         :is="button?.component ?? 'button'"
@@ -71,9 +72,16 @@ const props = defineProps<
 const buttonAttrs = computed(() => props.button?.props ?? { type: 'button' });
 const emit = defineEmits<{ page: [value: number]; size: [value: number]; issue: [name: string] }>();
 const t = useTranslator();
+const previousLabel = computed(() => t.value('collection.previous', 'Previous page'));
+const nextLabel = computed(() => t.value('collection.next', 'Next page'));
 const showSize = computed(() => props.pageSizes.length > 1 && props.total > props.pageSizes[0]);
 
 const showFooter = computed(() => props.pageCount > 1 || showSize.value || props.issues.length > 0);
+function pageLabel(current: number | string) {
+  const pages = props.pageCount;
+  return t.value('collection.page', `Page ${current} of ${pages}`, { current, pages });
+}
+
 function issueLabel({ page, count }: CollectionPageIssue) {
   if (page < 0)
     return t.value('collection.filteredErrors', 'Go to first filtered error', { count });
@@ -95,6 +103,10 @@ function selectSize(event: Event) {
 
 function changeSize(size: number) {
   emit('size', size);
+}
+
+function changePage(page: number) {
+  emit('page', page);
 }
 </script>
 

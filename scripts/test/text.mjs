@@ -3,6 +3,20 @@ import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.
 
 const nativeText = behavior.find(({ id }) => id === 'native-input-original-text').expected;
 
+async function queueTextAndActivate(button, editor, value) {
+  return button.evaluate(
+    (element, { editor, value }) => {
+      editor.focus();
+      editor.value = value;
+      editor.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      const before = document.body.dataset.pendingActionData;
+      element.click();
+      return before;
+    },
+    { editor, value },
+  );
+}
+
 export async function testPendingAction(page, tag) {
   await page.evaluate((tag) => {
     const form = document.createElement(tag);
@@ -48,14 +62,7 @@ export async function testPendingAction(page, tag) {
   const button = form.getByRole('button', { name: 'Read current data' });
   const title = await form.getByLabel('Title', { exact: true }).elementHandle();
   // Queue the edit and trigger the command in the same task without blurring.
-  const beforeAction = await button.evaluate((el, input) => {
-    input.focus();
-    input.value = 'Go';
-    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
-    const before = document.body.dataset.pendingActionData;
-    el.click();
-    return before;
-  }, title);
+  const beforeAction = await queueTextAndActivate(button, title, 'Go');
   assert.equal(beforeAction, '{"title":"Before","count":2}');
   await page.waitForFunction(() => document.body.dataset.actionData === '{"title":"Go","count":2}');
   assert.equal(await page.locator('body').getAttribute('data-action-errors'), '["minLength"]');
@@ -80,6 +87,7 @@ export async function testPendingAction(page, tag) {
   );
   await symbol.fill('😀x');
   assert.equal((await symbol.inputValue()) === '😀', nativeText.lengthCountsCodePoints);
+  await expectRejectedPasteSelection(symbol);
 
   const note = form.getByLabel('Note', { exact: true });
   await startComposition(note, 'draft');
@@ -96,6 +104,10 @@ export async function testPendingAction(page, tag) {
   await finishComposition(note, '猫');
   await button.evaluate((el) => el.click());
   await page.waitForFunction(() => JSON.parse(document.body.dataset.actionData).note === '猫');
+  await selectBackward(note);
+  await startComposition(note, 'long draft');
+  await finishComposition(note, '犬猫');
+  await expectBackwardSelection(note, '猫');
 
   await startComposition(note, 'stale draft');
   await form.evaluate((element) => {
@@ -112,7 +124,81 @@ export async function testPendingAction(page, tag) {
   await page.waitForFunction(
     () => JSON.parse(document.body.dataset.pendingActionData).symbol === 'abc',
   );
+  await form.evaluate((element) => {
+    element.data = { count: 2.5 };
+  });
+  await form.getByText('Enter a whole number.', { exact: true }).waitFor();
+  await button.evaluate((el) => el.click());
+  await page.waitForFunction(() => document.body.dataset.actionData === '{"count":2.5}');
+  assert.equal(await page.locator('body').getAttribute('data-action-errors'), '["type"]');
+
+  const count = await page.locator('body').getAttribute('data-action-count');
+  const replacement = { title: 'Host replacement', count: 42 };
+  await form.evaluate((element, next) => {
+    function replaceAfterFlush({ detail }) {
+      const [change] = Array.isArray(detail) ? detail : [detail];
+      if (change.data.title !== 'Buffered') return;
+      element.removeEventListener('change', replaceAfterFlush);
+      element.data = next;
+    }
+    element.addEventListener('change', replaceAfterFlush);
+  }, replacement);
+  await queueTextAndActivate(button, title, 'Buffered');
+  await page.waitForFunction(
+    (expected) => document.body.dataset.pendingActionData === JSON.stringify(expected),
+    replacement,
+  );
+  assert.equal(await page.locator('body').getAttribute('data-action-count'), count);
+  await button.evaluate((el) => el.click());
+  await page.waitForFunction(
+    (expected) => document.body.dataset.actionData === JSON.stringify(expected),
+    replacement,
+  );
+  await form.evaluate((element) => {
+    element.addEventListener(
+      'change',
+      ({ detail }) => {
+        const [change] = Array.isArray(detail) ? detail : [detail];
+        element.data = { ...change.data };
+      },
+      { once: true },
+    );
+  });
+  await queueTextAndActivate(button, title, 'Host echo');
+  await page.waitForFunction(
+    () => JSON.parse(document.body.dataset.actionData).title === 'Host echo',
+  );
   await form.evaluate((element) => element.remove());
+}
+
+async function selectBackward(editor) {
+  await editor.evaluate((input) => {
+    input.focus();
+    input.setSelectionRange(0, input.value.length, 'backward');
+  });
+}
+
+async function expectBackwardSelection(editor, text) {
+  assert.deepEqual(
+    await editor.evaluate((input) => [
+      input.value,
+      input.selectionStart,
+      input.selectionEnd,
+      input.selectionDirection,
+    ]),
+    [text, 0, text.length, 'backward'],
+  );
+}
+
+async function expectRejectedPasteSelection(editor) {
+  await selectBackward(editor);
+  await editor.evaluate((input) => {
+    const options = { bubbles: true, composed: true, inputType: 'insertFromPaste', data: '😀x' };
+    input.dispatchEvent(new InputEvent('beforeinput', options));
+    input.value = options.data;
+    input.dispatchEvent(new InputEvent('input', options));
+  });
+  await expectBackwardSelection(editor, '😀');
 }
 
 export function startComposition(editor, text) {
@@ -147,6 +233,14 @@ export async function watchReadAction(form) {
   return {
     button,
     received,
+    async expectBlocked() {
+      await form.evaluate((element) => delete element.dataRead);
+      await button.evaluate(async (element) => {
+        element.click();
+        await new Promise(requestAnimationFrame);
+      });
+      assert.equal(await received(), undefined);
+    },
     async expectData(data) {
       assert.deepEqual(await form.evaluate((element) => element.latestData), data);
       await button.click();
@@ -300,6 +394,7 @@ export async function testTableTextClear(page, tag, grid = false) {
     await glyph.focus();
     await glyph.evaluate((input) => input.setSelectionRange(0, input.value.length));
     const beforeError = await editorState();
+    const originalDescription = await glyph.getAttribute('aria-describedby');
     assert.equal(beforeError.focused, true);
     await form.evaluate((el, index) => {
       el.additionalErrors = [
@@ -317,9 +412,25 @@ export async function testTableTextClear(page, tag, grid = false) {
       exact: true,
     });
     await hostError.waitFor();
+    assert.equal(await glyph.getAttribute('aria-invalid'), 'true', `${tag} (AG Grid: ${grid})`);
+    const descriptions = await glyph.evaluate((input) =>
+      input
+        .getAttribute('aria-describedby')
+        ?.split(/\s+/)
+        .map((id) => ({
+          id,
+          text: input.getRootNode().getElementById(id)?.textContent,
+        })),
+    );
+    assert.ok(
+      descriptions?.some(({ text }) => text === 'Check the value'),
+      JSON.stringify(descriptions),
+    );
     assert.deepEqual(await editorState(), beforeError);
     await form.evaluate((el) => (el.additionalErrors = []));
     await hostError.waitFor({ state: 'hidden' });
+    assert.notEqual(await glyph.getAttribute('aria-invalid'), 'true');
+    assert.equal(await glyph.getAttribute('aria-describedby'), originalDescription);
     assert.deepEqual(await editorState(), beforeError);
     await glyph.press('Tab');
     await clear.and(page.locator(':focus')).press('Shift+Tab', { timeout: 3500 });

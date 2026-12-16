@@ -6,54 +6,60 @@
     :class="$attrs.class"
     :style="$attrs.style"
   >
-    <VFileInput
-      ref="input"
-      :id="`${control.id}-input`"
-      :disabled="!editable"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder"
-      :error-messages="control.errors"
-      v-bind="{ ...inputPresentation, ...vuetifyProps('v-file-input') }"
-      :clearable="false"
-      :multiple="multiple"
-      :accept="accept"
-      :model-value="multiple ? [] : selectedFile"
-      @update:model-value="selectFile"
-      @cancel="clear"
-      @focus="handleFocus"
-      @blur="handleBlur"
-    >
-      <template #append-inner>
-        <span v-if="showDisplayName" class="file-display-name" :title="displayName">{{
-          displayName
-        }}</span>
-        <VBtn
-          v-if="showClear"
-          type="button"
-          variant="text"
-          size="small"
-          icon="mdi-close-circle"
-          :aria-label="clearLabel"
-          @click.stop="clearAndFocus"
-        />
-        <FileCellFeedback v-if="compact && feedback" v-bind="feedback">
-          <template #default="{ label, message, expanded, toggle, dismiss }">
-            <VBtn
-              type="button"
-              variant="text"
-              size="x-small"
-              density="compact"
-              icon="mdi-alert-outline"
-              :aria-label="label"
-              :title="message"
-              :aria-expanded="expanded"
-              @click.stop="toggle"
-              @blur="dismiss"
-            />
-          </template>
-        </FileCellFeedback>
-      </template>
-    </VFileInput>
+    <div class="jsonforms-vuetify-file-actions">
+      <VFileInput
+        v-if="!inspectReadonly"
+        ref="input"
+        :id="`${control.id}-input`"
+        :autofocus="appliedOptions.focus"
+        :placeholder="appliedOptions.placeholder"
+        :error-messages="control.errors"
+        v-bind="{
+          class: controlBinding?.styles.control.input,
+          ...inputPresentation,
+          'aria-required': controlBinding?.controlWrapper.value.required,
+          ...nativePickerProps,
+        }"
+        :disabled="!editable"
+        :clearable="false"
+        :multiple="multiple"
+        :accept="accept"
+        :model-value="multiple ? [] : selectedFile"
+        @update:model-value="selectFile"
+        @cancel="clear"
+        @focus="handleFocus"
+        @blur="handleBlur"
+      >
+        <template #append-inner>
+          <FileDisplayName v-if="showDisplayName && displayName" :name="displayName" />
+          <VBtn
+            v-if="showClear"
+            type="button"
+            variant="text"
+            size="small"
+            icon="mdi-close-circle"
+            :aria-label="clearLabel"
+            @click.stop="clearAndFocus"
+          />
+        </template>
+      </VFileInput>
+      <FileCellFeedback v-if="compact && feedback" v-bind="feedback">
+        <template #default="{ label, message, expanded, toggle, dismiss }">
+          <VBtn
+            type="button"
+            variant="text"
+            size="x-small"
+            density="compact"
+            icon="mdi-alert-outline"
+            :aria-label="label"
+            :title="message"
+            :aria-expanded="expanded"
+            @click.stop="toggle"
+            @blur="dismiss"
+          />
+        </template>
+      </FileCellFeedback>
+    </div>
     <div v-if="reading" role="status">
       <VProgressLinear
         :indeterminate="progress === undefined"
@@ -63,9 +69,8 @@
     </div>
     <VAlert v-if="feedback && !compact" :type="feedback.severity" :text="feedback.message" />
     <FileAttachmentList
-      v-if="multiple"
-      :names="names"
-      :removable="canRemove && clearable"
+      v-bind="attachmentList"
+      :removable="clearable && canRemoveAt"
       @remove="removeAndFocus"
     >
       <template #remove="{ label, remove }">
@@ -85,20 +90,21 @@
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl, useVuetifyFieldPresentation } from '../util/controlFeedback';
 import {
   FileAttachmentList,
   FileCellFeedback,
+  FileDisplayName,
   useFileSelection,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useControlAppliedOptions } from '@chobantonov/jsonforms-vue-renderer-common';
-import type { ControlElement } from '@jsonforms/core';
 import {
-  rendererProps,
-  useJsonFormsCell,
-  useJsonFormsControl,
-  type RendererProps,
-} from '@jsonforms/vue';
-import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
+  useControlAppliedOptions,
+  useControlOrCell,
+  useControlOrCellWrapper,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import type { ControlElement } from '@jsonforms/core';
+import { rendererProps } from '@jsonforms/vue';
+import { ControlWrapper, determineClearValue } from '@jsonforms/vue-vuetify';
 import { computed, useTemplateRef } from 'vue';
 import CellContent from '../cells/CellContent.vue';
 import { useVuetifyExtendedCell } from '../cells/common';
@@ -107,43 +113,33 @@ import { VAlert, VBtn, VFileInput, VProgressLinear } from 'vuetify/components';
 defineOptions({ inheritAttrs: false });
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
 const input = useTemplateRef<InstanceType<typeof VFileInput>>('input');
-const renderer = props as RendererProps<ControlElement>;
-const controlBinding = props.asCell ? undefined : useVuetifyControl(useJsonFormsControl(renderer));
-const cellBinding = props.asCell ? useVuetifyExtendedCell(useJsonFormsCell(renderer)) : undefined;
-const control = (cellBinding?.cell ?? controlBinding?.control)!;
-const binding = (cellBinding ?? controlBinding)!;
-const appliedOptions = useControlAppliedOptions({ control });
-const compact = computed(
-  () => props.asCell || (props.uischema.label === false && props.uischema.options?.table === true),
+const { binding, controlBinding, control } = useControlOrCell(
+  props,
+  useVuetifyControl,
+  useVuetifyExtendedCell,
 );
-const wrapper = computed(() => (compact.value ? CellContent : ControlWrapper));
-const wrapperProps = computed(() =>
-  controlBinding && !compact.value
-    ? {
-        ...controlBinding.controlWrapper.value,
-        styles: controlBinding.styles,
-        appliedOptions: appliedOptions.value,
-        isFocused: controlBinding.isFocused.value,
-      }
-    : {},
+const appliedOptions = useControlAppliedOptions({ control });
+const { compact, wrapper, wrapperProps } = useControlOrCellWrapper(
+  props,
+  { control: ControlWrapper, cell: CellContent, compactTable: true },
+  controlBinding,
+  appliedOptions,
 );
 const { clearable, handleFocus, handleBlur, vuetifyProps } = binding;
-const inputPresentation = computed(() => ({
-  class: controlBinding?.styles.control.input,
-  label: compact.value ? undefined : controlBinding?.computedLabel.value,
-  hint: compact.value ? undefined : controlBinding?.controlWrapper.value.description,
-  persistentHint: !compact.value && controlBinding?.persistentHint(),
-  'aria-required': controlBinding?.controlWrapper.value.required,
-  density: compact.value ? ('compact' as const) : undefined,
-  hideDetails: compact.value || undefined,
+const nativePickerProps = computed(() => vuetifyProps('v-file-input'));
+const fileControl = computed(() => ({
+  ...control.value,
+  enabled: control.value.enabled && nativePickerProps.value.disabled !== true,
 }));
+const inputPresentation = useVuetifyFieldPresentation(compact, controlBinding);
 const {
-  pick,
+  selectFiles,
   clear,
-  remove,
-  canClear,
-  canRemove,
-  names,
+  clearAndFocus,
+  removeAndFocus,
+  showClear: clearAvailable,
+  canRemoveAt,
+  attachmentList,
   multiple,
   selectedFile,
   displayName,
@@ -152,43 +148,36 @@ const {
   feedback,
   progress,
   editable,
+  inspectReadonly,
   accept,
 } = useFileSelection(
-  control,
+  fileControl,
   appliedOptions,
   (value) => binding.handleChange(control.value.path, value),
   determineClearValue(''),
+  () => nativeInput()?.focus(),
+  () => props.schema,
 );
 const showDisplayName = computed(() => !multiple.value && displayName.value && !selectedFile.value);
-const showClear = computed(
-  () => canClear.value && clearable.value && (names.value.length || reading.value),
-);
+const showClear = computed(() => clearAvailable.value && clearable.value);
+function nativeInput() {
+  return (input.value?.$el as HTMLElement | undefined)?.querySelector<HTMLInputElement>(
+    'input[type="file"]',
+  );
+}
 function selectFile(files: File | File[] | null) {
-  const nativeInput = (
-    input.value?.$el as HTMLElement | undefined
-  )?.querySelector<HTMLInputElement>('input[type="file"]');
-  if (nativeInput) nativeInput.value = '';
-  pick(files ?? []);
-}
-function focusPicker() {
-  (input.value?.$el as HTMLElement | undefined)?.querySelector('input')?.focus();
-}
-function clearAndFocus() {
-  focusPicker();
-  clear();
-}
-function removeAndFocus(index: number) {
-  focusPicker();
-  remove(index);
+  selectFiles(files, nativeInput());
 }
 </script>
 
 <style scoped>
-.file-display-name {
-  display: inline-block;
-  max-inline-size: min(18rem, 100%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.jsonforms-vuetify-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.jsonforms-vuetify-file-actions :deep(.v-file-input) {
+  flex: 1;
+  min-inline-size: 0;
 }
 </style>

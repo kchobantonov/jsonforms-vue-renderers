@@ -7,11 +7,17 @@ import { extname, join, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import { testAntdvShell } from './test/antdv-shell.mjs';
+import { testSpecButtonActionsDemo } from './test/button-actions-demo.mjs';
+import { testRegistryEditor, testSchemaEditorDrafts } from './test/form-document.mjs';
 import {
   testAdditionalProperties,
+  testAdditionalPropertyNameValidation,
+  testAdditionalPropertyTypeRename,
   testAdditionalPropertyPagination,
   testDeclaredPropertyPatterns,
+  testRejectedAdditionalProperties,
   testPropertyPatterns,
+  testUnicodePropertyPatterns,
 } from './test/additional-properties.mjs';
 import {
   collectBrowserLineHits,
@@ -22,64 +28,142 @@ import {
   testDemoHosts,
   testButtonExample,
   testTableDetailExample,
+  testMaskedTableExample,
+  testTableSummaryExample,
+  testListLabelExample,
   testDemoNavigation,
+  testExampleSources,
   testDemoMonaco,
+  testDemoAdditionalErrors,
+  testDemoHostSwitch,
   testDemoSpec13,
   testRecursiveTreeExample,
+  testEditorDetailsExample,
+  testSchemaResourcesExample,
   testDemoWorkspace,
   testShadcnWorkspace,
   testMixedDemo,
+  testOneOfExample,
+  testJobTheme,
+  testTemplateLanguagesExample,
+  testAdditionalPropertiesExample,
   testInferenceExample,
+  testWorkspaceFormDocument,
+  testTemporalClearingExample,
+  testPrimitiveExamples,
+  testArrayChoiceClearingExample,
+  testChoiceClearingExample,
+  testChoiceCardsClearingExample,
+  testGroupDefaultsExample,
+  testSuggestionClearingExample,
+  testBranchFeedbackExample,
+  testCategorizationExample,
+  testConditionalFieldsExample,
+  testColorExample,
+  testSliderExample,
+  testSplitLayoutExample,
+  testFileExample,
+  testCronExample,
 } from './test/demo-host.mjs';
-import { testTemporalDate } from './test/temporal-date.mjs';
-import { testTemporalClearing } from './test/temporal-clearing.mjs';
-import { testTextLifecycleClearing } from './test/text-lifecycle-clearing.mjs';
+import {
+  testLiteralDateBounds,
+  testTemporalDate,
+  testTemporalSaveFormats,
+  testVuetifyStagedDateCell,
+} from './test/temporal-date.mjs';
+import { testReadonlyTemporal, testTemporalClearing } from './test/temporal-clearing.mjs';
+import { testTemporalMask } from './test/temporal-mask.mjs';
+import {
+  testReferencedSuggestions,
+  testSuggestionCells,
+  testTextLifecycleClearing,
+} from './test/text-lifecycle-clearing.mjs';
 import { testArrayChoiceFeedback } from './test/array-choice-feedback.mjs';
 import { testArrayChoiceClearing, testArrayChoiceContains } from './test/array-choice-clearing.mjs';
+import { testArrayDetailDemos } from './test/array-detail-demos.mjs';
+import { testTransformedConst, testValidatorProfileDemo } from './test/validator-profile-demo.mjs';
+import { testDestructiveConfirmationDemo } from './test/destructive-confirmation-demo.mjs';
+import { testObjectControlDemo } from './test/object-control-demo.mjs';
+import { testTreeMaxDepthDemo } from './test/tree-max-depth-demo.mjs';
+import { testJsonEditorDemo } from './test/json-editor-demo.mjs';
+import { testDraft07MetaschemaDemo } from './test/draft-07-metaschema-demo.mjs';
+import { testSpecSplitLayoutDemo } from './test/spec-split-layout-demo.mjs';
 import { testChips } from './test/chips.mjs';
 import { testMultiChoice } from './test/multi-choice.mjs';
-import { testLabelInterpolation, testPresentation } from './test/presentation.mjs';
+import {
+  testLabelInterpolation,
+  testPresentation,
+  testPresentationDemo,
+} from './test/presentation.mjs';
 import { testAdapterOperationPolicy } from './test/adapter-operation-policy.mjs';
 import {
   testTemplateComposition,
+  testRactiveEngineUnavailable,
   testVueTemplateEngineUnavailable,
 } from './test/template-composition.mjs';
 import { testConditionalTemplate } from './test/conditional-template.mjs';
 import { testConditionalFields } from './test/conditional-fields.mjs';
-import {
-  testCategorizationAccordion,
-  testCategorizationStepper,
-  testMissingCategoryInitial,
-} from './test/categorization.mjs';
+import { testCategorization } from './test/categorization.mjs';
 import { testSchemaInference } from './test/schema-inference.mjs';
 import { testUnrestrictedArray } from './test/unrestricted-array.mjs';
+import { testMetaschemaArrays } from './test/metaschema-arrays.mjs';
 import { testRuleIsolation } from './test/rule-isolation.mjs';
 import { testValidatorTransforms } from './test/validator-transforms.mjs';
 import { testComputedDefaults } from './test/computed-defaults.mjs';
-import { testGroupRegions } from './test/group-regions.mjs';
-import { testArrayPanel } from './test/array-panel.mjs';
+import { testGroupCollectionIndicators, testGroupRegions } from './test/group-regions.mjs';
+import { testArrayPanel, testCollectionRemoval } from './test/array-panel.mjs';
 import { testCollectionItemValidation } from './test/collection-item-validation.mjs';
+import { testCollectionErrorSummary } from './test/collection-error-summary.mjs';
 import {
   testContainerValidation,
+  testObjectValidation,
+  testObjectBoundaries,
   testValidatorLocalization,
 } from './test/container-validation.mjs';
-import { testTableRowDetails } from './test/table-row-details.mjs';
+import {
+  testEqualGridRows,
+  testGridDetailToggle,
+  testTableRowDetails,
+} from './test/table-row-details.mjs';
 import { testCompositeSummary, testCompositeSummaryTouch } from './test/composite-summary.mjs';
 import { testCompositeDialogActions } from './test/composite-dialog-actions.mjs';
+import { testComposedTableCells } from './test/composed-table-cells.mjs';
+import { testArrayInitialization } from './test/array-initialization.mjs';
 import { testCompositeEmptyDialect } from './test/composite-empty.mjs';
 import { testTableColumns } from './test/table-columns.mjs';
-import { testTablePagination } from './test/table-pagination.mjs';
+import {
+  testGridAutoPageSize,
+  testGridMutationPermissions,
+  testGridErrorAfterEdit,
+  testGridPagination,
+  testTablePagination,
+} from './test/table-pagination.mjs';
 import { testTableSummaries } from './test/table-summaries.mjs';
 import { testLayoutParts } from './test/layout-parts.mjs';
-import { testChoiceCards, testChoiceCardsTouch } from './test/choice-cards.mjs';
-import { testChoiceClearing, testChoiceClearingTouch } from './test/choice-clearing.mjs';
+import {
+  testChoiceCards,
+  testChoiceCardsTouch,
+  testSoleChoiceCardBranch,
+  testEnclosingChoiceDiscriminator,
+} from './test/choice-cards.mjs';
+import {
+  testChoiceClearing,
+  testChoiceClearingTouch,
+  testNativeDropdownPermissions,
+  testRadioFeedback,
+  testNativeRadioPermissions,
+} from './test/choice-clearing.mjs';
 import { testChoiceGroups } from './test/choice-groups.mjs';
 import { testChoiceIdentity, testChoiceSearch } from './test/choice-identity.mjs';
 import { testMixedSelection } from './test/mixed-selection.mjs';
 import { selectOneOf } from './test/oneof-select.mjs';
 import { testMixedJson } from './test/mixed-json.mjs';
 import { testMonacoWorkerAssets } from './test/monaco-workers.mjs';
-import { testMonacoInitialFocus } from './test/monaco-focus.mjs';
+import {
+  testMonacoConvertedDraft,
+  testMonacoInitialFocus,
+  testMonacoPermissions,
+} from './test/monaco-focus.mjs';
 import { testMonacoDiagnostics, testMonacoJsonString } from './test/monaco-diagnostics.mjs';
 import { testSliderContract } from './test/slider.mjs';
 import { testDataProvider } from './test/data-provider.mjs';
@@ -90,25 +174,47 @@ import {
   testMonacoSizing,
   testMonacoThemes,
   testVuetifyPaletteLifecycle,
+  testVuetifyMonacoGlobalPalette,
   testVuetifyMonacoUnavailable,
 } from './test/monaco-themes.mjs';
-import { testMixedLayout, testMixedTree, testMixedTreePropertyNames } from './test/mixed-tree.mjs';
+import {
+  testMixedLayout,
+  testMixedTree,
+  testMixedTreeDeleteContext,
+  testMixedTreeDraftNavigation,
+  testMixedTreePropertyNames,
+  testMixedTreeImportedName,
+} from './test/mixed-tree.mjs';
 import { testMixedTreeRenameComposition } from './test/mixed-tree-rename.mjs';
+import { testMixedTreeArrayPositions } from './test/mixed-tree-fixed-types.mjs';
 import { testTreeContainsRemoval } from './test/tree-contains.mjs';
 import { testRecursiveTuple } from './test/recursive-tuple.mjs';
 import { testRecursiveRenameComposition } from './test/recursive-rename.mjs';
 import { testScalarCompositionCells } from './test/scalar-cells.mjs';
 import { testRowSlots } from './test/row-slot.mjs';
-import { testTemporalClock, testTemporalDateTime } from './test/temporal-clock.mjs';
+import {
+  testDaylightSavingGap,
+  testMovingDateTimeBounds,
+  testTemporalClock,
+  testTemporalDateTime,
+  testTemporalPickerPeriod,
+  testVuetifyClockDrafts,
+} from './test/temporal-clock.mjs';
 import { testPendingAction, testTableTextClear, testTextTable } from './test/text.mjs';
-import { testReadonlyValidity } from './test/readonly-validity.mjs';
+import { testReadonlyValidity, testVuetifyTextReplacement } from './test/readonly-validity.mjs';
+import { testDemoPreTouchErrors, testPreTouchErrors } from './test/pre-touch-errors.mjs';
 import { testOneOfDropdown } from './test/oneof-dropdown.mjs';
 import { testSchemaResources } from './test/schema-resources.mjs';
 import { testRecursiveObject } from './test/recursive-object.mjs';
-import { testRecursiveTree } from './test/recursive-tree.mjs';
-import { testBranchFeedback } from './test/branch-feedback.mjs';
+import { testEnclosingTreeConstraints, testRecursiveTree } from './test/recursive-tree.mjs';
+import { testRecursiveLiteralMembers } from './test/recursive-literal.mjs';
+import { testUnevaluatedFeedback } from './test/unevaluated-feedback.mjs';
+import { testRecursiveDetailModes } from './test/recursive-detail-modes.mjs';
+import { testBranchFeedback, testRequiredDiscriminator } from './test/branch-feedback.mjs';
+import { testFileGridOperations } from './test/file-grid.mjs';
+import { testReferencedFileArray } from './test/file-array.mjs';
 import { testScalarComposition } from './test/scalar-composition.mjs';
-import { testMaskedStrings, testTextClearing } from './test/masks.mjs';
+import { testMaskPresentationUpdates, testMaskedStrings, testTextClearing } from './test/masks.mjs';
 import { testPasswordControls, testPasswordExample } from './test/password.mjs';
 import { testInputAdornments } from './test/input-adornments.mjs';
 import { testDuration, testDurationExample } from './test/duration.mjs';
@@ -119,11 +225,13 @@ import { publicPackages } from './release-policy.mjs';
 import { testSignatureCapture } from './test/signature-capture.mjs';
 import { testManualElement } from './test/manual-element.mjs';
 import { testWebComponentFontImports, testWebComponentFonts } from './test/web-component-fonts.mjs';
+import { testWebComponentPresentation } from './test/web-component-presentation.mjs';
 
 import {
   testContainsRemoval,
   testTupleControls,
   testTupleDialect,
+  testTupleTailValidation,
   testTupleExample,
   testTuplePositionLayouts,
   testTupleComplexDetails,
@@ -133,29 +241,36 @@ import { testVuetifyShell } from './test/vuetify-shell.mjs';
 
 const packed = process.argv.includes('--packed');
 const demosOnly = process.argv.includes('--demos');
-const demoWorkspaceOnly = process.argv.includes('--demo-workspace-only');
-const focusedDemoShell = [
-  ['--antdv-shell-only', testAntdvShell, 'antdv'],
-  ['--vuetify-shell-only', testVuetifyShell, 'vuetify'],
-].find(([flag]) => process.argv.includes(flag));
-const shadcnWorkspaceOnly = process.argv.includes('--shadcn-workspace-only');
-const navigationOnly = process.argv.includes('--navigation-only');
 const spec13Only = process.argv.includes('--spec-1.3-only');
 const monacoOnly = process.argv.includes('--monaco-only');
 const sliderOnly = process.argv.includes('--slider-only');
+const presentationOnly = process.argv.includes('--presentation-only');
 const tablesOnly = process.argv.includes('--tables-only');
-const buttonDemoOnly = process.argv.includes('--button-demo-only');
 const tuplesOnly = process.argv.includes('--tuples-only');
 const arrayChoicesOnly = process.argv.includes('--array-choices-only');
+const radioOnly = process.argv.includes('--radio-only');
+const choiceCardsOnly = process.argv.includes('--choice-cards-only');
+const suggestionsOnly = process.argv.includes('--suggestions-only');
+const tableSummariesOnly = process.argv.includes('--table-summaries-only');
 const layoutsOnly = process.argv.includes('--layouts-only');
+const containerIndicatorsOnly = process.argv.includes('--container-indicators-only');
 const oneOfOnly = process.argv.includes('--oneof-only');
 const branchFeedbackOnly = process.argv.includes('--branch-feedback-only');
+const categorizationOnly = process.argv.includes('--categorization-only');
 const temporalOnly = process.argv.includes('--temporal-only');
+const templatesOnly = process.argv.includes('--templates-only');
+const colorOnly = process.argv.includes('--color-only');
+const fileOnly = process.argv.includes('--file-only');
+const cronOnly = process.argv.includes('--cron-only');
 const durationOnly = process.argv.includes('--duration-only');
 const scalarCompositionOnly = process.argv.includes('--scalar-composition-only');
 const readonlyOnly = process.argv.includes('--readonly-only');
+const primitivesOnly = process.argv.includes('--primitives-only');
 const recursiveTreeOnly = process.argv.includes('--recursive-tree-only');
+const schemaResourcesOnly = process.argv.includes('--schema-resources-only');
 const defaultsOnly = process.argv.includes('--defaults-only');
+const validatorProfileOnly = process.argv.includes('--validator-profile-only');
+const ruleIsolationOnly = process.argv.includes('--rule-isolation-only');
 const inferenceOnly = process.argv.includes('--inference-only');
 const passwordOnly = process.argv.includes('--password-only');
 const inputAdornmentsOnly = process.argv.includes('--input-adornments-only');
@@ -174,39 +289,107 @@ const recursiveRenameOnly = process.argv.includes('--recursive-rename-only');
 const scalarCellsOnly = process.argv.includes('--scalar-cells-only');
 const rowSlotsOnly = process.argv.includes('--row-slots-only');
 const focusedRendererSuite = [
+  [presentationOnly, testPresentation],
+  [process.argv.includes('--monaco-json-string-only'), testMonacoJsonString],
+  [process.argv.includes('--host-presentation-only'), testWebComponentPresentation],
+  [process.argv.includes('--pending-actions-only'), testPendingAction],
+  [process.argv.includes('--grid-error-navigation-only'), testGridErrorAfterEdit],
+  [process.argv.includes('--grid-detail-toggle-only'), testGridDetailToggle],
+  [process.argv.includes('--grid-pagination-only'), testGridPagination],
+  [process.argv.includes('--grid-auto-page-size-only'), testGridAutoPageSize],
+  [process.argv.includes('--grid-reordering-only'), testGridMutationPermissions],
+  [process.argv.includes('--equal-grid-rows-only'), testEqualGridRows],
+  [process.argv.includes('--adapter-operations-only'), testAdapterOperationPolicy],
+  [process.argv.includes('--choices-only'), testChoices],
+  [process.argv.includes('--radio-permissions-only'), testNativeRadioPermissions],
+  [process.argv.includes('--radio-feedback-only'), testRadioFeedback],
+  [process.argv.includes('--dropdown-permissions-only'), testNativeDropdownPermissions],
+  [process.argv.includes('--mixed-type-only'), testMixedSelection],
+  [process.argv.includes('--metaschema-arrays-only'), testMetaschemaArrays],
+  [process.argv.includes('--mixed-tree-delete-context-only'), testMixedTreeDeleteContext],
+  [process.argv.includes('--mixed-tree-navigation-only'), testMixedTreeDraftNavigation],
+  [process.argv.includes('--mixed-tree-array-positions-only'), testMixedTreeArrayPositions],
+  [process.argv.includes('--mixed-tree-property-names-only'), testMixedTreeImportedName],
+  [choiceCardsOnly, testChoiceCards],
+  [process.argv.includes('--sole-choice-card-branch-only'), testSoleChoiceCardBranch],
+  [process.argv.includes('--enclosing-discriminator-only'), testEnclosingChoiceDiscriminator],
+  [suggestionsOnly, testReferencedSuggestions],
+  [tableSummariesOnly, testTableSummaries],
+  [process.argv.includes('--text-cells-only'), testTextCells],
+  [process.argv.includes('--numeric-only'), testNumericControl],
+  [process.argv.includes('--array-initialization-only'), testArrayInitialization],
+  [process.argv.includes('--data-provider-only'), testDataProvider],
+  [process.argv.includes('--composite-dialogs-only'), testCompositeDialogActions],
+  [process.argv.includes('--composed-table-cells-only'), testComposedTableCells],
   [rowSlotsOnly, testRowSlots],
   [scalarCellsOnly, testScalarCompositionCells],
   [recursiveRenameOnly, testRecursiveRenameComposition],
   [recursiveTupleOnly, testRecursiveTuple],
+  [process.argv.includes('--tuple-tail-validation-only'), testTupleTailValidation],
   [compositeEmptyOnly, testCompositeEmptyDialect],
   [treeContainsOnly, testTreeContainsRemoval],
   [containsOnly, testContains],
-  [mixedRenameOnly, testMixedTreeRenameComposition],
+  [mixedRenameOnly, testPropertyRenaming],
+  [process.argv.includes('--rejected-properties-only'), testRejectedAdditionalProperties],
+  [process.argv.includes('--property-names-only'), testAdditionalPropertyNameValidation],
+  [process.argv.includes('--unicode-property-patterns-only'), testUnicodePropertyPatterns],
   [arrayChoicesOnly, testArrayChoices],
+  [radioOnly, testChoiceGroups],
   [collectionsOnly, testCollectionPanels],
+  [process.argv.includes('--collection-removal-only'), testCollectionRemoval],
+  [process.argv.includes('--collection-summary-only'), testCollectionErrorSummary],
   [conditionalFieldsOnly, testConditionalFields],
   [layoutsOnly, testLayouts],
+  [containerIndicatorsOnly, testSectionIndicators],
+  [process.argv.includes('--object-validation-only'), testObjectValidation],
+  [process.argv.includes('--unevaluated-feedback-only'), testUnevaluatedFeedback],
+  [process.argv.includes('--object-boundaries-only'), testObjectBoundaries],
+  [process.argv.includes('--validator-localization-only'), testValidatorLocalization],
   [oneOfOnly, testOneOfDropdown],
   [branchFeedbackOnly, testBranchFeedback],
+  [process.argv.includes('--required-discriminator-only'), testRequiredDiscriminator],
+  [categorizationOnly, testCategorization],
+  [process.argv.includes('--clock-drafts-only'), testVuetifyClockDrafts],
+  [process.argv.includes('--moving-date-time-bounds-only'), testMovingDateTimeBounds],
+  [process.argv.includes('--daylight-saving-gap-only'), testDaylightSavingGap],
+  [templatesOnly, testTemplates],
+  [process.argv.includes('--markup-label-only'), testLabelInterpolation],
   [temporalOnly, testTemporalPickers],
+  [process.argv.includes('--temporal-save-formats-only'), testTemporalSaveFormats],
+  [process.argv.includes('--literal-date-bounds-only'), testLiteralDateBounds],
+  [process.argv.includes('--staged-date-cell-only'), testVuetifyStagedDateCell],
+  [colorOnly, testColorProfile],
+  [fileOnly, testFiles],
+  [process.argv.includes('--file-grid-only'), testFileGridOperations],
+  [cronOnly, testCronControl],
   [durationOnly, testDuration],
   [scalarCompositionOnly, testScalarComposition],
   [readonlyOnly, testReadonlyValidity],
+  [process.argv.includes('--pre-touch-errors-only'), testPreTouchErrors],
+  [process.argv.includes('--vuetify-text-replacement-only'), testVuetifyTextReplacement],
+  [process.argv.includes('--mask-presentation-only'), testMaskPresentationUpdates],
+  [process.argv.includes('--masks-only'), testMaskedStrings],
+  [primitivesOnly, testPrimitivePresence],
   [recursiveTreeOnly, testRecursiveTree],
+  [process.argv.includes('--enclosing-tree-constraints-only'), testEnclosingTreeConstraints],
+  [process.argv.includes('--recursive-literal-only'), testRecursiveLiteralMembers],
+  [process.argv.includes('--recursive-detail-modes-only'), testRecursiveDetailModes],
+  [schemaResourcesOnly, testSchemaResources],
   [defaultsOnly, testComputedDefaults],
+  [validatorProfileOnly, testTransformedConst],
+  [ruleIsolationOnly, testRuleIsolation],
   [inferenceOnly, testSchemaInference],
   [passwordOnly, testPasswordControls],
-  [inputAdornmentsOnly, testInputAdornments],
+  [inputAdornmentsOnly, testControlAdornments],
 ].find(([enabled]) => enabled)?.[1];
-const focusedSpec =
-  sliderOnly ||
-  spec13Only ||
-  monacoOnly ||
-  tablesOnly ||
-  tuplesOnly ||
-  !!focusedRendererSuite ||
-  !!mixedFamily ||
-  mixedSelectorsOnly;
+const focusedWebComponentSuite = [
+  [monacoOnly, testMonacoSpec],
+  [mixedFamily || mixedSelectorsOnly, testMixedSpec],
+  [focusedRendererSuite, focusedRendererSuite],
+  [tuplesOnly, testTupleSpec],
+  [tablesOnly, testTableSpec],
+  [sliderOnly || spec13Only, testSliderSpec],
+].find(([enabled]) => enabled)?.[1];
 const fontsOnly = process.argv.includes('--fonts-only');
 const measureCoverage = process.argv.includes('--coverage');
 assert.ok(!(packed && measureCoverage), 'Collect browser coverage from workspace builds');
@@ -220,6 +403,20 @@ const types = {
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
 };
+
+async function testChoices(page, tag) {
+  await testChoiceIdentity(page, tag);
+  await testChoiceSearch(page, tag);
+  await testChoiceClearing(page, tag);
+  await testReferencedSuggestions(page, tag);
+}
+
+async function testTextCells(page, tag) {
+  await testTextTable(page, tag);
+  await testSuggestionCells(page, tag);
+  await testTableTextClear(page, tag);
+  if (tag.endsWith('vuetify')) await testTableTextClear(page, tag, true);
+}
 
 async function testNumericControl(page, tag) {
   await page.evaluate((tag) => {
@@ -339,7 +536,12 @@ async function testFileSelection(page, tag) {
           {
             type: 'Control',
             scope: '#/properties/attachment',
-            options: { format: 'file', formatMaximum: 3 },
+            options: {
+              format: 'file',
+              formatMaximum: 3,
+              shadcn: { input: { disabled: false } },
+              vuetify: { 'v-file-input': { disabled: false } },
+            },
           },
           { type: 'Button', action: 'readFile', label: 'Read file' },
         ],
@@ -398,10 +600,25 @@ async function testFileSelection(page, tag) {
   });
   assert.equal(await page.locator('body').getAttribute('data-action-file'), null);
 
-  await form.getByRole('button', { name: 'Clear value' }).click();
-  await page.waitForFunction(() => document.body.dataset.attachedFile === '');
+  await form.evaluate((el) => {
+    el.config = { ...el.config, separateReadonlyFromDisabled: true };
+    el.readonly = true;
+  });
+  await inspectFileNames(form, ['Attachment']);
   assert.equal(await form.evaluate((el) => el.latestValidity.pending), false);
   await page.evaluate(() => window.releaseFileRead());
+  assert.equal(
+    await page.locator('body').getAttribute('data-attached-file'),
+    expected.committedValue,
+  );
+  await form.evaluate((el) => (el.readonly = false));
+  await form.getByRole('button', { name: 'Clear value' }).click();
+  const focusTarget = tag.endsWith('antdv')
+    ? form.getByRole('button', { name: 'Choose file', exact: true })
+    : chooser;
+  await focusTarget.and(page.locator(':focus')).waitFor();
+  await page.waitForFunction(() => document.body.dataset.attachedFile === '');
+  assert.equal(await form.evaluate((el) => el.latestValidity.pending), false);
   await command.click();
   await page.waitForFunction(() => document.body.dataset.actionFile === '');
   await chooser.setInputFiles(file);
@@ -415,6 +632,40 @@ async function testFileSelection(page, tag) {
   await chooser.dispatchEvent('cancel', { bubbles: true, composed: true });
   await page.waitForFunction(() => document.body.dataset.attachedFile === '');
   await page.waitForFunction(() => document.body.dataset.attachmentErrors === '["hostAttachment"]');
+  await form.evaluate((el) => (el.readonly = true));
+  const empty = form.getByText('No attachments', { exact: true });
+  await empty.focus();
+  assert.ok(await empty.evaluate((el) => el.getRootNode().activeElement === el));
+  await form.evaluate((el) => {
+    el.config = { ...el.config, separateReadonlyFromDisabled: false };
+  });
+  await chooser.and(form.locator(':disabled')).waitFor({ state: 'attached' });
+}
+
+async function inspectFileNames(form, expected) {
+  const filenames = form.locator('.jsonforms-file-attachments li > span');
+  await filenames.first().waitFor({ timeout: 5000 });
+  assert.deepEqual(await filenames.allTextContents(), expected);
+  const first = filenames.first();
+  await first.focus();
+  assert.equal(await first.getAttribute('title'), expected[0]);
+  assert.ok(await first.evaluate((el) => el.getRootNode().activeElement === el));
+  await first.press('Enter');
+  assert.equal(await form.locator('input[type="file"]').count(), 0);
+  const removals = form
+    .locator('.jsonforms-file-attachments')
+    .getByRole('button', { name: /^Remove / });
+  const clear = form.getByRole('button', { name: /^(Clear value|Clear all attachments)$/ });
+  assert.equal(await removals.count(), 0);
+  assert.equal(await clear.count(), 0);
+}
+
+async function testFiles(page, tag) {
+  await testFileSelection(page, tag);
+  await testReferencedFileArray(page, tag);
+  await testFileArrayCell(page, tag);
+  if (tag.endsWith('vuetify')) await testFileArrayCell(page, tag, true);
+  await testFileGridOperations(page, tag);
 }
 
 async function testFileArrayCell(page, tag, grid = false) {
@@ -430,9 +681,18 @@ async function testFileArrayCell(page, tag, grid = false) {
         type: 'array',
         items: {
           type: 'object',
-          properties: { files: { type: 'array', minItems: 1, items: attachmentSchema.items } },
+          properties: {
+            files: {
+              $ref: '#/definitions/fileList',
+              minItems: 1,
+              allOf: [{ maxItems: 3 }, { contains: { const: existing } }],
+            },
+          },
         },
-        definitions: attachmentSchema.definitions,
+        definitions: {
+          ...attachmentSchema.definitions,
+          fileList: { type: 'array', items: attachmentSchema.items },
+        },
       };
       form.data = [{ files: [existing] }];
       form.uischema = {
@@ -486,6 +746,35 @@ async function testFileArrayCell(page, tag, grid = false) {
     (expected) => document.body.dataset.fileArray === expected,
     JSON.stringify([existing, first, second]),
   );
+  assert.equal(
+    await form
+      .getByRole('button', {
+        name: /^(Remove Attachment 1|Remove existing logo[.]png|Clear all attachments)$/,
+      })
+      .count(),
+    0,
+  );
+  await chooser.setInputFiles({
+    name: 'extra.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('extra'),
+  });
+  await form.getByRole('button', { name: /Choose no more than 3 attachments/ }).waitFor();
+  assert.equal(
+    await page.locator('body').getAttribute('data-file-array'),
+    JSON.stringify([existing, first, second]),
+  );
+  const names = await form.locator('.jsonforms-file-attachments li > span').allTextContents();
+  await form.evaluate((el) => {
+    el.config = { ...el.config, separateReadonlyFromDisabled: true };
+    el.readonly = true;
+  });
+  await inspectFileNames(form, names);
+  assert.equal(
+    await page.locator('body').getAttribute('data-file-array'),
+    JSON.stringify([existing, first, second]),
+  );
+  await form.evaluate((el) => (el.readonly = false));
   await form.getByRole('button', { name: 'Remove a.png', exact: true }).click();
   await page.waitForFunction(
     (expected) => document.body.dataset.fileArray === expected,
@@ -547,9 +836,15 @@ async function testLayouts(page, tag) {
   await testLayoutParts(page, tag);
 }
 
+async function testSectionIndicators(page, tag) {
+  await testContainerValidation(page, tag);
+  await testGroupCollectionIndicators(page, tag);
+}
+
 async function testTuples(page, tag) {
   await testTupleControls(page, tag);
   await testTupleDialect(page, tag);
+  await testTupleTailValidation(page, tag);
   await testTuplePositionLayouts(page, tag);
   await testTupleComplexDetails(page, tag);
   await testContainsRemoval(page, tag);
@@ -557,6 +852,8 @@ async function testTuples(page, tag) {
 
 async function testContains(page, tag) {
   await testContainsRemoval(page, tag);
+  await testContainsRemoval(page, tag, 'list');
+  await testContainsRemoval(page, tag, 'expandable');
   await testArrayChoiceContains(page, tag);
   await testTreeContainsRemoval(page, tag);
   await testCompositeEmptyDialect(page, tag);
@@ -569,10 +866,15 @@ async function testArrayChoices(page, tag) {
   await testArrayChoiceContains(page, tag);
   await testChips(page, tag);
   await testArrayChoiceFeedback(page, tag);
-  if (arrayChoicesOnly) console.log(`Verified ${tag} array choices and restricted removals`);
+  if (arrayChoicesOnly) {
+    await testArrayChoiceContains(page, tag, true);
+    await testChoiceGroups(page, tag);
+    console.log(`Verified ${tag} array choices and restricted removals`);
+  }
 }
 
 async function testCollectionPanels(page, tag) {
+  await testArrayInitialization(page, tag);
   await testArrayPanel(page, tag);
   await testCollectionItemValidation(page, tag);
   if (collectionsOnly) await testAdditionalPropertyPagination(page, tag);
@@ -580,55 +882,88 @@ async function testCollectionPanels(page, tag) {
 }
 
 async function testTemporalPickers(page, tag) {
+  await testTemporalSaveFormats(page, tag);
+  await testReadonlyTemporal(page, tag);
   await testTemporalDate(page, tag);
   await testTemporalClock(page, tag);
   await testTemporalDateTime(page, tag);
   await testTemporalClearing(page, tag);
+  await testTemporalMask(page, tag);
+  await testTemporalPickerPeriod(page, tag);
 }
 
-async function testFocusedSpec(page, tag, baseUrl) {
-  if (monacoOnly) {
-    await testMonacoInitialFocus(page, tag);
-    await testMonacoThemes(page, tag);
-    await testMonacoDiagnostics(page, tag);
-    await testMonacoJsonString(page, tag);
-    await testMonacoWorkerAssets(page, baseUrl);
-    console.log(`Verified ${tag} Monaco focus, themes, diagnostics, embedded JSON, and workers`);
-    return;
+async function testTemplates(page, tag) {
+  await testTemplateComposition(page, tag);
+  await testConditionalTemplate(page, tag);
+  const isolated = await page.context().browser().newPage();
+  try {
+    await testRactiveEngineUnavailable(isolated, tag, page.url());
+  } finally {
+    await isolated.close();
   }
-  if (mixedFamily || mixedSelectorsOnly) {
-    await testMixedNumericControl(page, tag);
-    await testMixedSelection(page, tag);
-    await testMixedTree(page, tag);
-    await testMixedTreeRenameComposition(page, tag);
-    await testMixedLayout(page, tag);
-    await testMixedLayout(page, tag, 'tree');
-    await testTreeContainsRemoval(page, tag);
-    await testUnrestrictedArray(page, tag);
-    console.log(`Verified ${tag} mixed selection and structured panels`);
-    return;
-  }
-  if (focusedRendererSuite) {
-    await focusedRendererSuite(page, tag);
-    return;
-  }
-  if (tuplesOnly) {
-    await testTuples(page, tag);
-    console.log(`Verified ${tag} tuple layouts, editing, and trailing deletion`);
-    return;
-  }
-  if (tablesOnly) {
-    await testTableColumns(page, tag);
-    await testTablePagination(page, tag);
-    await testTableRowDetails(page, tag);
-    await testScalarCompositionCells(page, tag);
-    await testRowSlots(page, tag);
-    await testCompositeDialogActions(page, tag);
-    await testCompositeEmptyDialect(page, tag);
-    await testCompositeSummary(page, tag);
-    console.log(`Verified ${tag} table columns, row details, composite cells, and dialogs`);
-    return;
-  }
+}
+
+async function testControlAdornments(page, tag) {
+  await testInputAdornments(page, tag);
+  await testPickerAdornments(page, tag);
+}
+
+async function testPropertyRenaming(page, tag) {
+  await testAdditionalProperties(page, tag);
+  await testAdditionalPropertyTypeRename(page, tag);
+  await testMixedTreePropertyNames(page, tag);
+  await testMixedTreeRenameComposition(page, tag);
+  console.log(`Verified ${tag} additional-property layout and rename behavior`);
+}
+
+async function testMonacoSpec(page, tag, baseUrl) {
+  await testMonacoInitialFocus(page, tag);
+  await testMonacoPermissions(page, tag);
+  await testMonacoConvertedDraft(page, tag);
+  await testMonacoLanguages(page, tag);
+  await testMonacoThemes(page, tag);
+  await testMonacoSizing(page, tag);
+  await testMonacoDiagnostics(page, tag);
+  await testMonacoJsonString(page, tag);
+  await testMonacoWorkerAssets(page, baseUrl);
+  if (tag.endsWith('vuetify')) await testVuetifyMonacoGlobalPalette(page, tag);
+  console.log(`Verified ${tag} Monaco focus, themes, diagnostics, embedded JSON, and workers`);
+}
+
+async function testMixedSpec(page, tag) {
+  await testMixedNumericControl(page, tag);
+  await testMixedSelection(page, tag);
+  await testMixedTree(page, tag);
+  await testMixedTreeRenameComposition(page, tag);
+  await testMixedLayout(page, tag);
+  await testMixedLayout(page, tag, 'tree');
+  await testTreeContainsRemoval(page, tag);
+  await testUnrestrictedArray(page, tag);
+  console.log(`Verified ${tag} mixed selection and structured panels`);
+}
+
+async function testTupleSpec(page, tag) {
+  await testTuples(page, tag);
+  console.log(`Verified ${tag} tuple layouts, editing, and trailing deletion`);
+}
+
+async function testTableSpec(page, tag, baseUrl, browser) {
+  await testTableColumns(page, tag);
+  await testTablePagination(page, tag);
+  await testTableRowDetails(page, tag);
+  await testScalarCompositionCells(page, tag);
+  await testRowSlots(page, tag);
+  await testCompositeDialogActions(page, tag);
+  await testCompositeEmptyDialect(page, tag);
+  await testCompositeSummary(page, tag);
+  await testComposedTableCells(page, tag);
+  await withTouchPage(browser, baseUrl, tag, (touchPage) =>
+    testCompositeSummaryTouch(touchPage, tag),
+  );
+  console.log(`Verified ${tag} table columns, row details, composite cells, and dialogs`);
+}
+
+async function testSliderSpec(page, tag) {
   await testSliderContract(page, tag);
   if (spec13Only) {
     await testSignatureCapture(page, tag);
@@ -659,16 +994,11 @@ async function withTouchPage(browser, baseUrl, tag, run) {
 
 async function testElementStartup(page, baseUrl, tag, browser) {
   if (measureCoverage) await page.coverage.startJSCoverage({ resetOnNavigation: false });
-  if (!fontsOnly && !focusedSpec) await testManualElement(page, baseUrl, tag);
+  if (!fontsOnly && !focusedWebComponentSuite) await testManualElement(page, baseUrl, tag);
   await page.goto(baseUrl);
   await page.waitForFunction((tag) => customElements.get(tag), tag);
-  if (focusedSpec) {
-    await testFocusedSpec(page, tag, baseUrl);
-    if (tablesOnly) {
-      await withTouchPage(browser, baseUrl, tag, (touchPage) =>
-        testCompositeSummaryTouch(touchPage, tag),
-      );
-    }
+  if (focusedWebComponentSuite) {
+    await focusedWebComponentSuite(page, tag, baseUrl, browser);
     return true;
   }
   await testWebComponentFonts(page, tag);
@@ -742,18 +1072,18 @@ async function testElement(root, tag, browser) {
     await testChoiceClearing(page, tag);
     await testChoiceGroups(page, tag);
     await testChoiceCards(page, tag);
+    await testSoleChoiceCardBranch(page, tag);
+    await testEnclosingChoiceDiscriminator(page, tag);
     await testPresentation(page, tag);
     await testLabelInterpolation(page, tag);
     await testAdapterOperationPolicy(page, tag);
     await testTemplateComposition(page, tag);
     await testConditionalTemplate(page, tag);
     await testConditionalFields(page, tag);
-    await testCategorizationAccordion(page, tag);
-    await testCategorizationStepper(page, tag);
-    await testCategorizationStepper(page, tag, true);
-    await testMissingCategoryInitial(page, tag);
+    await testCategorization(page, tag);
     await testSchemaInference(page, tag);
     await testUnrestrictedArray(page, tag);
+    await testMetaschemaArrays(page, tag);
     await testRuleIsolation(page, tag);
     await testValidatorTransforms(page, tag);
     await testComputedDefaults(page, tag);
@@ -766,23 +1096,35 @@ async function testElement(root, tag, browser) {
     await testCompositeEmptyDialect(page, tag);
     await testCompositeSummary(page, tag);
     await testContainerValidation(page, tag);
+    await testComposedTableCells(page, tag);
+    await testObjectValidation(page, tag);
+    await testObjectBoundaries(page, tag);
     await testValidatorLocalization(page, tag);
     await testCollectionItemValidation(page, tag);
+    await testCollectionErrorSummary(page, tag);
     await testArrayPanel(page, tag);
+    await testArrayInitialization(page, tag);
     await testArrayChoices(page, tag);
     await testAdditionalProperties(page, tag);
+    await testRejectedAdditionalProperties(page, tag);
+    await testAdditionalPropertyNameValidation(page, tag);
+    await testAdditionalPropertyTypeRename(page, tag);
     await testAdditionalPropertyPagination(page, tag);
     await testTuples(page, tag);
     await testPropertyPatterns(page, tag);
     await testPropertyPatterns(page, tag, true);
     await testDeclaredPropertyPatterns(page, tag);
+    await testUnevaluatedFeedback(page, tag);
+    await testUnicodePropertyPatterns(page, tag);
     await testMixedTree(page, tag);
     await testMixedTreePropertyNames(page, tag);
+    await testMixedTreeImportedName(page, tag);
     await testMixedTreeRenameComposition(page, tag);
     await testMixedLayout(page, tag);
     await testMixedLayout(page, tag, 'tree');
     await testPendingAction(page, tag);
     await testReadonlyValidity(page, tag);
+    await testPreTouchErrors(page, tag);
     await testOneOfDropdown(page, tag);
     await testScalarComposition(page, tag);
     await testBranchFeedback(page, tag);
@@ -798,16 +1140,13 @@ async function testElement(root, tag, browser) {
     await testMaskedStrings(page, tag);
     await testTextClearing(page, tag);
     await testPasswordControls(page, tag);
-    await testInputAdornments(page, tag);
-    await testPickerAdornments(page, tag);
+    await testControlAdornments(page, tag);
     await testCronControl(page, tag);
     await testPrimitivePresence(page, tag);
     await testDuration(page, tag);
     await testTemporalPickers(page, tag);
     await testTextLifecycleClearing(page, tag);
-    await testFileSelection(page, tag);
-    await testFileArrayCell(page, tag);
-    if (tag.endsWith('vuetify')) await testFileArrayCell(page, tag, true);
+    await testFiles(page, tag);
 
     const workerResponse = page.waitForResponse((response) =>
       /\/json\.worker-[^/]+\.js$/.test(new URL(response.url()).pathname),
@@ -831,11 +1170,14 @@ async function testElement(root, tag, browser) {
     await testMixedJson(page, tag);
     await testMonacoThemes(page, tag);
     await testMonacoInitialFocus(page, tag);
+    await testMonacoPermissions(page, tag);
+    await testMonacoConvertedDraft(page, tag);
     await testMonacoLanguages(page, tag);
     await testMonacoSizing(page, tag);
     await testMonacoDiagnostics(page, tag);
     await testMonacoJsonString(page, tag);
     await testDataProvider(page, tag);
+    await testWebComponentPresentation(page, tag);
     await testColorProfile(page, tag);
     await testMonacoFullscreen(page, tag);
     await testMonacoWorkerAssets(page, baseUrl);
@@ -864,6 +1206,7 @@ async function testElement(root, tag, browser) {
         await unavailablePage.waitForFunction((tag) => customElements.get(tag), tag);
         await testVueTemplateEngineUnavailable(unavailablePage, tag);
       }
+      await testRactiveEngineUnavailable(unavailablePage, tag, baseUrl);
     } finally {
       await unavailablePage.close();
     }
@@ -893,7 +1236,9 @@ async function testWebComponents(browser) {
         artifactDirectory,
         `${manifest.name.replace('@', '').replace('/', '-')}-${manifest.version}.tgz`,
       );
-      execFileSync('tar', ['-xzf', archive, '-C', unpacked]);
+      const extraction = ['-xzf', archive, '-C', unpacked];
+      if (!measureCoverage) extraction.unshift('--exclude=*.map');
+      execFileSync('tar', extraction);
       await testElement(join(unpacked, 'package', 'dist'), tag, browser);
     } finally {
       rmSync(unpacked, { recursive: true, force: true });
@@ -901,40 +1246,88 @@ async function testWebComponents(browser) {
   }
 }
 
+const demoOnlySuite = [
+  ['--antdv-shell-only', testAntdvShell, ['antdv']],
+  ['--vuetify-shell-only', testVuetifyShell, ['vuetify']],
+  ['--shadcn-workspace-only', testShadcnWorkspace, ['shadcn']],
+  ['--demo-workspace-only', testDemoWorkspace, ['antdv', 'shadcn']],
+  ['--navigation-only', testDemoNavigation],
+  ['--additional-errors-only', testDemoAdditionalErrors],
+  ['--demo-host-switch-only', testDemoHostSwitch],
+  ['--array-detail-demos-only', testArrayDetailDemos],
+  ['--destructive-confirmation-only', testDestructiveConfirmationDemo],
+  ['--object-control-demo-only', testObjectControlDemo],
+  ['--tree-max-depth-demo-only', testTreeMaxDepthDemo],
+  ['--json-editor-demo-only', testJsonEditorDemo],
+  ['--draft-07-metaschema-only', testDraft07MetaschemaDemo],
+  ['--spec-split-layout-only', testSpecSplitLayoutDemo],
+  ['--form-document-only', testWorkspaceFormDocument],
+  ['--registry-editor-only', testRegistryEditor],
+  ['--schema-editor-only', testSchemaEditorDrafts],
+  ['--example-sources-only', testExampleSources],
+  ['--editor-details-only', testEditorDetailsExample],
+  ['--masked-table-demo-only', testMaskedTableExample],
+  ['--button-demo-only', testButtonExample],
+  ['--spec-button-actions-only', testSpecButtonActionsDemo],
+  ['--job-theme-only', testJobTheme],
+  ['--split-layout-only', testSplitLayoutExample],
+].find(([flag]) => process.argv.includes(flag));
+
+const focusedDemoSuite = [
+  [spec13Only, testDemoSpec13],
+  [monacoOnly, testDemoMonaco],
+  [process.argv.includes('--pre-touch-errors-only'), testDemoPreTouchErrors],
+  [validatorProfileOnly, testValidatorProfileDemo],
+  [conditionalFieldsOnly, testConditionalFieldsExample],
+  [recursiveTreeOnly, testRecursiveTreeExample],
+  [schemaResourcesOnly, testSchemaResourcesExample],
+  [tablesOnly, testTableDetailExample],
+  [tableSummariesOnly, testTableSummaryExample],
+  [containerIndicatorsOnly, testGroupDefaultsExample],
+  [collectionsOnly, testListLabelExample],
+  [passwordOnly, testPasswordExample],
+  [durationOnly, testDurationExample],
+  [temporalOnly, testTemporalClearingExample],
+  [templatesOnly, testTemplateLanguagesExample],
+  [oneOfOnly, testOneOfExample],
+  [primitivesOnly, testPrimitiveExamples],
+  [arrayChoicesOnly, testArrayChoiceClearingExample],
+  [radioOnly, testChoiceClearingExample],
+  [choiceCardsOnly, testChoiceCardsClearingExample],
+  [suggestionsOnly, testSuggestionClearingExample],
+  [branchFeedbackOnly, testBranchFeedbackExample],
+  [categorizationOnly, testCategorizationExample],
+  [colorOnly, testColorExample],
+  [sliderOnly, testSliderExample],
+  [presentationOnly, testPresentationDemo],
+  [fileOnly, testFileExample],
+  [cronOnly, testCronExample],
+  [tuplesOnly, testTupleExample],
+  [inferenceOnly, testInferenceExample],
+  [mixedRenameOnly, testAdditionalPropertiesExample],
+].find(([enabled]) => enabled)?.[1];
+
+const mixedDemo = demosOnly && (mixedFamily || mixedSelectorsOnly);
+const focusRequested = process.argv.some((argument) => argument.endsWith('-only'));
+const selectedFocus = demosOnly
+  ? mixedDemo || focusedDemoSuite
+  : fontsOnly || focusedWebComponentSuite;
+assert.ok(
+  !focusRequested || demoOnlySuite || selectedFocus,
+  `No focused ${demosOnly ? 'demo' : 'Web Component'} suite matches the requested options`,
+);
+
 const browser = await chromium.launch();
 try {
-  if (focusedDemoShell) {
-    const [, testShell, family] = focusedDemoShell;
-    await testDemoHosts(browser, undefined, testShell, [family]);
-  } else if (shadcnWorkspaceOnly) {
-    await testDemoHosts(browser, undefined, testShadcnWorkspace, ['shadcn']);
-  } else if (demoWorkspaceOnly) {
-    await testDemoHosts(browser, undefined, testDemoWorkspace, ['antdv', 'shadcn']);
-  } else if (demosOnly && (mixedFamily || mixedSelectorsOnly)) {
+  if (demoOnlySuite) {
+    const [, run, families] = demoOnlySuite;
+    await testDemoHosts(browser, measureCoverage ? browserHits : undefined, run, families);
+  } else if (mixedDemo) {
     await testDemoHosts(browser, undefined, testMixedDemo, mixedFamily ? [mixedFamily] : undefined);
-  } else if (demosOnly || measureCoverage || navigationOnly) {
-    const focusedDemo = [
-      [navigationOnly, testDemoNavigation],
-      [spec13Only, testDemoSpec13],
-      [monacoOnly, testDemoMonaco],
-      [recursiveTreeOnly, testRecursiveTreeExample],
-      [tablesOnly, testTableDetailExample],
-      [buttonDemoOnly, testButtonExample],
-      [passwordOnly, testPasswordExample],
-      [durationOnly, testDurationExample],
-      [tuplesOnly, testTupleExample],
-      [inferenceOnly, testInferenceExample],
-    ].find(([enabled]) => enabled)?.[1];
-    await testDemoHosts(browser, measureCoverage ? browserHits : undefined, focusedDemo);
+  } else if (demosOnly || (measureCoverage && (!focusRequested || focusedDemoSuite))) {
+    await testDemoHosts(browser, measureCoverage ? browserHits : undefined, focusedDemoSuite);
   }
-  if (
-    !demosOnly &&
-    !navigationOnly &&
-    !demoWorkspaceOnly &&
-    !shadcnWorkspaceOnly &&
-    !focusedDemoShell
-  )
-    await testWebComponents(browser);
+  if (!demosOnly && !demoOnlySuite) await testWebComponents(browser);
 } finally {
   await browser.close();
 }

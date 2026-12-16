@@ -9,8 +9,8 @@
           type="button"
           size="icon"
           :disabled="!canAdd"
-          aria-label="Add item"
-          title="Add item"
+          :aria-label="translations.addAriaLabel"
+          :title="translations.addTooltip"
           v-bind="shadcnProps('AddButton')"
           @click="add"
         >
@@ -18,11 +18,7 @@
         </Button>
       </div>
     </div>
-    <CollectionFeedback :control="control" :reveal="revealFirstError">
-      <template #reveal="{ label, reveal }">
-        <Button variant="ghost" type="button" @click="reveal">{{ label }}</Button>
-      </template>
-    </CollectionFeedback>
+    <ArrayCollectionFeedback :control="control" :reveal="revealFirstError" />
     <ArrayPanelBody :panel="panel">
       <RowDetailFrame :state="detail" :schema="control.schema" v-bind="detailFrame">
         <div class="jsonforms-shadcn-array-table-wrap">
@@ -42,9 +38,9 @@
               <TableRow
                 v-for="index in visibleRows"
                 :data-array-table-row="index"
-                :aria-current="isCurrentRow(index) ? 'true' : undefined"
+                :aria-current="isCurrentRow(index) || undefined"
                 tabindex="-1"
-                @click="detail.isPanel.value && detail.select(index)"
+                @click="selectForPanel(index)"
                 :key="control.path + '-' + index"
                 :class="styles.arrayList.item"
               >
@@ -69,11 +65,8 @@
                 </TableCell>
               </TableRow>
               <TableRow v-if="dataLength === 0">
-                <TableCell
-                  :colspan="Math.max(1, columns.length + (hasActions ? 1 : 0))"
-                  :class="styles.arrayList.noData"
-                >
-                  No data
+                <TableCell :colspan="columnSpan" :class="styles.arrayList.noData">
+                  {{ translations.noDataMessage }}
                 </TableCell>
               </TableRow>
             </TableBody>
@@ -92,13 +85,13 @@
 </template>
 
 <script setup lang="ts">
+import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import CollectionPager from '../components/CollectionPager.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
   ArrayTableHeader,
   ArrayPanelBody,
-  CollectionFeedback,
   ExtendedDispatchCell as DispatchCell,
   RowDetailActions,
   RowDetailFrame,
@@ -110,6 +103,7 @@ import {
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { PlusIcon } from '@lucide/vue';
+import { computed } from 'vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
@@ -132,9 +126,10 @@ const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);
 const appliedOptions = useControlAppliedOptions(input);
 const styles = useStyles(input.control.value.uischema);
 const shadcnProps = useShadcnProps(appliedOptions);
-const table = useArrayTableControl(input, appliedOptions);
+const table = useArrayTableControl(input, appliedOptions, () => props.schema);
 const {
   control,
+  translations,
   tableRoot,
   panel,
   detail,
@@ -155,4 +150,9 @@ const {
   removal,
   title,
 } = table;
+const columnSpan = computed(() => Math.max(1, columns.value.length + Number(hasActions.value)));
+
+function selectForPanel(index: number) {
+  if (detail.isPanel.value) void detail.select(index);
+}
 </script>

@@ -2,10 +2,10 @@ import type { ArrayChoiceButtons } from '@chobantonov/jsonforms-vue-extended-ren
 import { XIcon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 
-export const arrayChoiceButtons = {
+export const arrayChoiceButtons: ArrayChoiceButtons = {
   component: Button,
   add: { type: 'button', variant: 'outline', size: 'sm' },
   compact: { type: 'button', variant: 'ghost', size: 'icon-xs' },
   feedback: { type: 'button', variant: 'destructive', size: 'sm' },
   closeIcon: XIcon,
-} satisfies ArrayChoiceButtons;
+};

@@ -5,12 +5,18 @@ import schema from '@chobantonov/jsonforms-extended-spec/examples/password-contr
 import translations from '@chobantonov/jsonforms-extended-spec/examples/password-control/translations.json' with { type: 'json' };
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/password-control/uischema.json' with { type: 'json' };
 import { mountTemplateForm } from './template-composition.mjs';
+import { waitForClearVisibility } from './clear-button.mjs';
+import { finishComposition, startComposition } from './text.mjs';
 
 const buttonSelectors = {
   'jsonforms-vue-antdv': '.ant-btn',
   'jsonforms-vue-shadcn': '[data-slot="button"]',
   'jsonforms-vue-vuetify': '.v-btn',
 };
+const passwordField = (field) =>
+  field.locator('xpath=ancestor::div[contains(@class, "jsonforms-password-field")][1]');
+const clearButton = (field) =>
+  passwordField(field).getByRole('button', { name: 'Clear value', exact: true });
 
 export async function testPasswordExample(page, url, tag, webcomponent) {
   await page.setViewportSize({ width: 420, height: 880 });
@@ -24,7 +30,7 @@ export async function testPasswordExample(page, url, tag, webcomponent) {
   await reveal.and(page.locator(buttonSelectors[tag])).press('Enter');
   assert.equal(await field.getAttribute('type'), 'text');
   assert.equal(await field.inputValue(), data.password);
-  const clear = actions.getByRole('button', { name: 'Clear value', exact: true });
+  const clear = clearButton(field);
   await clear.press('Enter');
   await clear.waitFor({ state: 'detached' });
   assert.equal(await field.inputValue(), '');
@@ -55,13 +61,23 @@ export async function testPasswordControls(page, tag) {
   const reveal = (name) => passwordActions.getByRole('button', { name, exact: true });
   await field.waitFor();
   assert.equal(await field.getAttribute('type'), 'password');
+  const clear = clearButton(field);
+  const show = reveal('Show password');
+  await clear.waitFor();
+  await waitForClearVisibility(page, clear, false);
+  const beforeFocus = await show.boundingBox();
   const initial = await form.evaluate((el) => ({
     changes: el.passwordChanges,
     result: el.passwordResult,
   }));
 
   await field.focus();
-  await reveal('Show password').and(form.locator(buttonSelectors[tag])).click();
+  await waitForClearVisibility(page, clear, true);
+  assert.equal((await show.boundingBox()).x, beforeFocus.x);
+  if (tag.endsWith('vuetify')) {
+    assert.ok(await clear.evaluate((button) => !!button.closest('.v-field__clearable')));
+  }
+  await show.and(form.locator(buttonSelectors[tag])).click();
   assert.equal(await field.evaluate((input) => input.getRootNode().activeElement === input), true);
   assert.equal(await field.getAttribute('type'), 'text');
   await reveal('Hide password').press('Space');
@@ -84,12 +100,16 @@ export async function testPasswordControls(page, tag) {
   await form.evaluate((el) => {
     el.locale = 'en';
   });
-  await passwordActions.getByRole('button', { name: 'Clear value', exact: true }).press('Enter');
+  await startComposition(field, 'discard this draft');
+  assert.equal(await field.inputValue(), 'discard this draft');
+  await clear.press('Enter');
   assert.equal(await field.evaluate((input) => input.getRootNode().activeElement === input), true);
   await page.waitForFunction(
     (el) => el.passwordResult?.data.password === undefined,
     await form.elementHandle(),
   );
+  await finishComposition(field, 'late composition');
+  assert.equal(await field.inputValue(), '');
 
   await form.getByText('UI format selection', { exact: true }).click();
   const recovery = form.getByLabel('Recovery phrase', { exact: true });
@@ -102,32 +122,17 @@ export async function testPasswordControls(page, tag) {
     el.readonly = true;
   });
   assert.ok(await recovery.evaluate((input) => input.readOnly || input.disabled));
-  assert.equal(
-    await passwordActions.getByRole('button', { name: 'Clear value', exact: true }).count(),
-    0,
-  );
+  assert.equal(await clearButton(recovery).count(), 0);
   await form.evaluate((el) => {
     el.readonly = false;
   });
-  await recovery.evaluate((input) => {
-    input.focus();
-    input.dispatchEvent(
-      new CompositionEvent('compositionstart', { bubbles: true, composed: true }),
-    );
-    input.value = 'unfinished';
-    input.dispatchEvent(
-      new InputEvent('input', { bubbles: true, composed: true, isComposing: true }),
-    );
-  });
+  await startComposition(recovery, 'unfinished');
   assert.equal(await recovery.inputValue(), 'unfinished');
   assert.equal(
     await form.evaluate((el) => el.passwordResult.data.recoveryPhrase),
     data.recoveryPhrase,
   );
-  await recovery.evaluate((input) => {
-    input.value = '猫😀';
-    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, composed: true }));
-  });
+  await finishComposition(recovery, '猫😀');
   await page.waitForFunction(
     (el) => el.passwordResult?.data.recoveryPhrase === '猫😀',
     await form.elementHandle(),

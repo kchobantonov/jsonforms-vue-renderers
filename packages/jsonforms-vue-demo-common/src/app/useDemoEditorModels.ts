@@ -1,11 +1,14 @@
-import type { JsonFormsProps } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  createUISchemaMatchTester,
+  type JsonFormsProps,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { NOT_APPLICABLE, type JsonFormsUISchemaRegistryEntry } from '@jsonforms/core';
 import type { StateProps } from '@jsonforms/examples';
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
-import isEqual from 'lodash/isEqual';
 import { reactive, ref, shallowReactive } from 'vue';
 import type { DemoExample } from '../examples/definitions';
 import { cloneDemoValue } from './clone';
+import { createDemoDataSnapshot } from './demoDataSnapshot';
 import { parseDemoEditorValue, type DemoEditorKind } from './editorValue';
 
 type DemoState = Pick<
@@ -45,7 +48,7 @@ const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
     tester:
       typeof entry.tester === 'string'
         ? Function('NOT_APPLICABLE', `return (${entry.tester})`)(NOT_APPLICABLE)
-        : (entry.tester ?? (() => NOT_APPLICABLE)),
+        : (entry.tester ?? createUISchemaMatchTester(entry.match) ?? (() => NOT_APPLICABLE)),
   }));
 };
 
@@ -61,6 +64,7 @@ export function useDemoEditorModels() {
     data: '',
   });
   const originals = { ...models };
+  const committed = createDemoDataSnapshot();
 
   function loadExample(example: DemoExample) {
     const { additionalErrors } = example as DemoExample & Pick<DemoState, 'additionalErrors'>;
@@ -78,24 +82,29 @@ export function useDemoEditorModels() {
       models[key] = serialize(source[key]);
       originals[key] = models[key];
     }
+    committed.remember(state.data);
     errors.value = [];
   }
 
   function setData(value: unknown) {
+    committed.remember(value);
     state.data = value;
     models.data = serialize(value);
   }
 
   function onChange(event: JsonFormsChangeEvent) {
     errors.value = event.errors ?? [];
-    if (!isEqual(event.data, state.data)) setData(event.data);
+    if (committed.changed(event.data)) setData(event.data);
   }
 
   function applyModel(kind: DemoEditorKind) {
     const value = parseDemoEditorValue(kind, models[kind]);
     if (kind === 'uischemas') state.uischemas = parseRegistry(value);
     else if (kind === 'i18n') state.i18n = { translations: value };
-    else state[kind] = value;
+    else {
+      if (kind === 'data') committed.remember(value);
+      state[kind] = value;
+    }
   }
 
   function applyExampleAction(action: DemoExampleAction) {
@@ -108,7 +117,7 @@ export function useDemoEditorModels() {
           'additionalErrors' in next ? [...(next.additionalErrors ?? [])] : state.additionalErrors,
       });
     }
-    models.data = serialize(state.data);
+    if (committed.changed(state.data)) setData(state.data);
   }
 
   return {

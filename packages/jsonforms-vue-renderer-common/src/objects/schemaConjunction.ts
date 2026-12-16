@@ -1,9 +1,9 @@
-import type { JsonSchema } from '@jsonforms/core';
+import { isScoped, type JsonSchema, type JsonSchema7, type UISchemaElement } from '@jsonforms/core';
 import type { Ajv } from 'ajv';
 import { ownsProperty } from './additionalPropertySchema';
 import { isSchemaObject, mapSchemaChildren } from './schemaChildren';
 
-function localSchemaAt(ref: string, root: JsonSchema) {
+export function localSchemaAt(ref: string, root: JsonSchema) {
   if (ref === '#') return root;
   if (!ref.startsWith('#/')) return;
   try {
@@ -16,6 +16,11 @@ function localSchemaAt(ref: string, root: JsonSchema) {
   } catch {
     // A malformed URI fragment cannot be projected as a local pointer.
   }
+}
+
+export function authoredReferenceSchema(schema: JsonSchema, ui: UISchemaElement) {
+  const scoped = localSchemaAt(isScoped(ui) ? ui.scope : '#', schema);
+  if (isSchemaObject(scoped) && typeof scoped.$ref === 'string') return scoped;
 }
 
 export function hasSchemaKeyword(
@@ -56,4 +61,11 @@ export function schemaConjunction(schema: JsonSchema, root: JsonSchema, ajv?: Aj
   }
   visit(schema);
   return { fragments, hasEmbeddedResources };
+}
+
+export function schemaIsReadonly(schema: JsonSchema, root: JsonSchema, ajv?: Ajv): boolean {
+  if (!schema.$ref && !schema.allOf) return (schema as JsonSchema7).readOnly === true;
+  return schemaConjunction(schema, root, ajv).fragments.some(
+    (fragment) => (fragment as JsonSchema7).readOnly === true,
+  );
 }

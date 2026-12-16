@@ -1,84 +1,110 @@
 <template>
-  <div class="cron-picker" role="group" :aria-label="editor.pickerLabel.value">
-    <label class="cron-row">
-      <span>{{ t('cron.repeats', 'Repeats') }}</span>
-      <select
-        :value="editor.period.value ?? ''"
-        :disabled="!editor.editable.value"
-        @change="selectPeriod"
-      >
-        <option value="" disabled>{{ t('cron.chooseRepeats', 'Choose how often') }}</option>
-        <option v-for="[period, name] in periods" :key="period" :value="period">
-          {{ t(`cron.period.${period}`, name) }}
-        </option>
-      </select>
-    </label>
+  <div ref="panel" class="cron-picker" role="group" :aria-label="editor.pickerLabel.value">
+    <div class="cron-row">
+      <label :id="periodField.labelId" :for="periodId">{{ periodField.label }}</label>
+      <slot name="period" v-bind="periodField">
+        <select
+          :id="periodId"
+          class="cron-native-control"
+          :value="periodField.value ?? ''"
+          :disabled="periodField.disabled"
+          @change="selectPeriod(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="" disabled>{{ periodField.placeholder }}</option>
+          <option v-for="option in periodField.options" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+      </slot>
+    </div>
     <div v-for="row in rows" :key="row.field" class="cron-row">
-      <label v-if="row.selected === undefined" class="cron-advanced">
-        <span>{{ row.label }}</span>
-        <input
+      <label :id="row.labelId" :for="row.id">{{ row.label }}</label>
+      <template v-if="row.selected === undefined">
+        <CronAdvancedField
+          :id="row.id"
+          :class="nativeInputClass"
+          :field="row.field"
           :value="row.value"
-          :disabled="!editor.editable.value"
-          @input="editor.changeField(row.field, ($event.target as HTMLInputElement).value)"
+          :editor="editor"
+          :widget="widgets?.input"
+          :clear-label="row.clearTextLabel"
+          :aria-labelledby="row.labelId"
+          :aria-describedby="row.hintId"
+          @cleared="focusChoice(row.labelId)"
         />
-        <small>{{ t('cron.advanced', 'This field uses syntax that needs text entry.') }}</small>
-      </label>
+        <small :id="row.hintId" class="cron-advanced-hint">
+          {{ t('cron.advanced', 'This field uses syntax that needs text entry.') }}
+        </small>
+      </template>
       <template v-else>
-        <span>{{ row.label }}</span>
-        <details>
-          <summary :aria-label="row.label">{{ row.summary }}</summary>
-          <div class="cron-values">
-            <button
-              type="button"
-              :disabled="!editor.editable.value"
-              @click="editor.changeField(row.field, '*')"
-            >
-              {{ t('cron.every', 'Every') }}
-            </button>
-            <label v-for="choice in row.choices" :key="choice.value">
-              <input
-                type="checkbox"
-                :checked="row.selected.includes(choice.value)"
-                :disabled="!editor.editable.value"
-                @change="toggleChoice(row.field, row.selected, choice.value)"
-              />
-              {{ choice.label }}
-            </label>
-          </div>
-        </details>
+        <slot name="choices" v-bind="row">
+          <details>
+            <summary :id="row.id" class="cron-native-control" :aria-label="row.label">
+              {{ row.summary }}
+            </summary>
+            <div class="cron-values">
+              <component
+                v-if="row.canReset"
+                :is="button"
+                v-bind="cancelProps"
+                :aria-label="row.resetLabel"
+                @click="row.reset"
+              >
+                {{ t('cron.every', 'Every') }}
+              </component>
+              <label v-for="choice in row.choices" :key="choice.value">
+                <input
+                  type="checkbox"
+                  :checked="row.selected.includes(choice.value)"
+                  :disabled="!editor.editable.value"
+                  @change="toggleChoice(row.field, row.selected, choice.value)"
+                />
+                {{ choice.label }}
+              </label>
+            </div>
+          </details>
+        </slot>
       </template>
     </div>
-    <label class="cron-row">
-      <span>{{ t('cron.expression', 'Expression') }}</span>
-      <input
-        :value="editor.draft.value"
+    <div class="cron-row">
+      <label :id="expressionLabelId" :for="expressionId">
+        {{ expressionLabel }}
+      </label>
+      <CronPickerInput
+        :id="expressionId"
+        :class="nativeInputClass"
+        :widget="widgets?.input"
+        :invalid="!!editor.pickerError.value"
+        :value="editor.pickerText.value"
+        v-bind="editor.pickerInputEvents"
         :placeholder="DEFAULT_CRON"
         :disabled="!editor.editable.value"
+        :clearable="editor.clearAllowed.value"
+        :clear-label="clearTextLabel(expressionLabel)"
+        :aria-labelledby="expressionLabelId"
         :aria-invalid="!!editor.pickerError.value"
         :aria-describedby="editor.pickerError.value ? errorId : undefined"
-        spellcheck="false"
-        @input="editor.changeExpression(($event.target as HTMLInputElement).value)"
+        @change="editor.changeExpression"
+        @clear="editor.clearPickerText"
       />
-    </label>
+    </div>
     <p v-if="editor.pickerError.value" :id="errorId" role="alert">
       {{ editor.pickerError.value }}
     </p>
     <div v-if="editor.showActions.value" class="cron-actions">
-      <button type="button" @click="editor.toggle(false)">{{ editor.cancelLabel.value }}</button>
-      <button
-        type="button"
-        :disabled="!editor.editable.value || !!editor.pickerError.value"
-        @click="editor.apply"
-      >
+      <component :is="button" v-bind="cancelProps" @click="editor.toggle(false)">
+        {{ editor.cancelLabel.value }}
+      </component>
+      <component :is="button" v-bind="confirmProps" :disabled="cannotApply" @click="editor.apply">
         {{ editor.applyLabel.value }}
-      </button>
+      </component>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
-import { computed, useId } from 'vue';
+import { computed, nextTick, useId, useTemplateRef, type Component } from 'vue';
 import {
   CRON_FIELDS,
   DEFAULT_CRON,
@@ -90,11 +116,31 @@ import {
   type CronPeriod,
 } from '../core/cron';
 import type { useCronInput } from '../util/useCronInput';
+import CronAdvancedField from './CronAdvancedField.vue';
+import CronPickerInput, { type CronInputWidget } from './CronPickerInput.vue';
 
-const props = defineProps<{ editor: ReturnType<typeof useCronInput> }>();
+const props = defineProps<{
+  editor: ReturnType<typeof useCronInput>;
+  widgets?: {
+    button: Component;
+    input?: CronInputWidget;
+    cancelProps: Record<string, unknown>;
+    confirmProps: Record<string, unknown>;
+  };
+}>();
+defineSlots<{
+  period(props: typeof periodField.value): unknown;
+  choices(props: (typeof rows.value)[number]): unknown;
+}>();
 const translate = useTranslator();
 const t = (key: string, fallback: string) => translate.value(key, fallback);
 const errorId = useId();
+const periodId = useId();
+const expressionId = `${periodId}-expression`;
+const expressionLabelId = `${expressionId}-label`;
+const expressionLabel = computed(() => t('cron.expression', 'Expression'));
+const panel = useTemplateRef<HTMLElement>('panel');
+const nativeInputClass = computed(() => (props.widgets?.input ? undefined : 'cron-native-control'));
 const periods: readonly [CronPeriod, string][] = [
   ['year', 'Yearly'],
   ['month', 'Monthly'],
@@ -104,6 +150,24 @@ const periods: readonly [CronPeriod, string][] = [
   ['minute', 'Every minute'],
   ['second', 'Every second'],
 ];
+const periodField = computed(() => ({
+  id: periodId,
+  labelId: `${periodId}-label`,
+  label: t('cron.repeats', 'Repeats'),
+  placeholder: t('cron.chooseRepeats', 'Choose how often'),
+  value: props.editor.period.value,
+  disabled: !props.editor.editable.value,
+  options: periods.map(([value, label]) => ({ value, label: t(`cron.period.${value}`, label) })),
+  change: selectPeriod,
+}));
+const button = computed(() => props.widgets?.button ?? 'button');
+const nativeButton = { type: 'button', class: 'cron-native-control cron-native-button' };
+const cancelProps = computed(() => props.widgets?.cancelProps ?? nativeButton);
+const confirmProps = computed(() => props.widgets?.confirmProps ?? nativeButton);
+const cannotApply = computed(() => {
+  const { editable, pickerError, composingPicker } = props.editor;
+  return !editable.value || !!pickerError.value || composingPicker.value;
+});
 const fieldLabels: Record<CronField, string> = {
   second: 'Second',
   minute: 'Minute',
@@ -119,12 +183,25 @@ const rows = computed(() =>
     const [low, high] = FIELD_RANGE[field];
     const size = high - low + 1;
     const selected = parsed?.length === size ? [] : parsed;
+    const id = `${periodId}-${field}`;
+    const every = t('cron.every', 'Every');
+    const label = t(`cron.${field}`, fieldLabels[field]);
     return {
+      id,
+      labelId: `${id}-label`,
+      hintId: `${id}-hint`,
       field,
       value,
       selected,
-      label: t(`cron.${field}`, fieldLabels[field]),
-      summary: selected?.length ? value : t('cron.every', 'Every'),
+      label,
+      clearTextLabel: clearTextLabel(label),
+      resetLabel: `${every}: ${label}`,
+      canReset: props.editor.clearAllowed.value && !!selected?.length,
+      reset: () => changeChoices(field, []),
+      every,
+      summary: selected?.length ? value : every,
+      disabled: !props.editor.editable.value,
+      change: (values: unknown) => changeChoices(field, values),
       choices: Array.from({ length: size }, (_, index) => {
         const number = low + index;
         const label = labelFor(number, field);
@@ -134,10 +211,28 @@ const rows = computed(() =>
   }),
 );
 
-function selectPeriod(event: Event) {
-  const value = (event.target as HTMLSelectElement).value;
+function selectPeriod(value: unknown) {
   const selected = periods.find(([period]) => period === value);
   if (selected) props.editor.changePeriod(selected[0]);
+}
+
+function changeChoices(field: CronField, selection: unknown) {
+  if (!props.editor.editable.value) return;
+  const values = Array.isArray(selection) ? selection : [];
+  const selected = values.filter((value): value is number => Number.isInteger(value));
+  props.editor.changeField(field, formatField(selected, field));
+}
+
+function clearTextLabel(label: string) {
+  return `${props.editor.clearLabel.value}: ${label}`;
+}
+
+async function focusChoice(labelId: string) {
+  await nextTick();
+  const label = panel.value?.querySelector(`#${CSS.escape(labelId)}`);
+  label?.parentElement
+    ?.querySelector<HTMLElement>('input[role="combobox"], button[role="combobox"], summary')
+    ?.focus();
 }
 
 function toggleChoice(field: CronField, selected: number[], value: number) {
@@ -166,25 +261,24 @@ function toggleChoice(field: CronField, selected: number[], value: number) {
   gap: 0.4rem;
   align-items: start;
 }
-.cron-advanced {
-  display: contents;
-}
-.cron-advanced small {
+.cron-advanced-hint {
   grid-column: 2;
 }
-.cron-picker :is(input:not([type='checkbox']), select, summary, button) {
+.cron-native-control,
+:deep(.cron-native-text input) {
   min-inline-size: 0;
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  border-radius: 0.35rem;
+  border-radius: var(--ant-border-radius, 0.35rem);
   background: inherit;
   color: inherit;
   padding: 0.2rem 0.45rem;
   font: inherit;
 }
-.cron-picker :is(summary, button) {
+summary,
+.cron-native-button {
   cursor: pointer;
 }
-.cron-picker button:disabled {
+.cron-native-button:disabled {
   opacity: 0.5;
   cursor: default;
 }

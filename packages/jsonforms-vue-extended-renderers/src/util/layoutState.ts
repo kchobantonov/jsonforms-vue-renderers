@@ -1,6 +1,5 @@
 import {
   Resolve,
-  toDataPathSegments,
   getAjv,
   getConfig,
   isVisible,
@@ -12,12 +11,14 @@ import { computed, inject, ref, watch, useId, type Ref } from 'vue';
 import {
   conditionalChildIndex,
   conditionalFieldActive,
+  ownsProperty,
+  sectionBindingPath,
   useCollapsedOption,
   resolveLayoutItem,
   resolveLayoutSizing,
   watchUIDiagnostics,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-
+import { useObjectGroup } from './objectValidation';
 import { useCurrentConditionalProjection } from './useConditionalFields';
 
 export const hasGroupValue = (value: unknown): boolean => {
@@ -33,20 +34,25 @@ export const groupHasData = (
   path = '',
   active: (element: UISchemaElement) => boolean = () => true,
 ): boolean => {
-  if (!active(element)) return false;
-  const node = element as UISchemaElement & { scope?: string; elements?: UISchemaElement[] };
-  if (node.type === 'Control' && typeof node.scope === 'string') {
-    const value = toDataPathSegments(node.scope).reduce<unknown>(
-      (current, key) =>
-        current !== null && typeof current === 'object'
-          ? (current as Record<string, unknown>)[key]
-          : undefined,
-      path ? Resolve.data(data, path) : data,
-    );
-    if (hasGroupValue(value)) return true;
+  const context = path ? Resolve.data(data, path) : data;
+  const visited = new Set<UISchemaElement>();
+  function containsData(node: UISchemaElement): boolean {
+    if (visited.has(node) || !active(node)) return false;
+    visited.add(node);
+    const segments = sectionBindingPath(node);
+    if (segments && hasGroupValue(boundValue(context, segments))) return true;
+    return (node as Partial<Layout>).elements?.some(containsData) ?? false;
   }
-  return node.elements?.some((child) => groupHasData(child, data, path, active)) ?? false;
+  return containsData(element);
 };
+
+function boundValue(value: unknown, segments: string[]) {
+  for (const key of segments) {
+    if (!value || typeof value !== 'object' || !ownsProperty(value, key)) return undefined;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
+}
 export const useGroupState = (
   layout: Ref<{ uischema: UISchemaElement; path: string; config?: unknown }>,
   options: Ref<Record<string, any>>,
@@ -66,8 +72,10 @@ export const useGroupState = (
     },
     { immediate: true },
   );
+  const object = useObjectGroup(() => layout.value);
   return {
     contentId: useId(),
+    ownsObject: object.ownsObject,
     collapsible: computed(() => options.value.collapsible === true),
     collapsed: computed(() => options.value.collapsible === true && collapsed.value),
     hasData: computed(

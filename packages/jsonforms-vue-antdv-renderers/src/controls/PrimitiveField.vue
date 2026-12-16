@@ -1,18 +1,14 @@
 <template>
   <PrimitivePresence
-    :path="path"
-    :input-id="typeof inputProps?.id === 'string' ? inputProps.id : undefined"
-    :value="value"
-    :kind="kind"
-    :disabled="disabled"
-    :clearable="clearable"
-    :clear-value="kind === 'null' ? nullClearValue : booleanClearValue"
+    v-bind="primitivePresenceProps(props, booleanClearValue, nullClearValue)"
+    :block-arrow-keys="toggle"
     @change="$emit('change', $event)"
   >
-    <template #default="{ checked, indeterminate, describe, change }">
+    <template #default="{ checked, indeterminate, disabled, readonly, describe, change }">
       <component
         :is="toggle ? Switch : Checkbox"
         v-bind="inputProps"
+        :aria-readonly="readonly || undefined"
         :aria-describedby="describe(inputProps?.['aria-describedby'])"
         :checked="checked"
         :indeterminate="toggle ? undefined : indeterminate"
@@ -26,20 +22,15 @@
 </template>
 
 <script setup lang="ts">
-import { PrimitivePresence } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  PrimitivePresence,
+  primitivePresenceProps,
+  type PrimitiveFieldProps,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { Checkbox, Switch } from 'ant-design-vue';
 import { determineClearValue } from '../util';
 
-defineProps<{
-  value?: unknown;
-  path: string;
-  kind?: 'boolean' | 'null';
-  disabled?: boolean;
-  clearable?: boolean;
-  toggle?: boolean;
-  label?: string;
-  inputProps?: Record<string, unknown>;
-}>();
+const props = defineProps<PrimitiveFieldProps>();
 defineEmits<{ change: [boolean | null | undefined] }>();
 const booleanClearValue = determineClearValue(false);
 const nullClearValue = determineClearValue(null);

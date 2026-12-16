@@ -1,20 +1,40 @@
-import { createDefaultValue } from '@jsonforms/core';
 import type { useJsonFormsArrayControl } from '@jsonforms/vue';
-import { computed, ref } from 'vue';
+import type { JsonSchema } from '@jsonforms/core';
+import { computed, ref, type Ref } from 'vue';
 import { isControlEditable, type useControlAppliedOptions } from '../controls/controlOptions';
+import { createArrayItemValue } from './arrayItemDefaults';
 import { useArrayTableRows } from './arrayTablePages';
+import { useArrayTranslations } from './arrayTranslations';
 import { useArrayRowRemoval } from './useArrayRowRemoval';
 import { useTableColumnWidths } from './tableColumnWidths';
 import { tableColumns, tableColumnTitle, type TableColumn } from './tableSummaries';
 
+export function arrayTableAdd(
+  input: Pick<ReturnType<typeof useJsonFormsArrayControl>, 'control' | 'addItem'>,
+  canAdd: Ref<boolean>,
+  addAndReveal: ReturnType<typeof useArrayTableRows>['addAndReveal'],
+) {
+  return () => {
+    if (!canAdd.value) return;
+    void addAndReveal(() => {
+      if (!canAdd.value) return;
+      const { path, schema, rootSchema } = input.control.value;
+      input.addItem(path, createArrayItemValue(schema, rootSchema))();
+    });
+  };
+}
+
 export function useArrayTableControl(
   input: ReturnType<typeof useJsonFormsArrayControl>,
   appliedOptions: ReturnType<typeof useControlAppliedOptions>,
+  dispatchSchema?: () => JsonSchema,
 ) {
   const control = computed(() => input.control.value);
+  const translations = useArrayTranslations(control);
   const tableRoot = ref<HTMLElement>();
   const { addAndReveal, detail, ...tableRows } = useArrayTableRows(control, () => tableRoot.value);
-  const hasActions = computed(() => control.value.enabled || !!detail.options.value);
+  const editable = computed(() => isControlEditable(control.value));
+  const hasActions = computed(() => editable.value || !!detail.options.value);
   const dataLength = computed(() => {
     const data = control.value.data;
     return Array.isArray(data) ? data.length : 0;
@@ -24,20 +44,12 @@ export function useArrayTableControl(
   );
   const actionWidth = computed(
     () =>
-      (control.value.enabled ? (appliedOptions.value.showSortButtons ? 144 : 64) : 0) +
+      (editable.value ? (appliedOptions.value.showSortButtons ? 144 : 64) : 0) +
       (detail.options.value ? 130 : 0),
   );
   const columnWidths = useTableColumnWidths(
     () => columns.value,
     () => actionWidth.value,
-  );
-  const canAdd = computed(
-    () =>
-      isControlEditable(control.value) &&
-      appliedOptions.value.disableAdd !== true &&
-      (!appliedOptions.value.restrict ||
-        control.value.arraySchema?.maxItems === undefined ||
-        dataLength.value < control.value.arraySchema.maxItems),
   );
   const removal = useArrayRowRemoval(
     control,
@@ -46,18 +58,17 @@ export function useArrayTableControl(
     (path, indices) => input.removeItems?.(path, indices)(),
     'arrayTable',
     () => tableRoot.value,
+    dispatchSchema,
+  );
+  const canAdd = computed(
+    () =>
+      editable.value &&
+      appliedOptions.value.disableAdd !== true &&
+      dataLength.value < removal.bounds.value.maxItems,
   );
   const canRemove = removal.canRemoveAny;
 
-  const add = () => {
-    if (!canAdd.value) return;
-    void addAndReveal(
-      input.addItem(
-        control.value.path,
-        createDefaultValue(control.value.schema, control.value.rootSchema),
-      ),
-    );
-  };
+  const add = arrayTableAdd(input, canAdd, addAndReveal);
   const remove = (index: number, event: MouseEvent) => removal.requestRemoval([index], event);
   const moveUp = (index: number) =>
     detail.mutate(index, (target) => input.moveUp?.(control.value.path, target)());
@@ -68,8 +79,10 @@ export function useArrayTableControl(
   return {
     ...tableRows,
     control,
+    translations,
     tableRoot,
     detail,
+    editable,
     hasActions,
     dataLength,
     columns,

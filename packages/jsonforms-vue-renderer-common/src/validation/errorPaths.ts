@@ -1,3 +1,4 @@
+import { encode } from '@jsonforms/core';
 import type { ErrorObject } from 'ajv';
 
 type ValidationCore = {
@@ -14,8 +15,20 @@ export function displayableErrors(core: ValidationCore | undefined) {
   return { schema: hidden ? empty : (errors ?? empty), additional: additionalErrors ?? empty };
 }
 
+export function objectPointer(path: string | readonly string[]) {
+  const segments = typeof path === 'string' ? (path ? path.split('.') : []) : path;
+  return segments.length ? '/' + segments.map(encode).join('/') : '';
+}
+
 export const hasPathPrefix = (target: string[], scope: string[]) =>
   scope.every((part, index) => target[index] === part);
+
+export function rejectedPropertyName(error: ErrorObject) {
+  let name: unknown;
+  if (error.keyword === 'additionalProperties') name = error.params.additionalProperty;
+  if (error.keyword === 'unevaluatedProperties') name = error.params.unevaluatedProperty;
+  return typeof name === 'string' ? name : undefined;
+}
 
 function childProperty(error: ErrorObject): unknown {
   if ('propertyName' in error) return error.propertyName;
@@ -26,7 +39,7 @@ function childProperty(error: ErrorObject): unknown {
       return error.params.missingProperty;
     case 'additionalProperties':
     case 'unevaluatedProperties':
-      return error.params.additionalProperty ?? error.params.unevaluatedProperty;
+      return rejectedPropertyName(error);
     case 'propertyNames':
       return error.params.propertyName;
   }

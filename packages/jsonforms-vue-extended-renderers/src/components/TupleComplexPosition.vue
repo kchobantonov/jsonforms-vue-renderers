@@ -19,10 +19,12 @@
       :title="editLabel"
       :show-clear="showClear"
       :clear-disabled="!canClear"
-      :clear-label="t('composite.empty', 'Clear')"
+      :clear-label="actionLabel('emptyLabel', 'composite.empty', 'Clear')"
       :clear-title="t('composite.emptyTooltip', 'Clear contents, keeping the object or array.')"
-      :cancel-label="cancelLabel"
-      :apply-label="applyLabel"
+      :cancel-label="actionLabel('cancelLabel', 'composite.cancel', 'Cancel')"
+      :cancel-title="t('composite.cancelTooltip', 'Discard changes and close.')"
+      :apply-label="actionLabel('okLabel', 'composite.apply', 'Apply')"
+      :apply-title="t('composite.applyTooltip', 'Apply changes and close.')"
       :apply-disabled="!editable || applying"
       @dismiss="close"
       @after-close="finishClose"
@@ -64,8 +66,10 @@ import {
   type JsonSchema,
 } from '@jsonforms/core';
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
-import { canEmptyCompositeValue } from '@chobantonov/jsonforms-vue-renderer-common';
-import isEqual from 'lodash/isEqual';
+import {
+  canEmptyCompositeValue,
+  usePendingEdits,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { computed, inject, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { tupleDetails, tupleValueSummary } from '../util/tupleDetails';
 import TupleAction from './TupleAction.vue';
@@ -76,6 +80,7 @@ import NativeTupleDialog from './NativeTupleDialog.vue';
 
 const props = defineProps<{
   schema: JsonSchema;
+  authoredSchema?: JsonSchema;
   rootSchema: JsonSchema;
   uischema: ControlElement;
   path: string;
@@ -139,14 +144,15 @@ const options = computed<TuplePositionOptions>(() => ({
   ...detail.value.presentation.options,
 }));
 const showClear = computed(() => options.value.showEmptyButton === true);
-const applyLabel = computed(() => {
-  const key = options.value.okLabel;
-  return key ? t.value(key, key) : t.value('composite.apply', 'Apply');
-});
-const cancelLabel = computed(() => {
-  const key = options.value.cancelLabel;
-  return key ? t.value(key, key) : t.value('composite.cancel', 'Cancel');
-});
+function actionLabel(
+  option: 'okLabel' | 'cancelLabel' | 'emptyLabel',
+  key: string,
+  fallback: string,
+) {
+  const authored = options.value[option];
+  return typeof authored === 'string' ? t.value(authored, authored) : t.value(key, fallback);
+}
+
 const canClear = computed(
   () => editable.value && !applying.value && permitsEmpty(editor.value?.value()),
 );
@@ -160,6 +166,7 @@ function permitsEmpty(previous: unknown) {
       props.rootSchema,
       form.core?.ajv,
       options.value.restrict !== false,
+      props.authoredSchema,
     )
   );
 }
@@ -212,15 +219,29 @@ async function apply() {
   if (!target || !draft || applying.value || !isCurrent(target)) return;
   applying.value = true;
   try {
-    if (!(await draft.resolve()) || !isCurrent(target) || !draft.canCommit()) return;
-    const next = draft.value();
-    if (!draft.changed() || isEqual(target.value, next) || props.commit(next)) close();
+    const result = await draft.settle();
+    if (!isCurrent(target) || result.kind === 'blocked') return;
+    if (result.kind === 'unchanged' || props.commit(result.value)) close();
   } finally {
     applying.value = false;
   }
 }
 
-watch([() => props.path, () => props.value, () => props.enabled, () => props.rootSchema], close);
+watch(
+  [
+    () => props.path,
+    () => props.value,
+    () => props.enabled,
+    () => props.readonly,
+    () => props.rootSchema,
+  ],
+  close,
+);
+usePendingEdits(form).register({
+  isBlocked: () => editable.value && !!session.value,
+  cancel: close,
+  handlesTargetReplacement: true,
+});
 </script>
 
 <style scoped>

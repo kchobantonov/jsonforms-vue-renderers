@@ -1,10 +1,10 @@
 import {
-  isClockSelectionAllowed,
   usePendingEdits,
   type ClockPickerBounds,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import { computed, ref, watch, type Ref } from 'vue';
+import { allowsVuetifyClockSelection, type VuetifyClockOptions } from './clockPicker';
 
 export type DateTimeSelection = { date: Date | null; time: string | null };
 
@@ -12,16 +12,26 @@ export function dateTimePickerDay(date: Date | null | undefined) {
   return date ? dayjs(date).format('YYYY-MM-DD') : undefined;
 }
 
-export function allowsDateTimeSelection(
-  bounds: ClockPickerBounds,
-  { date, time }: DateTimeSelection,
+export function dateTimeSelectionGuard(
+  bounds: Readonly<Ref<ClockPickerBounds>>,
+  allowsDate: (date: string) => boolean,
+  getNativeClock: () => VuetifyClockOptions,
+  getCurrent: () => Dayjs | null | undefined,
 ) {
-  return !!date && !!time && isClockSelectionAllowed(bounds, time, dateTimePickerDay(date));
+  return ({ date, time }: DateTimeSelection) => {
+    const day = dateTimePickerDay(date);
+    return (
+      !!day &&
+      !!time &&
+      allowsDate(day) &&
+      allowsVuetifyClockSelection(bounds.value, getNativeClock(), time, day, getCurrent())
+    );
+  };
 }
 
 type DraftOptions = {
   committed: Readonly<Ref<DateTimeSelection>>;
-  bounds: Readonly<Ref<ClockPickerBounds>>;
+  allows: (selection: DateTimeSelection) => boolean;
   active: Readonly<Ref<boolean>>;
   path: () => string;
   commit: (selection: DateTimeSelection) => void;
@@ -38,8 +48,14 @@ export function useDateTimePickerDraft(options: DraftOptions) {
       date.value !== dateTimePickerDay(options.committed.value.date) ||
       time.value !== options.committed.value.time,
   );
-  const eligible = computed(() => allowsDateTimeSelection(options.bounds.value, draft.value));
-  const blocked = computed(() => options.active.value && changed.value && !eligible.value);
+  const eligible = computed(() => options.allows(draft.value));
+  const unavailable = computed(() => options.active.value && !eligible.value);
+  const immediateDraftPending = computed(
+    () => options.active.value && changed.value && !options.staged?.value,
+  );
+  const showRangeFeedback = computed(
+    () => unavailable.value && (changed.value || (!!date.value && !!time.value)),
+  );
 
   function reset() {
     draft.value = { ...options.committed.value };
@@ -54,7 +70,11 @@ export function useDateTimePickerDraft(options: DraftOptions) {
 
   usePendingEdits().register({
     cancel: reset,
-    isBlocked: () => !options.staged?.value && blocked.value,
+    isPending: () => immediateDraftPending.value,
+    isBlocked: () => immediateDraftPending.value && !eligible.value,
+    flush() {
+      if (immediateDraftPending.value && eligible.value) options.commit(draft.value);
+    },
   });
-  return { draft, blocked, eligible, changed };
+  return { draft, eligible, changed, showRangeFeedback };
 }

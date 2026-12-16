@@ -24,6 +24,7 @@ export async function testArrayChoiceFeedback(page, tag) {
         ],
       };
       form.data = { checks: data, multi: data };
+      form.config = { separateReadonlyFromDisabled: true };
       form.translations = translations;
       form.addEventListener('change', ({ detail }) => {
         const [event] = Array.isArray(detail) ? detail : [detail];
@@ -38,7 +39,8 @@ export async function testArrayChoiceFeedback(page, tag) {
   const checkGroup = form.getByRole('group', { name: 'Checkbox choices' });
   const combo = form.getByRole('combobox', { name: 'Multi choice' }).last();
   const message = translations.en['error.enum'];
-  await checkGroup.getByRole('checkbox', { name: 'Email', exact: true }).waitFor();
+  const email = checkGroup.getByRole('checkbox', { name: 'Email', exact: true });
+  await email.waitFor();
   await combo.waitFor();
   await assertFeedback(form, checkGroup, message);
   await assertFeedback(form, combo, message);
@@ -57,13 +59,15 @@ export async function testArrayChoiceFeedback(page, tag) {
   });
   await remove.waitFor({ state: 'detached' });
   await assertFeedback(form, checkGroup, message);
+  await inspectReadonlyOptions(checkGroup);
+  await assertValue(form, 'checks', data.imported);
   await form.evaluate((el) => {
     el.readonly = false;
   });
   await remove.waitFor();
   await nativeChoiceButton(remove, tag).press('Enter');
   await assertValue(form, 'checks', ['Email']);
-  assert.ok(await checkGroup.getByRole('checkbox', { name: 'Email', exact: true }).isChecked());
+  assert.ok(await email.isChecked());
 
   if (tag.endsWith('shadcn')) {
     await combo.press('Enter');
@@ -79,6 +83,23 @@ export async function testArrayChoiceFeedback(page, tag) {
   await form.locator('.jsonforms-choice-feedback').first().waitFor({ state: 'detached' });
   assert.ok(!(await combo.getAttribute('aria-describedby'))?.split(' ').includes(feedbackId));
   await form.evaluate((el) => el.remove());
+}
+
+async function inspectReadonlyOptions(group) {
+  const checkboxes = await group.getByRole('checkbox').all();
+  for (const input of checkboxes) {
+    const checked = await input.isChecked();
+    assert.ok(await input.isEnabled());
+    assert.equal(await input.getAttribute('aria-readonly'), 'true');
+    await input.focus();
+    assert.ok(await input.evaluate((el) => el.getRootNode().activeElement === el));
+    await input.click({ timeout: 5000 });
+    assert.equal(await input.isChecked(), checked);
+    for (const key of ['Space', 'Enter']) {
+      await input.press(key);
+      assert.equal(await input.isChecked(), checked);
+    }
+  }
 }
 
 async function assertFeedback(form, input, expected) {

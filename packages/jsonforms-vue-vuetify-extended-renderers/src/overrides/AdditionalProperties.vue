@@ -1,34 +1,47 @@
 <template>
-  <section class="jsonforms-vuetify-additional-properties">
+  <section tabindex="-1" class="jsonforms-vuetify-additional-properties">
+    <VAlert
+      v-if="editor.rejectedProperties.length"
+      type="error"
+      variant="tonal"
+      :title="t('additionalProperties.title', 'Additional properties')"
+    >
+      <AdditionalPropertyRejections :messages="editor.rejectedProperties" />
+    </VAlert>
+    <VCardSubtitle v-if="sectionTitle">
+      {{ sectionTitle }}
+    </VCardSubtitle>
     <div class="jsonforms-vuetify-property-actions">
       <VTextField
-        v-model="newPropertyName"
+        v-model="editor.newPropertyName"
         :label="t('additionalProperties.namePlaceholder', 'Property name')"
-        :error-messages="newPropertyError"
-        :disabled="!enabled"
+        :error-messages="editor.newPropertyError"
+        :disabled="!editor.enabled"
         hide-details="auto"
-        @keydown.enter.prevent="addProperty"
+        @keydown.enter.prevent="editor.addProperty"
       />
       <VBtn
         icon="mdi-plus"
         :aria-label="t('additionalProperties.add', 'Add property')"
-        :disabled="addPropertyDisabled"
-        @click="addProperty"
+        :disabled="editor.addPropertyDisabled"
+        @click="editor.addProperty"
       />
     </div>
 
     <div
-      v-for="item in items"
+      v-for="item in editor.items"
       :key="item.name"
-      :ref="(el) => setRow(item.name, el)"
+      :data-empty-name="item.name === '' || undefined"
+      :ref="(el) => editor.setRow(item.name, el)"
       tabindex="-1"
       class="jsonforms-vuetify-additional-properties-item-row"
     >
       <AdditionalPropertyValue
         :item="item"
         :root-schema="control.rootSchema"
+        :name-tooltip="ActionTooltip"
         :enabled="control.enabled"
-        :update-literal-value="updateLiteralValue"
+        :update-literal-value="editor.updateLiteralValue"
       />
       <div v-if="control.enabled" class="jsonforms-vuetify-property-actions">
         <VBtn
@@ -36,8 +49,8 @@
           size="small"
           variant="text"
           :aria-label="t('additionalProperties.rename', 'Rename property')"
-          :disabled="!canRename(item.name)"
-          @click="openRename(item.name)"
+          :disabled="!editor.canRename(item.name)"
+          @click="editor.openRename(item.name)"
         />
         <VBtn
           icon="mdi-delete-outline"
@@ -45,82 +58,67 @@
           variant="text"
           color="error"
           :aria-label="t('additionalProperties.delete', 'Remove property')"
-          :disabled="!canDelete(item.name)"
-          @click="requestDelete(item.name)"
+          :disabled="!editor.canDelete(item.name)"
+          @click="editor.requestDelete(item.name, $event)"
         />
       </div>
     </div>
 
     <CollectionPager
       class="jsonforms-property-pager"
-      :page="page"
-      :page-count="pageCount"
-      :page-size="pageSize"
-      :page-sizes="pageSizes"
-      :total="total"
-      :issues="issues"
-      @issue="revealIssue"
-      @page="goToPage"
-      @size="changePageSize"
+      v-bind="editor.pagerProps"
+      @issue="editor.revealIssue"
+      @page="editor.goToPage"
+      @size="editor.changePageSize"
     />
 
     <VDialog
-      :model-value="renameOpen"
+      :model-value="editor.renameOpen"
       :aria-label="t('additionalProperties.renameTitle', 'Rename property')"
       max-width="28rem"
       @update:model-value="onRenameVisibility"
-      @after-leave="restoreRenameFocus"
+      @after-leave="editor.restoreRenameFocus"
     >
       <VCard :title="t('additionalProperties.renameTitle', 'Rename property')">
         <VCardText>
           <VTextField
-            v-model="renameValue"
+            v-model="editor.renameValue"
             :label="t('additionalProperties.namePlaceholder', 'Property name')"
-            :error-messages="renameError"
+            :error-messages="editor.renameError"
             autofocus
-            @keydown.enter.prevent="confirmRename"
+            @keydown.enter.prevent="editor.confirmRename"
           />
         </VCardText>
         <VCardActions>
           <VSpacer />
-          <VBtn @click="cancelRename">{{ t('confirm.decline', 'Cancel') }}</VBtn>
-          <VBtn :disabled="renameDisabled" @click="confirmRename">{{
+          <VBtn @click="editor.cancelRename">{{ t('confirm.decline', 'Cancel') }}</VBtn>
+          <VBtn :disabled="editor.renameDisabled" @click="editor.confirmRename">{{
             t('additionalProperties.renameConfirm', 'Rename')
           }}</VBtn>
         </VCardActions>
       </VCard>
     </VDialog>
 
-    <VDialog
-      :model-value="deleteOpen"
-      :aria-label="t('confirm.delete.title', 'Delete property?')"
-      max-width="28rem"
-      @update:model-value="onDeleteVisibility"
-    >
-      <VCard :title="t('confirm.delete.title', 'Delete property?')">
-        <VCardText>{{ t('confirm.delete.message', 'Delete the selected property?') }}</VCardText>
-        <VCardActions>
-          <VSpacer />
-          <VBtn @click="cancelDelete">{{ t('confirm.decline', 'Cancel') }}</VBtn>
-          <VBtn color="error" @click="confirmDelete">{{ t('confirm.accept', 'Confirm') }}</VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
+    <CollectionRemoveDialog :removal="editor.deleteDialog" />
   </section>
 </template>
 
 <script setup lang="ts">
+import ActionTooltip from '../components/ActionTooltip.vue';
+import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import CollectionPager from '../components/CollectionPager.vue';
 import {
+  AdditionalPropertyRejections,
   AdditionalPropertyValue,
-  useAdditionalProperties,
+  useAdditionalPropertySection,
+  type AdditionalPropertySectionProps,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useTranslator } from '@jsonforms/vue';
 import { IsDynamicPropertyContext } from '@jsonforms/vue-vuetify';
-import { computed, provide } from 'vue';
 import {
+  VAlert,
   VBtn,
   VCard,
+  VCardSubtitle,
   VCardActions,
   VCardText,
   VDialog,
@@ -128,50 +126,14 @@ import {
   VTextField,
 } from 'vuetify/components';
 
-const props = defineProps<{ input: any }>();
-const t = useTranslator();
-provide(IsDynamicPropertyContext, true);
-const control = computed(() => props.input.control.value);
-
-const {
-  items,
-  enabled,
-  total,
-  page,
-  pageCount,
-  pageSize,
-  pageSizes,
-  goToPage,
-  changePageSize,
-  issues,
-  revealIssue,
-  setRow,
-  restoreRenameFocus,
-  newPropertyName,
-  newPropertyError,
-  addPropertyDisabled,
-  addProperty,
-  renameValue,
-  renameOpen,
-  renameError,
-  renameDisabled,
-  canRename,
-  openRename,
-  cancelRename,
-  confirmRename,
-  deleteOpen,
-  canDelete,
-  requestDelete,
-  cancelDelete,
-  confirmDelete,
-  updateLiteralValue,
-} = useAdditionalProperties(control, (path, data) => props.input.handleChange(path, data));
+const props = defineProps<AdditionalPropertySectionProps>();
+const { control, editor, sectionTitle, t } = useAdditionalPropertySection(
+  props,
+  IsDynamicPropertyContext,
+);
 
 const onRenameVisibility = (visible: boolean) => {
-  if (!visible) cancelRename();
-};
-const onDeleteVisibility = (visible: boolean) => {
-  if (!visible) cancelDelete();
+  if (!visible) editor.cancelRename();
 };
 </script>
 
@@ -188,5 +150,15 @@ const onDeleteVisibility = (visible: boolean) => {
   display: flex;
   gap: 0.5rem;
   align-items: flex-start;
+}
+
+.jsonforms-vuetify-additional-properties-item-row[data-empty-name] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+[data-empty-name] > .jsonforms-vuetify-property-actions {
+  grid-row: 1;
+  justify-self: end;
 }
 </style>

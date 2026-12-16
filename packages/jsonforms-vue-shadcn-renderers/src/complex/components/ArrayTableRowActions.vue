@@ -1,15 +1,15 @@
 <template>
   <div class="jsonforms-shadcn-array-actions">
     <RowDetailActions :buttons="detailButtons" :state="table.detail" :index="index" />
-    <template v-if="table.control.value.enabled">
+    <template v-if="table.editable.value">
       <Button
         v-if="showSortButtons"
         type="button"
         variant="outline"
         size="icon-xs"
         :disabled="index === 0"
-        aria-label="Move up"
-        title="Move up"
+        :aria-label="table.translations.value.upAriaLabel"
+        :title="table.translations.value.up"
         @click="table.moveUp(index)"
       >
         <ChevronUpIcon aria-hidden="true" />
@@ -20,8 +20,8 @@
         variant="outline"
         size="icon-xs"
         :disabled="index === table.dataLength.value - 1"
-        aria-label="Move down"
-        title="Move down"
+        :aria-label="table.translations.value.downAriaLabel"
+        :title="table.translations.value.down"
         @click="table.moveDown(index)"
       >
         <ChevronDownIcon aria-hidden="true" />
@@ -31,8 +31,8 @@
         variant="destructive"
         size="icon-xs"
         :disabled="!table.removal.canRemove([index])"
-        :aria-label="`Remove item ${index + 1}`"
-        :title="`Remove item ${index + 1}`"
+        :aria-label="table.translations.value.removeAriaLabel"
+        :title="table.translations.value.removeTooltip"
         v-bind="removeButtonProps"
         @click="table.remove(index, $event)"
       >

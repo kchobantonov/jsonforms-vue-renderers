@@ -1,20 +1,10 @@
 import type { ActionEvent } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
-
-const changeLang = (event: ActionEvent) => {
-  if (event.context.appStore) {
-    // demo app
-    event.context.appStore.jsonforms.locale = event.params.lang;
-  } else if (event.$el.getRootNode() instanceof ShadowRoot) {
-    // web component
-    const form = (event.$el.getRootNode() as ShadowRoot).host;
-    if (form) {
-      form.setAttribute('locale', String(event.params.lang));
-    }
-  }
-};
+import { changeLang } from '@chobantonov/jsonforms-vue-demo-common';
 
 const toggleDarkMode = (event: ActionEvent) => {
-  event.context.vuetify!.dark = !event.context.vuetify!.dark;
+  const { toggleDemoMode, vuetify } = event.context;
+  if (typeof toggleDemoMode === 'function') toggleDemoMode();
+  else if (vuetify) vuetify.dark = !vuetify.dark;
 };
 
 export const onHandleAction = (customEvent: ActionEvent | CustomEvent) => {

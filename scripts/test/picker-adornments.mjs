@@ -47,7 +47,6 @@ function pickerTrigger(form, family, format) {
     return form.getByRole('button', { name: 'Choose duration', exact: true });
   if (format === 'color') return form.locator('.jsonforms-color-trigger');
   if (family === 'antdv') return form.locator('.ant-picker-suffix');
-  if (family === 'vuetify') return form.locator('.v-field__prepend-inner .v-icon');
   return form.getByRole('button', { name: temporalLabel[format], exact: true });
 }
 

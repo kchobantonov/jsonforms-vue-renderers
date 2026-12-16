@@ -1,6 +1,5 @@
 <template>
   <div
-    ref="root"
     class="jsonforms-shadcn-webcomponent"
     :class="{ dark: effectiveDark }"
     :dir="rtlEnabled ? 'rtl' : 'ltr'"
@@ -8,7 +7,7 @@
     <SlotElement name="styles"></SlotElement>
 
     <DynamicElement tag="style" type="text/css">
-      {{ customStyleToUse }}
+      {{ props.customStyle }}
     </DynamicElement>
 
     <SlotElement name="form-header">
@@ -19,9 +18,9 @@
       <ResolvedJsonForms
         part="json-forms"
         :state="state"
-        @change="onChange"
+        @change="emit('change', $event)"
         @validity-change="$emit('validity-change', $event)"
-        @handle-action="onHandleAction"
+        @handle-action="emit('handle-action', $event)"
       />
     </ConfigProvider>
 
@@ -35,15 +34,12 @@
 import bundledFonts from '@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline';
 import {
   DynamicElement,
-  FormContextKey,
-  HandleActionEmitterKey,
   SlotElementComponent as SlotElement,
-  parseMode,
-  toBoolean,
   useWebComponentChrome,
-  type JsonFormsProps,
+  useWebComponentPresentation,
   useWebComponentForm,
-  type JsonInput,
+  webComponentHostDefaults,
+  type WebComponentHostProps,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   ResolvedJsonForms,
@@ -53,110 +49,31 @@ import {
 import { shadcnCells, shadcnRenderers } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import type { ValidationMode } from '@jsonforms/core';
 import { ConfigProvider } from 'reka-ui';
-import {
-  computed,
-  markRaw,
-  onBeforeUnmount,
-  onMounted,
-  provide,
-  ref,
-  type SetupContext,
-  watch,
-} from 'vue';
+import { markRaw } from 'vue';
 
-const props = withDefaults(
-  defineProps<{
-    data?: JsonInput;
-    schema?: JsonInput;
-    uischema?: JsonInput;
-    schemaUrl?: string;
-    ajv?: JsonFormsProps['ajv'];
-    uischemas?: JsonInput;
-    config?: JsonInput;
-    readonly?: boolean | string;
-    validationMode?: ValidationMode;
-    locale?: string;
-    /** Deprecated alias for the shared `mode` contract. */
-    dark?: boolean | string;
-    /** Shared dark/light contract: "system" | "dark" | "light". */
-    mode?: boolean | string;
-    rtl?: boolean | string;
-    translations?: JsonInput;
-    interpolationContext?: JsonInput;
-    additionalErrors?: JsonInput;
-    uidata?: JsonInput;
-    customStyle?: string;
-  }>(),
-  {
-    validationMode: 'ValidateAndShow',
-    locale: 'en',
-    dark: undefined,
-    mode: 'system',
-    rtl: 'false',
-    readonly: false,
-    customStyle: '',
-  },
-);
+type HostProps = Omit<WebComponentHostProps, 'validationMode'> & {
+  validationMode?: ValidationMode;
+};
+const props = withDefaults(defineProps<HostProps>(), webComponentHostDefaults);
 
 const emit = defineEmits(['change', 'handle-action', 'ui-diagnostic', 'validity-change']);
 
-const root = ref<HTMLElement>();
-const prefersDark = ref(false);
-let mediaQuery: MediaQueryList | undefined;
-
 const renderers = markRaw([...shadcnRenderers, ...shadcnExtendedRenderers]);
 const cells = markRaw([...shadcnExtendedCells, ...shadcnCells]);
-const locale = computed(() => props.locale ?? 'en');
-
-const { state, context } = useWebComponentForm({
-  props,
-  renderers,
-  cells,
-  locale,
-  onUIDiagnostic: (diagnostic) => emit('ui-diagnostic', diagnostic),
-});
-
-provide(HandleActionEmitterKey, emit as SetupContext['emit']);
-provide(FormContextKey, context);
-
-const customStyleToUse = computed(() => props.customStyle);
-const rtlEnabled = computed(() => toBoolean(props.rtl) ?? false);
-const effectiveDark = computed(() => {
-  const dark = toBoolean(props.dark);
-  if (dark !== undefined) return dark;
-  const mode = parseMode(props.mode);
-  return mode === 'dark' || (mode === 'system' && prefersDark.value);
-});
+const { state } = useWebComponentForm({ props, renderers, cells, emit });
+const { rtlEnabled, effectiveDark } = useWebComponentPresentation(props);
 
 useWebComponentChrome({
   customStyle: () => props.customStyle,
   fontNamespace: 'jsonforms-vue-shadcn',
   bundledFonts,
 });
-
-const onChange = (event: unknown) => emit('change', event);
-const onHandleAction = (event: unknown) => emit('handle-action', event);
-
-const handleMediaChange = (event: MediaQueryListEvent) => {
-  prefersDark.value = event.matches;
-};
-
-onMounted(() => {
-  mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-  prefersDark.value = mediaQuery.matches;
-  mediaQuery.addEventListener('change', handleMediaChange);
-});
-
-onBeforeUnmount(() => mediaQuery?.removeEventListener('change', handleMediaChange));
-
-watch(root, () => {});
 </script>
 
 <style>
 :host {
   display: block;
   min-width: 0;
-  color-scheme: light;
   font: inherit;
 }
 
@@ -183,23 +100,11 @@ watch(root, () => {});
   --jsonforms-shadcn-wc-primary-foreground: hsl(210 40% 98%);
   --jsonforms-shadcn-wc-danger: hsl(0 84.2% 60.2%);
   --jsonforms-shadcn-wc-danger-background: hsl(0 84.2% 60.2% / 0.1);
-  --jsonforms-shadcn-background: var(--jsonforms-shadcn-wc-background);
-  --jsonforms-shadcn-surface: var(--jsonforms-shadcn-wc-surface);
-  --jsonforms-shadcn-field-background: var(--jsonforms-shadcn-wc-field-background);
-  --jsonforms-shadcn-text: var(--jsonforms-shadcn-wc-text);
-  --jsonforms-shadcn-label-color: var(--jsonforms-shadcn-wc-label-color);
-  --jsonforms-shadcn-muted: var(--jsonforms-shadcn-wc-muted);
-  --jsonforms-shadcn-muted-background: var(--jsonforms-shadcn-wc-muted-background);
-  --jsonforms-shadcn-border: var(--jsonforms-shadcn-wc-border);
-  --jsonforms-shadcn-ring: var(--jsonforms-shadcn-wc-ring);
-  --jsonforms-shadcn-primary: var(--jsonforms-shadcn-wc-primary);
-  --jsonforms-shadcn-primary-foreground: var(--jsonforms-shadcn-wc-primary-foreground);
-  --jsonforms-shadcn-danger: var(--jsonforms-shadcn-wc-danger);
-  --jsonforms-shadcn-danger-background: var(--jsonforms-shadcn-wc-danger-background);
   color: var(--jsonforms-shadcn-text);
   background: var(--jsonforms-shadcn-surface);
 }
 
+.jsonforms-shadcn-webcomponent,
 .jsonforms-shadcn-webcomponent
   :is(
     .jsonforms-shadcn-control,

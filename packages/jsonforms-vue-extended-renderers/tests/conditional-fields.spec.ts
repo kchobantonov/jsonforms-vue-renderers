@@ -89,6 +89,20 @@ it('includes dependent fields on key presence and diagnoses unresolvable conditi
   expect(hasConditionalFields({ allOf: [{ minProperties: 1 }] }, {})).toBe(false);
 });
 
+it('ignores a condition with no branches even when another clause contributes fields', () => {
+  const schema: JsonSchema = {
+    type: 'object',
+    allOf: [
+      { if: { $ref: '#/definitions/unusedCondition' } },
+      { properties: { stable: { type: 'string' } }, required: ['stable'] },
+    ],
+  };
+  const projection = createConditionalProjector()(schema, schema, createAjv(), {});
+  expect(projection.schema.properties).toEqual({ stable: { type: 'string' } });
+  expect(projection.schema.required).toEqual(['stable']);
+  expect(projection.diagnostics).toEqual([]);
+});
+
 it('reuses immutable reference discovery while applying current branch constraints', () => {
   const { expected } = behavior.find(({ id }) => id === 'conditional-layout-static-work')!;
   const branch = {

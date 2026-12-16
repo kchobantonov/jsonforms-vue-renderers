@@ -26,7 +26,7 @@ export {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 export * from './uischema';
 export { useNumericInput } from '@chobantonov/jsonforms-vue-renderer-common';
-export { useDurationInput } from './useDurationInput';
+export { useDurationField, useDurationInput } from './useDurationInput';
 export {
   intersectDatePickerBounds,
   isPickerDateAllowed,
@@ -43,7 +43,7 @@ export {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 export { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
 export { useDeferredChange } from '@chobantonov/jsonforms-vue-renderer-common';
-export { useCronInput } from './useCronInput';
+export { useCronField, useCronInput } from './useCronInput';
 export { useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
 export {
   normalizeInputAdornments,
@@ -57,7 +57,12 @@ export {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 export { getEncodedFileNames, useFileSelection } from './useFileSelection';
 export { provideAdditionalErrors } from '@chobantonov/jsonforms-vue-renderer-common';
-export { useDataProviderOptions } from './dataProvider';
+export {
+  useDataProviderChoice,
+  useDataProviderOptions,
+  useDataProviderSelect,
+} from './dataProvider';
+export { nativeActionButtonOptions, useButtonAction } from './useButtonAction';
 export { useColorInput } from './useColorInput';
 export { useMixedSelection } from '@chobantonov/jsonforms-vue-renderer-common';
 export { useMixedJsonDraft } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -68,7 +73,11 @@ export {
   type MonacoDiagnosticsTarget,
 } from './monacoFormDiagnostics';
 export { showAdditionalPropertyEditor } from '@chobantonov/jsonforms-vue-renderer-common';
-export { useAdditionalProperties } from './useAdditionalProperties';
+export {
+  useAdditionalProperties,
+  useAdditionalPropertySection,
+  type AdditionalPropertySectionProps,
+} from './useAdditionalProperties';
 export {
   datePickerView,
   explicitClockViews,
@@ -92,4 +101,10 @@ export {
   categorizationAccordionTester,
   useCategorySelection,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-export { useSplitPanePair } from './useSplitPanePair';
+export { usePaneStacking, useSplitPanePair } from './useSplitPanePair';
+export {
+  createUISchemaMatchTester,
+  isUISchemaRegistryMatch,
+  type UISchemaRegistrySource,
+  type UISchemaRegistryMatch,
+} from './uischemaMatch';

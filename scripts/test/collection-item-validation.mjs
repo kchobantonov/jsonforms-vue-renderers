@@ -33,6 +33,7 @@ async function mount(page, tag, type) {
         schema,
         data: { staff: items },
         config: { restrict: true },
+        translations: { en: { 'workerName.label': 'Staff member' } },
         validationMode: 'NoValidation',
         additionalErrors: [
           {
@@ -53,7 +54,7 @@ async function mount(page, tag, type) {
             initCollapsed: true,
             detail: {
               type: 'VerticalLayout',
-              elements: [{ type: 'Control', scope: '#/properties/name' }],
+              elements: [{ type: 'Control', scope: '#/properties/name', i18n: 'workerName' }],
             },
           },
         },
@@ -100,6 +101,13 @@ async function checkItems(page, tag, type) {
         params: {},
         message: 'Check their name',
       },
+      {
+        instancePath: '/staff/1',
+        schemaPath: '#/item',
+        keyword: 'host',
+        params: {},
+        message: 'Check this record',
+      },
       ...el.additionalErrors,
     ];
   });
@@ -112,15 +120,22 @@ async function checkItems(page, tag, type) {
   await form.evaluate((el) => {
     el.config = { ...el.config, jsonformsExtended: { showValidationIndicatorCount: true } };
   });
-  await item.and(form.locator('[aria-label="2 errors in this section"]')).waitFor();
-  assert.equal(await item.textContent(), '2');
+  await item.and(form.locator('[aria-label="3 errors in this section"]')).waitFor();
+  assert.equal(await item.textContent(), '3');
 
-  if (type === 'ListWithDetail') {
-    await worker(form, 2).click();
-    const name = form.getByRole('textbox', { name: 'Staff name' });
-    await name.waitFor();
-    assert.equal(await name.inputValue(), 'Worker 02');
-  }
+  await worker(form, 2).click();
+  const name = form.getByRole('textbox', { name: 'Staff member' });
+  await name.waitFor();
+  assert.equal(await name.inputValue(), 'Worker 02');
+  await form.getByRole('button', { name: 'Show error details', exact: true }).press('Enter');
+  const summary = form.getByRole('region', { name: '3 errors in this section', exact: true });
+  await summary.waitFor();
+  assert.deepEqual(await summary.getByRole('listitem').allTextContents(), [
+    '2 / contact / phone: Check the second worker',
+    '2 / Staff member: Check their name',
+    '2: Check this record',
+  ]);
+  assert.equal(await name.inputValue(), 'Worker 02');
 
   await form.evaluate((el) => {
     const ui = el.uischema;
@@ -131,7 +146,8 @@ async function checkItems(page, tag, type) {
     el.uischema = { ...ui, options: { ...ui.options, showValidationIndicator: true, detail } };
   });
   await item.waitFor({ state: 'hidden' });
-  assert.equal((await toolbar(form).textContent()).trim(), '3 errors in items.');
+  await summary.waitFor({ state: 'hidden' });
+  assert.equal((await toolbar(form).textContent()).trim(), '4 errors in items.');
   if (type === 'ListWithDetail') {
     assert.equal(await form.getByRole('button', { name: /^Add/ }).isDisabled(), true);
     await form.evaluate((el) => {

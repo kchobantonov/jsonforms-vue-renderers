@@ -84,6 +84,41 @@ it('reports an invalid rule reference once and uses an updated form validator', 
   }
 });
 
+it('recompiles rules when an existing host validator changes formats or keywords', () => {
+  const { form, resolve, unmount } = mountResolver();
+  const { ajv } = form.core;
+  try {
+    const label = (schema: object) =>
+      resolve({
+        type: 'Label',
+        rule: { effect: RuleEffect.SHOW, condition: { scope: '#', schema } },
+      });
+    ajv.addFormat('live-format', /^old$/);
+    const format = label({ type: 'string', format: 'live-format' });
+    const visible = (node: UISchemaElement, value: string) =>
+      evalVisibility(node, value, '', ajv, {});
+    expect(visible(format, 'old')).toBe(true);
+    ajv.addFormat('live-format', /^new$/);
+    expect(visible(format, 'old')).toBe(false);
+    expect(visible(format, 'new')).toBe(true);
+
+    const addKeyword = (expected: string) =>
+      ajv.addKeyword({
+        keyword: 'hostMatch',
+        validate: (_schema: boolean, data: unknown) => data === expected,
+      });
+    addKeyword('old');
+    const keyword = label({ hostMatch: true });
+    expect(visible(keyword, 'old')).toBe(true);
+    ajv.removeKeyword('hostMatch');
+    addKeyword('new');
+    expect(visible(keyword, 'old')).toBe(false);
+    expect(visible(keyword, 'new')).toBe(true);
+  } finally {
+    unmount();
+  }
+});
+
 it('keeps serialized conditions intact and preserves scoped callback identity on a copy', () => {
   const { form, resolve, unmount } = mountResolver();
   const validate =

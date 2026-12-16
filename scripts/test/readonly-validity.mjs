@@ -8,6 +8,73 @@ const validity = behavior.find(({ id }) => id === 'pending-validity-without-data
 const control = { type: 'Control', scope: '#/properties/note' };
 const schema = { type: 'object', properties: { note: { type: 'string' } } };
 
+export async function testVuetifyTextReplacement(page, tag) {
+  if (!tag.endsWith('-vuetify')) return;
+  const uischema = {
+    type: 'VerticalLayout',
+    elements: [
+      { ...control, options: { focus: true } },
+      { type: 'Button', action: 'readNote', label: 'Read note' },
+    ],
+  };
+  const form = await mountTemplateForm(page, tag, { schema, uischema, data: { note: 'initial' } });
+  try {
+    const field = form.getByRole('textbox', { name: 'Note', exact: true });
+    const textarea = field.and(form.locator('textarea'));
+    const action = form.getByRole('button', { name: 'Read note' });
+    await field.waitFor();
+    await field.fill('Queued edit');
+    await form.evaluate((el) => {
+      el.uischema = {
+        ...el.uischema,
+        elements: [
+          { ...el.uischema.elements[0], options: { multi: true } },
+          el.uischema.elements[1],
+        ],
+      };
+    });
+    await textarea.waitFor({ timeout: 3000 });
+    assert.equal(await textarea.inputValue(), 'initial');
+    assert.equal(await textarea.evaluate((el) => el.getRootNode().activeElement === el), true);
+    await action.evaluate((button) => button.click());
+    assert.deepEqual(await form.evaluate((el) => el.latestData), { note: 'initial' });
+    assert.equal(await form.evaluate((el) => el.latestValidity.pending), false);
+
+    await textarea.evaluate((el) => {
+      el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, composed: true }));
+      el.value = 'unfinished';
+      el.dispatchEvent(
+        new InputEvent('input', { bubbles: true, composed: true, isComposing: true }),
+      );
+    });
+    assert.equal(await form.evaluate((el) => el.latestValidity.pending), true);
+    await form.evaluate((el) => {
+      el.uischema = {
+        ...el.uischema,
+        elements: [
+          { ...el.uischema.elements[0], options: { suggestion: ['Accepted edit'] } },
+          el.uischema.elements[1],
+        ],
+      };
+    });
+    const combo = form.getByRole('combobox', { name: 'Note', exact: true });
+    await combo.waitFor({ timeout: 3000 });
+    assert.equal(await combo.inputValue(), 'initial');
+    assert.equal(await combo.evaluate((el) => el.getRootNode().activeElement === el), true);
+    assert.equal(await form.evaluate((el) => el.latestValidity.pending), false);
+    await combo.fill('Accepted edit');
+    await combo.press('Tab');
+    assert.deepEqual(await form.evaluate((el) => el.latestData), { note: 'Accepted edit' });
+
+    await action.focus();
+    await form.evaluate((el, next) => (el.uischema = next), uischema);
+    await field.waitFor();
+    assert.equal(await action.evaluate((el) => el.getRootNode().activeElement === el), true);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 async function testReadonlySources(page, tag, multi) {
   const form = await mountTemplateForm(page, tag, {
     schema,
@@ -141,7 +208,7 @@ async function testValidityWithoutDataChange(page, tag) {
     message: 'Host error',
   };
   await form.evaluate((el, error) => {
-    el.additionalErrors = [error];
+    el.setAttribute('additional-errors', JSON.stringify([error]));
   }, hostError);
   assert.deepEqual(await form.evaluate((el) => el.latestValidity), {
     current: true,
@@ -151,7 +218,20 @@ async function testValidityWithoutDataChange(page, tag) {
     additionalErrors: [hostError],
   });
   await form.evaluate((el) => {
-    el.additionalErrors = [];
+    el.setAttribute('additional-errors', '{}');
+    el.setAttribute('uischemas', 'invalid JSON');
+  });
+  assert.equal(await input.inputValue(), 'PT1H');
+  assert.deepEqual(await form.evaluate((el) => el.latestValidity), {
+    current: true,
+    pending: false,
+    valid: true,
+    errors: [],
+    additionalErrors: [],
+  });
+  await form.evaluate((el) => {
+    el.removeAttribute('additional-errors');
+    el.removeAttribute('uischemas');
     el.validationMode = 'NoValidation';
   });
   assert.deepEqual(await form.evaluate((el) => el.latestValidity), {
@@ -165,6 +245,7 @@ async function testValidityWithoutDataChange(page, tag) {
 }
 
 export async function testReadonlyValidity(page, tag) {
+  await testVuetifyTextReplacement(page, tag);
   await testInheritedObjectReadonly(page, tag);
   await testReadonlySources(page, tag, false);
   await testReadonlySources(page, tag, true);

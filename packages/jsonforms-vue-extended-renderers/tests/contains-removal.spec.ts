@@ -39,6 +39,19 @@ it('leaves context-dependent matching to the document validator', () => {
   expect(containsRemovalGuard(createAjv(), schema, schema)).toBeUndefined();
 });
 
+it('ignores unrelated document expressions but follows references used by the match', () => {
+  const schema = { contains: { $ref: '#/definitions/match' } };
+  const root: JsonSchema = {
+    type: 'object',
+    properties: { context: { const: { $data: '/target' } } },
+    definitions: { match: { const: 'match' } },
+  };
+  const ajv = createAjv(undefined, { $data: true });
+  expect(containsRemovalGuard(ajv, schema, root)?.(['match', 'other'], [0])).toBe(false);
+  const dependent = { ...root, definitions: { match: { const: { $data: '/target' } } } };
+  expect(containsRemovalGuard(ajv, schema, dependent)).toBeUndefined();
+});
+
 it('protects each satisfied minimum in a conjunction through a local array-schema reference', () => {
   const ajv = createAjv(undefined, undefined, 'draft-2020-12');
   const secondMinimum = { contains: { const: 'second' }, minContains: 2 };

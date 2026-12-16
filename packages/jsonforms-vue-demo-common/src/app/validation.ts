@@ -1,3 +1,6 @@
+import type { JsonFormsValidityEvent } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { computed, shallowRef } from 'vue';
+
 export interface DemoValidationError {
   instancePath?: string;
   schemaPath?: string;
@@ -55,3 +58,37 @@ export const formatValidationErrors = (errors: readonly DemoValidationError[]): 
     ({ labels, message }) => `${Array.from(labels).join(', ')}: ${message}`,
   );
 };
+
+function validationGroup(title: string, errors: readonly DemoValidationError[]) {
+  return { title, count: errors.length, messages: formatValidationErrors(errors) };
+}
+
+export interface DemoValidationSummary {
+  errorCount: number;
+  label: string;
+  groups: ReturnType<typeof validationGroup>[];
+  pending: boolean;
+}
+
+export function useDemoValidation() {
+  const state = shallowRef<JsonFormsValidityEvent>();
+  const validation = computed<DemoValidationSummary>(() => {
+    const groups = [
+      validationGroup('Schema errors', state.value?.errors ?? []),
+      validationGroup('Additional errors', state.value?.additionalErrors ?? []),
+    ].filter(({ count }) => count > 0);
+    const pending = state.value?.pending === true;
+    const labels = groups.map(({ title, count }) => `${title}: ${count}`);
+    if (pending) labels.push('Validation pending');
+    return {
+      errorCount: groups.reduce((total, group) => total + group.count, 0),
+      label: labels.join(', '),
+      groups,
+      pending,
+    };
+  });
+  return {
+    validation,
+    onValidityChange: (event: JsonFormsValidityEvent) => (state.value = event),
+  };
+}

@@ -1,5 +1,5 @@
 <template>
-  <SelectPortal disabled>
+  <SelectPortal :disabled="!portalTo" :to="portalTo ?? undefined">
     <SelectContentPrimitive
       v-bind="$attrs"
       data-slot="select-content"
@@ -14,4 +14,5 @@
 import { SelectContent as SelectContentPrimitive, SelectPortal, SelectViewport } from 'reka-ui';
 
 defineOptions({ inheritAttrs: false });
+defineProps<{ portalTo?: HTMLElement | null }>();
 </script>

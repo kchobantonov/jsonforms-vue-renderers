@@ -1,6 +1,8 @@
 import { useTranslator } from '@jsonforms/vue';
 import { computed, type Ref } from 'vue';
 import { useRetainedMixedTreeValue } from '../mixed/mixedTreeValue';
+import { isReadonlyInputDisabled } from './controlOptions';
+import { watchUnsupportedInputAdornments, type InputAdornmentOptions } from './inputAdornments';
 import { sliderTrack, type sliderState } from './slider';
 
 type SliderState = ReturnType<typeof sliderState>;
@@ -13,6 +15,7 @@ type SliderControl = {
   readonly enabled: boolean;
   readonly readonly: boolean;
   readonly visible: boolean;
+  readonly config?: { separateReadonlyFromDisabled?: boolean };
 };
 
 const navigationKeys = [
@@ -38,6 +41,7 @@ export function useSliderControl(
   binding: {
     control: Readonly<Ref<SliderControl>>;
     clearable: Readonly<Ref<boolean>>;
+    appliedOptions?: Readonly<Ref<InputAdornmentOptions>>;
     onChange: (value: number | undefined) => void;
   },
   slider: Readonly<Ref<SliderState>>,
@@ -45,6 +49,10 @@ export function useSliderControl(
   clearValue: number | undefined,
 ) {
   const { control, clearable, onChange } = binding;
+  watchUnsupportedInputAdornments(
+    () => (control.value.visible ? binding.appliedOptions?.value : undefined),
+    () => control.value.path,
+  );
   const t = useTranslator();
   const retainValue = useRetainedMixedTreeValue(() => control.value.path);
   const track = computed(() => sliderTrack(slider.value));
@@ -77,7 +85,9 @@ export function useSliderControl(
     return undefined;
   });
 
-  const unavailable = computed(() => !control.value.enabled || !!diagnostic.value);
+  const unavailable = computed(
+    () => !control.value.visible || isReadonlyInputDisabled(control.value) || !!diagnostic.value,
+  );
   const field = computed(() => {
     const { id, label, errors } = control.value;
     const { usable, minimum, maximum, invalid } = slider.value;
@@ -91,6 +101,7 @@ export function useSliderControl(
       diagnostic: diagnostic.value,
       invalid: !!errors || (usable && invalid),
       disabled: unavailable.value,
+      readonly: control.value.readonly && !unavailable.value,
     };
   });
 

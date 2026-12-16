@@ -1,4 +1,5 @@
 import { isObjectControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
+import { referencedRootTester } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
   isConditionalObjectControl,
   withRecursiveObject,
@@ -7,7 +8,7 @@ import NativeObjectRenderer from './ObjectRenderer.vue';
 
 export const ObjectRenderer = withRecursiveObject(NativeObjectRenderer);
 
-const ordinary = rankWith(2, isObjectControl);
+const ordinary = rankWith(2, referencedRootTester(isObjectControl));
 export const objectRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: ObjectRenderer,
   tester: (ui, schema, context) =>

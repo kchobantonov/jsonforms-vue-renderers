@@ -19,6 +19,7 @@ it('uses the whole scoped or local pagination setting and preserves an authored 
   const configured = resolveArrayPagination(undefined, config);
   expect(resolvePageSize(configured)).toBe(3);
   expect(resolvePageChoices(configured, 3)).toEqual([2, 3, 4]);
+  expect(resolvePageChoices(configured, 4, 3)).toEqual([2, 3, 4]);
   const local = resolveArrayPagination({ pageSize: 6 }, config);
   expect(resolvePageChoices(local, 6)).toEqual([5, 6, 10, 25, 50]);
   expect(resolveArrayPagination(false, config)).toBe(false);

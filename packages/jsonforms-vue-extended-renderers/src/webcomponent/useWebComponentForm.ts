@@ -20,8 +20,24 @@ import {
   type Translator,
   type ValidationMode,
 } from '@jsonforms/core';
-import { provide, computed, markRaw, nextTick, reactive, ref, toRaw, type Ref, watch } from 'vue';
-import { type FormContext, type JsonFormsProps } from '../core';
+import {
+  provide,
+  computed,
+  markRaw,
+  nextTick,
+  reactive,
+  ref,
+  toRaw,
+  type Ref,
+  type SetupContext,
+  watch,
+} from 'vue';
+import {
+  FormContextKey,
+  HandleActionEmitterKey,
+  type FormContext,
+  type JsonFormsProps,
+} from '../core';
 import { createTranslator } from '../i18n';
 import {
   mergeAppliedOptions,
@@ -53,19 +69,41 @@ export interface WebComponentFormProps {
   validationMode?: ValidationMode;
 }
 
+export interface WebComponentHostProps extends WebComponentFormProps {
+  locale?: string;
+  /** Deprecated alias for the shared `mode` contract. */
+  dark?: boolean | string;
+  mode?: boolean | string;
+  rtl?: boolean | string;
+  customStyle?: string;
+}
+
+export const webComponentHostDefaults = {
+  validationMode: 'ValidateAndShow',
+  locale: 'en',
+  dark: undefined,
+  mode: 'system',
+  rtl: 'false',
+  readonly: false,
+  customStyle: '',
+} as const satisfies Partial<WebComponentHostProps>;
+
+function readArray<T>(value: unknown): T[] {
+  const parsed: unknown = normalizeJson(value);
+  return Array.isArray(parsed) ? parsed : [];
+}
+
 export interface UseWebComponentFormOptions {
   /** The reactive props object of the host custom element. */
-  props: WebComponentFormProps;
+  props: WebComponentFormProps & Pick<WebComponentHostProps, 'locale'>;
   /** Renderer registry for this renderer set. */
   renderers: JsonFormsRendererRegistryEntry[];
   /** Optional cell renderer registry. */
   cells?: JsonFormsCellRendererRegistryEntry[];
-  /**
-   * Resolved locale. The renderer set decides default and precedence (e.g.
-   * Vuetify falls back to its locale options), so it is supplied as a ref.
-   */
-  locale: Ref<string>;
+  /** Override the host locale when a renderer set has its own locale options. */
+  locale?: Ref<string>;
   onUIDiagnostic?: (diagnostic: UIDiagnostic) => void;
+  emit?: (event: 'handle-action' | 'ui-diagnostic', payload: unknown) => void;
 }
 
 export interface UseWebComponentFormReturn {
@@ -80,8 +118,11 @@ export interface UseWebComponentFormReturn {
 export const useWebComponentForm = (
   options: UseWebComponentFormOptions,
 ): UseWebComponentFormReturn => {
-  const { props, renderers, cells, locale, onUIDiagnostic } = options;
-  if (onUIDiagnostic) provide(UIDiagnosticKey, onUIDiagnostic);
+  const { props, renderers, cells, emit, locale = computed(() => props.locale ?? 'en') } = options;
+  const report =
+    options.onUIDiagnostic ??
+    (emit && ((diagnostic: UIDiagnostic) => emit('ui-diagnostic', diagnostic)));
+  if (report) provide(UIDiagnosticKey, report);
   provide(
     LabelInterpolationContextKey,
     computed(() => normalizeJson(props.interpolationContext)),
@@ -95,15 +136,15 @@ export const useWebComponentForm = (
     mergeAppliedOptions(normalizeJson(props.config) as Record<string, any> | undefined),
   );
   const translationsNormalized = computed(() => normalizeJson(props.translations));
-  const additionalErrorsNormalized = computed(
-    () => (normalizeJson(props.additionalErrors) as any[]) || [],
+  const additionalErrorsNormalized = computed(() =>
+    readArray<NonNullable<JsonFormsProps['additionalErrors']>[number]>(props.additionalErrors),
   );
   const uidataNormalized = computed(
     () => (normalizeJson(props.uidata) as Record<string, any>) || {},
   );
   const uischemasNormalized = computed<JsonFormsUISchemaRegistryEntry[]>(() =>
     parseAndTransformUISchemaRegistryEntries(
-      (normalizeJson(props.uischemas) as JsonFormsUISchemaRegistryEntry[]) || [],
+      readArray<JsonFormsUISchemaRegistryEntry>(props.uischemas),
     ),
   );
 
@@ -123,6 +164,10 @@ export const useWebComponentForm = (
   const context: Ref<FormContext> = ref({
     uidata: reactive(uidataNormalized.value),
   });
+  if (emit) {
+    provide(HandleActionEmitterKey, emit as SetupContext['emit']);
+    provide(FormContextKey, context);
+  }
 
   const state = reactive({
     data: dataNormalized.value,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { useTemplateRef, watch } from 'vue';
+import { exampleSourceOptions, useExampleFilter } from '@chobantonov/jsonforms-vue-demo-common';
 import { useDisplay } from 'vuetify';
 import type { VTextField } from 'vuetify/components';
 import { useAppStore } from '../store';
@@ -7,13 +8,8 @@ import { useAppStore } from '../store';
 const emit = defineEmits<{ restoreFocus: [] }>();
 const appStore = useAppStore();
 const { mobile } = useDisplay();
-const search = ref('');
 const searchField = useTemplateRef<VTextField>('searchField');
-
-const filteredExamples = computed(() => {
-  const query = search.value.trim().toLowerCase();
-  return appStore.examples.filter((example) => example.label.toLowerCase().includes(query));
-});
+const { search, source, matches: filteredExamples } = useExampleFilter(() => appStore.examples);
 
 watch(
   [() => appStore.drawer, mobile, searchField],
@@ -63,14 +59,24 @@ function closeMobileNavigation() {
         </template>
       </v-toolbar>
       <v-divider />
+      <v-select
+        v-model="source"
+        :items="exampleSourceOptions"
+        item-title="label"
+        density="compact"
+        label="Example source"
+        hide-details
+        class="mx-3 mt-3"
+      />
       <v-text-field
         ref="searchField"
-        v-model="search"
+        :model-value="search"
         clearable
         density="compact"
         label="Search examples"
         hide-details
         class="ma-3"
+        @update:model-value="search = $event ?? ''"
       />
     </template>
     <v-list v-if="filteredExamples.length" density="compact" nav>

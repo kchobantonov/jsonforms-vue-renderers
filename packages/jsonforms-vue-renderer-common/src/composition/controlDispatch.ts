@@ -8,6 +8,7 @@ import {
 } from '@jsonforms/core';
 import type { ComputedRef } from 'vue';
 import { tableCellOptions, type TableColumn } from '../collections/tableSummaries';
+import { authoredReferenceSchema } from '../objects/schemaConjunction';
 
 export const controlDispatchProps = (
   control: ComputedRef<any>,
@@ -55,7 +56,11 @@ export const arrayCellDispatchProps = (
     composePaths(arrayItemPath, propName),
     control.value.path + '-' + index + '-' + propName + '-dispatch',
   ) as ReturnType<typeof controlDispatchProps> & { uischema: ControlElement };
-  return { ...props, arrayItemPath };
+  return {
+    ...props,
+    arrayItemPath,
+    authoredSchema: authoredReferenceSchema(control.value.schema, props.uischema),
+  };
 };
 
 export const combinatorRenderInfos = (

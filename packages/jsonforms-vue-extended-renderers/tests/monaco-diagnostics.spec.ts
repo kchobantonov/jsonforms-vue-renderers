@@ -9,10 +9,47 @@ import {
   resolveMonacoDiagnosticsTarget,
   useMonacoFormDiagnostics,
 } from '../src/util/monacoFormDiagnostics';
+import { createMonacoDiagnosticReader } from '../src/util/monacoDiagnosticReader';
 import {
   provideAdditionalErrors,
   UIDiagnosticKey,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+
+it.each(['typescript', 'javascript'] as const)(
+  'obeys the host diagnostics settings for %s',
+  async (language) => {
+    const defaults = {
+      modeConfiguration: { diagnostics: false },
+      getDiagnosticsOptions: () => ({
+        noSyntaxValidation: true,
+        noSuggestionDiagnostics: true,
+        diagnosticCodesToIgnore: [42],
+      }),
+    };
+    const read = vi.fn(async () => [
+      { category: 1, code: 17 },
+      { category: 1, code: 42 },
+      { category: 0, code: 18 },
+    ]);
+    const acquireWorker = vi.fn(async () => async () => ({ getSemanticDiagnostics: read }));
+    const service = {
+      javascriptDefaults: language === 'javascript' ? defaults : undefined,
+      typescriptDefaults: language === 'typescript' ? defaults : undefined,
+      getJavaScriptWorker: language === 'javascript' ? acquireWorker : undefined,
+      getTypeScriptWorker: language === 'typescript' ? acquireWorker : undefined,
+    };
+    const runtime = { languages: { typescript: service } } as unknown as typeof Monaco;
+    const uri = `file:///source.${language === 'javascript' ? 'js' : 'ts'}`;
+    const model = { uri, getLanguageId: () => language } as unknown as Monaco.editor.ITextModel;
+    const reader = createMonacoDiagnosticReader(runtime, language);
+    expect(await reader?.count(model)).toBe(0);
+    expect(acquireWorker).not.toHaveBeenCalled();
+
+    defaults.modeConfiguration = { diagnostics: true };
+    expect(await reader?.count(model)).toBe(1);
+    expect(read).toHaveBeenCalledExactlyOnceWith(uri);
+  },
+);
 
 it('opts in through namespaced config unless the control overrides it', () => {
   const control = {
@@ -72,13 +109,18 @@ it('ignores stale worker failures and invalidates the opted-in field until recov
     }),
   };
   const createWebWorker = vi.fn(() => worker);
+  let changeSettings = () => {};
+  const jsonDefaults = {
+    diagnosticsOptions: {},
+    modeConfiguration: { diagnostics: true },
+    onDidChange: (listener: () => void) => {
+      changeSettings = listener;
+      return disposable();
+    },
+  };
   const runtime = {
     editor: { createWebWorker },
-    languages: {
-      json: {
-        jsonDefaults: { diagnosticsOptions: {}, modeConfiguration: {}, onDidChange: disposable },
-      },
-    },
+    languages: { json: { jsonDefaults } },
   } as unknown as typeof Monaco;
   let edit = () => {};
   const instance = {
@@ -155,6 +197,16 @@ it('ignores stale worker failures and invalidates the opted-in field until recov
     await flushPromises();
     expect(state.value).toEqual({ errors: ['server'], pending: false });
 
+    jsonDefaults.modeConfiguration.diagnostics = false;
+    changeSettings();
+    edit();
+    await flushPromises();
+    expect(state.value).toEqual({ errors: ['server'], pending: false });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(reads).toHaveLength(3);
+
+    jsonDefaults.modeConfiguration.diagnostics = true;
+    changeSettings();
     edit();
     await vi.advanceTimersByTimeAsync(200);
     reads[3].reject(new Error('Worker unavailable again'));

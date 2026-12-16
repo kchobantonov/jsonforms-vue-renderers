@@ -3,82 +3,107 @@
     :is="wrapper"
     v-bind="wrapperProps"
     :errors="errors"
+    :error-id="cellErrorId"
     :class="$attrs.class"
     :style="$attrs.style"
   >
     <InputAdornmentFrame family="shadcn" :options="appliedOptions" :invalid="!!errors">
-      <ClearableField
-        class="jsonforms-shadcn-number"
-        :class="{ 'jsonforms-shadcn-number-steppable': editable }"
-        :show="editable && clearable && control.data != null"
-        @clear="clearAndFocus"
-      >
-        <Input
-          ref="input"
-          :id="inputId(control)"
-          :class="controlBinding?.styles.control.input"
-          :disabled="!control.enabled"
-          :readonly="control.readonly"
-          :autofocus="appliedOptions.focus"
-          :placeholder="appliedOptions.placeholder"
-          v-bind="shadcnProps('NumberInput')"
-          type="text"
-          role="spinbutton"
-          :inputmode="integer ? 'numeric' : 'decimal'"
-          :aria-invalid="!!errors"
-          :aria-describedby="errors && !asCell ? control.id + '-error' : undefined"
-          :aria-label="appliedOptions.hideLabel ? controlBinding?.control.value.label : undefined"
-          :aria-required="controlBinding?.controlWrapper.value.required"
-          :aria-valuenow="valueNow"
-          :aria-valuetext="error ? text : undefined"
-          :data-step-diagnostic="step.invalid ? 'invalid-step' : undefined"
-          :value="text"
-          @input="change(($event.target as HTMLInputElement).value)"
-          @keydown.up.prevent="stepBy(1)"
-          @keydown.down.prevent="stepBy(-1)"
-          @focus="handleFocus"
-          @blur="handleBlur"
-        />
-        <template #after>
-          <div v-if="editable" class="jsonforms-shadcn-steps">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Increase value"
-              @mousedown.prevent
-              @click="stepBy(1)"
-              ><ChevronUpIcon aria-hidden="true"
-            /></Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Decrease value"
-              @mousedown.prevent
-              @click="stepBy(-1)"
-              ><ChevronDownIcon aria-hidden="true"
-            /></Button>
-          </div>
-        </template>
-      </ClearableField>
+      <div class="flex items-center gap-1">
+        <ClearableField
+          class="jsonforms-shadcn-number"
+          :class="{ 'jsonforms-shadcn-number-steppable': editable }"
+          :show="editable && clearable && control.data != null"
+          @clear="clearAndFocus"
+        >
+          <Input
+            ref="input"
+            :id="inputId(control)"
+            :class="controlBinding?.styles.control.input"
+            :disabled="isReadonlyInputDisabled(control)"
+            :readonly="control.readonly"
+            :autofocus="appliedOptions.focus"
+            :placeholder="appliedOptions.placeholder"
+            v-bind="shadcnProps('NumberInput')"
+            type="text"
+            role="spinbutton"
+            :inputmode="integer ? 'numeric' : 'decimal'"
+            :aria-invalid="!!errors"
+            :aria-describedby="
+              storedValue.describedBy(
+                shadcnProps('NumberInput')['aria-describedby'],
+                cellErrorId,
+                errors && !asCell ? control.id + '-error' : undefined,
+              )
+            "
+            :aria-label="appliedOptions.hideLabel ? controlBinding?.control.value.label : undefined"
+            :aria-required="controlBinding?.controlWrapper.value.required"
+            :aria-valuenow="valueNow"
+            :aria-valuetext="error ? text : undefined"
+            :data-step-diagnostic="step.invalid ? 'invalid-step' : undefined"
+            :value="text"
+            @input="change(($event.target as HTMLInputElement).value)"
+            @keydown.up.prevent="stepBy(1)"
+            @keydown.down.prevent="stepBy(-1)"
+            @focus="handleFocus"
+            @blur="handleBlur"
+          />
+          <template #after>
+            <div v-if="editable" class="jsonforms-shadcn-steps">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Increase value"
+                @mousedown.prevent
+                @click="stepBy(1)"
+                ><ChevronUpIcon aria-hidden="true"
+              /></Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Decrease value"
+                @mousedown.prevent
+                @click="stepBy(-1)"
+                ><ChevronDownIcon aria-hidden="true"
+              /></Button>
+            </div>
+          </template>
+        </ClearableField>
+        <ActionTooltip
+          v-if="storedValue.display.value !== undefined"
+          :label="storedValue.display.value"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            :aria-label="storedValue.label.value"
+            :aria-describedby="storedValue.id"
+            ><InfoIcon aria-hidden="true"
+          /></Button>
+        </ActionTooltip>
+        <span v-if="storedValue.display.value !== undefined" :id="storedValue.id" hidden>
+          {{ storedValue.label.value }} {{ storedValue.display.value }}
+        </span>
+      </div>
     </InputAdornmentFrame>
   </component>
 </template>
 
 <script setup lang="ts">
 import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useNumericInput } from '@chobantonov/jsonforms-vue-renderer-common';
-import { type ControlElement } from '@jsonforms/core';
 import {
-  rendererProps,
-  useJsonFormsCell,
-  useJsonFormsControl,
-  type RendererProps,
-} from '@jsonforms/vue';
+  isReadonlyInputDisabled,
+  useControlOrCell,
+  useNumberControlInput,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import { type ControlElement } from '@jsonforms/core';
+import { rendererProps } from '@jsonforms/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
-import { ChevronDownIcon, ChevronUpIcon } from '@lucide/vue';
+import { ChevronDownIcon, ChevronUpIcon, InfoIcon } from '@lucide/vue';
+import ActionTooltip from '../components/ActionTooltip.vue';
 import CellContent from '../cells/CellContent.vue';
 import { useShadcnCell } from '../cells/common';
 import { computed, useTemplateRef } from 'vue';
@@ -89,11 +114,11 @@ import { inputId } from './common';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
-const renderer = props as RendererProps<ControlElement>;
-const controlBinding = props.asCell ? undefined : useShadcnControl(useJsonFormsControl(renderer));
-const cellBinding = props.asCell ? useShadcnCell(useJsonFormsCell(renderer)) : undefined;
-const binding = (cellBinding ?? controlBinding)!;
-const control = (cellBinding?.cell ?? controlBinding?.control)!;
+const { binding, controlBinding, control } = useControlOrCell(
+  props,
+  useShadcnControl,
+  useShadcnCell,
+);
 const wrapper = props.asCell ? CellContent : ControlWrapper;
 const wrapperProps = computed(() =>
   controlBinding
@@ -106,15 +131,26 @@ const wrapperProps = computed(() =>
 );
 const { clearable, appliedOptions, shadcnProps, onChange, handleFocus, handleBlur } = binding;
 const input = useTemplateRef<InstanceType<typeof Input>>('input');
-const integer = computed(() => control.value.schema.type === 'integer');
-const { text, error, editable, valueNow, step, change, stepBy, clear } = useNumericInput(
+const {
+  text,
+  error,
+  errors,
+  cellErrorId,
+  integer,
+  editable,
+  valueNow,
+  step,
+  change,
+  stepBy,
+  clear,
+  storedValue,
+} = useNumberControlInput(
   control,
   appliedOptions,
-  integer,
   onChange,
   determineClearValue(0),
+  () => props.asCell,
 );
-const errors = computed(() => error.value || control.value.errors);
 
 function clearAndFocus() {
   (input.value?.$el as HTMLInputElement | undefined)?.focus();

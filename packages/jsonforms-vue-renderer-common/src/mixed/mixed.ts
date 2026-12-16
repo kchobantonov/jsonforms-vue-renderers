@@ -3,7 +3,10 @@ import {
   Resolve,
   createAjv,
   createControlElement,
+  defaultErrorTranslator,
+  defaultTranslator,
   findUISchema,
+  getCombinedErrorMessage,
   isControl,
   resolveSchema as resolveCoreSchema,
   type ControlElement,
@@ -16,19 +19,21 @@ import {
   type Translator,
   type UISchemaElement,
 } from '@jsonforms/core';
-import type { Ajv } from 'ajv';
+import { useJsonForms } from '@jsonforms/vue';
+import type { Ajv, ErrorObject } from 'ajv';
 import cloneDeep from 'lodash/cloneDeep';
-import get from 'lodash/get';
 import isEqual from 'lodash/isEqual';
-import set from 'lodash/set';
 import {
   computed,
   inject,
+  nextTick,
+  onScopeDispose,
   provide,
   ref,
   shallowRef,
   toRaw,
   watch,
+  watchEffect,
   type ComputedRef,
   type InjectionKey,
 } from 'vue';
@@ -46,9 +51,14 @@ import {
   requiresLiteralEditor,
 } from '../objects/additionalPropertySchema';
 import { isUnrestrictedSchema } from '../objects/inferredSchema';
+import { hasSchemaKeyword, localSchemaAt } from '../objects/schemaConjunction';
+import { isSchemaObject } from '../objects/schemaChildren';
+import { ownKey, readSegments, replaceAtSegments } from '../objects/literalData';
+import { preserveDetailGeneration } from '../composition/editorDetail';
 import { useCollapsedOption } from '../layout/collapseOptions';
 import { retainedValueOnClear } from './mixedTreeValue';
 import { positionalArrayDefinition, type TupleValueSchema } from '../tuple/tupleSchema';
+import { propertyNameErrors } from '../validation/containerValidation';
 
 export type JsonDataType =
   | 'array'
@@ -80,6 +90,7 @@ export interface MixedTreeNodeControl {
 
 export interface MixedTreeNode {
   segments: string[];
+  schemaFragments?: JsonSchema[];
   needsIsolatedEditor: boolean;
   isArrayItem: boolean;
   isDynamicProperty?: boolean;
@@ -138,8 +149,9 @@ export const isMixedControl = (
     return isDefaultGeneratedUiSchema(uischema) && isMixedValueSchema(schema);
   }
   const scope = (uischema as UISchemaElement & Scopable).scope;
-  const valueSchema =
-    scope && scope !== '#' ? resolveCoreSchema(schema, scope, context.rootSchema) : schema;
+  // Core returns undefined when resolving an empty schema at the current value.
+  const resolved = scope ? resolveCoreSchema(schema, scope, context.rootSchema) : schema;
+  const valueSchema = resolved ?? (scope === '#' ? schema : undefined);
   return isMixedValueSchema(valueSchema);
 };
 
@@ -159,17 +171,15 @@ export const resolveMixedSchema = (schema: JsonSchema, rootSchema: JsonSchema): 
 };
 
 /** Follow conjunctions at this value. Alternative branches need their own selection policy. */
-function conjunctiveSchemas(schema: JsonSchema, root: JsonSchema): JsonSchema[] {
+function conjunctiveSchemas(schema: JsonSchema, root: JsonSchema, validator?: Ajv): JsonSchema[] {
   const seen = new Set<JsonSchema>();
   const fragments: JsonSchema[] = [];
   function visit(current: JsonSchema) {
     if (!current || typeof current !== 'object' || seen.has(current)) return;
     seen.add(current);
     const resolved = resolveMixedSchema(current, root);
-    if (resolved !== current) {
-      visit(resolved);
-      return;
-    }
+    if (resolved !== current) visit(resolved);
+    if (current.$ref && validator?.opts.ignoreKeywordsWithRef) return;
     fragments.push(current);
     current.allOf?.forEach(visit);
   }
@@ -233,6 +243,35 @@ export const schemaSupportsDataType = (
   return schemaType === dataType || (schemaType === 'number' && dataType === 'integer');
 };
 
+function mixedControlLocation(
+  parentSchema: JsonSchema,
+  authoredSchema: JsonSchema,
+  resolvedSchema: JsonSchema,
+  rootSchema: JsonSchema,
+  control: ControlElement,
+  path: string,
+) {
+  const { scope } = control;
+  if (!scope || scope === '#') return;
+  const keys = scope
+    .replace(/^#?\//, '')
+    .split('/')
+    .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
+  const scopedSchema = readSegments(parentSchema, keys) as JsonSchema | undefined;
+  if (scopedSchema === undefined) return;
+  if (
+    !isEqual(scopedSchema, authoredSchema) &&
+    !isEqual(resolveMixedSchema(scopedSchema, rootSchema), resolvedSchema)
+  )
+    return;
+  const scopedPathLength = Paths.fromScoped(control).split('.').length;
+  return {
+    keys,
+    scope,
+    path: path.split('.').slice(0, -scopedPathLength).join('.'),
+  };
+}
+
 export const createMixedRenderInfos = (
   parentSchema: JsonSchema,
   schema: JsonSchema,
@@ -262,17 +301,31 @@ export const createMixedRenderInfos = (
               : undefined,
         }));
 
+  const location = mixedControlLocation(
+    parentSchema,
+    schema,
+    resolvedInputSchema,
+    rootSchema,
+    control,
+    path,
+  );
   return schemas.map((resolvedSchema) => {
     const normalizedSchema = normalizeMixedSchema(resolvedSchema, rootSchema);
     const schemaForType = cleanSchema(cloneDeep(normalizedSchema));
+    omitInapplicableConjuncts(schemaForType, rootSchema);
     narrowMixedAlternatives(schemaForType, resolvedSchema, rootSchema);
-    let dispatchSchema = schemaForType;
-    let dispatchPath = path;
-    let scope = '#';
+    return {
+      ...branchDetail(schemaForType),
+      resolvedSchema: schemaForType,
+      label: `${normalizedSchema.type}`,
+    };
+  });
 
-    const detailsForSchema = control.options
-      ? control.options[`${schemaForType.type}-detail`]
-      : undefined;
+  function branchDetail(schemaForType: JsonSchema) {
+    const dispatchSchema = location
+      ? (replaceAtSegments(cloneDeep(parentSchema), location.keys, schemaForType) as JsonSchema)
+      : schemaForType;
+    const detailsForSchema = control.options?.[`${schemaForType.type}-detail`];
     const schemaControl = detailsForSchema
       ? {
           ...control,
@@ -280,33 +333,10 @@ export const createMixedRenderInfos = (
         }
       : control;
 
-    if (control.scope) {
-      const segments = control.scope.split('/');
-      const startFromRoot = segments[0] === '#' || segments[0] === '';
-      const startIndex = startFromRoot ? 1 : 0;
-
-      if (segments.length > startIndex) {
-        const schemaPath = segments
-          .slice(startIndex)
-          .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
-        const scopedSchema = get(parentSchema, schemaPath);
-        if (
-          scopedSchema !== undefined &&
-          (isEqual(scopedSchema, schema) ||
-            isEqual(resolveMixedSchema(scopedSchema, rootSchema), resolvedInputSchema))
-        ) {
-          dispatchSchema = cloneDeep(parentSchema);
-          set(dispatchSchema, schemaPath, schemaForType);
-          scope = control.scope;
-          dispatchPath = path
-            .split('.')
-            .slice(0, -Paths.fromScoped(control).split('.').length)
-            .join('.');
-        }
-      }
-    }
-
-    const fallback = createControlElement(scope);
+    const fallback = preserveDetailGeneration(
+      createControlElement(location?.scope ?? '#'),
+      schemaControl.options?.detail,
+    );
     const uischema = findUISchema(
       uischemas,
       schemaForRegistry(schemaForType.type, dispatchSchema),
@@ -317,14 +347,12 @@ export const createMixedRenderInfos = (
       rootSchema,
     );
 
-    return {
-      schema: uischema === fallback ? dispatchSchema : schemaForType,
-      resolvedSchema: schemaForType,
-      uischema: mixedCompositionUiSchema(uischema, control, schemaForType),
-      path: uischema === fallback ? dispatchPath : path,
-      label: `${normalizedSchema.type}`,
-    };
-  });
+    const ui = mixedCompositionUiSchema(uischema, control, schemaForType);
+    if (uischema === fallback && location) {
+      return { schema: dispatchSchema, uischema: ui, path: location.path };
+    }
+    return { schema: schemaForType, uischema: ui, path };
+  }
 };
 
 function narrowMixedAlternatives(schema: JsonSchema, authored: JsonSchema, root: JsonSchema) {
@@ -363,7 +391,7 @@ function mixedCompositionUiSchema(
   const options = {
     validateActiveBranch,
     ...(variant === 'tab' ? { variant } : {}),
-    ...(format === 'tabs' || format === 'cards' ? { format } : {}),
+    ...(['tabs', 'cards'].includes(format) ? { format } : {}),
     ...ui.options,
   };
   return { ...ui, options };
@@ -382,17 +410,13 @@ const treeNodeId = (rootPath: string, segments: string[]) =>
     ? `$segments:${JSON.stringify([rootPath, ...segments])}`
     : toMixedTreeNodeId([rootPath, ...segments].filter(Boolean).join('.'));
 
-const ownKey = (value: unknown, key: string): unknown =>
-  value !== null && typeof value === 'object' && ownsProperty(value, key)
-    ? (value as Record<string, unknown>)[key]
-    : undefined;
-
-const readSegments = (value: unknown, segments: string[]): unknown =>
-  segments.reduce(ownKey, value);
-
 export function mixedTreeArrayTargets(value: unknown, segments: string[]): unknown[] {
-  const targets: unknown[] = [];
-  for (const key of segments) {
+  return mixedTreeArrayTargetEntries(value, segments).map(({ identity }) => identity);
+}
+
+export function mixedTreeArrayTargetEntries(value: unknown, segments: string[]) {
+  const targets: { depth: number; identity: unknown }[] = [];
+  for (const [index, key] of segments.entries()) {
     const child = ownKey(value, key);
     if (Array.isArray(value)) {
       // Only a unique object reference can identify the same occurrence after
@@ -401,23 +425,11 @@ export function mixedTreeArrayTargets(value: unknown, segments: string[]): unkno
         child !== null &&
         typeof child === 'object' &&
         value.indexOf(child) === value.lastIndexOf(child);
-      targets.push(toRaw(unique ? child : value));
+      targets.push({ depth: index + 1, identity: toRaw(unique ? child : value) });
     }
     value = child;
   }
   return targets;
-}
-
-function replaceAtSegments(value: unknown, segments: string[], replacement: unknown): unknown {
-  const [key, ...remaining] = segments;
-  if (key === undefined) return replacement;
-  const next = replaceAtSegments(ownKey(value, key), remaining, replacement);
-  if (Array.isArray(value)) {
-    const copy = [...value];
-    copy[Number(key)] = next;
-    return copy;
-  }
-  return { ...(value as Record<string, unknown>), [key]: next };
 }
 
 export const buildMixedTreeFromData = (
@@ -446,10 +458,10 @@ export const buildMixedTreeFromData = (
     retainedSlot?: 'array-item' | 'dynamic-property',
   ): MixedTreeNode {
     const currentSchema = resolveMixedSchema(authoredSchema, rootSchema);
-    const fragments = conjunctiveSchemas(currentSchema, rootSchema);
+    const fragments = conjunctiveSchemas(authoredSchema, rootSchema, validator);
     const jsonType = getJsonDataType(value) ?? getSchemaDefaultType(currentSchema);
-    const locked =
-      inheritedReadonly || fragments.some((schema) => (schema as JsonSchema7).readOnly === true);
+    const locked = inheritedReadonly || childSchemaIsReadonly(segments, fragments);
+    const editable = enabled && !locked;
     const presentSchema = treePresentationSchema(
       currentSchema,
       jsonType,
@@ -461,15 +473,16 @@ export const buildMixedTreeFromData = (
     const node: MixedTreeNode = {
       nodeId: treeNodeId(path, segments),
       segments,
+      schemaFragments: fragments,
       needsIsolatedEditor,
       isArrayItem: retainedSlot === 'array-item',
       isDynamicProperty: retainedSlot === 'dynamic-property',
       data: value,
-      title: getDisplayTitle(title, jsonType),
+      title,
       jsonType,
       label: title,
-      canRename: enabled && !locked && allowRename,
-      canDelete: enabled && !locked && allowDelete,
+      canRename: editable && allowRename,
+      canDelete: editable && allowDelete,
       control: createTreeNodeControl(
         presentSchema,
         currentPath,
@@ -479,51 +492,86 @@ export const buildMixedTreeFromData = (
       ),
     };
 
-    if (value === null || typeof value !== 'object') return node;
-    const entries = Object.entries(value);
-    const array = Array.isArray(value);
-    const canDeleteChild = childDeletionGuard(value, fragments, restrict, validator, rootSchema);
-    const children = entries.flatMap(([key, child]) => {
-      const childType = getJsonDataType(child);
-      if (!showPrimitives && childType !== 'object' && childType !== 'array') return [];
+    const children = collectChildren(value, authoredSchema, fragments, segments, locked);
+    if (children.length) node.children = children;
+    return node;
+  }
 
-      const childTitle = array ? `Item ${key}` : key || '""';
-      const childSchema =
-        (array
-          ? getArrayItemSchema(fragments, Number(key), rootSchema)
-          : findPropertySchema(fragments, key, rootSchema)) ??
-        createFallbackChildSchema(childTitle);
-      const required = fragments.some((schema) => schema.required?.includes(key));
-      const dynamic = !array && isDynamicProperty(fragments, key);
-      return [
-        nodeFor(
+  function collectChildren(
+    value: unknown,
+    authoredSchema: JsonSchema,
+    fragments: JsonSchema[],
+    segments: string[],
+    locked: boolean,
+  ) {
+    if (value === null || typeof value !== 'object') return [];
+    const canDeleteChild = childDeletionGuard(value, fragments, restrict, () =>
+      containsRemovalGuard(validator, authoredSchema, rootSchema),
+    );
+    const visible = (child: unknown) =>
+      showPrimitives || (child !== null && typeof child === 'object');
+    const entries = Object.entries(value).filter(([, child]) => visible(child));
+    if (Array.isArray(value)) {
+      return entries.map(([key, child]) => {
+        const title = `Item ${key}`;
+        const childSchema =
+          getArrayItemSchema(fragments, Number(key), rootSchema) ??
+          createFallbackChildSchema(title);
+        return nodeFor(
           child,
           childSchema,
           [...segments, key],
-          childTitle,
+          title,
           locked,
-          dynamic && (!restrict || !required),
-          canDeleteChild(key, required),
-          array ? 'array-item' : dynamic ? 'dynamic-property' : undefined,
-        ),
-      ];
+          false,
+          canDeleteChild(key, false),
+          'array-item',
+        );
+      });
+    }
+
+    return entries.map(([key, child]) => {
+      const title = key || '""';
+      const childSchema =
+        findPropertySchema(fragments, key, rootSchema, validator) ??
+        createFallbackChildSchema(title);
+      const required = fragments.some((schema) => schema.required?.includes(key));
+      const dynamic = isDynamicProperty(fragments, key);
+      return nodeFor(
+        child,
+        childSchema,
+        [...segments, key],
+        title,
+        locked,
+        dynamic && (!restrict || !required),
+        canDeleteChild(key, required),
+        dynamic ? 'dynamic-property' : undefined,
+      );
     });
-    if (children.length) node.children = children;
-    return node;
   }
 
   return [nodeFor(data, schema, [], label, readonly)];
 };
 
+function childSchemaIsReadonly(segments: string[], schemas: JsonSchema[]) {
+  return segments.length > 0 && schemas.some((schema) => (schema as JsonSchema7).readOnly === true);
+}
+
+function copyWithoutKey(object: object, key: string) {
+  const copy = { ...object } as Record<string, unknown>;
+  delete copy[key];
+  return copy;
+}
+
 function childDeletionGuard(
   value: object,
   schemas: JsonSchema[],
   restrict: boolean,
-  validator: Ajv | undefined,
-  root: JsonSchema,
+  getContainsGuard: () => ReturnType<typeof containsRemovalGuard>,
 ) {
   if (Array.isArray(value)) {
-    const canDeleteItem = arrayItemDeletionGuard(value, schemas, restrict, validator, root);
+    const containsGuard = restrict ? getContainsGuard() : undefined;
+    const canDeleteItem = arrayItemDeletionGuard(value, schemas, restrict, containsGuard);
     return (key: string) => canDeleteItem(Number(key));
   }
   const length = Object.keys(value).length;
@@ -535,14 +583,12 @@ function arrayItemDeletionGuard(
   values: unknown[],
   schemas: JsonSchema[],
   restrict: boolean,
-  validator: Ajv | undefined,
-  root: JsonSchema,
+  containsGuard: ReturnType<typeof containsRemovalGuard>,
 ) {
   const prefix = Math.max(0, ...schemas.map(tupleSize));
   const minimum = restrict ? Math.max(0, ...schemas.map((schema) => schema.minItems ?? 0)) : 0;
-  const guard = restrict ? containsRemovalGuard(validator, schemas[0], root) : undefined;
   return (index: number) =>
-    index >= prefix && values.length > minimum && guard?.(values, [index]) !== false;
+    index >= prefix && values.length > minimum && containsGuard?.(values, [index]) !== false;
 }
 
 function hasLiteralProperty(schemas: JsonSchema[], value: unknown) {
@@ -561,8 +607,9 @@ function treePresentationSchema(
   rootSchema: JsonSchema,
   isRoot: boolean,
 ) {
-  if (!isRoot && (schema.type !== undefined || schema.allOf || schema.anyOf || schema.oneOf)) {
-    if (schema.type !== type || schema.allOf || schema.anyOf || schema.oneOf) return schema;
+  if (!isRoot) {
+    const composed = schema.allOf || schema.anyOf || schema.oneOf;
+    if (composed || (schema.type !== undefined && schema.type !== type)) return schema;
   }
   if (type === 'object') return prepareObjectSchema(schema);
   if (type === 'array')
@@ -654,6 +701,7 @@ export const useMixedTree = (input: {
   control: ComputedRef<any>;
   computedLabel: ComputedRef<string>;
   resolvedSchema: ComputedRef<JsonSchema | undefined>;
+  authoredReference?: ComputedRef<JsonSchema | undefined>;
   valueType: ComputedRef<JsonDataType | null>;
   handleChange: (path: string, value: unknown) => void;
   restrict: () => boolean;
@@ -661,6 +709,8 @@ export const useMixedTree = (input: {
   translate?: () => Translator;
 }) => {
   const navigationContext = inject(MixedTreeNavigationContextSymbol, undefined);
+  const form = useJsonForms(true);
+  const pending = usePendingEdits();
   const inParentTree = computed(() => navigationContext?.active?.() ?? !!navigationContext);
   const isComplex = computed(
     () => input.valueType.value === 'object' || input.valueType.value === 'array',
@@ -674,6 +724,10 @@ export const useMixedTree = (input: {
   const activeNodeId = ref(toMixedTreeNodeId(input.control.value.path));
   const openedNodeIds = ref<string[]>([]);
   const treeSearch = ref('');
+  const rootSegments = computed(() => {
+    const path: string = input.control.value.path;
+    return path ? path.split('.') : [];
+  });
   const showPrimitivesInTree = ref(false);
   const primitiveToggleLabel = computed(() => {
     const translate = input.translate?.();
@@ -686,7 +740,6 @@ export const useMixedTree = (input: {
   });
   const renamingNodeId = ref<string | null>(null);
   const renameValue = ref('');
-  const renameError = ref<string | null>(null);
   const renameComposing = ref(false);
   let renameRoot: unknown;
   let fallbackValidator: Ajv | undefined;
@@ -706,7 +759,9 @@ export const useMixedTree = (input: {
     showTreeView.value
       ? buildMixedTreeFromData(
           input.control.value.data,
-          input.resolvedSchema.value ?? input.control.value.schema,
+          input.authoredReference?.value ??
+            input.resolvedSchema.value ??
+            input.control.value.schema,
           input.control.value.rootSchema,
           input.control.value.path,
           input.computedLabel.value,
@@ -761,7 +816,48 @@ export const useMixedTree = (input: {
     return rows;
   });
 
-  function selectSegments(segments: string[]) {
+  let selecting = false;
+  let deleting = false;
+  let disposed = false;
+  onScopeDispose(() => (disposed = true));
+
+  async function selectSegments(segments: string[]) {
+    const { path } = input.control.value;
+    const previous = activeNodeId.value;
+    const destination = treeNodeId(path, segments);
+    if (selecting || !nodesById.value.has(destination)) return;
+    if (destination === previous || !pending.pending.value) {
+      applyTreeSelection(segments);
+      return;
+    }
+
+    const readTarget = () => toRaw(readSegments(input.control.value.data, segments));
+    let expected: unknown;
+    selecting = true;
+    try {
+      const resolved = await pending.resolve(() => (expected = readTarget()));
+      // A Web Component host can replace its data prop from the emitted change event.
+      await nextTick();
+      if (resolved && selectionIsCurrent() && Object.is(readTarget(), expected)) {
+        applyTreeSelection(segments);
+      }
+    } finally {
+      selecting = false;
+    }
+
+    function selectionIsCurrent() {
+      const control = input.control.value;
+      return (
+        !disposed &&
+        control.visible !== false &&
+        control.path === path &&
+        activeNodeId.value === previous &&
+        nodesById.value.has(destination)
+      );
+    }
+  }
+
+  function applyTreeSelection(segments: string[]) {
     const rootPath = input.control.value.path;
     activeNodeId.value = treeNodeId(rootPath, segments);
     const ancestors = segments.map((_, index) => treeNodeId(rootPath, segments.slice(0, index)));
@@ -793,7 +889,7 @@ export const useMixedTree = (input: {
         while (segments.length && !nodes.has(treeNodeId(rootPath, segments))) {
           segments.pop();
         }
-        selectSegments(segments);
+        applyTreeSelection(segments);
       }
       const rootNodeId = toMixedTreeNodeId(rootPath);
       openedNodeIds.value = [...new Set([rootNodeId, ...openedNodeIds.value])].filter((id) =>
@@ -810,6 +906,10 @@ export const useMixedTree = (input: {
     hasNestedContent: boolean;
   }>();
   const needsDeleteConfirmation = computed(() => pendingDelete.value !== undefined);
+  watchEffect(() => {
+    const request = pendingDelete.value;
+    if (request && !targetFor(request.nodeId)?.node.canDelete) cancelDelete();
+  });
   const deleteConfirmationMessage = computed(() => {
     const translate = input.translate?.();
     const prompt = 'Delete the selected value?';
@@ -818,10 +918,17 @@ export const useMixedTree = (input: {
     const warning = 'This will remove all nested content.';
     return `${message} ${translate?.('mixed.deleteNested', warning) ?? warning}`;
   });
-  watch([() => input.control.value.data, () => input.control.value.path], () => {
-    pendingDelete.value = undefined;
-    cancelRename();
-  });
+  watch(
+    [
+      () => input.control.value.data,
+      () => input.control.value.path,
+      () => input.control.value.visible,
+    ],
+    () => {
+      cancelDelete();
+      cancelRename();
+    },
+  );
 
   const toggleNodeOpen = (node: MixedTreeNode) => {
     if ((node.children?.length ?? 0) === 0) {
@@ -844,7 +951,6 @@ export const useMixedTree = (input: {
     renamingNodeId.value = current.nodeId;
     renameRoot = input.control.value.data;
     renameValue.value = current.segments[current.segments.length - 1] ?? '';
-    renameError.value = null;
   }
 
   function cancelRename() {
@@ -852,12 +958,40 @@ export const useMixedTree = (input: {
     renameComposing.value = false;
     renameRoot = undefined;
     renameValue.value = '';
-    renameError.value = null;
   }
 
-  usePendingEdits().register({
+  const renameNode = computed(() =>
+    renamingNodeId.value === null ? undefined : nodesById.value.get(renamingNodeId.value),
+  );
+  const renameTarget = computed(() => {
+    const node = renameNode.value;
+    return node && targetFor(node.nodeId);
+  });
+  const renameValidators = computed(() => {
+    const root = input.control.value.rootSchema;
+    const validator = input.validator() ?? (fallbackValidator ??= createAjv());
+    return renameTarget.value?.schemas.map((schema) =>
+      createPropertyNameValidator(schema, root, validator, (errors) =>
+        formatTreeNameErrors(errors, (schema as JsonSchema7).propertyNames),
+      ),
+    );
+  });
+  const renameError = computed(() => {
+    const target = renameTarget.value;
+    return !target || renameComposing.value ? undefined : validateRename(target, renameValue.value);
+  });
+  const renameChanged = computed(() => {
+    const segments = renameNode.value?.segments;
+    return !!segments && renameValue.value !== segments[segments.length - 1];
+  });
+  pending.register({
     cancel: cancelRename,
+    isPending: () => renameChanged.value,
     isBlocked: () => renameComposing.value || !!renameError.value,
+    flush() {
+      const node = renameNode.value;
+      if (node && (renameChanged.value || renameError.value)) commitRename(node);
+    },
   });
 
   function renameInputEvents(node: MixedTreeNode) {
@@ -884,18 +1018,17 @@ export const useMixedTree = (input: {
   }
 
   function targetFor(nodeId: string) {
+    const control = input.control.value;
+    if (control.visible === false) return;
     const node = nodesById.value.get(nodeId);
     const key = node?.segments[node.segments.length - 1];
     if (!node || key === undefined) return;
     const parentSegments = node.segments.slice(0, -1);
-    const root = input.control.value.data;
+    const root = control.data;
     const parent = readSegments(root, parentSegments);
     if (!parent || typeof parent !== 'object' || !ownsProperty(parent, key)) return;
-    const parentNode = nodesById.value.get(treeNodeId(input.control.value.path, parentSegments));
-    const schemas = conjunctiveSchemas(
-      parentNode?.control.schema ?? {},
-      input.control.value.rootSchema,
-    );
+    const parentNode = nodesById.value.get(treeNodeId(control.path, parentSegments));
+    const schemas = parentNode?.schemaFragments ?? [];
     return { node, key, parentSegments, parent, root, schemas };
   }
 
@@ -908,18 +1041,20 @@ export const useMixedTree = (input: {
 
   function validateRename(target: NonNullable<ReturnType<typeof targetFor>>, name: string) {
     const { parent, schemas } = target;
-    const { config, rootSchema, uischema } = input.control.value;
-    const validator = input.validator() ?? (fallbackValidator ??= createAjv());
+    const { config, uischema } = input.control.value;
     const allowEmpty =
       (uischema.options?.allowEmptyPropertyNames ?? config?.allowEmptyPropertyNames) === true;
-    for (const schema of schemas) {
+    for (const [index, schema] of schemas.entries()) {
       const failure = additionalPropertyNameError(
         name,
         schema,
         parent,
         allowEmpty,
-        createPropertyNameValidator(schema, rootSchema, validator),
+        renameValidators.value?.[index] ?? (() => undefined),
         input.translate?.(),
+        undefined,
+        target.key,
+        input.validator(),
       );
       if (failure) return failure;
     }
@@ -929,55 +1064,72 @@ export const useMixedTree = (input: {
     if (renamingNodeId.value !== node.nodeId || renameComposing.value) return;
     const target = targetFor(node.nodeId);
     const name = renameValue.value;
-    if (!target?.node.canRename || target.root !== renameRoot || target.key === name) {
+    if (!target?.node.canRename || target.root !== renameRoot) {
       cancelRename();
       return;
     }
 
-    const error = validateRename(target, name);
-    if (error) {
-      renameError.value = error;
-      return;
-    }
+    if (renameError.value) return;
+    if (target.key === name) return cancelRename();
     const { key, parent, parentSegments } = target;
     const updatedData = Object.fromEntries(
       Object.entries(parent).map(([entry, value]) => [entry === key ? name : entry, value]),
     );
     writeParent(target, updatedData);
-    selectSegments([...parentSegments, name]);
+    applyTreeSelection([...parentSegments, name]);
     cancelRename();
   }
 
-  function updateIsolatedNode(nodeId: string, previous: unknown, value: unknown): boolean {
+  function propertyNameMessage(node: MixedTreeNode) {
+    if (node.isArrayItem || !node.segments.length) return;
+    const parent = [...rootSegments.value, ...node.segments.slice(0, -1)];
+    const errors = propertyNameErrors(form?.core, parent).get(
+      node.segments[node.segments.length - 1],
+    );
+    if (errors) return formatTreeNameErrors(errors);
+  }
+
+  function formatTreeNameErrors(errors: ErrorObject[], schema?: JsonSchema) {
+    return getCombinedErrorMessage(
+      errors,
+      form?.i18n?.translateError ?? defaultErrorTranslator,
+      input.translate?.() ?? defaultTranslator,
+      schema,
+    );
+  }
+
+  function isolatedEditTarget(nodeId: string, previous: unknown) {
     const target = targetFor(nodeId);
     if (
       !target?.node.needsIsolatedEditor ||
       !target.node.control.enabled ||
       target.node.control.readonly
     )
-      return false;
-    if (!Object.is(toRaw(ownKey(target.parent, target.key)), toRaw(previous))) return false;
+      return;
+    if (Object.is(toRaw(ownKey(target.parent, target.key)), toRaw(previous))) return target;
+  }
+
+  function updateIsolatedNode(nodeId: string, previous: unknown, value: unknown): boolean {
+    const target = isolatedEditTarget(nodeId, previous);
+    if (!target) return false;
     const { parent, key } = target;
     const retainSlot = target.node.isDynamicProperty || target.node.isArrayItem;
     const next =
       value === undefined && retainSlot
         ? retainedValueOnClear(previous, target.node.control.schema.type)
         : value;
-    if (Object.is(next, previous) || (next === undefined && !target.node.canDelete)) return false;
-    if (Array.isArray(parent)) {
-      if (next === undefined) return false;
-      const copy = [...parent];
-      copy[Number(key)] = next;
-      writeParent(target, copy);
-    } else {
-      const copy = { ...parent, [key]: next };
-      if (next === undefined) delete copy[key];
-      writeParent(target, copy);
+    if (Object.is(next, previous)) return false;
+    if (next === undefined) {
+      if (!target.node.canDelete || Array.isArray(parent)) return false;
+      writeParent(target, copyWithoutKey(parent, key));
+      return true;
     }
+    writeParent(target, replaceAtSegments(parent, [key], next));
     return true;
   }
 
   function deleteNode(node: MixedTreeNode) {
+    if (deleting) return;
     const target = targetFor(node.nodeId);
     if (!target?.node.canDelete) return;
     const control = input.control.value;
@@ -1007,7 +1159,41 @@ export const useMixedTree = (input: {
       };
       return;
     }
-    removeNode(target);
+    void removeAfterEdits(target);
+  }
+
+  async function removeAfterEdits(target: NonNullable<ReturnType<typeof targetFor>>) {
+    if (deleting) return;
+    if (!pending.pending.value) {
+      removeNode(target);
+      return;
+    }
+
+    const { path } = input.control.value;
+    const { key, parent, node, root } = target;
+    const value = ownKey(parent, key);
+    const rows = mixedTreeArrayTargets(root, node.segments);
+    const isSameTarget = (current: NonNullable<ReturnType<typeof targetFor>>) => {
+      if (!Object.is(ownKey(current.parent, key), value)) return false;
+      const currentRows = mixedTreeArrayTargets(current.root, node.segments);
+      return (
+        rows.length === currentRows.length && rows.every((row, i) => Object.is(row, currentRows[i]))
+      );
+    };
+    let settledRoot: unknown;
+    deleting = true;
+    try {
+      const settled = await pending.resolve(() => (settledRoot = input.control.value.data));
+      // Allow the host to apply any replacement triggered by a flushed edit.
+      await nextTick();
+      if (disposed || !settled || input.control.value.path !== path) return;
+      const current = targetFor(node.nodeId);
+      if (current?.node.canDelete && current.root === settledRoot && isSameTarget(current)) {
+        removeNode(current);
+      }
+    } finally {
+      deleting = false;
+    }
   }
 
   function removeNode(target: NonNullable<ReturnType<typeof targetFor>>) {
@@ -1023,11 +1209,9 @@ export const useMixedTree = (input: {
       items.splice(Number(key), 1);
       writeParent(target, items);
     } else {
-      const record = { ...parent } as Record<string, unknown>;
-      delete record[key];
-      writeParent(target, record);
+      writeParent(target, copyWithoutKey(parent, key));
     }
-    if (nextSelection) selectSegments(nextSelection);
+    if (nextSelection) applyTreeSelection(nextSelection);
   }
 
   function cancelDelete() {
@@ -1039,7 +1223,7 @@ export const useMixedTree = (input: {
     cancelDelete();
     if (!request || request.path !== input.control.value.path) return;
     const target = targetFor(request.nodeId);
-    if (target?.node.canDelete && target.root === request.root) removeNode(target);
+    if (target?.node.canDelete && target.root === request.root) void removeAfterEdits(target);
   }
 
   const selectCurrentPath = () => {
@@ -1060,6 +1244,7 @@ export const useMixedTree = (input: {
     isSelectedTreeDetail,
     navigationContext,
     openedNodeIds,
+    propertyNameMessage,
     renameError,
     renameInputEvents,
     renameValue,
@@ -1131,9 +1316,10 @@ const findPropertySchema = (
   parents: JsonSchema[],
   propertyName: string,
   rootSchema: JsonSchema,
+  validator?: Ajv,
 ): JsonSchema => {
   const schema = intersectValueSchemas(
-    parents.flatMap((parent) => propertyValueConstraints(parent, propertyName)),
+    parents.flatMap((parent) => propertyValueConstraints(parent, propertyName, validator)),
     rootSchema,
   );
   return isDynamicProperty(parents, propertyName)
@@ -1201,73 +1387,102 @@ const createTreeNodeControl = (
   readonly,
 });
 
-const getDisplayTitle = (label: string, type: JsonDataType): string => {
-  if (label) {
-    return label;
-  }
-  return type === 'array' ? '[]' : '{}';
-};
-
 const isDynamicProperty = (parents: JsonSchema[], key: string): boolean =>
   !parents.some((schema) => ownsProperty(schema.properties ?? {}, key));
 
-const cleanSchema = (schema: JsonSchema) => {
-  const numericKeywords = [
-    'minimum',
-    'maximum',
-    'exclusiveMinimum',
-    'exclusiveMaximum',
-    'multipleOf',
-  ];
-  const validKeywords: Record<string, string[]> = {
-    array: [
-      'items',
-      'minItems',
-      'maxItems',
-      'uniqueItems',
-      'contains',
-      'minContains',
-      'maxContains',
-      'prefixItems',
-      'additionalItems',
-      'unevaluatedItems',
-    ],
-    object: [
-      'properties',
-      'required',
-      'additionalProperties',
-      'minProperties',
-      'maxProperties',
-      'patternProperties',
-      'dependencies',
-      'propertyNames',
-      'dependentRequired',
-      'dependentSchemas',
-      'unevaluatedProperties',
-    ],
-    string: [
-      'minLength',
-      'maxLength',
-      'pattern',
-      'format',
-      'contentEncoding',
-      'contentMediaType',
-      'contentSchema',
-      'formatMinimum',
-      'formatMaximum',
-      'formatExclusiveMinimum',
-      'formatExclusiveMaximum',
-    ],
-    number: numericKeywords,
-    integer: numericKeywords,
-    boolean: [],
-    null: [],
-  };
+const numericKeywords = [
+  'minimum',
+  'maximum',
+  'exclusiveMinimum',
+  'exclusiveMaximum',
+  'multipleOf',
+];
+const typedKeywords: Record<string, string[]> = {
+  array: [
+    'items',
+    'minItems',
+    'maxItems',
+    'uniqueItems',
+    'contains',
+    'minContains',
+    'maxContains',
+    'prefixItems',
+    'additionalItems',
+    'unevaluatedItems',
+  ],
+  object: [
+    'properties',
+    'required',
+    'additionalProperties',
+    'minProperties',
+    'maxProperties',
+    'patternProperties',
+    'dependencies',
+    'propertyNames',
+    'dependentRequired',
+    'dependentSchemas',
+    'unevaluatedProperties',
+  ],
+  string: [
+    'minLength',
+    'maxLength',
+    'pattern',
+    'format',
+    'contentEncoding',
+    'contentMediaType',
+    'contentSchema',
+    'formatMinimum',
+    'formatMaximum',
+    'formatExclusiveMinimum',
+    'formatExclusiveMaximum',
+  ],
+  number: numericKeywords,
+  integer: numericKeywords,
+  boolean: [],
+  null: [],
+};
 
-  const applicableKeywords = new Set(validKeywords[String(schema.type)]);
-  for (const key of Object.values(validKeywords).flat()) {
+const allTypedKeywords = new Set(Object.values(typedKeywords).flat());
+
+const cleanSchema = (schema: JsonSchema) => {
+  const applicableKeywords = new Set(typedKeywords[String(schema.type)]);
+  for (const key of allTypedKeywords) {
     if (!applicableKeywords.has(key)) delete (schema as Record<string, unknown>)[key];
   }
 
   return schema;
 };
+
+function omitInapplicableConjuncts(schema: JsonSchema, root: JsonSchema) {
+  if (!schema.allOf?.length) return;
+  const currentTypeKeywords = new Set(typedKeywords[String(schema.type)]);
+  // Embedded resources can change which document a local pointer resolves against.
+  const mayFollowPointer = !hasSchemaKeyword(
+    root,
+    (candidate) =>
+      candidate !== root && (ownsProperty(candidate, '$id') || ownsProperty(candidate, 'id')),
+  );
+  // Keep uncertain clauses in the rendering view, including cycles and false schemas.
+  let remaining = 256;
+  const branches = schema.allOf.filter((branch) => !isNeutral(branch, new Set()));
+  if (branches.length) schema.allOf = branches as typeof schema.allOf;
+  else delete schema.allOf;
+
+  function isNeutral(candidate: unknown, ancestors: ReadonlySet<object>): boolean {
+    if (candidate === true) return true;
+    if (--remaining < 0 || !isSchemaObject(candidate) || ancestors.has(candidate)) return false;
+    const next = new Set(ancestors).add(candidate);
+    return Object.entries(candidate).every(([key, value]) => {
+      if (key === 'allOf')
+        return Array.isArray(value) && value.every((part) => isNeutral(part, next));
+      if (key === '$ref') {
+        return (
+          mayFollowPointer &&
+          typeof value === 'string' &&
+          isNeutral(localSchemaAt(value, root), next)
+        );
+      }
+      return allTypedKeywords.has(key) && !currentTypeKeywords.has(key);
+    });
+  }
+}

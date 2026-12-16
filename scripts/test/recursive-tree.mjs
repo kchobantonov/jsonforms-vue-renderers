@@ -13,6 +13,9 @@ import { selectOneOf } from './oneof-select.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 import { testRecursiveTuple } from './recursive-tuple.mjs';
 import { testRecursiveRenameComposition } from './recursive-rename.mjs';
+import { testRecursiveLiteralMembers } from './recursive-literal.mjs';
+import { testRecursiveDetailModes } from './recursive-detail-modes.mjs';
+import { startComposition, finishComposition } from './text.mjs';
 
 const branchLayouts = (registry) =>
   registry.map(({ match, uischema }) => ({
@@ -179,17 +182,42 @@ export async function testRecursiveTree(page, tag) {
     uischema: { ...treeUi, scope: '#/properties/invalid' },
   });
   const invalidRoot = invalid.locator('[data-recursive-node]').first();
+  const invalidNav = invalid.getByRole('navigation');
+  const invalidChild = invalidNav.getByRole('button', { name: '1', exact: true });
+  const invalidKeyboard = tag.endsWith('antdv')
+    ? invalidNav.getByRole('textbox', { name: 'for screen reader' })
+    : invalidNav.getByRole('treeitem', { name: 'Review', exact: true });
   try {
+    await invalidRoot.locator('[data-container-validation]').waitFor();
+    const detail = invalid.locator('.jsonforms-recursive-detail');
+    const summary = detail.locator(':scope > [data-error-summary]');
+    const showDetails = detail.getByRole('button', { name: 'Show error details', exact: true });
+    await showDetails.first().press('Enter');
+    await summary.getByText('Children / 1 / Name', { exact: true }).first().waitFor();
+    await invalid.evaluate((el) => {
+      el.locale = 'bg';
+    });
+    await summary.getByText('Деца / 1 / Име', { exact: true }).first().waitFor();
+    await invalid.evaluate((el) => {
+      el.locale = 'en';
+    });
+    await invalidKeyboard.press('ArrowLeft');
+    await invalidChild.waitFor({ state: 'hidden' });
     await invalidRoot.locator('[data-container-validation]').waitFor();
     await invalid.evaluate((el) => {
       el.validationMode = 'ValidateAndHide';
     });
     await invalidRoot.locator('[data-container-validation]').waitFor({ state: 'hidden' });
+    await summary.waitFor({ state: 'hidden' });
     await invalid.evaluate((el) => {
       el.validationMode = 'ValidateAndShow';
     });
     await invalidRoot.locator('[data-container-validation]').waitFor();
-    await invalid.getByRole('navigation').getByRole('button', { name: '1', exact: true }).click();
+    await invalidKeyboard.press('ArrowRight');
+    await invalidChild.click();
+    await showDetails.first().press('Enter');
+    await summary.getByText('Name', { exact: true }).first().waitFor();
+    assert.equal(await summary.getByText('Children / 1 / Name', { exact: true }).count(), 0);
     const name = invalid.getByRole('textbox', { name: 'Name', exact: true });
     await name.fill('review.txt');
     await name.press('Tab');
@@ -199,6 +227,7 @@ export async function testRecursiveTree(page, tag) {
       ({ el }) => el.latestData?.invalid.children[0].name === 'review.txt',
     );
     await invalidRoot.locator('[data-container-validation]').waitFor({ state: 'hidden' });
+    await summary.waitFor({ state: 'hidden' });
     assert.deepEqual(await invalid.evaluate((el) => el.latestErrors), []);
   } finally {
     await invalid.evaluate((el) => el.remove());
@@ -246,10 +275,164 @@ export async function testRecursiveTree(page, tag) {
   } finally {
     await guarded.evaluate((el) => el.remove());
   }
+  await checkDeleteConfirmationDrafts(page, tag, treeUi);
   await checkReadonlyAncestor(page, tag, treeUi);
+  await checkReplacedSelection(page, tag, treeUi);
   await testTreeDepth(page, tag);
   await testRecursiveTuple(page, tag);
   await testRecursiveRenameComposition(page, tag);
+  await testEnclosingTreeConstraints(page, tag);
+  await testRecursiveLiteralMembers(page, tag);
+  await testRecursiveDetailModes(page, tag);
+}
+
+export async function testEnclosingTreeConstraints(page, tag) {
+  const nodeSchema = {
+    type: 'object',
+    required: ['kind'],
+    properties: {
+      name: { type: 'string', minLength: 3 },
+      children: { type: 'array', minItems: 1, items: { $ref: '#/definitions/node' } },
+    },
+    oneOf: [
+      { title: 'File', properties: { kind: { const: 'file' } } },
+      {
+        title: 'Folder',
+        properties: { kind: { const: 'folder' }, children: { type: 'array', maxItems: 2 } },
+      },
+    ],
+  };
+  const input = {
+    kind: 'folder',
+    name: 'Root folder',
+    children: [{ kind: 'file', name: 'Document' }],
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema: { ...nodeSchema, definitions: { node: nodeSchema } },
+    uischema: {
+      type: 'Control',
+      scope: '#',
+      options: {
+        recursiveTree: {
+          childrenProperty: 'children',
+          labelProperty: 'name',
+          detail: { type: 'Control', scope: '#/properties/name' },
+        },
+      },
+    },
+    config: { jsonformsExtended: { confirmation: { default: 'never' } } },
+    data: input,
+  });
+  const nav = form.getByRole('navigation');
+  const child = nav.locator('[data-recursive-node]').filter({
+    has: page.getByRole('button', { name: 'Document', exact: true }),
+  });
+  try {
+    await child.getByRole('button', { name: 'Document', exact: true }).waitFor();
+    assert.equal(await child.getByRole('button', { name: 'Delete', exact: true }).count(), 0);
+    await child.getByRole('button', { name: 'Rename', exact: true }).click();
+    const name = nav.getByRole('textbox', { name: 'Rename node', exact: true });
+    await name.fill('x');
+    await name.press('Enter');
+    assert.deepEqual(await form.evaluate((el) => el.latestData), input);
+    await name.fill('Renamed');
+    await name.press('Enter');
+    await nav.getByRole('button', { name: 'Renamed', exact: true }).waitFor();
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function checkDeleteConfirmationDrafts(page, tag, treeUi) {
+  const form = await mountTemplateForm(page, tag, { schema, data, uischemas, uischema: treeUi });
+  const nav = form.getByRole('navigation');
+  const archive = nav.getByRole('button', { name: 'Archive', exact: true });
+  const remove = nav
+    .locator('[data-recursive-node]')
+    .filter({ has: page.getByRole('button', { name: 'Archive', exact: true }) })
+    .getByRole('button', { name: 'Delete', exact: true });
+  const dialog = form.getByRole('dialog', { name: 'Delete this value?', exact: true });
+  const confirm = dialog.getByRole('button', { name: 'Confirm', exact: true });
+  const content = form
+    .locator('.jsonforms-recursive-detail')
+    .getByRole('textbox', { name: 'Content', exact: true, includeHidden: true });
+  try {
+    await nav.getByRole('button', { name: 'readme.txt', exact: true }).click();
+    const initial = data.populated.children[0].content;
+    assert.equal(await content.inputValue(), initial);
+    await remove.click();
+    await dialog.waitFor();
+    // A composition event can arrive after the confirmation has already opened.
+    await startComposition(content, 'Unfinished content');
+    assert.equal(await form.evaluate((el) => el.latestValidity.pending), true);
+    await confirm.click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+    assert.equal(await content.inputValue(), 'Unfinished content');
+    await finishComposition(content, initial);
+    await content.press('Tab');
+
+    await remove.click();
+    await dialog.waitFor();
+    const editor = await content.elementHandle();
+    try {
+      await confirm.evaluate((button, input) => {
+        input.value = 'Queued content';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        button.click();
+      }, editor);
+    } finally {
+      await editor.dispose();
+    }
+    await archive.waitFor({ state: 'detached' });
+    assert.deepEqual(await form.evaluate((el) => el.latestData.populated.children), [
+      { ...data.populated.children[0], content: 'Queued content' },
+    ]);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function checkReplacedSelection(page, tag, treeUi) {
+  const form = await mountTemplateForm(page, tag, { schema, data, uischemas, uischema: treeUi });
+  const detail = form.locator('.jsonforms-recursive-detail');
+  const name = detail.getByRole('textbox', { name: 'Name', exact: true });
+  const nav = form.getByRole('navigation');
+  const next = nav.getByRole('button', { name: 'Archive', exact: true });
+  try {
+    await name.waitFor();
+    const original = await name.elementHandle();
+    try {
+      await next.evaluate((button, input) => {
+        const host = button.getRootNode().host;
+        host.addEventListener(
+          'change',
+          ({ detail }) => {
+            const [change] = Array.isArray(detail) ? detail : [detail];
+            const populated = JSON.parse(JSON.stringify(change.data.populated));
+            populated.children[1].name = 'Replacement';
+            host.data = { ...change.data, populated };
+          },
+          { once: true },
+        );
+        input.focus();
+        input.value = 'Edited documents';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        button.click();
+      }, original);
+    } finally {
+      await original.dispose();
+    }
+    const replacement = nav.getByRole('button', { name: 'Replacement', exact: true });
+    await replacement.waitFor();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await name.inputValue(), 'Edited documents');
+    assert.equal(await replacement.getAttribute('aria-current'), null);
+    await replacement.press('Enter');
+    assert.equal(await name.inputValue(), 'Replacement');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 async function checkReadonlyAncestor(page, tag, treeUi) {

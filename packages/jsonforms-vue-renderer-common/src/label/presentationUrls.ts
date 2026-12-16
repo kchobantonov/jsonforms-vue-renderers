@@ -4,6 +4,22 @@ export type UrlPolicy = {
   allowImageDataUrls?: boolean;
 };
 
+function schemeAllowed(scheme: string, policy?: UrlPolicy) {
+  if (scheme === 'javascript' || scheme === 'vbscript') return false;
+  const allowed = policy?.allowedSchemes;
+  return Array.isArray(allowed)
+    ? allowed.some((entry) => typeof entry === 'string' && entry.toLowerCase() === scheme)
+    : ['https', 'http', 'mailto'].includes(scheme);
+}
+
+function imageDataAllowed(candidate: string, kind: 'link' | 'image', policy?: UrlPolicy) {
+  return (
+    kind === 'image' &&
+    policy?.allowImageDataUrls === true &&
+    /^data:image\/[a-z0-9.+-]+[;,]/i.test(candidate)
+  );
+}
+
 export function presentationUrl(
   source: unknown,
   policy?: UrlPolicy,
@@ -15,18 +31,7 @@ export function presentationUrl(
   if (!candidate || candidate.replace(/\\/g, '/').startsWith('//')) return undefined;
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(candidate)?.[1]?.toLowerCase();
   if (!scheme) return policy?.allowRelative !== false ? url : undefined;
-  if (scheme === 'data') {
-    return kind === 'image' &&
-      policy?.allowImageDataUrls === true &&
-      /^data:image\/[a-z0-9.+-]+[;,]/i.test(candidate)
-      ? url
-      : undefined;
-  }
-  if (scheme === 'javascript' || scheme === 'vbscript') return undefined;
-  const allowed = Array.isArray(policy?.allowedSchemes)
-    ? policy.allowedSchemes
-    : ['https', 'http', 'mailto'];
-  return allowed.some((entry) => typeof entry === 'string' && entry.toLowerCase() === scheme)
-    ? url
-    : undefined;
+  const allowed =
+    scheme === 'data' ? imageDataAllowed(candidate, kind, policy) : schemeAllowed(scheme, policy);
+  return allowed ? url : undefined;
 }

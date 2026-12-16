@@ -47,6 +47,41 @@ describe('clock picker bounds', () => {
     expect(clockPickerWindow(seconds)).toEqual({ min: '09:30:31', max: '09:30:31', empty: false });
   });
 
+  it.each([
+    ['time', '09:30:00', 34_200_000],
+    ['date-time', '2026-06-15T09:30:00', Date.parse('2026-06-15T09:30:00Z')],
+  ] as const)(
+    'keeps fractional %s limits between representable picker values',
+    (mode, raw, boundary) => {
+      const minimum = resolveClockPickerBounds(
+        control({ formatMinimum: `${raw}.000000000001Z` }),
+        {},
+        mode,
+        false,
+        true,
+      );
+      expect(minimum.min).toBe(boundary + 60_000);
+
+      const exclusiveMaximum = resolveClockPickerBounds(
+        control({ formatExclusiveMaximum: `${raw}.000000000001Z` }),
+        {},
+        mode,
+        true,
+        true,
+      );
+      expect(exclusiveMaximum.max).toBe(boundary);
+
+      const maximum = resolveClockPickerBounds(
+        control({ formatMaximum: `${raw}.999999999999Z` }),
+        {},
+        mode,
+        true,
+        true,
+      );
+      expect(maximum.max).toBe(boundary);
+    },
+  );
+
   it('projects date-time bounds onto the selected calendar day', () => {
     const dated = resolveClockPickerBounds(
       control({

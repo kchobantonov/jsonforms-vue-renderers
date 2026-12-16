@@ -19,6 +19,7 @@
         :aria-labelledby="`${id}-title-${key}`"
         eager
       >
+        <SectionValidationSummary :layout="layout" :element="category.uischema" />
         <DispatchRenderer
           :schema="layout.schema"
           :uischema="category.uischema"
@@ -34,6 +35,7 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ContainerValidationIndicator,

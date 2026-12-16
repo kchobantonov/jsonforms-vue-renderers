@@ -21,9 +21,27 @@ it('extracts string alternatives only when the schema also offers free text', ()
   ).toBeUndefined();
   expect(
     stringEnumSuggestions({
-      anyOf: [{ type: 'string' }, { enum: ['Alpha', 0] }, { enum: ['Beta'] }],
+      anyOf: [{ type: 'string' }, { enum: ['Alpha', 0] }],
     }),
-  ).toEqual(['Alpha', 'Beta']);
+  ).toBeUndefined();
+  expect(
+    stringEnumSuggestions({ anyOf: [{ type: 'string', const: 'Only' }, { enum: ['Alpha'] }] }),
+  ).toBeUndefined();
+});
+
+it('resolves local alternatives and keeps distinct suggestions in schema order', () => {
+  const root: JsonSchema = {
+    definitions: {
+      suggestions: { enum: ['Alpha', 'Shared'] },
+      other: { type: 'string', enum: ['Shared', 'Beta'] },
+      free: { type: 'string', maxLength: 15 },
+    },
+  };
+  const anyOf = ['suggestions', 'other', 'free'].map((key) => ({ $ref: '#/definitions/' + key }));
+  expect(stringEnumSuggestions({ anyOf }, root)).toEqual(['Alpha', 'Shared', 'Beta']);
+  expect(
+    stringEnumSuggestions({ anyOf: [...anyOf, { $ref: '#/definitions/missing' }] }, root),
+  ).toBeUndefined();
 });
 
 it('matches independently parsed JSON and keeps translated labels separate from choice identity', () => {

@@ -35,6 +35,7 @@ type Composition = ReturnType<typeof createRendererComposition<ReturnType<typeof
 export const useAntdvArrayControl: Composition['useArrayControl'] = composition.useArrayControl;
 export const {
   useControl: useAntdvControl,
+  useTextControl: useAntdvTextControl,
   useLayout: useAntdvLayout,
   useLabel: useAntdvLabel,
 } = composition;

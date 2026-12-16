@@ -41,14 +41,13 @@
           @toggle="toggleNodeOpen(item.value)"
           @toggle-primitives="toggleShowPrimitives"
           @start-rename="startRename(item.value)"
+          :rename-error="renameError"
+          :name-error="propertyNameMessage(item.value)"
           :rename-input-events="renameInputEvents"
           @delete="deleteNode(item.value)"
         />
       </TreeItem>
     </TreeRoot>
-    <div v-if="renameError" role="alert" class="jsonforms-shadcn-control-error">
-      {{ renameError }}
-    </div>
   </MixedTreeViewport>
 </template>
 
@@ -72,6 +71,7 @@ const {
   openedNodeIds,
   primitiveToggleLabel,
   renameError,
+  propertyNameMessage,
   renameInputEvents,
   renameValue,
   renamingNodeId,

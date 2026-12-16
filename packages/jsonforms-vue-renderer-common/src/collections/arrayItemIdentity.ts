@@ -1,7 +1,8 @@
 import { resolveData, UPDATE_DATA, type CoreActions } from '@jsonforms/core';
 import { useDispatch, useJsonForms } from '@jsonforms/vue';
-import { computed, provide, watch, type Ref } from 'vue';
+import { computed, nextTick, provide, watch, type Ref } from 'vue';
 import { providePendingEditScope, usePendingEdits } from '../interaction/pendingEdits';
+import { rowsAfterItemEdits, type ArrayItemEdit } from './arrayItemEdits';
 
 interface ItemTarget {
   path: string;
@@ -28,8 +29,8 @@ export function useArrayItemIdentity(path: Readonly<Ref<string>>, active: Ref<nu
     const value = resolveData(form.core?.data, path.value);
     return Array.isArray(value) ? value : emptyRows;
   });
-  const scopedChanges = new WeakMap<unknown[], unknown[]>();
-  let writingItem = false;
+  const scopedChanges = new WeakMap<unknown[], ArrayItemEdit>();
+  let writingItem: number | undefined;
   let nextSelection: number[] | undefined;
 
   // Descendant writes replace their item in place. Collection actions supply the
@@ -39,15 +40,25 @@ export function useArrayItemIdentity(path: Readonly<Ref<string>>, active: Ref<nu
     const prefix = path.value ? `${path.value}.` : '';
     const target = action.type === UPDATE_DATA ? action.path : undefined;
     const withinCollection =
-      target?.startsWith(prefix) && /^\d+(?:\.|$)/.test(target.slice(prefix.length));
+      target?.startsWith(prefix) && /^(\d+)(?:\.|$)/.exec(target.slice(prefix.length));
     const previous = writingItem;
-    writingItem = !!withinCollection;
+    writingItem = withinCollection ? Number(withinCollection[1]) : undefined;
     try {
       dispatch(action);
     } finally {
       writingItem = previous;
     }
   });
+
+  function preserveSelectionAfterWrite(before: unknown[], after: unknown[], selected?: number) {
+    if (writingItem === undefined || before.length !== after.length) return false;
+    scopedChanges.set(before, { rows: after, index: writingItem });
+    return (
+      selected === undefined ||
+      selected === writingItem ||
+      Object.is(before[selected], after[selected])
+    );
+  }
 
   watch(
     rows,
@@ -56,12 +67,8 @@ export function useArrayItemIdentity(path: Readonly<Ref<string>>, active: Ref<nu
         active.value = nextSelection.filter((index) => index < after.length);
         return;
       }
-      if (writingItem && before.length === after.length) {
-        scopedChanges.set(before, after);
-        return;
-      }
       const index = active.value[0];
-      if (index === undefined) return;
+      if (preserveSelectionAfterWrite(before, after, index) || index === undefined) return;
       const next = relocatedIndex(before, after, index);
       if (next === index) return;
       cancelDrafts();
@@ -92,14 +99,18 @@ export function useArrayItemIdentity(path: Readonly<Ref<string>>, active: Ref<nu
     )
       return;
     const current = rows.value;
-    for (
-      let source: unknown[] | undefined = item.rows;
-      source;
-      source = scopedChanges.get(source)
-    ) {
-      if (source === current) return item.index;
-    }
-    return relocatedIndex(item.rows, current, item.index);
+    const source = rowsAfterItemEdits(item.rows, current, item.index, scopedChanges);
+    return source === current ? item.index : relocatedIndex(source, current, item.index);
+  }
+
+  async function mutateRows(indices: readonly number[], action: (indices: number[]) => void) {
+    const targets = indices.map(target);
+    if (!(await pending.resolve())) return;
+    // Host data feedback can arrive in the tick after a local edit settles.
+    await nextTick();
+    if (pending.pending.value) return;
+    const current = targets.map(locate);
+    if (current.every((index): index is number => index !== undefined)) action(current);
   }
 
   function change(action: () => void, selection: number[]) {
@@ -111,5 +122,5 @@ export function useArrayItemIdentity(path: Readonly<Ref<string>>, active: Ref<nu
     }
   }
 
-  return { target, locate, change, settle: pending.resolve };
+  return { target, locate, change, mutateRows, settle: pending.resolve };
 }

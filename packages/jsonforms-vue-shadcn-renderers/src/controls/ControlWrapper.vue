@@ -14,14 +14,12 @@
       {{ displayLabel }}
     </FieldLabel>
     <slot />
-    <FieldError
-      v-if="hasErrors"
-      :id="id ? id + '-error' : undefined"
-      :class="styles?.control.error"
-      >{{ errors }}</FieldError
-    >
+    <FieldError v-if="hasErrors" :id="errorMessageId" :class="styles?.control.error">{{
+      errors
+    }}</FieldError>
     <FieldDescription
       v-else-if="persistentHint && description"
+      :id="feedbackId"
       :class="styles?.control.description"
     >
       {{ description }}
@@ -38,6 +36,7 @@ const props = defineProps<{
   id?: string;
   description?: string;
   errors?: string;
+  feedbackId?: string;
   label?: string;
   computedLabel?: string;
   visible?: boolean;
@@ -49,6 +48,9 @@ const props = defineProps<{
 
 const displayLabel = computed(() => props.label ?? props.computedLabel?.replace(/ \*$/, '') ?? '');
 const hasErrors = computed(() => !!props.errors?.trim());
+const errorMessageId = computed(
+  () => props.feedbackId ?? (props.id ? `${props.id}-error` : undefined),
+);
 const showRequiredMarker = computed(
   () => !!props.required && !props.appliedOptions?.hideRequiredAsterisk,
 );

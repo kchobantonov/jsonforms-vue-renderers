@@ -1,0 +1,12 @@
+.schedule-picker-field {
+  position: relative;
+}
+
+.schedule-picker-input {
+  padding-inline-start: 2.5rem;
+}
+
+.schedule-picker-popover {
+  width: auto;
+  padding: 0;
+}

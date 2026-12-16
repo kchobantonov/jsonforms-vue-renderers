@@ -6,28 +6,42 @@
       <slot
         v-if="first !== undefined && reveal"
         name="reveal"
-        :label="t('collection.firstError', 'Go to first error')"
+        :label="revealLabel"
         :reveal="revealError"
-      />
+      >
+        <component :is="summaryButton" v-bind="summaryButtonProps" @click="revealError">
+          {{ revealLabel }}
+        </component>
+      </slot>
     </div>
+    <CollectionSummaryDisclosure
+      v-if="indicator && summaryButton"
+      :button="summaryButton"
+      :button-props="summaryButtonProps"
+      :control="control"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import type { UISchemaElement } from '@jsonforms/core';
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
-import { computed } from 'vue';
+import { computed, type Component } from 'vue';
 import {
   containerValidation,
   firstInvalidArrayIndex,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+import CollectionSummaryDisclosure from './CollectionSummaryDisclosure.vue';
+import { collectionErrorCount, type CollectionFeedbackControl } from './collectionFeedback';
 
 const props = defineProps<{
-  control: { errors?: string; path: string; uischema: UISchemaElement; data?: unknown };
+  control: CollectionFeedbackControl;
   reveal?: (index: number) => unknown;
+  summaryButton?: Component;
+  summaryButtonProps?: Record<string, unknown>;
 }>();
 const form = useJsonForms();
 const t = useTranslator();
+const revealLabel = computed(() => t.value('collection.firstError', 'Go to first error'));
 const indicator = computed(() =>
   containerValidation(
     form.core,
@@ -50,12 +64,7 @@ const notice = computed(() => {
   const count = indicator.value?.count;
   if (count === undefined)
     return t.value('validation.childrenErrors', 'Some items contain errors.');
-  const fallback = count === 1 ? '1 error in items.' : `${count} errors in items.`;
-  return t.value(
-    count === 1 ? 'validation.childrenErrorCount' : 'validation.childrenErrorsCount',
-    fallback,
-    { count },
-  );
+  return collectionErrorCount(t.value, count);
 });
 </script>
 

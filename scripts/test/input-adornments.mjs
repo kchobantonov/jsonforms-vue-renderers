@@ -9,6 +9,67 @@ const fallback = vector('adornment-translation-and-icon-fallback');
 const textLike = vector('adornment-text-like-variant-coverage');
 const choice = vector('adornment-library-slot-convention');
 
+async function testAdornmentDiagnostics(page, tag) {
+  const data = { title: 'Initial title', volume: 3, source: 'const value = 3;' };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        volume: { type: 'integer', title: 'Volume', minimum: 1, maximum: 5, default: 3 },
+        source: { type: 'string' },
+      },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        {
+          type: 'Control',
+          scope: '#/properties/title',
+          options: { startAdornment: ['Ignored raw entry', { kind: 'text', text: 'Keep me' }] },
+        },
+        {
+          type: 'Control',
+          scope: '#/properties/volume',
+          options: { slider: true, endAdornment: 'Slider suffix' },
+        },
+        {
+          type: 'Control',
+          scope: '#/properties/source',
+          options: { format: 'code', startAdornment: 'Editor prefix' },
+        },
+      ],
+    },
+    data,
+  });
+  try {
+    await form.getByText('Keep me', { exact: true }).waitFor();
+    await form.getByRole('slider', { name: 'Volume' }).waitFor();
+    await form.locator('.monaco-editor').waitFor();
+    const expected = [
+      'adornment.invalid',
+      'adornment.unsupportedVariant',
+      'adornment.unsupportedVariant',
+    ];
+    assert.deepEqual(await form.evaluate((element) => [...element.diagnostics].sort()), expected);
+    for (const text of ['Ignored raw entry', 'Slider suffix', 'Editor prefix']) {
+      assert.equal(await form.getByText(text, { exact: true }).count(), 0);
+    }
+    assert.deepEqual(await form.evaluate((element) => element.latestData), data);
+    assert.equal(await form.evaluate((element) => element.latestValidity.valid), true);
+    const title = form.getByRole('textbox', { name: 'Title', exact: true });
+    await title.fill('Updated title');
+    await title.press('Tab');
+    await page.waitForFunction(
+      (tag) => [...document.querySelectorAll(tag)].at(-1)?.latestData?.title === 'Updated title',
+      tag,
+    );
+    assert.deepEqual(await form.evaluate((element) => [...element.diagnostics].sort()), expected);
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
 async function testSelectAdornments(page, tag) {
   const form = await mountTemplateForm(page, tag, {
     schema: {
@@ -201,4 +262,5 @@ export async function testInputAdornments(page, tag) {
     await page.setViewportSize(viewport);
   }
   await testSelectAdornments(page, tag);
+  await testAdornmentDiagnostics(page, tag);
 }

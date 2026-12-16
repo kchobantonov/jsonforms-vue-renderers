@@ -2,8 +2,13 @@
   <div class="jsonforms-cell-frame">
     <div data-cell-content><slot /></div>
     <div data-cell-feedback><slot name="feedback" /></div>
+    <span v-if="errorId && errors" :id="errorId" hidden>{{ errors }}</span>
   </div>
 </template>
+
+<script setup lang="ts">
+defineProps<{ errorId?: string; errors?: string }>();
+</script>
 
 <style scoped>
 .jsonforms-cell-frame {

@@ -21,8 +21,8 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
  * else is returned as-is. Empty/nullish values fall back to `fallback`.
  */
 export const parseJson = <T>(value: JsonInput, fallback: T): T => {
-  if (value === undefined || value === null || value === '') return fallback;
-  if (typeof value !== 'string') return value as T;
+  if (typeof value !== 'string') return (value ?? fallback) as T;
+  if (!value.length) return fallback;
 
   try {
     return JSON.parse(value) as T;
@@ -54,44 +54,47 @@ export const normalizeJson = (value: JsonInput): any => {
  */
 export const parseData = (value: JsonInput): any => normalizeJson(value);
 
+const booleanValues = new Map<unknown, boolean>([
+  [true, true],
+  [false, false],
+  ['true', true],
+  ['false', false],
+]);
+
 /**
  * Parse a tri-state boolean attribute. Returns `undefined` when the value is
  * not a recognizable boolean so callers can apply their own defaulting logic
  * (e.g. deriving from a `mode`/`color-schema` option instead).
  */
-export const toBoolean = (value: unknown): boolean | undefined => {
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'string') {
-    if (value.toLowerCase() === 'true') return true;
-    if (value.toLowerCase() === 'false') return false;
-  }
-  return undefined;
-};
+export const toBoolean = (value: unknown): boolean | undefined =>
+  booleanValues.get(typeof value === 'string' ? value.toLowerCase() : value);
 
 /**
- * Parse a boolean attribute with a guaranteed fallback. A bare/empty attribute
- * (`<el readonly>`) is treated as `true`.
+ * Parse a boolean attribute, treating an empty value (`<el readonly>`) as true.
+ * An undefined fallback preserves the absence of a recognized boolean.
  */
-export const parseBoolean = (value: boolean | string | undefined, fallback: boolean): boolean => {
-  if (typeof value === 'boolean') return value;
-  if (typeof value !== 'string') return fallback;
-  if (value === '' || value.toLowerCase() === 'true') return true;
-  if (value.toLowerCase() === 'false') return false;
-  return fallback;
-};
+export const parseBoolean = <T extends boolean | undefined>(
+  value: unknown,
+  fallback: T,
+): boolean | T => value === '' || (toBoolean(value) ?? fallback);
+
+type ColorMode = 'dark' | 'light' | 'system';
+const colorModes = new Map<unknown, ColorMode>([
+  ['dark', 'dark'],
+  ['light', 'light'],
+  ['true', 'dark'],
+  ['false', 'light'],
+  [true, 'dark'],
+  [false, 'light'],
+]);
 
 /**
  * The shared dark/light contract across every renderer set:
  * `mode="system" | "dark" | "light"`. Booleans and the strings `true`/`false`
  * are accepted as aliases for `dark`/`light`; anything else is `system`.
  */
-export const parseMode = (value: boolean | string | undefined): 'dark' | 'light' | 'system' => {
-  if (typeof value === 'boolean') return value ? 'dark' : 'light';
-  const normalized = value?.trim().toLowerCase();
-  if (normalized === 'true' || normalized === 'dark') return 'dark';
-  if (normalized === 'false' || normalized === 'light') return 'light';
-  return 'system';
-};
+export const parseMode = (value: unknown): ColorMode =>
+  colorModes.get(typeof value === 'string' ? value.trim().toLowerCase() : value) ?? 'system';
 
 /**
  * Dispatch a composed, bubbling `CustomEvent` on the web component host so that

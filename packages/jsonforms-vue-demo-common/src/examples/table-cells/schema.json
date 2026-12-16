@@ -10,6 +10,12 @@
         "properties": {
           "firstName": { "type": "string", "title": "First name" },
           "lastName": { "type": "string", "title": "Last name" },
+          "badgeNumber": {
+            "type": "string",
+            "title": "Badge number",
+            "maxLength": 6,
+            "pattern": "^[0-9]{6}$"
+          },
           "age": { "type": "integer", "title": "Age", "minimum": 0 },
           "role": {
             "type": "string",

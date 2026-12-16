@@ -26,17 +26,15 @@
 <script setup lang="ts">
 import { mergeProps } from 'vue';
 import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { Textarea } from '@jsonforms-vue-shadcn-ui/textarea';
-import { determineClearValue, useShadcnControl } from '../util';
+import { determineClearValue, useShadcnTextControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import ClearableField from './ClearableField.vue';
 import { inputId, isDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const clearValue = determineClearValue('');
 const {
   control,
   clearable,
@@ -44,20 +42,11 @@ const {
   shadcnProps,
   controlWrapper,
   handleBlur,
-  flushTextChange,
-  pendingTextValue,
   handleFocus,
-  onChange,
   styles,
-} = useShadcnControl(
+  text: { value, events: textInput, commitText, clearText },
+} = useShadcnTextControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => value || clearValue,
-  300,
+  determineClearValue(''),
 );
-const {
-  value,
-  clearText,
-  commitText,
-  events: textInput,
-} = useTextInput(control, appliedOptions, flushTextChange, onChange, undefined, pendingTextValue);
 </script>

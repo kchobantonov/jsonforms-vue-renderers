@@ -6,7 +6,12 @@
     :outlined="bare"
     v-bind="vuetifyProps('v-card')"
   >
-    <GroupRegions :layout="layout" :group="group" :item-class="styles.group.item">
+    <GroupRegions
+      :validation-summary="SectionValidationSummary"
+      :layout="layout"
+      :group="group"
+      :item-class="styles.group.item"
+    >
       <template #disclosure="{ label, controls, expanded, toggle }">
         <VBtn
           type="button"
@@ -23,24 +28,22 @@
       </template>
     </GroupRegions>
   </VCard>
-  <VExpansionPanels
-    v-else-if="showCollapse"
-    :model-value="expanded"
-    multiple
-    @update:model-value="group.toggle()"
-  >
-    <VExpansionPanel value="group">
-      <VExpansionPanelTitle :aria-label="groupLabel">
-        {{ groupLabel }}
-        <GroupIndicators :layout="layout" :has-data="group.hasData.value" />
-      </VExpansionPanelTitle>
-      <VExpansionPanelText eager>
-        <div>
-          <GroupItems v-bind="itemProps" />
-        </div>
-      </VExpansionPanelText>
-    </VExpansionPanel>
-  </VExpansionPanels>
+  <template v-else-if="showCollapse">
+    <VExpansionPanels :model-value="expanded" multiple @update:model-value="group.toggle()">
+      <VExpansionPanel value="group">
+        <VExpansionPanelTitle :aria-label="groupLabel">
+          {{ groupHeading }}
+          <GroupIndicators :layout="layout" :has-data="group.hasData.value" />
+        </VExpansionPanelTitle>
+        <VExpansionPanelText eager>
+          <div>
+            <GroupItems v-bind="itemProps" />
+          </div>
+        </VExpansionPanelText>
+      </VExpansionPanel>
+    </VExpansionPanels>
+    <SectionValidationSummary :layout="layout" />
+  </template>
   <VCard
     v-else-if="showCard"
     :class="groupClasses"
@@ -56,6 +59,7 @@
       {{ layout.label }}
       <GroupIndicators :layout="layout" :has-data="group.hasData.value" />
     </VCardTitle>
+    <SectionValidationSummary :layout="layout" />
     <GroupItems
       v-bind="itemProps"
       :item-component="VCardText"
@@ -65,6 +69,7 @@
   </VCard>
 </template>
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import type { Layout } from '@jsonforms/core';
 import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { useVuetifyLayout } from '@jsonforms/vue-vuetify';
@@ -96,6 +101,9 @@ const itemProps = useGroupItems(layout);
 const showCollapse = computed(() => layout.value.visible && group.collapsible.value);
 const showCard = computed(() => layout.value.visible);
 const groupLabel = computed(() => layout.value.label || 'Group');
+const groupHeading = computed(() =>
+  group.ownsObject.value ? layout.value.label : groupLabel.value,
+);
 const expanded = computed(() => (group.collapsed.value ? [] : ['group']));
 const bare = computed(() => !!appliedOptions.value.bare);
 const elevation = computed(() => (bare.value ? undefined : 2));

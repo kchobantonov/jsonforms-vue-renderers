@@ -12,9 +12,9 @@ const summaryLabel = {
   },
 };
 
-async function mount(page, tag, grid) {
+async function mount(page, tag, grid, blockMarkup = false) {
   await page.evaluate(
-    ({ tag, grid, rows, summaryLabel }) => {
+    ({ tag, grid, rows, summaryLabel, blockMarkup }) => {
       const form = document.createElement(tag);
       form.schema = {
         type: 'object',
@@ -49,7 +49,12 @@ async function mount(page, tag, grid) {
         showEmptyButton: true,
         showRemoveButton: true,
         showTypeIndicator: true,
-        jsonformsExtended: { dynamicValues: { enabled: true } },
+        jsonformsExtended: {
+          dynamicValues: { enabled: true },
+          ...(blockMarkup
+            ? { markup: { markdown: { profile: 'extended', allowHtml: true } } }
+            : {}),
+        },
       };
       form.validationMode = 'ValidateAndShow';
       form.uischema = {
@@ -101,7 +106,18 @@ async function mount(page, tag, grid) {
       );
       document.body.append(form);
     },
-    { tag, grid, rows: search.input.data, summaryLabel },
+    {
+      tag,
+      grid,
+      rows: search.input.data,
+      blockMarkup,
+      summaryLabel: blockMarkup
+        ? {
+            ...summaryLabel,
+            text: '<span>Office</span><blockquote>{city}</blockquote><span>Directory</span>',
+          }
+        : summaryLabel,
+    },
   );
   return page.locator(tag).last();
 }
@@ -129,6 +145,30 @@ async function testGridFilter(form) {
     value: `${expected} · Directory`,
     firstAfterSort: 1,
   });
+}
+
+async function testGridBlockSummaryFilter(page, tag) {
+  const form = await mount(page, tag, true, true);
+  const summary = form.locator('.jsonforms-table-label-summary').filter({ hasText: 'Boston' });
+  await summary
+    .locator('blockquote')
+    .filter({ hasText: /^Boston$/ })
+    .waitFor({ timeout: 8000 });
+  const values = await form.evaluate(async ({ summaryGrid: api }) => {
+    await api.setColumnFilterModel('contact', {
+      filterType: 'text',
+      type: 'contains',
+      filter: 'Boston Directory',
+    });
+    api.onFilterChanged();
+    const matches = [];
+    api.forEachNodeAfterFilter((rowNode) =>
+      matches.push(api.getCellValue({ rowNode, colKey: 'contact' })),
+    );
+    return matches;
+  });
+  assert.deepEqual(values, ['Office Boston Directory']);
+  await form.evaluate((el) => el.remove());
 }
 
 async function testTableSummary(page, tag, grid) {
@@ -235,5 +275,8 @@ async function testTableSummary(page, tag, grid) {
 
 export async function testTableSummaries(page, tag) {
   await testTableSummary(page, tag, false);
-  if (tag.endsWith('vuetify')) await testTableSummary(page, tag, true);
+  if (tag.endsWith('vuetify')) {
+    await testTableSummary(page, tag, true);
+    await testGridBlockSummaryFilter(page, tag);
+  }
 }

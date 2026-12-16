@@ -28,23 +28,23 @@ function receivedValue(handle, property, value) {
 }
 
 async function waitForState(input, expected) {
-  const { checked, mixed, status } = expected;
+  const { checked, mixed = false, status } = expected;
   const handle = await input.elementHandle();
   try {
     await input.page().waitForFunction(
       ({ element, checked, mixed, status }) => {
         const actualState = element.getAttribute('aria-checked') ?? element.dataset.state;
         const actualChecked =
-          ['true', 'checked', 'on'].includes(actualState) || (element.checked ?? false);
+          ['true', 'checked', 'on'].includes(actualState) || element.checked === true;
         const actualMixed =
-          ['mixed', 'indeterminate'].includes(actualState) || (element.indeterminate ?? false);
-        const descriptions = (element.getAttribute('aria-describedby') ?? '').split(/\s+/);
+          ['mixed', 'indeterminate'].includes(actualState) || element.indeterminate === true;
+        const descriptions = element.getAttribute('aria-describedby')?.match(/\S+/g) ?? [];
         const hint = descriptions
           .map((id) => element.getRootNode().getElementById(id))
           .find((node) => node?.matches('.jsonforms-primitive-state'));
         return (
           actualChecked === checked &&
-          actualMixed === (mixed ?? false) &&
+          actualMixed === mixed &&
           (hint?.textContent.trim() ?? '') === status
         );
       },
@@ -66,6 +66,17 @@ async function waitForState(input, expected) {
   } finally {
     await handle.dispose();
   }
+}
+
+async function attemptReadonlyToggle(input) {
+  assert.equal(await input.isEnabled(), true);
+  assert.equal(await input.getAttribute('aria-readonly'), 'true');
+  await input.focus();
+  assert.ok(await input.evaluate((element) => element.getRootNode().activeElement === element));
+  await input.click({ timeout: 5000 });
+  await input.press('Space');
+  await input.press('Enter');
+  await input.press('ArrowRight');
 }
 
 async function testSwitch(page, tag) {
@@ -108,6 +119,10 @@ async function testSwitch(page, tag) {
       await waitForState(input, { checked: false, status: translations.bg['boolean.notSet'] });
       await form.evaluate((el) => (el.readonly = true));
       assert.equal(await input.isDisabled(), true);
+      await form.evaluate((el) => (el.config = { separateReadonlyFromDisabled: true }));
+      await attemptReadonlyToggle(input);
+      await waitForState(input, { checked: false, status: translations.bg['boolean.notSet'] });
+      assert.deepEqual(await form.evaluate((el) => el.latestData), {});
     } finally {
       await handle.dispose();
     }
@@ -154,6 +169,13 @@ async function testNull(page, tag) {
       (el) => el.latestData?.exceptionsChecked === null && el.latestErrors.length === 0,
       handle,
     );
+    await form.evaluate((el) => {
+      el.config = { separateReadonlyFromDisabled: true };
+      el.readonly = true;
+    });
+    await attemptReadonlyToggle(required);
+    await waitForState(required, { checked: true, status: 'Set to null' });
+    await receivedValue(handle, 'exceptionsChecked', null);
   } finally {
     await handle?.dispose();
     await form.evaluate((el) => el.remove());
@@ -175,6 +197,7 @@ async function testCells(page, tag, grid = false) {
   const form = await mountTemplateForm(page, tag, {
     schema: { type: 'object', properties: { rows: array } },
     data: { rows },
+    config: { separateReadonlyFromDisabled: true },
     uischema: control('rows', {
       table: true,
       ...(grid ? { variant: 'ag-grid', agGridOptions: { animateRows: false } } : {}),
@@ -200,6 +223,10 @@ async function testCells(page, tag, grid = false) {
     : row.getByRole('checkbox').nth(1);
   const handle = await form.elementHandle();
   try {
+    await form.evaluate((el) => (el.readonly = true));
+    for (const input of [active, onCall, archived]) await attemptReadonlyToggle(input);
+    assert.deepEqual(await form.evaluate((el) => el.latestData.rows), rows);
+    await form.locator('[data-jsonforms-primitive-clear]').waitFor({ state: 'detached' });
     await waitForState(active, { checked: false, mixed: true, status: 'Invalid boolean value' });
     await waitForState(onCall, { checked: false, status: 'Invalid boolean value' });
     assert.equal(await onCall.getAttribute('role'), 'switch');
@@ -208,6 +235,7 @@ async function testCells(page, tag, grid = false) {
     await cell.getByRole('button', { name: /Validation error:.*boolean/i }).waitFor();
     assert.equal(await row.getByRole('button', { name: /^Validation error:/i }).count(), 3);
     await form.getByText('Some items contain errors.', { exact: true }).waitFor();
+    await form.evaluate((el) => (el.readonly = false));
     await active.press('Space');
     await onCall.press('Space');
     await archived.press('Space');
@@ -264,10 +292,79 @@ async function testDynamicBoolean(page, tag) {
   }
 }
 
+async function testVuetifyCheckboxLayout(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { committer: { type: 'boolean' } } },
+    uischema: control('committer'),
+    data: {},
+    mode: 'dark',
+  });
+  const field = state(form, 'committer');
+  const checkbox = field.getByRole('checkbox', { name: 'Committer', exact: true });
+  try {
+    await checkbox.waitFor();
+    await waitForState(checkbox, { checked: false, mixed: true, status: 'Not set' });
+    const status = field.getByText('Not set', { exact: true });
+    assert.ok((await status.boundingBox()).width <= 1);
+    await checkbox.press('Space');
+    await waitForState(checkbox, { checked: true, status: '' });
+    const clear = field.getByRole('button', { name: 'Clear value', exact: true });
+    await waitForClearVisibility(page, clear, true);
+    assert.ok(await clear.evaluate((element) => element.matches('.v-btn')));
+    const label = await field.locator('label').boundingBox();
+    const button = await clear.boundingBox();
+    assert.ok(Math.abs(label.y + label.height / 2 - (button.y + button.height / 2)) <= 2);
+    await activateClear(page, clear);
+    await waitForState(checkbox, { checked: false, mixed: true, status: 'Not set' });
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testNativePrimitivePermissions(page, tag) {
+  const data = { committer: true, active: true };
+  const ui = fields(
+    control('committer', {
+      antdv: { Checkbox: { disabled: true } },
+      shadcn: { CheckboxRoot: { disabled: true } },
+      vuetify: { 'v-checkbox': { disabled: true } },
+    }),
+    control('active', {
+      toggle: true,
+      antdv: { Switch: { readonly: true } },
+      shadcn: { SwitchRoot: { readonly: true } },
+      vuetify: { 'v-switch': { readonly: true } },
+    }),
+  );
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { committer: { type: 'boolean' }, active: { type: 'boolean' } },
+    },
+    uischema: ui,
+    data,
+  });
+  try {
+    const checkbox = form.getByRole('checkbox', { name: 'Committer', exact: true });
+    const toggle = form.getByRole('switch', { name: 'Active', exact: true });
+    await checkbox.waitFor();
+    assert.equal(await checkbox.isDisabled(), true);
+    await attemptReadonlyToggle(toggle);
+    assert.deepEqual(await form.evaluate((element) => element.latestData), data);
+    assert.equal(await form.getByRole('button', { name: 'Clear value' }).count(), 0);
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
 export async function testPrimitivePresence(page, tag) {
   await testSwitch(page, tag);
+  await testNativePrimitivePermissions(page, tag);
   await testNull(page, tag);
   await testCells(page, tag);
   await testDynamicBoolean(page, tag);
-  if (tag.endsWith('vuetify')) await testCells(page, tag, true);
+  if (tag.endsWith('vuetify')) {
+    await testCells(page, tag, true);
+    await testVuetifyCheckboxLayout(page, tag);
+  }
 }

@@ -44,79 +44,85 @@
 
 <script setup lang="ts">
 import { ExtendedDispatchRenderer as DispatchRenderer } from '../components/ExtendedDispatchRenderer';
-import type { JsonFormsSubStates, Layout } from '@jsonforms/core';
-import { rendererProps, useJsonFormsLayout } from '@jsonforms/vue';
-import { computed, inject, reactive, ref, useId, watch, type HTMLAttributes } from 'vue';
-import { splitCssSize, useLayoutSlots } from '../util/layoutState';
+import type { Layout } from '@jsonforms/core';
+import { rendererProps, useJsonFormsLayout, useTranslator } from '@jsonforms/vue';
 import {
+  authoredLayoutChildren,
   resolveLayoutItem,
-  resolveLayoutSizing,
-  presentationWarning,
-  watchUIDiagnostics,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+import { computed, reactive, ref, useId, watch, type HTMLAttributes } from 'vue';
+import { useSplitLayout } from '../util/useSplitLayout';
 import { measureSplitterPair, resizeSplitterPair } from '../util/splitterSizing';
 
 const props = defineProps(rendererProps<Layout>());
 const { layout } = useJsonFormsLayout(props);
-const form = inject<JsonFormsSubStates>('jsonforms');
-const options = computed(() => layout.value.uischema.options);
-const config = computed(() => layout.value.config);
-const horizontal = computed(() => layout.value.uischema.type === 'HorizontalLayout');
-const direction = computed(() => (horizontal.value ? 'row' : 'column'));
+const translate = useTranslator();
+const { direction, horizontal, panes, resizable, sizing, splitterStyle, watchDiagnostics } =
+  useSplitLayout(layout);
 const axis = computed(() => (horizontal.value ? 'width' : 'height'));
 const splitter = ref<HTMLElement>();
 const id = useId();
 const paneId = (index: number) => `${id}-pane-${index}`;
-const slots = useLayoutSlots(layout);
-const resizable = computed(() => {
-  const authored = options.value?.resizable;
-  return typeof authored === 'boolean' ? authored : config.value?.resizable !== false;
-});
-const sizing = computed(() =>
-  resolveLayoutSizing(options.value, config.value, direction.value, true),
-);
-const panes = computed(() =>
-  slots.value.map((slot) => ({
-    ...slot,
-    ...resolveLayoutItem(slot.element, slot.index, sizing.value),
-  })),
-);
-const splitterStyle = computed(() => ({
-  ...sizing.value.style,
-  gap: `calc(${sizing.value.style.gap} / 2)`,
-  height:
-    splitCssSize(options.value?.height) ??
-    splitCssSize(config.value?.height) ??
-    (horizontal.value ? undefined : '20rem'),
-  minHeight: splitCssSize(options.value?.minHeight) ?? splitCssSize(config.value?.minHeight),
-}));
 
-const sizes = reactive(new Map<number, number>());
+const sizes = reactive(new Map<number, { pixels: number; neighbor: number }>());
 const panelStyle = ({ index, style }: (typeof panes.value)[number]) => {
   const runtimeSize = sizes.get(index);
-  return runtimeSize === undefined ? style : { ...style, flex: `0 1 ${runtimeSize}px` };
+  return runtimeSize === undefined ? style : { ...style, flex: `0 1 ${runtimeSize.pixels}px` };
 };
 const ranges = ref<{ value: number; min: number; max: number }[]>([]);
 let drag:
   | {
+      divider: HTMLElement;
       pointer: number;
       start: number;
       sign: number;
       pair: ReturnType<typeof measureSplitterPair>;
     }
   | undefined;
-const splitterPanes = computed(() => slots.value.map(({ index }) => index).join(','));
-const authoredSizing = computed(() =>
-  JSON.stringify(layout.value.uischema.elements.map((element) => element.options?.layout)),
+const splitterPanes = computed(() => panes.value.map(({ index }) => index).join(','));
+// Only a change to pane identity or authored geometry invalidates a resize.
+const authoredPaneSizing = computed(() => {
+  const elements = authoredLayoutChildren(layout.value.uischema.elements);
+  return JSON.stringify(
+    elements.map((element, index) => [
+      element.type,
+      'scope' in element ? element.scope : undefined,
+      element.options?.part,
+      resolveLayoutItem(element, index, sizing.value).style,
+    ]),
+  );
+});
+const sizeInputs = computed(() =>
+  JSON.stringify([
+    direction.value,
+    layout.value.path,
+    sizing.value.gap,
+    sizing.value.minimum,
+    splitterStyle.value.height,
+    splitterStyle.value.minHeight,
+  ]),
 );
 
-watch([direction, authoredSizing, () => layout.value.path], () => sizes.clear());
-watch([splitterPanes, direction, resizable], () => {
-  drag = undefined;
+watch([authoredPaneSizing, sizeInputs], () => {
+  cancelDrag();
+  sizes.clear();
 });
+watch(splitterPanes, () => {
+  cancelDrag();
+  const positions = new Map(panes.value.map(({ index }, position) => [index, position]));
+  for (const [index, { neighbor }] of sizes) {
+    const position = positions.get(index);
+    const adjacent = positions.get(neighbor);
+    // Resize overrides belong to the separator that joined the two panes.
+    if (position === undefined || adjacent === undefined || Math.abs(position - adjacent) !== 1) {
+      sizes.delete(index);
+    }
+  }
+});
+watch([splitter, resizable], cancelDrag);
 
 watch(
-  [splitter, splitterPanes, axis, resizable],
+  [splitter, splitterPanes, axis, resizable, authoredPaneSizing, sizeInputs],
   ([element, , dimension, interactive], _previous, onCleanup) => {
     if (!element || !interactive) return;
     const panels = element.querySelectorAll<HTMLElement>(':scope > [data-split-pane]');
@@ -141,42 +147,28 @@ function dividerProps(index: number, paneIndex: number): HTMLAttributes {
   if (!resizable.value) return { 'aria-orientation': orientation };
   const number = index + 1;
   const fallback = `Resize pane ${number}`;
-  const label =
-    form?.i18n?.translate?.('layout.resizePane', fallback, { index: number }) ?? fallback;
+  const label = translate.value('layout.resizePane', fallback, { index: number }) ?? fallback;
+  const { value, min, max } = ranges.value[index] ?? {};
   return {
     'aria-orientation': orientation,
     tabindex: 0,
     'aria-label': label.replace('{index}', String(number)),
     'aria-controls': paneId(paneIndex),
-    'aria-valuenow': ranges.value[index]?.value,
-    'aria-valuemin': ranges.value[index]?.min,
-    'aria-valuemax': ranges.value[index]?.max,
+    'aria-valuenow': value,
+    'aria-valuemin': min,
+    'aria-valuemax': max,
   };
 }
 
-function diagnostics() {
-  if (!layout.value.visible) return [];
-  const authored = options.value?.resizable ?? config.value?.resizable;
-  const invalid = authored !== undefined && typeof authored !== 'boolean';
-  const warnings = [
-    ...sizing.value.diagnostics,
-    ...panes.value.flatMap((pane) => pane.diagnostics),
-  ];
-  if (invalid)
-    warnings.push(
-      presentationWarning('splitLayout.invalidResizable', 'resizable must be a boolean.'),
-    );
-  return warnings;
-}
-watchUIDiagnostics(diagnostics, (diagnostic) => diagnostic.message);
+watchDiagnostics();
 
 const pointerPosition = (event: PointerEvent) => (horizontal.value ? event.clientX : event.clientY);
 const signFor = (divider: HTMLElement) =>
   horizontal.value && getComputedStyle(divider).direction === 'rtl' ? -1 : 1;
 const applySize = (pair: ReturnType<typeof measureSplitterPair>, requested: number) => {
   const [first, second] = resizeSplitterPair(pair, requested);
-  sizes.set(pair.first.index, first);
-  sizes.set(pair.second.index, second);
+  sizes.set(pair.first.index, { pixels: first, neighbor: pair.second.index });
+  sizes.set(pair.second.index, { pixels: second, neighbor: pair.first.index });
 };
 function startResize(event: PointerEvent) {
   if (!resizable.value || event.button !== 0 || drag) return;
@@ -185,14 +177,26 @@ function startResize(event: PointerEvent) {
   event.preventDefault();
   divider.focus();
   divider.setPointerCapture(event.pointerId);
-  drag = { pointer: event.pointerId, start: pointerPosition(event), sign: signFor(divider), pair };
+  drag = {
+    divider,
+    pointer: event.pointerId,
+    start: pointerPosition(event),
+    sign: signFor(divider),
+    pair,
+  };
 }
 function dragResize(event: PointerEvent) {
   if (!drag || event.pointerId !== drag.pointer) return;
   applySize(drag.pair, drag.pair.first.size + (pointerPosition(event) - drag.start) * drag.sign);
 }
 function stopResize(event: PointerEvent) {
-  if (event.pointerId === drag?.pointer) drag = undefined;
+  if (event.pointerId === drag?.pointer) cancelDrag();
+}
+function cancelDrag() {
+  const active = drag;
+  drag = undefined;
+  if (active?.divider.hasPointerCapture(active.pointer))
+    active.divider.releasePointerCapture(active.pointer);
 }
 function resizeWithKeyboard(event: KeyboardEvent) {
   if (!resizable.value) return;

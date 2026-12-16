@@ -9,9 +9,12 @@
     :required="showRequiredMarker"
     :validate-status="errors ? 'error' : undefined"
     :wrapper-col="{ span: 24 }"
-    :help="help"
+    :help="identifiedHelp ? undefined : help"
   >
     <slot />
+    <template v-if="identifiedHelp" #help>
+      <span :id="identifiedHelp">{{ help }}</span>
+    </template>
   </FormItem>
 </template>
 
@@ -24,6 +27,8 @@ const props = defineProps<{
   id?: string;
   description?: string;
   errors?: string;
+  errorId?: string;
+  feedbackId?: string;
   label?: string;
   computedLabel?: string;
   visible?: boolean;
@@ -36,6 +41,9 @@ const props = defineProps<{
 const FormItem = Form.Item;
 const help = computed(
   () => props.errors || (props.persistentHint && props.description) || undefined,
+);
+const identifiedHelp = computed(() =>
+  help.value ? (props.feedbackId ?? (props.errors ? props.errorId : undefined)) : undefined,
 );
 const displayLabel = computed(() => props.label ?? props.computedLabel?.replace(/ \*$/, '') ?? '');
 const showRequiredMarker = computed(

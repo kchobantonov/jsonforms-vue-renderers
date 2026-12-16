@@ -46,17 +46,38 @@ function createRuleValidator(
   return ajv;
 }
 
-function sameResources(previous: Map<string, Resource>, next: Map<string, Resource>) {
+function sameRegistrations(
+  previous: ReadonlyMap<string, unknown>,
+  next: ReadonlyMap<string, unknown>,
+) {
   return (
     previous.size === next.size &&
-    [...next].every(([key, resource]) => previous.get(key) === resource)
+    [...next].every(([key, registration]) => previous.get(key) === registration)
+  );
+}
+
+function validatorRegistrations(host: Ajv, formId: string) {
+  return {
+    resources: registeredResources(host, formId),
+    formats: new Map(Object.entries(host.formats)),
+    keywords: new Map(Object.entries(host.RULES.all)),
+  };
+}
+
+type Registrations = ReturnType<typeof validatorRegistrations>;
+
+function sameValidatorRegistrations(previous: Registrations, next: Registrations) {
+  return (
+    sameRegistrations(previous.resources, next.resources) &&
+    sameRegistrations(previous.formats, next.formats) &&
+    sameRegistrations(previous.keywords, next.keywords)
   );
 }
 
 export function formRuleValidator(form: JsonFormsSubStates) {
   const schema = computed(() => cloneDeep(form.core?.schema));
   let current:
-    | { host: Ajv; root: JsonSchema | undefined; resources: Map<string, Resource>; ajv: Ajv }
+    | { host: Ajv; root: JsonSchema | undefined; registrations: Registrations; ajv: Ajv }
     | undefined;
   return (condition: AnySchema, data: unknown) => {
     const host = form.core?.ajv;
@@ -64,13 +85,18 @@ export function formRuleValidator(form: JsonFormsSubStates) {
     const root = schema.value;
     const schemaId = host.opts.schemaId ?? '$id';
     const formId = normalizeId((root as { $id?: string; id?: string } | undefined)?.[schemaId]);
-    const resources = registeredResources(host, formId);
+    const registrations = validatorRegistrations(host, formId);
     if (
       current?.host !== host ||
       current.root !== root ||
-      !sameResources(current.resources, resources)
+      !sameValidatorRegistrations(current.registrations, registrations)
     ) {
-      current = { host, root, resources, ajv: createRuleValidator(host, root, resources) };
+      current = {
+        host,
+        root,
+        registrations,
+        ajv: createRuleValidator(host, root, registrations.resources),
+      };
     }
     return current.ajv.validate(condition, data) === true;
   };

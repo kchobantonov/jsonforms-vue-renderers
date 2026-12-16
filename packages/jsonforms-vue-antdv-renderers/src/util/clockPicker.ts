@@ -30,7 +30,7 @@ function asSeconds(clock: string | undefined, fallback: number) {
 
 export function useAntdvClockPicker(
   control: Readonly<Ref<{ path: string; schema: JsonSchema }>>,
-  options: Readonly<Ref<{ restrict?: boolean; views?: unknown }>>,
+  options: Readonly<Ref<{ ampm?: boolean; restrict?: boolean; views?: unknown }>>,
   formats: Readonly<Ref<string>>,
   mode: ClockPickerMode,
   nativeOptions: () => NativeOptions,
@@ -40,6 +40,7 @@ export function useAntdvClockPicker(
     showHour: views.value?.includes('hours'),
     showMinute: views.value?.includes('minutes'),
     showSecond: views.value?.includes('seconds') ?? formats.value.includes('s'),
+    use12Hours: options.value.ampm === true && views.value?.includes('hours') !== false,
   }));
   const bounds = useClockPickerBounds(
     control,

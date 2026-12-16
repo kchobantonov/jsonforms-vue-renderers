@@ -18,8 +18,6 @@ import { appFaAliases } from '../icons/fa';
 import { appMdiAliases } from '../icons/mdi';
 import { useAppStore } from '../store';
 import { themes } from './themes';
-import { getLightDarkTheme } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
-import { useMediaQuery } from '@vueuse/core';
 
 function toIconSetAliases(iconset: string) {
   // we can add vue-vuetify icons setoverrides here if needed or use the default provided base on the iconset
@@ -53,24 +51,8 @@ function toBlueprint(value: string): Blueprint {
 }
 
 function createVuetifyInstance(appStore: ReturnType<typeof useAppStore>) {
-  let defaultTheme = appStore.theme;
   const themeNames = ['light', 'dark', 'system', ...Object.keys(themes ?? {})];
-
-  if (!themeNames.includes(defaultTheme)) {
-    defaultTheme = appStore.dark === undefined ? 'system' : appStore.dark ? 'dark' : 'light';
-
-    if (defaultTheme === 'system') {
-      const isPreferredDark = useMediaQuery('(prefers-color-scheme: dark)');
-
-      appStore.theme = getLightDarkTheme(
-        appStore.dark ?? isPreferredDark.value,
-        appStore.theme,
-        (theme) => themeNames.includes(theme),
-      );
-    } else {
-      appStore.theme = defaultTheme;
-    }
-  }
+  const defaultTheme = themeNames.includes(appStore.theme) ? appStore.theme : 'system';
 
   return createVuetify({
     components,

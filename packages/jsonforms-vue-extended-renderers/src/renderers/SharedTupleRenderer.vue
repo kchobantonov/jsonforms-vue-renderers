@@ -24,6 +24,7 @@
       />
       <TupleTail
         :control="control"
+        :dispatch-schema="props.schema"
         :definition="definition"
         :position-props="positionProps"
         :delete-dialog="deleteDialog"

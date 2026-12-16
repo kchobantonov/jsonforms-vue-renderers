@@ -1,5 +1,21 @@
 <template>
+  <span
+    v-if="inspecting"
+    :id="id"
+    ref="inspection"
+    role="group"
+    :aria-label="label || chooseLabel"
+    :aria-invalid="!!error"
+    tabindex="0"
+    class="jsonforms-color-inspection"
+    @focus="$emit('focus')"
+    @blur="$emit('blur')"
+  >
+    <span class="jsonforms-color-swatch" :style="{ '--color-swatch': swatch }" aria-hidden="true" />
+    {{ readonlyValue || t('color.empty', 'No color') }}
+  </span>
   <button
+    v-else
     ref="trigger"
     :id="id"
     type="button"
@@ -14,7 +30,11 @@
   <dialog ref="dialog" class="jsonforms-color-dialog" :aria-label="chooseLabel" @close="end">
     <label>
       {{ t('color.channels', 'Color channels') }}
-      <select v-model="view" @change="channelDraft = undefined">
+      <select
+        class="jsonforms-color-dialog-control"
+        v-model="view"
+        @change="channelDraft = undefined"
+      >
         <option value="hex">Hex</option>
         <option value="hex3">Hex3</option>
         <option value="rgb">RGB</option>
@@ -24,6 +44,7 @@
     <input type="color" :value="nativeValue" :aria-label="chooseLabel" @change="chooseNative" />
     <input
       type="text"
+      class="jsonforms-color-dialog-control"
       :value="channelText"
       :aria-label="t('color.channelValue', 'Channel value')"
       :aria-invalid="channelDraft !== undefined || undefined"
@@ -47,17 +68,19 @@
       {{ error || t('color.invalid', 'Enter a supported color.') }}
     </p>
     <footer>
-      <button v-if="clearable" type="button" @click="clear">
+      <button v-if="clearable" type="button" class="jsonforms-color-dialog-control" @click="clear">
         {{ t('color.clear', 'Clear color') }}
       </button>
-      <button type="button" @click="dialog?.close()">{{ t('composite.close', 'Close') }}</button>
+      <button type="button" class="jsonforms-color-dialog-control" @click="dialog?.close()">
+        {{ t('composite.close', 'Close') }}
+      </button>
     </footer>
   </dialog>
 </template>
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { parseColor, serializeColor, type ColorSaveFormat, type RgbaColor } from '../core/color';
 
 const props = defineProps<{
@@ -66,12 +89,15 @@ const props = defineProps<{
   color?: RgbaColor;
   format: ColorSaveFormat;
   disabled: boolean;
+  readonlyValue?: string;
   clearable: boolean;
   error?: string;
 }>();
 const emit = defineEmits<{ change: [color: RgbaColor]; clear: []; focus: []; blur: [] }>();
 const t = useTranslator();
 const trigger = ref<HTMLButtonElement>();
+const inspection = ref<HTMLElement>();
+const inspecting = computed(() => props.readonlyValue !== undefined);
 const dialog = ref<HTMLDialogElement>();
 const view = ref<ColorSaveFormat>();
 const channelDraft = ref<string>();
@@ -95,6 +121,7 @@ const channelText = computed(
 );
 
 function open() {
+  if (props.disabled) return;
   channelDraft.value = undefined;
   view.value = props.format;
   dialog.value?.showModal();
@@ -103,7 +130,7 @@ function open() {
 
 function end() {
   channelDraft.value = undefined;
-  trigger.value?.focus();
+  (inspection.value ?? trigger.value)?.focus();
   emit('blur');
 }
 
@@ -136,9 +163,22 @@ watch(
     if (disabled) dialog.value?.close();
   },
 );
+
+watch(inspecting, async (readonly) => {
+  const previous = readonly ? trigger.value : inspection.value;
+  if (!previous?.matches(':focus')) return;
+  await nextTick();
+  (readonly ? inspection.value : trigger.value)?.focus();
+});
 </script>
 
 <style scoped>
+.jsonforms-color-inspection {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .jsonforms-color-trigger {
   display: inline-grid;
   place-items: center;
@@ -165,7 +205,7 @@ watch(
   background: Canvas;
   color: CanvasText;
   border: 1px solid GrayText;
-  border-radius: 0.5rem;
+  border-radius: var(--ant-border-radius, 0.5rem);
   max-width: calc(100vw - 2rem);
   width: 20rem;
   padding: 1rem;
@@ -184,7 +224,7 @@ watch(
 .jsonforms-color-dialog footer {
   justify-content: flex-end;
 }
-.jsonforms-color-dialog :is(button, select, input[type='text']) {
+.jsonforms-color-dialog-control {
   border: 1px solid GrayText;
   border-radius: 0.25rem;
   padding: 0.25rem 0.5rem;

@@ -14,6 +14,12 @@
       />
     </Tabs>
     <!-- Keep potentially large renderer trees outside AntDV's measured tab navigation. -->
+    <SectionValidationSummary
+      v-if="activeEntry"
+      :key="'summary-' + activeEntry.key"
+      :layout="input.layout.value"
+      :element="activeEntry.category.uischema"
+    />
     <DispatchRenderer
       v-if="activeEntry"
       v-bind="dispatchProps(input.layout, activeEntry.category.uischema, activeEntry.originalIndex)"
@@ -23,6 +29,7 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ContainerValidationIndicator,

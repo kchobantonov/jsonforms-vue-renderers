@@ -19,12 +19,37 @@ interface GridTableControl {
   uischema: ControlElement;
 }
 
+interface AddedGridRow {
+  locate: () => number | undefined;
+  focusOnReveal?: boolean;
+}
+
+function clearGridFilters(api: GridApi) {
+  api.setFilterModel(null);
+  api.setGridOption('quickFilterText', '');
+}
+
+function rowHiddenByGridFilters(api: GridApi, index: number) {
+  // Wait for AG Grid to receive the new array before checking its filters.
+  return (
+    (api.getGridOption('rowData')?.length ?? 0) > index &&
+    (api.isColumnFilterPresent() || api.isQuickFilterPresent())
+  );
+}
+
+function displayedRowIndex(api: GridApi, source: number) {
+  for (let index = 0; index < api.getDisplayedRowCount(); index++) {
+    if (api.getDisplayedRowAtIndex(index)?.sourceRowIndex === source) return index;
+  }
+  return -1;
+}
+
 export function useGridTablePages(
   control: Ref<GridTableControl>,
   native: Ref<GridOptions>,
   grid: Ref<GridApi | null>,
-  detail?: RowDetailState,
-  expand?: () => void,
+  detail: RowDetailState,
+  expand: () => void,
 ) {
   const form = useJsonForms();
   const pending = usePendingEdits(form);
@@ -32,6 +57,10 @@ export function useGridTablePages(
     resolveArrayPagination(control.value.uischema.options?.pagination, control.value.config),
   );
   const enabled = computed(() => native.value.pagination ?? settings.value !== false);
+  const sizeSelector = computed(() => native.value.paginationPageSizeSelector);
+  const manualPageSize = computed(
+    () => enabled.value && !native.value.paginationAutoPageSize && sizeSelector.value !== false,
+  );
   const initialSize = computed(() =>
     resolvePageSize(
       native.value.paginationPageSize === undefined
@@ -41,14 +70,17 @@ export function useGridTablePages(
   );
   const page = ref(0);
   const pageSize = ref(initialSize.value);
+  const visiblePageSize = ref(initialSize.value);
+  const pageCount = ref(1);
   const displayedKeys = ref<string[]>([]);
   const pageSizes = computed(() => {
-    const selector = native.value.paginationPageSizeSelector;
-    if (!enabled.value || selector === false) return [];
+    if (!manualPageSize.value) return [];
+    const selector = sizeSelector.value;
     const override = selector === true ? [20, 50, 100] : selector;
     return resolvePageChoices(
       override ? { pageSizeOptions: override } : settings.value,
-      pageSize.value,
+      visiblePageSize.value,
+      initialSize.value,
     );
   });
   const gridPagination = computed(() => ({
@@ -57,42 +89,104 @@ export function useGridTablePages(
     paginationPageSizeSelector: pageSizes.value.length ? pageSizes.value : false,
     suppressPaginationPanel: true,
   }));
-  const offPageIssues = computed(() => {
-    const visible = enabled.value
+  const pageIssues = computed(() =>
+    enabled.value
       ? collectionPageIssues(
           form.core,
           control.value.path,
           displayedKeys.value,
-          pageSize.value,
+          visiblePageSize.value,
         ).filter((issue) => issue.page !== page.value)
-      : [];
-    const filtered = detail?.issues.value.filter(({ name }) => !displayedKeys.value.includes(name));
-    const firstHidden = filtered?.[0];
-    if (!firstHidden) return visible;
-    return [
-      ...visible,
-      {
-        page: -1,
-        name: firstHidden.name,
-        count: filtered.reduce((count, issue) => count + issue.count, 0),
-      },
-    ];
+      : [],
+  );
+  const filteredIssue = computed(() => {
+    const data = control.value.data;
+    if (!Array.isArray(data)) return;
+    const displayed = new Set(displayedKeys.value);
+    const hiddenKeys = Array.from({ length: data.length }, (_, index) => String(index)).filter(
+      (key) => !displayed.has(key),
+    );
+    if (!hiddenKeys.length) return;
+    const [filtered] = collectionPageIssues(
+      form.core,
+      control.value.path,
+      hiddenKeys,
+      hiddenKeys.length,
+    );
+    if (filtered) return { ...filtered, page: -1 };
   });
   const pagerProps = computed<CollectionPagerProps>(() => ({
     page: page.value,
-    pageCount: enabled.value
-      ? Math.max(1, Math.ceil(displayedKeys.value.length / pageSize.value))
-      : 1,
-    pageSize: pageSize.value,
+    pageCount: enabled.value ? pageCount.value : 1,
+    pageSize: visiblePageSize.value,
     pageSizes: pageSizes.value,
     total: displayedKeys.value.length,
-    issues: offPageIssues.value,
+    issues: filteredIssue.value ? [...pageIssues.value, filteredIssue.value] : pageIssues.value,
   }));
 
-  let added: { path: string; index: number; filtersCleared?: boolean } | undefined;
+  let added: AddedGridRow | undefined;
+  const addedHidden = ref(false);
 
   function syncPage(api: GridApi) {
+    const previousSize = visiblePageSize.value;
+    const first = page.value * previousSize;
     page.value = api.paginationGetCurrentPage();
+    pageCount.value = Math.max(1, api.paginationGetTotalPages());
+    visiblePageSize.value = Math.max(1, api.paginationGetPageSize());
+    if (
+      enabled.value &&
+      api.getGridOption('paginationAutoPageSize') &&
+      previousSize !== visiblePageSize.value
+    ) {
+      api.paginationGoToPage(Math.floor(first / visiblePageSize.value));
+    }
+  }
+
+  function scrollToRow(api: GridApi, index: number) {
+    if (enabled.value) {
+      api.paginationGoToPage(Math.floor(index / Math.max(1, api.paginationGetPageSize())));
+    }
+    api.ensureIndexVisible(index);
+  }
+
+  function focusRow(api: GridApi, index: number) {
+    if (index === -1) return;
+    scrollToRow(api, index);
+    const firstColumn = api.getAllDisplayedColumns()[0];
+    if (firstColumn) api.setFocusedCell(index, firstColumn);
+  }
+
+  function revealAddedRow(api: GridApi) {
+    const source = added?.locate();
+    if (source === undefined) {
+      added = undefined;
+      addedHidden.value = false;
+      return;
+    }
+    const index = displayedKeys.value.indexOf(String(source));
+    if (index === -1) {
+      addedHidden.value = rowHiddenByGridFilters(api, source);
+      return;
+    }
+    const focus = added?.focusOnReveal;
+    added = undefined;
+    addedHidden.value = false;
+    if (focus) focusRow(api, index);
+    else scrollToRow(api, index);
+  }
+
+  async function revealFilteredAddition() {
+    const row = added;
+    const api = grid.value;
+    if (!row || !api || !(await pending.resolve())) return;
+    if (!isCurrentAddition(row, api)) return;
+    row.focusOnReveal = true;
+    clearGridFilters(api);
+    syncRows(api);
+  }
+
+  function isCurrentAddition(row: AddedGridRow, api: GridApi) {
+    return added === row && grid.value === api && row.locate() !== undefined;
   }
 
   function syncRows(api: GridApi) {
@@ -100,29 +194,7 @@ export function useGridTablePages(
       const item = api.getDisplayedRowAtIndex(index);
       return item && item.sourceRowIndex >= 0 ? String(item.sourceRowIndex) : '';
     });
-    if (!added) return;
-    if (added.path !== control.value.path) {
-      added = undefined;
-      return;
-    }
-    const index = displayedKeys.value.indexOf(String(added.index));
-    if (index !== -1) {
-      added = undefined;
-      if (enabled.value) api.paginationGoToPage(Math.floor(index / pageSize.value));
-      api.ensureIndexVisible(index);
-      return;
-    }
-    // Wait for AG Grid to receive the new array before deciding that a filter
-    // excludes the appended row. Removing these filters makes Add reveal it.
-    if (
-      !added.filtersCleared &&
-      (api.getGridOption('rowData')?.length ?? 0) > added.index &&
-      (api.isColumnFilterPresent() || api.isQuickFilterPresent())
-    ) {
-      added.filtersCleared = true;
-      api.setFilterModel(null);
-      api.setGridOption('quickFilterText', '');
-    }
+    revealAddedRow(api);
   }
 
   watch([initialSize, enabled, () => control.value.path], () => {
@@ -133,15 +205,9 @@ export function useGridTablePages(
 
   async function navigate(action: (api: GridApi) => void) {
     const scope = control.value.path;
-    const api = grid.value;
-    if (
-      !api ||
-      !enabled.value ||
-      !(await pending.resolve()) ||
-      api !== grid.value ||
-      scope !== control.value.path
-    )
-      return;
+    const current = () => (enabled.value && scope === control.value.path ? grid.value : null);
+    const api = current();
+    if (!api || !(await pending.resolve()) || api !== current()) return;
     action(api);
   }
 
@@ -154,64 +220,64 @@ export function useGridTablePages(
       api.setGridOption('paginationPageSize', size);
       api.paginationGoToPage(Math.floor(first / size));
     });
-  async function revealRow(name: string, includeFiltered: boolean) {
-    const scope = control.value.path;
-    const api = grid.value;
-    const source = Number(name);
-    const data = control.value.data;
-    if (!api || !Array.isArray(data) || source < 0 || source >= data.length) return;
-    const item = data[source];
-    const current = () => {
-      const next = control.value.data;
-      return (
-        api === grid.value &&
-        scope === control.value.path &&
-        Array.isArray(next) &&
-        source < next.length &&
-        Object.is(item, next[source])
-      );
-    };
-    if (!(await pending.resolve()) || !current()) return;
-    expand?.();
-    await nextTick();
-    if (!current()) return;
-    const displayedIndex = () => {
-      for (let i = 0; i < api.getDisplayedRowCount(); i++) {
-        if (api.getDisplayedRowAtIndex(i)?.sourceRowIndex === source) return i;
-      }
-      return -1;
-    };
-    let index = displayedIndex();
-    if (index === -1 && includeFiltered && !detail?.options.value) {
-      api.setFilterModel(null);
-      api.setGridOption('quickFilterText', '');
+  function readTrackedRow(api: GridApi, locate: () => number | undefined) {
+    const source = locate();
+    if (source !== undefined) return { source, index: displayedRowIndex(api, source) };
+  }
+
+  async function resolveDisplayedRow(api: GridApi, locate: () => number | undefined) {
+    const row = readTrackedRow(api, locate);
+    if (row?.index === -1 && !detail.options.value) {
+      clearGridFilters(api);
       await nextTick();
-      if (!current()) return;
       // Vue receives model-updated asynchronously. Read the grid's current
       // model here so focus does not depend on the last rendered pager snapshot.
-      index = displayedIndex();
+      return readTrackedRow(api, locate);
     }
-    if (index !== -1) {
-      if (enabled.value) api.paginationGoToPage(Math.floor(index / pageSize.value));
-      api.ensureIndexVisible(index);
-      const firstColumn = api.getAllDisplayedColumns()[0];
-      if (firstColumn) api.setFocusedCell(index, firstColumn);
-    }
-    await detail?.select(Number(name), true);
+    return row;
   }
-  const revealIssue = (name: string) => revealRow(name, false);
-  const revealFirstError = (index: number) => revealRow(String(index), true);
+
+  function gridRowLookup(api: GridApi, source: number) {
+    const track = detail.trackRow(source);
+    return () => (api === grid.value ? track?.() : undefined);
+  }
+
+  async function focusTrackedRow(api: GridApi, locate: () => number | undefined) {
+    const row = await resolveDisplayedRow(api, locate);
+    if (!row || locate() !== row.source) return;
+    focusRow(api, row.index);
+    await detail.select(row.source, true);
+  }
+
+  async function revealRow(source: number) {
+    const api = grid.value;
+    if (!api) return;
+    const locate = gridRowLookup(api, source);
+    if (locate() === undefined || !(await pending.resolve()) || locate() === undefined) return;
+    expand();
+    await nextTick();
+    await focusTrackedRow(api, locate);
+  }
+  const revealIssue = (name: string) => revealRow(Number(name));
+  function trackAddition(index: number) {
+    const locate = detail.trackRow(index);
+    if (!locate) return;
+    added = { locate };
+    // The model event can run before Vue finishes flushing the Add.
+    if (grid.value) syncRows(grid.value);
+  }
+
   async function addAndReveal(add: () => void, canAdd: () => boolean) {
     const scope = control.value.path;
     if (!(await pending.resolve()) || control.value.path !== scope || !canAdd()) return;
     const data = control.value.data;
     const index = Array.isArray(data) ? data.length : 0;
-    added = { path: scope, index };
     add();
     await nextTick();
     const updated = control.value.data;
-    if (control.value.path === scope && Array.isArray(updated) && updated.length > index)
-      expand?.();
+    if (control.value.path !== scope || !Array.isArray(updated) || updated.length <= index) return;
+    expand();
+    trackAddition(index);
   }
 
   return {
@@ -222,7 +288,9 @@ export function useGridTablePages(
     goToPage,
     changePageSize,
     revealIssue,
-    revealFirstError,
+    revealFirstError: revealRow,
     addAndReveal,
+    addedHidden,
+    revealFilteredAddition,
   };
 }

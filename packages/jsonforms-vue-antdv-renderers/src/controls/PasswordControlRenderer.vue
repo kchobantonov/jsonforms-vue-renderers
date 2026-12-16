@@ -14,14 +14,14 @@
         :placeholder="appliedOptions.placeholder"
         :aria-invalid="!!control.errors"
         :aria-label="appliedOptions.hideLabel ? control.label : undefined"
-        :value="draftText ?? control.data ?? ''"
+        :value="value"
         :segments="segments"
         :clearable="clearable && !control.readonly"
         :action-appearance="actionAppearance"
         actions-in-input
         v-bind="textInput"
         @change="commitCode"
-        @clear="onChange(clearValue)"
+        @clear="clearText()"
         @focus="handleFocus"
         @blur="handleBlur"
       >
@@ -31,7 +31,7 @@
             :status="control.errors ? 'error' : undefined"
             v-bind="{ ...antdvProps('InputPassword'), ...input }"
             :allow-clear="false"
-            @update:value="onChange"
+            @update:value="commitText"
           >
             <template #suffix><PasswordActions v-bind="actions" /></template>
           </Input>
@@ -42,14 +42,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import { CloseOutlined, EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons-vue';
 import {
   InputAdornmentFrame,
   PasswordActions,
   PasswordField,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { passwordBoxCount, useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
+import { usePasswordInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { Button, Input } from 'ant-design-vue';
@@ -64,6 +63,11 @@ const actionAppearance = {
   buttonProps: { type: 'text', size: 'small', shape: 'circle' },
   icons: { clear: CloseOutlined, show: EyeOutlined, hide: EyeInvisibleOutlined },
 };
+const binding = useAntdvControl(
+  useJsonFormsControl(props as RendererProps<ControlElement>),
+  (value) => value || clearValue,
+  300,
+);
 const {
   control,
   appliedOptions,
@@ -71,26 +75,15 @@ const {
   clearable,
   controlWrapper,
   handleBlur,
-  flushTextChange,
   handleFocus,
-  onChange,
   styles,
-} = useAntdvControl(
-  useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => value || clearValue,
-  300,
-);
-const segments = computed(() =>
-  passwordBoxCount(appliedOptions.value.variant, control.value.schema, control.value.data),
-);
-const { draftText, events: textInput } = useTextInput(
-  control,
-  appliedOptions,
-  flushTextChange,
-  onChange,
-);
-function commitCode(value: string) {
-  onChange(value);
-  flushTextChange();
-}
+} = binding;
+const {
+  value,
+  events: textInput,
+  commitText,
+  clearText,
+  segments,
+  commitCode,
+} = usePasswordInput(binding);
 </script>

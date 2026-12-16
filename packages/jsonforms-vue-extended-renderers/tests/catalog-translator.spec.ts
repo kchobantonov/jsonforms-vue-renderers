@@ -34,6 +34,21 @@ it('looks up each key in locale order and preserves misses and empty translation
   expect(translate('missing', 'Fallback')).toBe('Fallback');
 });
 
+it('tries equivalent regional catalog keys before the base locale', () => {
+  const catalogs = {
+    'pt-BR': { title: 'Cadastro', blank: '' },
+    'pt-br': { action: 'Enviar' },
+    pt: { title: 'Registo', back: 'Voltar' },
+    en: { title: 'Registration', reset: 'Reset' },
+  };
+  const translate = createTranslator('pt_br', catalogs);
+  expect(translate('title')).toBe('Cadastro');
+  expect(translate('action')).toBe('Enviar');
+  expect(translate('blank', 'Fallback')).toBe('');
+  expect(translate('back')).toBe('Voltar');
+  expect(translate('reset')).toBe('Reset');
+});
+
 it('substitutes scalar values once in both catalog placeholder styles', () => {
   const translate = createTranslator('en', {
     en: { example: '{limit} / ${size.text} / {flag} / {missing} / {constructor}' },

@@ -9,6 +9,7 @@ export const createPresentationRenderersExample = (): DemoExample =>
     name: 'presentation-renderers',
     label: 'Presentation Renderers',
     data,
+    config: { jsonformsExtended: { security: { urlPolicy: { allowImageDataUrls: true } } } },
     schema: schema as JsonSchema,
     uischema: uischema as UISchemaElement,
   });

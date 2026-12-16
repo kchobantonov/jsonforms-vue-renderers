@@ -7,16 +7,16 @@
     :style="$attrs.style"
   >
     <ClearableField
-      :id="`${control.id}-input`"
+      ref="expression"
       :class="controlBinding?.styles.control.input"
-      :list="suggestionsId"
-      :aria-invalid="!!errors"
-      :disabled="!control.enabled"
-      :readonly="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder ?? 'P1Y2M3DT4H5M6S'"
       :error-messages="errors"
-      v-bind="{ ...presentation, ...vuetifyProps('v-text-field') }"
+      v-bind="{
+        ...presentation,
+        required: controlBinding?.controlWrapper.value.required,
+        ...inputProps,
+      }"
       clearable
       :can-clear="canClear"
       :clear-label="clearLabel"
@@ -30,40 +30,29 @@
       @blur="handleBlur"
     >
       <template #prepend-inner>
-        <VMenu
-          :model-value="open"
-          :close-on-content-click="false"
-          location="bottom start"
-          @update:model-value="toggle"
+        <SchedulePickerMenu
+          :open="open"
+          :disabled="!editable"
+          :label="pickerLabel"
+          @update:open="toggle"
         >
-          <template #activator="{ props: menuProps }">
-            <VBtn
-              v-bind="menuProps"
-              type="button"
-              size="x-small"
-              variant="text"
-              icon="mdi-clock-outline"
-              :disabled="!editable"
-              :aria-label="pickerLabel"
-            />
-          </template>
-          <VCard class="duration-vuetify-surface">
-            <DurationPicker :editor="editor" :widgets="pickerWidgets">
-              <template #mode="mode">
-                <VSelect
-                  :id="mode.id"
-                  :aria-labelledby="mode.labelId"
-                  :model-value="mode.value"
-                  :items="mode.options"
-                  item-title="label"
-                  density="compact"
-                  hide-details
-                  @update:model-value="mode.change"
-                />
-              </template>
-            </DurationPicker>
-          </VCard>
-        </VMenu>
+          <DurationPicker :editor="editor" :widgets="pickerWidgets">
+            <template #select="mode">
+              <VSelect
+                :id="mode.id"
+                :aria-labelledby="mode.labelId"
+                :model-value="mode.value"
+                :items="mode.options"
+                :placeholder="mode.placeholder"
+                item-title="label"
+                density="compact"
+                persistent-placeholder
+                hide-details
+                @update:model-value="mode.change"
+              />
+            </template>
+          </DurationPicker>
+        </SchedulePickerMenu>
       </template>
     </ClearableField>
     <datalist :id="suggestionsId">
@@ -73,50 +62,43 @@
 </template>
 
 <script setup lang="ts">
-import { DurationPicker, useDurationInput } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useControlAppliedOptions } from '@chobantonov/jsonforms-vue-renderer-common';
-import type { ControlElement } from '@jsonforms/core';
+import { useVuetifyControl, useVuetifyFieldPresentation } from '../util/controlFeedback';
+import { DurationPicker, useDurationField } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  rendererProps,
-  useJsonFormsCell,
-  useJsonFormsControl,
-  type RendererProps,
-} from '@jsonforms/vue';
-import { computed, useId } from 'vue';
-import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
-import { VBtn, VCard, VMenu, VSelect, VTextField } from 'vuetify/components';
+  useControlAppliedOptions,
+  useControlOrCell,
+  useControlOrCellWrapper,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import type { ControlElement } from '@jsonforms/core';
+import { rendererProps } from '@jsonforms/vue';
+import { ControlWrapper, determineClearValue } from '@jsonforms/vue-vuetify';
+import { VBtn, VSelect, VTextField } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
+import SchedulePickerMenu from '../components/SchedulePickerMenu.vue';
 import CellContent from '../cells/CellContent.vue';
 import { useVuetifyExtendedCell } from '../cells/common';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
-const renderer = props as RendererProps<ControlElement>;
-const controlBinding = props.asCell ? undefined : useVuetifyControl(useJsonFormsControl(renderer));
-const cellBinding = props.asCell ? useVuetifyExtendedCell(useJsonFormsCell(renderer)) : undefined;
-const binding = (cellBinding ?? controlBinding)!;
-const control = (cellBinding?.cell ?? controlBinding?.control)!;
-const appliedOptions = useControlAppliedOptions({ control });
-const compact = computed(
-  () => props.asCell || (props.uischema.label === false && props.uischema.options?.table === true),
+const { binding, controlBinding, control } = useControlOrCell(
+  props,
+  useVuetifyControl,
+  useVuetifyExtendedCell,
 );
-const wrapper = computed(() => (compact.value ? CellContent : ControlWrapper));
-const wrapperProps = computed(() =>
-  controlBinding && !compact.value
-    ? {
-        ...controlBinding.controlWrapper.value,
-        styles: controlBinding.styles,
-        appliedOptions: appliedOptions.value,
-        isFocused: controlBinding.isFocused.value,
-      }
-    : {},
+const appliedOptions = useControlAppliedOptions({ control });
+const { compact, wrapper, wrapperProps } = useControlOrCellWrapper(
+  props,
+  { control: ControlWrapper, cell: CellContent, compactTable: true },
+  controlBinding,
+  appliedOptions,
 );
 const { handleFocus, handleBlur, vuetifyProps } = binding;
-const editor = useDurationInput(
+const { editor, inputProps, errors, suggestionsId } = useDurationField(
   control,
   appliedOptions,
-  (value) => binding.handleChange(control.value.path, value),
+  binding.handleChange,
   determineClearValue(''),
+  () => vuetifyProps('v-text-field'),
 );
 const {
   canClear,
@@ -124,37 +106,20 @@ const {
   clear,
   clearLabel,
   editable,
-  error,
   open,
   pickerLabel,
   suggestions,
   text,
   toggle,
 } = editor;
-const errors = computed(() => error.value || control.value.errors);
-const suggestionsId = useId();
 const pickerWidgets = {
   input: VTextField,
   inputProps: { density: 'compact', hideDetails: true },
   button: VBtn,
   cancelProps: { variant: 'text', size: 'small' },
   confirmProps: { color: 'primary', size: 'small' },
+  removeProps: { variant: 'text', size: 'small', icon: false, minWidth: 0 },
 };
 
-const presentation = computed(() => ({
-  label: compact.value ? undefined : controlBinding?.computedLabel.value,
-  hint: compact.value ? undefined : controlBinding?.controlWrapper.value.description,
-  persistentHint: !compact.value && controlBinding?.persistentHint(),
-  required: controlBinding?.controlWrapper.value.required,
-  density: compact.value ? ('compact' as const) : undefined,
-  hideDetails: compact.value || undefined,
-}));
+const presentation = useVuetifyFieldPresentation(compact, controlBinding);
 </script>
-
-<style scoped>
-.duration-vuetify-surface {
-  --jsonforms-duration-color: rgb(var(--v-theme-on-surface));
-  --jsonforms-duration-surface: rgb(var(--v-theme-surface));
-  --jsonforms-duration-error: rgb(var(--v-theme-error));
-}
-</style>

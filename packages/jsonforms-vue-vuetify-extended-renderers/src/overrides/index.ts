@@ -11,12 +11,15 @@ import {
   scalarCompositionRendererEntry,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
+  isArrayTableRequested,
   isCheckboxChoiceGroup,
   isChipsChoiceArray,
   isMultiSelectChoiceArray,
   isMixedControl,
   isPasswordControl,
   labelCellSummary,
+  oneOfBranchControlTester,
+  referencedRootTester,
   stringEnumSuggestions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
@@ -27,7 +30,6 @@ import {
   isDateControl,
   isDateTimeControl,
   isEnumControl,
-  isOneOfControl,
   isOneOfEnumControl,
   isIntegerControl,
   isNumberControl,
@@ -45,6 +47,7 @@ import {
   schemaMatches,
   type JsonFormsRendererRegistryEntry,
 } from '@jsonforms/core';
+import { anyOfStringOrEnumControlRendererEntry as upstreamStringSuggestions } from '@jsonforms/vue-vuetify';
 import AnyOfRenderer from './AnyOfRenderer.vue';
 import PrimitiveControlRenderer from './PrimitiveControlRenderer.vue';
 import OneOfTabRenderer from './OneOfTabRenderer.vue';
@@ -75,7 +78,18 @@ const tableArray = and(
 );
 
 // Upstream number and integer controls rank 1. The upstream slider ranks 4.
-const ordinaryObject = rankWith(3, and(isObjectControl, not(optionIs('format', 'code'))));
+const ordinaryObject = rankWith(
+  3,
+  and(referencedRootTester(isObjectControl), not(optionIs('format', 'code'))),
+);
+const stringSuggestions = referencedRootTester(
+  schemaMatches((schema, rootSchema) => stringEnumSuggestions(schema, rootSchema) !== undefined),
+);
+const anyOfControl = referencedRootTester(isAnyOfControl);
+const anyOfFallback = rankWith(4, anyOfControl);
+const composedTableCell = schemaMatches((schema) =>
+  [schema.allOf, schema.anyOf, schema.oneOf].some((branches) => Boolean(branches?.length)),
+);
 
 export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
   choiceCardsRendererEntry,
@@ -84,21 +98,24 @@ export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
   oneOfDropdownRendererEntry,
   scalarCompositionRendererEntry,
   allOfRendererEntry,
-  { tester: rankWith(4, isAnyOfControl), renderer: AnyOfRenderer },
   {
-    tester: rankWith(
-      6,
-      and(
-        isAnyOfControl,
-        schemaMatches((schema) => stringEnumSuggestions(schema) !== undefined),
-      ),
-    ),
+    tester: (...args) => {
+      const fallback = anyOfFallback(...args);
+      if (fallback < 0) return fallback;
+      const upstream = upstreamStringSuggestions.tester(...args);
+      // Upstream also matches untyped enums containing non-string values.
+      return upstream >= fallback && !stringSuggestions(...args) ? upstream + 1 : fallback;
+    },
+    renderer: AnyOfRenderer,
+  },
+  {
+    tester: rankWith(6, and(anyOfControl, stringSuggestions)),
     renderer: TextControlRenderer,
   },
   {
     tester: rankWith(
       5,
-      and(isOneOfControl, or(optionIs('variant', 'tab'), optionIs('format', 'tabs'))),
+      and(oneOfBranchControlTester, or(optionIs('variant', 'tab'), optionIs('format', 'tabs'))),
     ),
     renderer: OneOfTabRenderer,
   },
@@ -107,14 +124,22 @@ export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
       30,
       and(
         optionIs('table', true),
+        optionIs('tableCell', true),
         or(
           (ui, schema, context) => scalarCompositionCellEntry.tester(ui, schema, context) >= 0,
           (ui) => ui.type === 'Control' && !!labelCellSummary(ui.options?.summary),
           and(
-            or(hasOption('detail'), optionIs('tableCell', true)),
-            or(isObjectControl, isObjectArrayControl, isPrimitiveArrayControl),
+            or(
+              isObjectControl,
+              isObjectArrayControl,
+              isPrimitiveArrayControl,
+              isMixedControl,
+              composedTableCell,
+            ),
             not(
               or(
+                isEnumControl,
+                isOneOfEnumControl,
                 isFileArrayControl,
                 isChipsChoiceArray,
                 isMultiSelectChoiceArray,
@@ -155,19 +180,7 @@ export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
     renderer: ArrayTableRenderer,
   },
   {
-    tester: rankWith(
-      6,
-      and(
-        tableArray,
-        or(
-          optionIs('table', true),
-          optionIs('format', 'table'),
-          hasOption('cells'),
-          hasOption('columnDefs'),
-          hasOption('rowDetail'),
-        ),
-      ),
-    ),
+    tester: rankWith(6, and(tableArray, or(isArrayTableRequested, hasOption('cells')))),
     renderer: ArrayTableRenderer,
   },
   {

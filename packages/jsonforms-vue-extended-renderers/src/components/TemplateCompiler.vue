@@ -62,13 +62,24 @@ const emit = defineEmits<{
 }>();
 
 const component = Vue.shallowRef<Component>();
+let compiledComponent: Component | undefined;
 const root = Vue.ref<HTMLElement>();
 const form = useJsonForms(true);
 const discardBlockedUrls = useTemplateUrlPolicy(
   root,
   () => props.layout.config?.jsonformsExtended?.security?.urlPolicy,
 );
-Vue.watch(() => form?.core?.data, discardBlockedUrls, { deep: true });
+Vue.watch(
+  () => form?.core?.data,
+  () => {
+    discardBlockedUrls();
+    if (component.value || !compiledComponent) return;
+    // Retry the same compiled template when its form inputs change.
+    component.value = compiledComponent;
+    emit('ready');
+  },
+  { deep: true },
+);
 const compile = Vue.shallowRef<typeof import('@vue/compiler-dom').compile>();
 const outerSlots = Vue.useSlots();
 const slotPrefix = 'jsonforms:';
@@ -136,7 +147,7 @@ Vue.watch([compile, () => props.template], ([compiler, source]) => {
   try {
     const { code } = compiler(source, { mode: 'function' });
     const render = new Function('Vue', code)(Vue) as RenderFunction;
-    component.value = Vue.markRaw(
+    compiledComponent = Vue.markRaw(
       Vue.defineComponent({
         render: withLiteralSlots(render),
         computed: props.componentComputed,
@@ -146,8 +157,10 @@ Vue.watch([compile, () => props.template], ([compiler, source]) => {
         components: props.componentComponents,
       }),
     );
+    component.value = compiledComponent;
     emit('ready');
   } catch (error) {
+    compiledComponent = undefined;
     component.value = undefined;
     emit('failure', 'render', message(error));
   }

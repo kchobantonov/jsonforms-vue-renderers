@@ -1,14 +1,18 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
+  <ControlWrapper
+    v-bind="controlWrapper"
+    :styles="styles"
+    :applied-options="appliedOptions"
+    :feedback-id="feedback.id"
+  >
     <ClearableTextField
-      :show="clearable && !isReadonlyDisabled(control) && choice.canClear.value"
+      :show="clearable && editable && choice.canClear.value"
       restore-focus
       @clear="choice.clear"
     >
       <RadioGroup
         :id="inputId(control)"
         :class="styles.control.input"
-        :disabled="isReadonlyDisabled(control)"
         :autofocus="appliedOptions.focus"
         role="radiogroup"
         :aria-label="control.label"
@@ -21,10 +25,12 @@
         :status="control.errors ? 'error' : undefined"
         :value="choice.selected.value"
         :options="choice.indexed.value"
-        v-bind="antdvProps('RadioGroup')"
+        v-bind="native"
+        :aria-invalid="feedback.invalid.value || undefined"
+        :aria-describedby="feedback.describe(nativeOptions['aria-describedby'])"
+        @focusin="feedback.focusEvents.onFocusin"
+        @focusout="feedback.focusEvents.onFocusout"
         @update:value="choice.select"
-        @focus="handleFocus"
-        @blur="handleBlur"
       />
     </ClearableTextField>
   </ControlWrapper>
@@ -33,19 +39,28 @@
 <script setup lang="ts">
 import ClearableTextField from './ClearableTextField.vue';
 import {
+  isRadioChoiceEditable,
+  radioChoiceProps,
   resolveChoiceOrientation,
   useChoiceOptions,
+  useRadioFeedback,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
-import { rendererProps, useJsonFormsEnumControl, type RendererProps } from '@jsonforms/vue';
+import {
+  rendererProps,
+  useJsonFormsEnumControl,
+  useJsonFormsOneOfEnumControl,
+  type RendererProps,
+} from '@jsonforms/vue';
 import { Radio } from 'ant-design-vue';
 import { useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
-import { inputId, isReadonlyDisabled } from './common';
+import { inputId } from './common';
 
 import { computed } from 'vue';
 
-const props = defineProps(rendererProps<ControlElement>());
+const props = defineProps({ ...rendererProps<ControlElement>(), oneOf: Boolean });
+const useChoice = props.oneOf ? useJsonFormsOneOfEnumControl : useJsonFormsEnumControl;
 const RadioGroup = Radio.Group;
 const {
   control,
@@ -57,8 +72,14 @@ const {
   handleFocus,
   onChange,
   styles,
-} = useAntdvControl(useJsonFormsEnumControl(props as RendererProps<ControlElement>));
-const choice = useChoiceOptions(control, onChange);
+} = useAntdvControl(useChoice(props as RendererProps<ControlElement>));
+const nativeOptions = computed(() => antdvProps('RadioGroup'));
+const native = computed(() => radioChoiceProps(control.value, nativeOptions.value));
+const feedback = useRadioFeedback(controlWrapper, handleFocus, handleBlur);
+const editable = computed(() => isRadioChoiceEditable(native.value));
+const choice = useChoiceOptions(control, (value) => {
+  if (editable.value) onChange(value);
+});
 const orientation = computed(() =>
   resolveChoiceOrientation(control.value.uischema.options, control.value.config),
 );

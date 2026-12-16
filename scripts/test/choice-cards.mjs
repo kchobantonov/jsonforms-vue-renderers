@@ -19,6 +19,8 @@ function elements(label) {
 }
 
 export async function testChoiceCards(page, tag) {
+  await testScopedCardImage(page, tag);
+  await testCardLabelInterpolation(page, tag);
   const layout = {
     type: 'VerticalLayout',
     elements: [
@@ -117,6 +119,181 @@ export async function testChoiceCards(page, tag) {
 
   await testValueCardClearing(page, tag);
   await testBranchCardClearing(page, tag);
+  await testBranchCardHostReplacement(page, tag);
+  await testChoiceReplacementDuringFlush(page, tag);
+}
+
+async function testScopedCardImage(page, tag) {
+  const badge =
+    'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221%22%20height=%221%22/%3E';
+  const withBadge = { badge };
+  const withoutBadge = { badge: '' };
+  const card = { type: 'ImageView', scope: '#/properties/badge', alt: '' };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        plan: {
+          type: 'object',
+          properties: { badge: { type: 'string' } },
+          enum: [withBadge, withoutBadge],
+        },
+      },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/plan',
+      label: 'Plan',
+      options: {
+        format: 'cards',
+        choices: [
+          { value: withBadge, label: 'With badge', content: card },
+          { value: withoutBadge, label: 'Without badge', content: card },
+        ],
+      },
+    },
+    data: { plan: withBadge },
+  });
+  const images = form.locator('.jsonforms-card img');
+  const selected = form.getByRole('radio', { name: 'With badge', exact: true });
+  const setImagePolicy = (allowed) =>
+    form.evaluate((el, allowImageDataUrls) => {
+      el.config = { jsonformsExtended: { security: { urlPolicy: { allowImageDataUrls } } } };
+    }, allowed);
+  try {
+    await selected.waitFor();
+    assert.equal(await images.count(), 0);
+    assert.ok(await selected.isChecked());
+    await setImagePolicy(true);
+    await images.first().waitFor({ timeout: 5000 });
+    assert.equal(await images.first().getAttribute('src'), badge);
+    await selected.focus();
+    await setImagePolicy(false);
+    await images.first().waitFor({ state: 'detached', timeout: 5000 });
+    assert.ok(await selected.isChecked());
+    assert.ok(await selected.evaluate((el) => el.getRootNode().activeElement === el));
+    assert.deepEqual(await form.evaluate((el) => el.latestData.plan), withBadge);
+    await setImagePolicy(true);
+    await images.first().waitFor({ timeout: 5000 });
+    await chooseCard(form, 'Without badge');
+    await images.first().waitFor({ state: 'detached', timeout: 5000 });
+    assert.deepEqual(await form.evaluate((el) => el.latestData.plan), withoutBadge);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testCardLabelInterpolation(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { owner: { type: 'string' }, plan: { type: 'string', enum: ['basic', 'plus'] } },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/plan',
+      label: 'Plan',
+      options: {
+        format: 'cards',
+        choices: [
+          {
+            value: 'basic',
+            label: 'Basic',
+            content: {
+              type: 'Label',
+              text: '**Owner:** {owner} [Read details](/details)',
+              i18n: 'plan.owner',
+              options: {
+                markup: 'markdown',
+                interpolate: true,
+                textParams: { owner: '{data.owner}' },
+              },
+            },
+          },
+          {
+            value: 'plus',
+            label: 'Plus',
+            content: {
+              type: 'Label',
+              text: 'Legacy: {{ data.owner }}',
+              options: { template: true },
+            },
+          },
+        ],
+      },
+    },
+    config: { jsonformsExtended: { dynamicValues: { enabled: true } } },
+    translations: { de: { 'plan.owner.text': '**Name:** {owner} [Read details](/details)' } },
+    data: { owner: 'Ada', plan: 'basic' },
+  });
+  const selected = form.getByRole('radio', { name: 'Basic', exact: true });
+  const content = form.locator('.jsonforms-card-markup');
+  try {
+    await content.getByText('Owner:', { exact: true }).waitFor({ timeout: 5000 });
+    await content.getByText(/Ada/).waitFor({ timeout: 5000 });
+    await content.getByText(/Read details/).waitFor();
+    assert.equal(await content.locator('a').count(), 0);
+    await form.getByText('Legacy: {{ data.owner }}', { exact: true }).waitFor();
+    await form.getByRole('radio', { name: 'Plus', exact: true }).waitFor();
+    await selected.focus();
+    await form.evaluate((el) => {
+      el.locale = 'de';
+      el.data = { ...el.latestData, owner: 'Grace' };
+    });
+    await content.getByText('Name:', { exact: true }).waitFor({ timeout: 5000 });
+    await content.getByText(/Grace/).waitFor({ timeout: 5000 });
+    assert.ok(await selected.isChecked());
+    assert.ok(await selected.evaluate((el) => el.getRootNode().activeElement === el));
+    await form.evaluate((el) => (el.config = {}));
+    await content.getByText(/Grace/).waitFor({ state: 'hidden', timeout: 5000 });
+    assert.equal(await form.evaluate((el) => el.latestData.plan), 'basic');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testBranchCardHostReplacement(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { contact: combinators.properties.contact } },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/contact',
+      options: { format: 'cards' },
+    },
+    data: { contact: { name: 'Shared' } },
+  });
+  const [firstTitle, secondTitle] = combinators.properties.contact.oneOf.map(({ title }) => title);
+  const first = form.getByRole('radio', { name: firstTitle, exact: true });
+  const second = form.getByRole('radio', { name: secondTitle, exact: true });
+  const email = form.getByRole('textbox', { name: 'Email address', exact: true });
+  const checked = form.getByRole('radio', { checked: true });
+  const confirmation = form.getByRole('dialog', { name: 'Change selection?' });
+  async function resetContact(name) {
+    await form.evaluate((el, name) => (el.data = { contact: { name } }), name);
+    await page.waitForFunction(
+      ([tag, name]) =>
+        [...document.querySelectorAll(tag)].at(-1)?.latestData?.contact?.name === name,
+      [tag, name],
+    );
+    assert.equal(await checked.count(), 0);
+    assert.equal(await email.count(), 0);
+  }
+  try {
+    await chooseCard(form, firstTitle);
+    await email.or(confirmation).waitFor();
+    assert.equal(await confirmation.count(), 0, 'Choosing a branch preserves all enclosing data');
+    assert.ok(await first.isChecked());
+    await resetContact('Reset active choice');
+
+    await chooseCard(form, firstTitle);
+    await email.waitFor();
+    await form.evaluate((el) => (el.data = { contact: { kind: 'phone', phone: '555-1234' } }));
+    await form.getByRole('textbox', { name: 'Phone number', exact: true }).waitFor();
+    assert.ok(await second.isChecked());
+    await resetContact('Reset after switch');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 const clearLabel = 'Изчисти избора';
@@ -140,6 +317,60 @@ function mountValueCards(page, tag) {
     locale: 'bg',
     translations: clearTranslations,
   });
+}
+
+async function testChoiceReplacementDuringFlush(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { note: { type: 'string' }, cardLevel: schema.properties.cardLevel },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [{ type: 'Control', scope: '#/properties/note' }, valueCardControl],
+    },
+    data: { note: 'Initial', cardLevel: false },
+  });
+  const note = form.getByRole('textbox', { name: 'Note', exact: true });
+  const one = form.getByRole('radio', { name: 'One', exact: true });
+  const two = form.getByRole('radio', { name: 'Two', exact: true });
+  try {
+    await note.waitFor();
+    const input = await note.elementHandle();
+    try {
+      await one.evaluate((radio, editor) => {
+        const form = radio.getRootNode().host;
+        form.addEventListener(
+          'change',
+          () => {
+            form.data = { note: 'Host replacement', cardLevel: 2 };
+          },
+          { once: true },
+        );
+        editor.focus();
+        editor.value = 'Pending draft';
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        radio.click();
+      }, input);
+    } finally {
+      await input.dispose();
+    }
+    await page.waitForFunction(
+      (tag) => [...document.querySelectorAll(tag)].at(-1)?.latestData?.note === 'Host replacement',
+      tag,
+    );
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.ok(await two.isChecked());
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      note: 'Host replacement',
+      cardLevel: 2,
+    });
+
+    await chooseCard(form, 'One');
+    assert.ok(await one.isChecked());
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 export async function testChoiceCardsTouch(page, tag) {
@@ -319,8 +550,136 @@ async function valueIs(form, field, expected) {
   await form
     .page()
     .waitForFunction(
-      ([el, field, expected]) => JSON.stringify(el.cardData?.[field]) === JSON.stringify(expected),
+      ([el, field, expected]) =>
+        JSON.stringify((el.cardData ?? el.latestData)?.[field]) === JSON.stringify(expected),
       [await form.elementHandle(), field, expected],
       { timeout: 8000 },
     );
+}
+
+export async function testSoleChoiceCardBranch(page, tag) {
+  const contact = (title) => ({
+    type: 'object',
+    title,
+    description: 'Enter your contact details.',
+    properties: { reference: { type: 'string', title: 'Reference' } },
+    oneOf: [{ $ref: '#/definitions/address' }],
+  });
+  const control = (name, detail) => ({
+    type: 'Control',
+    scope: `#/properties/${name}`,
+    options: { format: 'cards', choices: [{ branch: 0, detail }] },
+  });
+  const initial = { generated: { reference: 'Keep' }, registered: { address: 'x' } };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      definitions: {
+        address: {
+          type: 'object',
+          properties: { address: { type: 'string', minLength: 5, title: 'Address' } },
+          required: ['address'],
+        },
+      },
+      properties: {
+        generated: contact('Generated contact'),
+        registered: contact('Registered contact'),
+      },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [control('generated', 'GENERATE'), control('registered', 'REGISTERED')],
+    },
+    uischemas: [
+      {
+        tester: '(schema) => schema.properties?.address ? 10 : -1',
+        uischema: { type: 'Control', scope: '#/properties/address', label: 'Registry address' },
+      },
+    ],
+    translations: { en: { 'error.minLength': 'Enter at least {limit} characters.' } },
+    data: initial,
+  });
+  const generated = form.getByRole('group', { name: 'Generated contact', exact: true });
+  const registered = form.getByRole('group', { name: 'Registered contact', exact: true });
+  const address = generated.getByRole('textbox', { name: 'Address', exact: true });
+  await address.waitFor();
+  assert.equal(await generated.getByRole('textbox', { name: 'Reference' }).inputValue(), 'Keep');
+  await generated.getByText('Enter your contact details.', { exact: true }).waitFor();
+  await registered.getByRole('textbox', { name: 'Registry address', exact: true }).waitFor();
+  assert.ok(
+    (await registered.getByText('Enter at least 5 characters.', { exact: true }).count()) > 0,
+  );
+  assert.equal(await form.getByRole('radio').count(), 0);
+  assert.deepEqual(await form.evaluate((el) => el.latestData), initial);
+  await address.fill('abcde');
+  await address.press('Tab');
+  assert.deepEqual(await form.evaluate((el) => el.latestData), {
+    ...initial,
+    generated: { reference: 'Keep', address: 'abcde' },
+  });
+  await form.evaluate((el) => el.remove());
+}
+
+export async function testEnclosingChoiceDiscriminator(page, tag) {
+  const branch = (title, kind) => ({
+    type: 'object',
+    title,
+    properties: { kind: { const: kind } },
+  });
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        contact: {
+          type: 'object',
+          properties: { kind: { type: 'string' }, name: { type: 'string' } },
+          oneOf: [branch('Email', 'email'), branch('Postal', 'postal')],
+        },
+      },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/contact',
+      options: { format: 'cards', confirmation: { branchChange: 'complex' } },
+    },
+    data: { contact: { kind: 'email', name: 'Keep' } },
+  });
+  const group = form.getByRole('radiogroup');
+  const prompt = form.getByRole('dialog', { name: 'Change selection?' });
+  await chooseCard(group, 'Postal');
+  await valueIs(form, 'contact', { kind: 'postal', name: 'Keep' });
+  assert.equal(await prompt.count(), 0);
+  await form.evaluate((el) => {
+    el.data = { contact: { kind: 'invalid', name: 'Keep' } };
+  });
+  await chooseCard(group, 'Email');
+  await prompt.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await valueIs(form, 'contact', { kind: 'invalid', name: 'Keep' });
+  await chooseCard(group, 'Email');
+  await prompt.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await valueIs(form, 'contact', { kind: 'email', name: 'Keep' });
+
+  await form.evaluate((el) => {
+    el.uischema = {
+      ...el.uischema,
+      options: { format: 'cards', confirmation: { branchChange: 'always' } },
+    };
+  });
+  await chooseCard(group, 'Postal');
+  await prompt.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await valueIs(form, 'contact', { kind: 'postal', name: 'Keep' });
+  await group.getByRole('radio', { name: 'Postal', exact: true }).focus();
+  await activateClear(page, form.getByRole('button', { name: 'Clear value', exact: true }));
+  await prompt.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await valueIs(form, 'contact', { name: 'Keep' });
+  assert.equal(await group.getByRole('radio', { checked: true }).count(), 0);
+
+  await form.evaluate((el) => {
+    el.uischema = { ...el.uischema, options: { format: 'tabs' } };
+    el.data = { contact: { kind: 'email', name: 'Keep' } };
+  });
+  await form.getByRole('tab', { name: 'Postal', exact: true }).click();
+  await prompt.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await valueIs(form, 'contact', { kind: 'postal', name: 'Keep' });
+  await form.evaluate((el) => el.remove());
 }

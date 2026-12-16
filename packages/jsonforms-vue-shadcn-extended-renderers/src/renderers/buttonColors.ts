@@ -3,16 +3,14 @@ import {
   type ButtonSemanticColor,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 
-const semanticColorClassMap: Record<ButtonSemanticColor, string> = {
-  primary: 'jsonforms-shadcn-button-primary',
-  secondary: 'jsonforms-shadcn-button-outline',
-  alternative: 'jsonforms-shadcn-button-secondary',
-  success: 'jsonforms-shadcn-button-success',
-  warning: 'jsonforms-shadcn-button-warning',
-  error: 'jsonforms-shadcn-button-danger',
-};
+const appearances = {
+  primary: { variant: 'default' },
+  secondary: { variant: 'outline' },
+  alternative: { variant: 'secondary' },
+  success: { variant: 'default', accent: 'jsonforms-shadcn-button-success' },
+  warning: { variant: 'outline', accent: 'jsonforms-shadcn-button-warning' },
+  error: { variant: 'destructive' },
+} as const satisfies Record<ButtonSemanticColor, { variant: string; accent?: string }>;
 
-export const mapButtonColorToShadcnClass = (color: unknown): string => {
-  const semanticColor = toButtonSemanticColor(color);
-  return semanticColorClassMap[semanticColor ?? 'primary'];
-};
+export const mapButtonAppearance = (color: unknown) =>
+  appearances[toButtonSemanticColor(color) ?? 'primary'];

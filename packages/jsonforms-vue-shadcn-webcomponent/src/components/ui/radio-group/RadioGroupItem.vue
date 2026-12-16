@@ -1,6 +1,6 @@
 <template>
   <RadioGroupItem data-slot="radio-group-item" class="jsonforms-shadcn-radio">
-    <RadioGroupIndicator data-slot="radio-group-indicator">•</RadioGroupIndicator>
+    <RadioGroupIndicator data-slot="radio-group-indicator" aria-hidden="true">•</RadioGroupIndicator>
   </RadioGroupItem>
 </template>
 

@@ -3,7 +3,7 @@ import {
   SharedTemplateRenderer as TemplateRenderer,
   SharedSlotRenderer as SlotRenderer,
   unsupportedTemplateLayoutEntry,
-  isUnrestrictedArray,
+  isMixedItemArray,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { categorizationAccordionTester } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
@@ -18,7 +18,11 @@ import {
   rankWith,
   uiTypeIs,
 } from '@jsonforms/core';
-import { extendedVuetifyRenderers, mixedRendererEntry } from '@jsonforms/vue-vuetify';
+import {
+  extendedVuetifyRenderers,
+  mixedRendererEntry,
+  stringMaskControlRendererEntry,
+} from '@jsonforms/vue-vuetify';
 import { VBtn, VTextField } from 'vuetify/components';
 import GroupRenderer from './GroupRenderer.vue';
 import VuetifyHorizontalColumnsRenderer from './HorizontalColumnsRenderer.vue';
@@ -32,7 +36,7 @@ import ListWithDetailRenderer from '../overrides/ListWithDetailRenderer.vue';
 import CategorizationStepperRenderer from '../overrides/CategorizationStepperRenderer.vue';
 export { GroupRenderer, VuetifyHorizontalColumnsRenderer };
 import {
-  presentationRenderers,
+  createPresentationRenderers,
   createMarkupLabelRendererEntry,
   createTupleRendererEntry,
   createRecursiveTreeRendererEntry,
@@ -41,11 +45,10 @@ import TupleDetailDialog from './TupleDetailDialog.vue';
 import { tupleActionButtons } from './tupleActionButtons';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import { vuetifyControlOverrides } from '../overrides';
-export {
-  SpacerRenderer,
-  ImageViewRenderer,
-  SeparatorRenderer,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
+export { MarkupLabelRenderer, SpacerRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
+import ImageViewRenderer from './ImageViewRenderer.vue';
+import SeparatorRenderer from './SeparatorRenderer.vue';
+export { ImageViewRenderer, SeparatorRenderer };
 import { default as ButtonRenderer } from './ButtonRenderer.vue';
 import { default as DataProviderRenderer } from './DataProviderRenderer.vue';
 import { default as DataProviderSelectRenderer } from './DataProviderSelectRenderer.vue';
@@ -54,7 +57,6 @@ import { default as DurationRenderer } from './DurationRenderer.vue';
 import { default as FileRenderer } from './FileRenderer.vue';
 import { default as MonacoRenderer } from './MonacoRenderer.vue';
 import { default as NullControlRenderer } from './NullControlRenderer.vue';
-import { default as TemplateLabelRenderer } from './TemplateLabelRenderer.vue';
 import { default as VueTemplateLayoutRenderer } from './VueTemplateLayoutRenderer.vue';
 import { default as TemplateLayoutRenderer } from './TemplateLayoutRenderer.vue';
 import { default as SplitLayoutRenderer } from './SplitLayoutRenderer.vue';
@@ -73,7 +75,6 @@ import SignatureControlRenderer from './SignatureControlRenderer.vue';
 import { entry as monacoRendererEntry } from './MonacoRenderer.entry';
 import { entry as nullControlRendererEntry } from './NullControlRenderer.entry';
 import { entry as slotRendererEntry } from './SlotRenderer.entry';
-import { entry as templateLabelRendererEntry } from './TemplateLabelRenderer.entry';
 import { entry as vueTemplateLayoutRendererEntry } from './VueTemplateLayoutRenderer.entry';
 import { entry as templateLayoutRendererEntry } from './TemplateLayoutRenderer.entry';
 import { entry as templateRendererEntry } from './TemplateRenderer.entry';
@@ -85,6 +86,7 @@ const categorization = and(isCategorization, categorizationHasCategory);
 export const extraVuetifyRenderers = [
   createRecursiveTreeRendererEntry(ArrayLayoutValidationRenderer, {
     tree: RecursiveTreeNavigation,
+    removeDialog: CollectionRemoveDialog,
     button: VBtn,
     buttonProps: {
       action: { type: 'button', variant: 'text', size: 'small' },
@@ -96,14 +98,14 @@ export const extraVuetifyRenderers = [
     inputProps: { density: 'compact', hideDetails: true },
   }),
   {
-    tester: rankWith(5, and(uiTypeIs('ListWithDetail'), or(isObjectArray, isUnrestrictedArray))),
+    tester: rankWith(5, and(uiTypeIs('ListWithDetail'), or(isObjectArray, isMixedItemArray))),
     renderer: ListWithDetailRenderer,
   },
   {
     tester: rankWith(
       5,
       and(
-        or(isObjectArrayWithNesting, and(uiTypeIs('Control'), isUnrestrictedArray)),
+        or(isObjectArrayWithNesting, and(uiTypeIs('Control'), isMixedItemArray)),
         not(optionIs('variant', 'ag-grid')),
       ),
     ),
@@ -120,7 +122,7 @@ export const extraVuetifyRenderers = [
   // Vuetify's upstream vertical layout keys children by the current list length.
   { tester: rankWith(3, uiTypeIs('VerticalLayout')), renderer: VerticalLayoutRenderer },
   { tester: rankWith(3, uiTypeIs('Category')), renderer: NativeLayoutSlots },
-  ...presentationRenderers,
+  ...createPresentationRenderers(SeparatorRenderer, ImageViewRenderer),
   createMarkupLabelRendererEntry(undefined, 'text-body-1'),
   ...vuetifyControlOverrides,
   createTupleRendererEntry(
@@ -140,7 +142,6 @@ export const extraVuetifyRenderers = [
   monacoRendererEntry,
   nullControlRendererEntry,
   slotRendererEntry,
-  templateLabelRendererEntry,
   vueTemplateLayoutRendererEntry,
   templateLayoutRendererEntry,
   unsupportedTemplateLayoutEntry,
@@ -151,7 +152,10 @@ export const extraVuetifyRenderers = [
 
 export const vuetifyExtendedRenderers = extraVuetifyRenderers;
 export const vuetifyRenderersWithExtensions = [
-  ...extendedVuetifyRenderers.filter((entry) => entry !== mixedRendererEntry),
+  // The local text renderer handles masks without competing with format-specific editors.
+  ...extendedVuetifyRenderers.filter(
+    (entry) => entry !== mixedRendererEntry && entry !== stringMaskControlRendererEntry,
+  ),
   ...vuetifyExtendedRenderers,
 ];
 
@@ -167,7 +171,6 @@ export {
   MonacoRenderer,
   NullControlRenderer,
   SlotRenderer,
-  TemplateLabelRenderer,
   VueTemplateLayoutRenderer,
   TemplateLayoutRenderer,
   TemplateRenderer,

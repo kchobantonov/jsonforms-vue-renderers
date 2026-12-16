@@ -1,4 +1,13 @@
-import { DispatchRenderer, rendererProps, useJsonFormsRenderer } from '@jsonforms/vue';
+import {
+  DispatchRenderer,
+  rendererProps,
+  useJsonForms,
+  useJsonFormsRenderer,
+} from '@jsonforms/vue';
+import {
+  authoredReferenceSchema,
+  schemaIsReadonly,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { computed, defineComponent, provide } from 'vue';
 import { useArrayCellEditScope } from '../util/useArrayCellEditScope';
 
@@ -9,6 +18,14 @@ export const ExtendedDispatchRenderer = defineComponent({
   props: { ...rendererProps(), arrayItemPath: String },
   setup(props) {
     const input = useJsonFormsRenderer(props);
+    const form = useJsonForms();
+    const readonly = computed(() => {
+      if (props.readonly) return true;
+      const authored = authoredReferenceSchema(props.schema, props.uischema);
+      return authored
+        ? schemaIsReadonly(authored, input.rootSchema.value, form.core?.ajv)
+        : props.readonly;
+    });
     if (props.arrayItemPath !== undefined) {
       provide(
         'dispatch',
@@ -17,7 +34,7 @@ export const ExtendedDispatchRenderer = defineComponent({
     }
     return {
       ...input,
-      renderer: computed(() => ({ ...input.renderer.value, readonly: props.readonly })),
+      renderer: computed(() => ({ ...input.renderer.value, readonly: readonly.value })),
     };
   },
 });

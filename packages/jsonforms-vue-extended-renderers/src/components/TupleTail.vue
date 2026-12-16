@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="definition.tail !== false || tailKeys.length"
+    v-if="!forbiddenTail || tailKeys.length"
     class="jsonforms-tuple-tail"
     :aria-label="tailLabel"
     ref="tailRegion"
@@ -9,13 +9,19 @@
     <header>
       <strong>{{ tailLabel }}</strong>
       <TupleAction
-        v-if="definition.tail !== false && !options.disableAdd"
+        v-if="!forbiddenTail && !options.disableAdd"
         kind="add"
         :disabled="!canAdd"
         :label="t('tuple.add', 'Add item')"
         @activate="addItem"
       />
     </header>
+    <TupleTailFeedback
+      :control="control"
+      :keys="tailKeys"
+      :forbidden="forbiddenTail"
+      :reveal="revealRow"
+    />
     <p v-if="addError" role="alert" class="jsonforms-tuple-error">{{ addError }}</p>
     <div
       v-for="key in visibleKeys"
@@ -78,22 +84,26 @@ import isEqual from 'lodash/isEqual';
 import CollectionPager from './CollectionPager.vue';
 import TupleAction from './TupleAction.vue';
 import TuplePosition from './TuplePosition.vue';
+import TupleTailFeedback from './TupleTailFeedback.vue';
 import type { TuplePositionBinding } from '../util/tupleLayout';
 import { TupleActionSurface } from '../util/tupleDialog';
 import {
+  arrayItemConstraints,
+  authoredReferenceSchema,
   containsRemovalGuard,
   useCollectionPages,
   type CollectionRemoveDialogState,
   needsDestructiveConfirmation,
   usePendingEdits,
-  fillTuplePrefix,
+  prepareTupleAppend,
+  resolveTupleValue,
   type tupleDefinition,
-  tupleInitialValue,
   tuplePositionLabel,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
 const props = defineProps<{
   control: ReturnType<typeof useJsonFormsControl>['control']['value'];
+  dispatchSchema: ReturnType<typeof useJsonFormsControl>['control']['value']['rootSchema'];
   definition: NonNullable<ReturnType<typeof tupleDefinition>>;
   positionProps: TuplePositionBinding;
   deleteDialog?: Component;
@@ -115,30 +125,41 @@ const editable = computed(
   () => control.value.enabled && !control.value.readonly && control.value.visible,
 );
 const prefixLength = computed(() => definition.value.prefix.length);
+const forbiddenTail = computed(
+  () => resolveTupleValue(definition.value.tail, control.value.rootSchema) === false,
+);
 const tailKeys = computed(() =>
   data.value.slice(prefixLength.value).map((_, index) => String(index + prefixLength.value)),
 );
 const restrict = computed(() => options.value.restrict !== false);
+const constraintSchema = computed(() => {
+  const { schema, uischema } = control.value;
+  return authoredReferenceSchema(props.dispatchSchema, uischema) ?? schema;
+});
+const bounds = computed(() =>
+  restrict.value
+    ? arrayItemConstraints(
+        constraintSchema.value,
+        control.value.rootSchema,
+        form.core?.ajv,
+        control.value.schema,
+      )
+    : arrayItemConstraints(undefined),
+);
 const canAdd = computed(
   () =>
     editable.value &&
-    definition.value.tail !== false &&
+    !forbiddenTail.value &&
     !options.value.disableAdd &&
-    (!restrict.value ||
-      Math.max(prefixLength.value, data.value.length) <
-        (control.value.schema.maxItems ?? Infinity)),
+    Math.max(prefixLength.value, data.value.length) < bounds.value.maxItems,
 );
 const canDelete = computed(
-  () =>
-    editable.value &&
-    !options.value.disableRemove &&
-    (!restrict.value || data.value.length > (control.value.schema.minItems ?? 0)),
+  () => editable.value && !options.value.disableRemove && data.value.length > bounds.value.minItems,
 );
-const containsGuard = computed(() =>
-  restrict.value
-    ? containsRemovalGuard(form.core?.ajv, control.value.schema, control.value.rootSchema)
-    : undefined,
-);
+const containsGuard = computed(() => {
+  if (!restrict.value) return;
+  return containsRemovalGuard(form.core?.ajv, constraintSchema.value, control.value.rootSchema);
+});
 const addError = ref('');
 const tailRegion = ref<HTMLElement>();
 const fallbackDialog = ref<HTMLDialogElement>();
@@ -187,6 +208,7 @@ const {
   goToPage,
   changePageSize,
   revealIssue,
+  revealRow,
   revealIndex,
 } = useCollectionPages(tailKeys, pagination, path, pending.resolve, (name) =>
   tailRegion.value?.querySelector<HTMLElement>(`[data-tuple-index="${Number(name)}"]`)?.focus(),
@@ -206,19 +228,14 @@ async function addItem() {
   const sourcePath = path.value;
   if (!(await pending.resolve()) || sourcePath !== path.value || !canAdd.value) return;
   const { prefix, tail } = definition.value;
-  const filled = fillTuplePrefix(data.value, prefix.length, prefix, control.value.rootSchema);
-  if (!filled.next) {
-    addError.value = t.value('tuple.missingPosition', `Enter Item ${filled.missing} first.`, {
-      position: filled.missing,
+  const result = prepareTupleAppend(data.value, prefix, tail, control.value.rootSchema);
+  if (result.kind === 'missing-prefix') {
+    addError.value = t.value('tuple.missingPosition', `Enter Item ${result.position} first.`, {
+      position: result.position,
     });
     return;
   }
-  const initial = tupleInitialValue(tail, control.value.rootSchema);
-  if (
-    initial === undefined &&
-    tail !== true &&
-    (typeof tail !== 'object' || Object.keys(tail).length)
-  ) {
+  if (result.kind === 'missing-initial-type') {
     addError.value = t.value(
       'tuple.initialType',
       'The additional item needs an explicit default or type.',
@@ -226,9 +243,8 @@ async function addItem() {
     return;
   }
   addError.value = '';
-  filled.next.push(initial === undefined ? '' : initial);
-  write(filled.next);
-  revealIndex(filled.next.length - prefix.length - 1);
+  write(result.next);
+  revealIndex(result.next.length - prefix.length - 1);
 }
 
 function canRemove(index: number) {

@@ -1,33 +1,30 @@
 <template>
-  <ShadcnCellContent :errors="colorError || cell.errors">
+  <ShadcnCellContent :errors="colorInput.error || cell.errors">
     <div class="jsonforms-color-field">
       <SharedColorPicker
-        :id="textEntry ? undefined : shadcnCellInputId(cell)"
-        :color="color"
-        :format="format"
-        :disabled="!editable"
-        :clearable="clearable && !!textValue"
-        :error="colorError"
-        @change="changeColor"
-        @clear="clear"
+        :id="colorInput.textEntry ? undefined : shadcnCellInputId(cell)"
+        v-bind="colorInput.picker"
+        :clearable="clearable && !!colorInput.text"
+        @change="colorInput.changeColor"
+        @clear="colorInput.clear"
         @focus="handleFocus"
         @blur="handleBlur"
       />
       <ClearableField
-        v-if="textEntry"
+        v-if="colorInput.textEntry"
         class="jsonforms-color-text"
-        :show="clearable && !!textValue"
-        :disabled="!editable"
-        @clear="clear"
+        :show="clearable && !!colorInput.text"
+        :disabled="!colorInput.editable"
+        @clear="colorInput.clear"
       >
         <Input
           :id="shadcnCellInputId(cell)"
-          :value="textValue"
-          :disabled="!cell.enabled"
+          :value="colorInput.text"
+          :disabled="colorInput.inputDisabled"
           :readonly="cell.readonly"
-          :placeholder="placeholder"
-          :aria-invalid="!!colorError || !!cell.errors"
-          @input="changeText(($event.target as HTMLInputElement).value)"
+          :placeholder="colorInput.placeholder"
+          :aria-invalid="!!colorInput.error || !!cell.errors"
+          @input="colorInput.changeText(($event.target as HTMLInputElement).value)"
           @focus="handleFocus"
           @blur="flushAndBlur"
         />
@@ -37,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+import { reactive } from 'vue';
 import { SharedColorPicker, useColorInput } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   ClearableField,
@@ -54,21 +52,9 @@ const clearValue = determineClearValue('');
 const { cell, appliedOptions, clearable, handleBlur, handleFocus, onChange } = useShadcnCell(
   useJsonFormsCell(props as RendererProps<ControlElement>),
 );
-const {
-  changeColor,
-  changeText,
-  clear,
-  color,
-  editable,
-  error: colorError,
-  flush,
-  format,
-  placeholder,
-  text: textValue,
-  textEntry,
-} = useColorInput(cell, appliedOptions, onChange, clearValue);
+const colorInput = reactive(useColorInput(cell, appliedOptions, onChange, clearValue));
 function flushAndBlur() {
-  flush();
+  colorInput.flush();
   handleBlur();
 }
 </script>

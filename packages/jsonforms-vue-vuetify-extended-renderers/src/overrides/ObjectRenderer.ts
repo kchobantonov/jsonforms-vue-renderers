@@ -1,11 +1,12 @@
 import {
-  ExtendedDispatchRenderer,
+  ObjectDetailDispatch,
   useObjectDetail,
   withRecursiveObject,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { ObjectRenderer } from '@jsonforms/vue-vuetify';
 import type { UISchemaElement } from '@jsonforms/core';
-import type { Component, SetupContext } from 'vue';
+import { h, type Component, type SetupContext } from 'vue';
+import { VCard } from 'vuetify/components';
 import AdditionalProperties from './AdditionalProperties.vue';
 
 type Detail = ReturnType<typeof useObjectDetail>;
@@ -19,9 +20,9 @@ function nestedDetail(
   return {
     ...detail,
     options: {
-      ...detail.options,
       bare: true,
       alignLeft: nested.level >= 4 || nested.parentElement === 'array',
+      ...detail.options,
     },
   };
 }
@@ -31,21 +32,25 @@ const renderer: Component = {
   ...ObjectRenderer,
   components: {
     ...ObjectRenderer.components,
-    AdditionalProperties,
-    DispatchRenderer: ExtendedDispatchRenderer,
+    DispatchRenderer: ObjectDetailDispatch,
   },
   setup(props: Parameters<typeof upstreamSetup>[0], context: SetupContext) {
     const upstream = upstreamSetup(props, context);
-    return { ...upstream, object: useObjectDetail(upstream.control) };
+    const allowAdditionalPropertiesIfMissing = () =>
+      upstream.appliedOptions.value.allowAdditionalPropertiesIfMissing;
+    const object = useObjectDetail(upstream.control, {
+      frame: VCard,
+      allowAdditionalPropertiesIfMissing,
+      additional: (show, embedded) =>
+        show(allowAdditionalPropertiesIfMissing())
+          ? h(AdditionalProperties, { input: upstream.input, embedded })
+          : undefined,
+    });
+    return { ...upstream, object };
   },
   computed: {
     ...ObjectRenderer.computed,
-    showAdditionalProperties(this: {
-      object: Detail;
-      appliedOptions: { allowAdditionalPropertiesIfMissing?: boolean };
-    }) {
-      return this.object.showAdditional(this.appliedOptions.allowAdditionalPropertiesIfMissing);
-    },
+    showAdditionalProperties: () => false,
     detailUiSchema(this: { object: Detail; nested: { level: number; parentElement?: string } }) {
       return nestedDetail(this.object.detail.value, this.nested);
     },

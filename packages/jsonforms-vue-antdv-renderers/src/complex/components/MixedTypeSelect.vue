@@ -32,11 +32,11 @@
       </ClearableTextField>
       <template v-if="$slots.value" #value><slot name="value" /></template>
       <template v-if="nested" #action>
-        <Tooltip :title="viewLabel" :trigger="['hover', 'focus']">
+        <ActionTooltip :label="viewLabel">
           <Button type="text" :aria-label="viewLabel" @click.stop="emit('navigate')">
             <template #icon><EyeOutlined aria-hidden="true" /></template>
           </Button>
-        </Tooltip>
+        </ActionTooltip>
       </template>
     </MixedTypeSelectRow>
     <div v-if="description || errors" :id="`${id}-feedback`" class="jsonforms-mixed-type-feedback">
@@ -53,10 +53,11 @@ import type {
   MixedTypeSelectEvents,
   MixedTypeSelectProps,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { Button, Select, theme, Tooltip } from 'ant-design-vue';
+import { Button, Select, theme } from 'ant-design-vue';
 import { computed, useTemplateRef, watchPostEffect } from 'vue';
 import { EyeOutlined } from '@ant-design/icons-vue';
 import ClearableTextField from '../../controls/ClearableTextField.vue';
+import ActionTooltip from '../../components/ActionTooltip.vue';
 
 const { token } = theme.useToken();
 

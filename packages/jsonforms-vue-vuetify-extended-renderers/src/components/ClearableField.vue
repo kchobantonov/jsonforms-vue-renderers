@@ -50,7 +50,7 @@
 <script setup lang="ts" generic="T">
 import { InputAdornmentGroup } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  normalizeInputAdornments,
+  useInputAdornments,
   type InputAdornmentOptions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { computed, nextTick, useAttrs, useSlots, type Component } from 'vue';
@@ -96,8 +96,7 @@ const showClear = computed(
     !props.readonly &&
     (props.canClear ?? (props.modelValue != null && props.modelValue !== '')),
 );
-const startAdornments = computed(() => normalizeInputAdornments(props.adornments?.startAdornment));
-const endAdornments = computed(() => normalizeInputAdornments(props.adornments?.endAdornment));
+const { startAdornments, endAdornments } = useInputAdornments(() => props.adornments);
 const textFieldSuffix = computed(
   () => !props.editor && !props.group && endAdornments.value.length > 0,
 );

@@ -17,8 +17,8 @@ import {
   createAjv,
   type FormContext,
   type JsonFormsProps,
-  type JsonFormsValidityEvent,
-  useResolvedJsonForms,
+  resolvedFormEmits,
+  useResolvedFormHost,
   type VuetifyConfig,
 } from '../core';
 import { getLightDarkTheme } from '../util';
@@ -28,11 +28,7 @@ const props = defineProps<{
   vuetifyConfig: VuetifyConfig;
 }>();
 
-const emits = defineEmits({
-  change: null,
-  'handle-action': null,
-  'validity-change': (_event: JsonFormsValidityEvent) => true,
-});
+const emit = defineEmits(resolvedFormEmits);
 
 const themeInstance = useTheme();
 const vuetifyConfigToUse = reactive({
@@ -58,13 +54,7 @@ const customizeGeneratedUiSchema = (uischema: UISchemaElement, _schema: JsonSche
 };
 
 const { formInstance, properties, resolvedSchema, resolvingSchemaMessage, errorTitle, onChange } =
-  useResolvedJsonForms<FormContext>({
-    state: () => props.state,
-    emit: (event, payload) => {
-      if (event === 'change') emits('change', payload);
-      else emits('handle-action', payload);
-    },
-    onValidityChange: (event) => emits('validity-change', event),
+  useResolvedFormHost<FormContext>(() => props.state, emit, {
     createAjv,
     customizeGeneratedUiSchema,
     extraContext: () => ({ vuetify: vuetifyConfigToUse }),

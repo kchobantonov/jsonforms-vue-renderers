@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createAjv, type SchemaDialect } from '../src/core/validate';
 
 it.each<SchemaDialect>(['draft-07', 'draft-2020-12'])(
-  'normalizes authored string values before validating the enum in %s',
+  'normalizes authored string values before validating const and enum in %s',
   (dialect) => {
     const ajv = createAjv(undefined, undefined, dialect);
     const validate = ajv.compile({
@@ -15,7 +15,7 @@ it.each<SchemaDialect>(['draft-07', 'draft-2020-12'])(
         },
         author: { type: 'string', transform: ['trimStart', 'trimEnd', 'capitalize'] },
         title: { type: 'string', transform: ['toLowerCase', 'startCase'] },
-        code: { type: 'string', transform: ['trimLeft', 'trimRight', 'toUpperCase'] },
+        code: { type: 'string', const: 'EN', transform: ['trimLeft', 'trimRight', 'toUpperCase'] },
         count: { type: 'integer', transform: ['trim'] },
       },
     });
@@ -40,6 +40,12 @@ it.each<SchemaDialect>(['draft-07', 'draft-2020-12'])(
     data.level = '__proto__';
     expect(validate(data)).toBe(true);
     expect(data.level).toBe('__PROTO__');
+    data.code = ' fr ';
+    expect(validate(data)).toBe(false);
+    expect(data.code).toBe('FR');
+    expect(validate.errors?.map(({ instancePath, keyword }) => [instancePath, keyword])).toEqual([
+      ['/code', 'const'],
+    ]);
 
     const reject = ajv.compile({
       type: 'array',

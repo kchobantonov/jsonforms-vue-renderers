@@ -43,7 +43,7 @@ function _getDef(): CodeKeywordDefinition {
   return {
     keyword: 'transform',
     schemaType: 'array',
-    before: 'enum',
+    before: 'const',
     code(cxt: KeywordCxt) {
       const { gen, data, schema, parentSchema, it } = cxt;
       const { parentData, parentDataProperty } = it;

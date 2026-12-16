@@ -16,7 +16,6 @@
 
 import {
   defaultMiddleware,
-  Generate,
   type JsonFormsI18nState,
   type JsonFormsSubStates,
   type JsonSchema,
@@ -26,7 +25,6 @@ import {
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
 import type Ajv from 'ajv';
 import type { ErrorObject } from 'ajv';
-import isFunction from 'lodash/isFunction';
 import {
   computed,
   type ComputedRef,
@@ -55,13 +53,15 @@ import {
 import { provideAdditionalErrors } from '../util';
 import { withConditionalFields } from '../util/conditionalRenderers';
 import {
-  isUnrestrictedSchema,
+  generateRootUISchema,
   useInferredJsonSchema,
   observePendingEdits,
   UIDiagnosticKey,
+  type UIDiagnostic,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
 import { withValidatorPolicy } from '../core/validatorPolicy';
+import { createAjv as createDefaultAjv } from '../core/validate';
 import { schemaResourceView } from '../util/schemaResources';
 import { schemaPresentationRenderers } from '../util/schemaPresentation';
 
@@ -71,6 +71,18 @@ export interface JsonFormsValidityEvent {
   readonly additionalErrors: readonly ErrorObject[];
   readonly pending: boolean;
   readonly valid: boolean;
+}
+
+export const resolvedFormEmits = {
+  change: null,
+  'handle-action': null,
+  'validity-change': (_event: JsonFormsValidityEvent) => true,
+};
+
+interface ResolvedFormEmit {
+  (event: 'change', payload: JsonFormsChangeEvent): void;
+  (event: 'handle-action', payload: ActionEvent): void;
+  (event: 'validity-change', payload: JsonFormsValidityEvent): void;
 }
 
 export interface UseResolvedJsonFormsOptions {
@@ -115,6 +127,26 @@ export interface UseResolvedJsonFormsReturn<TContext = any> {
   formInstance: Ref<{ jsonforms: JsonFormsSubStates } | undefined>;
 }
 
+export function useResolvedFormHost<TContext>(
+  state: UseResolvedJsonFormsOptions['state'],
+  emit: ResolvedFormEmit,
+  overrides: Partial<
+    Pick<UseResolvedJsonFormsOptions, 'createAjv' | 'customizeGeneratedUiSchema' | 'extraContext'>
+  > = {},
+) {
+  return useResolvedJsonForms<TContext>({
+    ...overrides,
+    createAjv:
+      overrides.createAjv ?? ((i18n, dialect) => createDefaultAjv(i18n, undefined, dialect)),
+    state,
+    emit: (event, payload) => {
+      if (event === 'change') emit('change', payload);
+      else emit('handle-action', payload);
+    },
+    onValidityChange: (event) => emit('validity-change', event),
+  });
+}
+
 export const useResolvedJsonForms = <TContext = any>(
   options: UseResolvedJsonFormsOptions,
 ): UseResolvedJsonFormsReturn<TContext> => {
@@ -123,6 +155,19 @@ export const useResolvedJsonForms = <TContext = any>(
 
   const currentInstance = getCurrentInstance();
   const reportDiagnostic = inject(UIDiagnosticKey, undefined);
+  const unhandledActions = new Set<string>();
+  const reportUnhandledAction = (action: string, element?: UISchemaElement) => {
+    if (unhandledActions.has(action)) return;
+    unhandledActions.add(action);
+    const diagnostic: UIDiagnostic = {
+      code: 'action.unhandled',
+      severity: 'warning',
+      message: 'The host did not register a callback for this action.',
+      details: { action, element: element?.type },
+    };
+    if (reportDiagnostic) reportDiagnostic(diagnostic);
+    else console.warn(diagnostic.code, diagnostic.message, diagnostic.details);
+  };
   const { additionalErrors, pendingValidation, wrapMiddleware, withAdditionalErrors } =
     provideAdditionalErrors(() => state().additionalErrors);
 
@@ -131,14 +176,6 @@ export const useResolvedJsonForms = <TContext = any>(
     () => state().schema,
     () => state().data,
   );
-
-  const generateUiSchema = (schema: JsonSchema): UISchemaElement => {
-    const uischema = isUnrestrictedSchema(schema)
-      ? { type: 'Control', scope: '#' }
-      : Generate.uiSchema(schema, undefined, undefined, schema);
-    customizeGeneratedUiSchema?.(uischema, schema);
-    return uischema;
-  };
 
   const onChange = (event: JsonFormsChangeEvent): void => {
     // assign the current data before emitting the event
@@ -255,7 +292,17 @@ export const useResolvedJsonForms = <TContext = any>(
     },
     resolved: true,
     get error() {
-      const missing = schemaView.value?.unresolved;
+      const view = schemaView.value;
+      if (view?.unsupported.length) {
+        const fallback =
+          'The renderer cannot resolve dynamically scoped schema references: {references}';
+        const references = view.unsupported.join(', ');
+        const message =
+          state().i18n?.translate?.('reference.dynamicUnsupported', fallback, { references }) ??
+          fallback;
+        return message.replace(/\$?\{references\}/g, () => references);
+      }
+      const missing = view?.unresolved;
       return missing?.length
         ? `Schema references must be supplied by the host: ${missing.join(', ')}`
         : undefined;
@@ -265,7 +312,13 @@ export const useResolvedJsonForms = <TContext = any>(
     const authored = state().uischema;
     if (authored) return authored;
     const schema = resolvedSchema.schema;
-    if (schema !== undefined && !resolvedSchema.error) return generateUiSchema(schema);
+    if (resolvedSchema.error) return;
+    const generated = generateRootUISchema(
+      schema,
+      configToUse.value?.allowAdditionalPropertiesIfMissing,
+    );
+    customizeGeneratedUiSchema?.(generated, schema);
+    return generated;
   });
   const middleware = shallowRef(createMiddlewareWrapper(state().middleware ?? defaultMiddleware));
 
@@ -332,11 +385,11 @@ export const useResolvedJsonForms = <TContext = any>(
       // fire event
       (handleActionEmitter ?? emit)('handle-action', source);
 
-      // check if we have a callback to call
-      if (isFunction(source.callback)) {
+      if (typeof source.callback === 'function') {
+        unhandledActions.delete(action);
         await source.callback(source);
       } else {
-        console.log('action [' + action + '] is not handled');
+        reportUnhandledAction(action, element);
       }
     },
   }) as Ref<any>;

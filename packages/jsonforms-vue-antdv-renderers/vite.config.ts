@@ -4,7 +4,22 @@ import { resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 
+import { rendererFileName } from '../../scripts/renderer-build';
 import packageJson from './package.json';
+
+const umdGlobals = new Map([
+  ['vue', 'Vue'],
+  ['@chobantonov/jsonforms-vue-renderer-common', 'JsonFormsVueRendererCommon'],
+  ['@chobantonov/jsonforms-vue-extended-renderers', 'JsonFormsVueExtendedRenderers'],
+  ['ant-design-vue', 'antd'],
+  ['dayjs', 'dayjs'],
+  ['lodash', '_'],
+]);
+
+function umdGlobal(name: string) {
+  if (name.startsWith('lodash/')) return `_.${name.slice('lodash/'.length).replaceAll('/', '.')}`;
+  return umdGlobals.get(name) ?? umdGlobals.get(name.split('/')[0]) ?? name;
+}
 
 export default defineConfig({
   plugins: [vue()],
@@ -14,8 +29,7 @@ export default defineConfig({
       entry: resolve(__dirname, 'src/index.ts'),
       name: packageJson.name,
       formats: ['es', 'cjs', 'umd'],
-      fileName: (format: string) =>
-        `jsonforms-vue-antdv.${format === 'es' ? 'esm.js' : format === 'cjs' ? 'cjs' : format + '.js'}`,
+      fileName: rendererFileName('jsonforms-vue-antdv'),
     },
     rollupOptions: {
       external: [
@@ -27,30 +41,7 @@ export default defineConfig({
         /^lodash\/.*/,
       ],
       output: {
-        globals: (name: string) => {
-          if (name === 'vue') {
-            return 'Vue';
-          }
-          if (name === '@chobantonov/jsonforms-vue-renderer-common') {
-            return 'JsonFormsVueRendererCommon';
-          }
-          if (name === '@chobantonov/jsonforms-vue-extended-renderers') {
-            return 'JsonFormsVueExtendedRenderers';
-          }
-          if (name === 'ant-design-vue' || name.startsWith('ant-design-vue')) {
-            return 'antd';
-          }
-          if (name === 'dayjs' || name.startsWith('dayjs')) {
-            return 'dayjs';
-          }
-          if (name === 'lodash') {
-            return '_';
-          }
-          if (name.startsWith('lodash/')) {
-            return name.replace(/lodash\/(.*)/, (_, p1) => `_.${p1.replace(/\//g, '.')}`);
-          }
-          return name;
-        },
+        globals: umdGlobal,
       },
     },
     minify: false,

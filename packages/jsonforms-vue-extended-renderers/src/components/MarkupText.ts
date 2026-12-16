@@ -5,8 +5,19 @@ import {
   type TextParamSubstitution,
   presentationWarning,
   watchUIDiagnostics,
-  type UIDiagnostic,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+
+function plainMarkupDiagnostics(request: unknown) {
+  if (request === undefined || request === 'plain') return [];
+  if (request === 'markdown') {
+    return [
+      presentationWarning('markup.disabled', 'Markdown is disabled by the form configuration.'),
+    ];
+  }
+  return [
+    presentationWarning('markup.unsupported', 'The requested markup language is unsupported.'),
+  ];
+}
 
 export default defineComponent({
   props: {
@@ -19,39 +30,33 @@ export default defineComponent({
     substitutions: Array as PropType<readonly TextParamSubstitution[]>,
   },
   setup(props) {
+    const config = computed(() => props.config?.jsonformsExtended);
+    const typographyEnabled = computed(
+      () => (props.options?.typography ?? config.value?.markup?.typography) !== false,
+    );
     const model = computed(() => {
-      const settings = props.config?.jsonformsExtended?.markup;
-      const local = props.options?.markup;
-      const markdown = settings?.markdown;
-      const diagnostics: UIDiagnostic[] = [];
-      const typography = (props.options?.typography ?? settings?.typography) !== false;
-      if (local === 'markdown' && markdown?.enabled !== false) {
-        const result = markdownPresentation(props.text, {
-          profile: markdown?.profile,
-          allowImages: markdown?.allowImages,
-          allowHtml: markdown?.allowHtml,
-          urlPolicy: props.config?.jsonformsExtended?.security?.urlPolicy,
+      const request = props.options?.markup;
+      const { markup, security } = config.value ?? {};
+      const { enabled, profile, allowImages, allowHtml } = markup?.markdown ?? {};
+      if (request === 'markdown' && enabled !== false) {
+        return markdownPresentation(props.text, {
+          profile,
+          allowImages,
+          allowHtml,
+          urlPolicy: security?.urlPolicy,
           interactive: props.interactive,
           substitutions: props.substitutions,
         });
-        return { ...result, typography };
       }
-      if (local === 'markdown')
-        diagnostics.push(
-          presentationWarning('markup.disabled', 'Markdown is disabled by the form configuration.'),
-        );
-      else if (local !== undefined && local !== 'plain')
-        diagnostics.push(
-          presentationWarning(
-            'markup.unsupported',
-            'The requested markup language is unsupported.',
-          ),
-        );
-      return { nodes: textParamNodes(props.text, props.substitutions), diagnostics, typography };
+      return {
+        nodes: textParamNodes(props.text, props.substitutions),
+        diagnostics: plainMarkupDiagnostics(request),
+      };
     });
     watchUIDiagnostics(() => model.value.diagnostics);
     return () => {
-      const { nodes, typography } = model.value;
+      const { nodes } = model.value;
+      const typography = typographyEnabled.value;
       const element = typography && props.typography ? props.typography : 'div';
       const classes = typography
         ? ['jsonforms-markup-typography', props.typographyClass]

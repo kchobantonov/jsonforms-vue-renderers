@@ -6,6 +6,7 @@ import { defineComponent, h, provide, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fileControlTester } from '../src/core/fileSchema';
 import { isBase64FileControl } from '../src/core/types';
+import { signatureControlTester } from '../src/signature/signatureTester';
 import { getEncodedFileNames, useFileSelection } from '../src/util/useFileSelection';
 import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
 
@@ -35,6 +36,26 @@ it('uses only decoded attachment names for search', () => {
     ]),
   ).toBe('first scan.png second.png');
   expect(getEncodedFileNames('YQ==')).toBe('');
+});
+
+it.each([
+  ['byte', { format: 'byte' }],
+  ['binary', { format: 'binary' }],
+  ['Base64', { contentEncoding: 'base64' }],
+] as const)('keeps %s file storage when signature is requested', (_name, storage) => {
+  const schema = {
+    type: 'object',
+    properties: { signature: { $ref: '#/definitions/image' } },
+    definitions: { image: { type: 'string', contentMediaType: 'image/png', ...storage } },
+  } satisfies JsonSchema;
+  const ui: ControlElement = {
+    type: 'Control',
+    scope: '#/properties/signature',
+    options: { format: 'signature' },
+  };
+  const context = { rootSchema: schema, config: {} };
+  expect(signatureControlTester(ui, schema, context)).toBe(-1);
+  expect(fileControlTester(ui, schema, context)).toBeGreaterThan(0);
 });
 
 describe('single-file selection', () => {
@@ -183,6 +204,12 @@ describe('single-file selection', () => {
     const { schema, uischema, acceptedValues } = vector.input;
     expect(fileControlTester(uischema, schema, { rootSchema: schema, config: {} })).toBe(7);
     expect(
+      fileControlTester({ ...uischema, scope: '#/properties/attachment' }, schema, {
+        rootSchema: schema,
+        config: {},
+      }),
+    ).toBe(7);
+    expect(
       fileControlTester({ ...uischema, options: {} }, schema, { rootSchema: schema, config: {} }),
     ).toBe(-1);
     for (const items of [true, [{ type: 'string' }], { type: 'number' }]) {
@@ -265,15 +292,14 @@ describe('single-file selection', () => {
       {
         type: 'array',
         items: { type: 'string', format: 'byte' },
-        uniqueItems: true,
-        maxItems: 1,
+        allOf: [{ uniqueItems: true, maxItems: 1 }],
       },
       ['bG9nbw=='],
     );
     selection.pick(logo());
     ControlledReader.reads[0].finish(dataUrl);
     expect(onChange).not.toHaveBeenCalled();
-    control.value.schema = { ...control.value.schema, uniqueItems: false, maxItems: 3 };
+    control.value.schema = { ...control.value.schema, allOf: [], maxItems: 3 };
     selection.pick(logo());
     ControlledReader.reads[1].finish(dataUrl);
     expect(selection.names.value).toEqual(['Attachment 1', 'logo.png']);

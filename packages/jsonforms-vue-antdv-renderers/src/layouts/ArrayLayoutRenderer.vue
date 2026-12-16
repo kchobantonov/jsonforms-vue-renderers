@@ -22,11 +22,7 @@
         /></Button>
       </Space>
     </template>
-    <CollectionFeedback :control="control" :reveal="collection.revealFirstError">
-      <template #reveal="{ label, reveal }">
-        <Button type="link" html-type="button" @click="reveal">{{ label }}</Button>
-      </template>
-    </CollectionFeedback>
+    <ArrayCollectionFeedback :control="control" :reveal="collection.revealFirstError" />
     <ArrayPanelBody :panel="panel">
       <Collapse
         v-if="collection.dataLength > 0"
@@ -62,14 +58,12 @@
             />
           </template>
           <div :class="styles.arrayList.itemContent">
-            <DispatchRenderer
+            <ListItemDetail
+              :control="control"
               :schema="collection.itemEditorSchema"
-              :uischema="collection.foundUISchema"
-              :path="composePaths(control.path, `${index}`)"
-              :enabled="control.enabled"
-              :readonly="control.readonly"
-              :renderers="control.renderers"
-              :cells="control.cells"
+              :layout="collection.foundUISchema"
+              :index="index"
+              :validation-summary="SectionValidationSummary"
             />
           </div>
         </CollapsePanel>
@@ -87,15 +81,16 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
+import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import CollectionPager from '../components/CollectionPager.vue';
 import {
-  ExtendedDispatchRenderer as DispatchRenderer,
+  ListItemDetail,
   useArrayItems,
   ArrayPanelBody,
-  CollectionFeedback,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -126,7 +121,7 @@ const expandedItems = computed({
   },
 });
 const model = useArrayItems(
-  input,
+  { ...input, dispatchSchema: () => props.schema },
   'arrayLayout',
   active,
   () => collectionRoot.value?.$el,

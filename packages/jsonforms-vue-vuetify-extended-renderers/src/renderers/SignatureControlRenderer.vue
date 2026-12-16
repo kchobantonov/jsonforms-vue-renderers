@@ -34,10 +34,11 @@
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import { SignatureField } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
+import { ControlWrapper, determineClearValue } from '@jsonforms/vue-vuetify';
 import { VBtn, VInput, VLabel } from 'vuetify/components';
 
 const props = defineProps(rendererProps<ControlElement>());

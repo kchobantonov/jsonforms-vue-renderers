@@ -10,6 +10,9 @@ import {
   useMixedTree,
 } from './mixed';
 import { useMixedSelection } from './mixedSelection';
+import { usePendingEdits } from '../interaction/pendingEdits';
+import { authoredReferenceSchema } from '../objects/schemaConjunction';
+import { useAuthoredReadonly } from '../controls/useAuthoredReadonly';
 
 export interface MixedTypeSelectProps {
   id: string;
@@ -46,9 +49,13 @@ interface MixedControlOptions extends Pick<MixedControlBinding, 'control' | 'han
 }
 
 export function useMixedControl(options: MixedControlOptions) {
-  const { control, computedLabel, handleChange, mixedRoot } = options;
+  const { computedLabel, handleChange, mixedRoot } = options;
   const jsonforms = useJsonForms();
   const t = useTranslator();
+  const authoredReference = computed(() =>
+    authoredReferenceSchema(options.schema(), options.control.value.uischema),
+  );
+  const control = useAuthoredReadonly(options.control, () => authoredReference.value);
   const navigation = inject(MixedTreeNavigationContextSymbol, undefined);
   const hasFocus = ref(false);
   watch(
@@ -111,6 +118,7 @@ export function useMixedControl(options: MixedControlOptions) {
     clearable: options.clearable,
     formData: () => jsonforms.core?.data,
     handleChange,
+    pendingEdits: usePendingEdits(jsonforms),
     onChange: (type) => {
       activeNodeId.value = toMixedTreeNodeId(control.value.path);
       if (type === null) {
@@ -141,6 +149,7 @@ export function useMixedControl(options: MixedControlOptions) {
     control,
     computedLabel,
     resolvedSchema,
+    authoredReference,
     valueType,
     handleChange,
     restrict: options.restrict,
@@ -195,6 +204,23 @@ export function useMixedControl(options: MixedControlOptions) {
       !!selected.value &&
       !hideDispatch.value,
   );
+  const structuredBranch = computed(() => {
+    const branch = selected.value;
+    if (!branch) return undefined;
+    const { renderers, cells, enabled, readonly } = control.value;
+    return {
+      schema: branch.schema,
+      uischema: branch.uischema,
+      path: branch.path,
+      renderers,
+      cells,
+      enabled,
+      readonly,
+    };
+  });
+  const standaloneBranch = computed(() =>
+    showStandaloneBranch.value ? structuredBranch.value : undefined,
+  );
   const selectorFeedback = computed(() => {
     const { errors, description, visible } = control.value;
     return {
@@ -222,6 +248,7 @@ export function useMixedControl(options: MixedControlOptions) {
 
   return {
     ...tree,
+    control,
     collapsible,
     expanded,
     canClear,
@@ -236,6 +263,8 @@ export function useMixedControl(options: MixedControlOptions) {
     uischema,
     detail,
     primitiveBranch,
+    structuredBranch,
+    standaloneBranch,
     showSelectedStructure,
     showStandaloneBranch,
     selectorFeedback,

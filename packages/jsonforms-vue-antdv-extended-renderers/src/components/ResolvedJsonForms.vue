@@ -1,33 +1,21 @@
 <script setup lang="ts">
 import { JsonForms } from '@jsonforms/vue';
+import { Alert } from 'ant-design-vue';
 import {
-  createAjv,
   type FormContext,
   type JsonFormsProps,
-  type JsonFormsValidityEvent,
-  useResolvedJsonForms,
+  resolvedFormEmits,
+  useResolvedFormHost,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 
 const props = defineProps<{
   state: JsonFormsProps;
 }>();
 
-const emits = defineEmits({
-  change: null,
-  'handle-action': null,
-  'validity-change': (_event: JsonFormsValidityEvent) => true,
-});
+const emit = defineEmits(resolvedFormEmits);
 
 const { formInstance, properties, resolvedSchema, resolvingSchemaMessage, errorTitle, onChange } =
-  useResolvedJsonForms<FormContext>({
-    state: () => props.state,
-    emit: (event, payload) => {
-      if (event === 'change') emits('change', payload);
-      else emits('handle-action', payload);
-    },
-    onValidityChange: (event) => emits('validity-change', event),
-    createAjv: (i18n, dialect) => createAjv(i18n, undefined, dialect),
-  });
+  useResolvedFormHost<FormContext>(() => props.state, emit);
 </script>
 
 <template>
@@ -40,8 +28,11 @@ const { formInstance, properties, resolvedSchema, resolvingSchemaMessage, errorT
   <div v-else-if="!resolvedSchema.resolved" class="jsonforms-resolving-schema">
     {{ resolvingSchemaMessage }}
   </div>
-  <div v-else-if="resolvedSchema.error !== undefined" class="jsonforms-resolve-error" role="alert">
-    <strong>{{ errorTitle }}</strong>
-    <div>{{ resolvedSchema.error }}</div>
-  </div>
+  <Alert
+    v-else-if="resolvedSchema.error !== undefined"
+    type="error"
+    show-icon
+    :message="errorTitle"
+    :description="resolvedSchema.error"
+  />
 </template>

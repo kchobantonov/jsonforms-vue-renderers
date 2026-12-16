@@ -1,34 +1,30 @@
 import { changeLang, isObjectRecord, type DemoActionEvent } from '../actions';
 
-const toggleMode = (event: DemoActionEvent) => {
-  const getFormModeOverride =
-    typeof event.context.getFormModeOverride === 'function'
-      ? (event.context.getFormModeOverride as () => unknown)
-      : undefined;
-  const setFormModeOverride =
-    typeof event.context.setFormModeOverride === 'function'
-      ? (event.context.setFormModeOverride as (mode: 'light' | 'dark') => void)
-      : undefined;
+const oppositeMode = (mode: unknown) => (mode === 'dark' ? 'light' : 'dark');
 
-  if (getFormModeOverride && setFormModeOverride) {
-    const currentMode = getFormModeOverride();
-    setFormModeOverride(currentMode === 'dark' ? 'light' : 'dark');
-    return;
+function toggleLegacyMode(context: DemoActionEvent['context']): boolean {
+  const { getFormModeOverride, setFormModeOverride } = context;
+  if (typeof getFormModeOverride === 'function' && typeof setFormModeOverride === 'function') {
+    setFormModeOverride(oppositeMode(getFormModeOverride()));
+    return true;
   }
-
-  const appStore = isObjectRecord(event.context.appStore) ? event.context.appStore : undefined;
+  const appStore = isObjectRecord(context.appStore) ? context.appStore : undefined;
   const modeStore = appStore && isObjectRecord(appStore.mode) ? appStore.mode : undefined;
+  if (!modeStore || !('value' in modeStore)) return false;
+  modeStore.value = oppositeMode(modeStore.value);
+  return true;
+}
 
-  if (modeStore && 'value' in modeStore) {
-    const currentMode = (modeStore as { value: unknown }).value;
-    (modeStore as { value: unknown }).value = currentMode === 'dark' ? 'light' : 'dark';
+const toggleMode = ({ context, $el }: DemoActionEvent) => {
+  if (typeof context.toggleDemoMode === 'function') {
+    context.toggleDemoMode();
     return;
   }
-
-  const rootNode = event.$el.getRootNode();
+  if (toggleLegacyMode(context)) return;
+  const rootNode = $el.getRootNode();
   if (rootNode instanceof ShadowRoot && rootNode.host instanceof HTMLElement) {
     const currentMode = rootNode.host.getAttribute('mode');
-    rootNode.host.setAttribute('mode', currentMode === 'dark' ? 'light' : 'dark');
+    rootNode.host.setAttribute('mode', oppositeMode(currentMode));
   }
 };
 

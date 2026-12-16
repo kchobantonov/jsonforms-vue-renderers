@@ -6,18 +6,15 @@
     :is-focused="isFocused"
   >
     <ClearableField
-      :id="`${control.id}-input`"
+      ref="expression"
       :class="styles.control.input"
-      :disabled="!control.enabled"
-      :readonly="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder ?? '0 0/15 * * * *'"
-      :aria-invalid="!!errors"
       :label="computedLabel"
       :hint="control.description"
       :persistent-hint="persistentHint()"
       :required="control.required"
-      v-bind="vuetifyProps('v-text-field')"
+      v-bind="inputProps"
       :error-messages="errors"
       :adornments="appliedOptions"
       clearable
@@ -32,40 +29,80 @@
       @blur="blur"
     >
       <template #prepend-inner>
-        <VMenu
-          :model-value="open"
-          :close-on-content-click="false"
-          location="bottom start"
-          @update:model-value="toggle"
+        <SchedulePickerMenu
+          :open="open"
+          :disabled="!editable"
+          :label="pickerLabel"
+          :capture-focus="false"
+          @update:open="toggle"
         >
-          <template #activator="{ props: menuProps }">
-            <VBtn
-              v-bind="menuProps"
-              type="button"
-              size="x-small"
-              variant="text"
-              icon="mdi-clock-outline"
-              :disabled="!editable"
-              :aria-label="pickerLabel"
-            />
-          </template>
-          <VCard class="cron-surface"><CronPicker :editor="editor" /></VCard>
-        </VMenu>
+          <CronPicker :editor="editor" :widgets="pickerWidgets">
+            <template #period="period">
+              <VSelect
+                :id="period.id"
+                :aria-labelledby="period.labelId"
+                :model-value="period.value"
+                :items="period.options"
+                :placeholder="period.placeholder"
+                :disabled="period.disabled"
+                item-title="label"
+                density="compact"
+                persistent-placeholder
+                hide-details
+                @update:model-value="period.change"
+              />
+            </template>
+            <template #choices="row">
+              <ClearableField
+                :id="row.id"
+                :editor="VAutocomplete"
+                :aria-labelledby="row.labelId"
+                :model-value="row.selected"
+                :items="row.choices"
+                :placeholder="row.every"
+                :disabled="row.disabled"
+                item-title="label"
+                density="compact"
+                persistent-placeholder
+                hide-details
+                multiple
+                clearable
+                :can-clear="row.canReset"
+                :clear-label="row.resetLabel"
+                :clear-action="row.reset"
+                clear-on-select
+                @update:model-value="row.change"
+              />
+            </template>
+          </CronPicker>
+        </SchedulePickerMenu>
       </template>
     </ClearableField>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
-import { CronPicker, useCronInput } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { useVuetifyControl } from '../util/controlFeedback';
+import { CronPicker, useCronField } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { ControlWrapper, useVuetifyControl } from '@jsonforms/vue-vuetify';
-import { computed } from 'vue';
-import { VBtn, VCard, VMenu } from 'vuetify/components';
+import { ControlWrapper } from '@jsonforms/vue-vuetify';
+import { VAutocomplete, VBtn, VSelect } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
+import SchedulePickerMenu from '../components/SchedulePickerMenu.vue';
 
 const props = defineProps(rendererProps<ControlElement>());
+const pickerWidgets = {
+  input: {
+    component: ClearableField,
+    props: { density: 'compact', hideDetails: true },
+    errorProps: { error: true },
+    inlineClear: true,
+  },
+  button: VBtn,
+  cancelProps: { type: 'button', variant: 'text', size: 'small' },
+  confirmProps: { type: 'button', color: 'primary', size: 'small' },
+};
 const binding = useJsonFormsControl(props as RendererProps<ControlElement>);
 const {
   control,
@@ -79,22 +116,12 @@ const {
   handleFocus,
   handleBlur,
 } = useVuetifyControl(binding);
-const editor = useCronInput(control, appliedOptions, (value) =>
-  binding.handleChange(control.value.path, value),
+const { editor, inputProps, errors, blur } = useCronField(
+  control,
+  appliedOptions,
+  binding.handleChange,
+  () => vuetifyProps('v-text-field'),
+  handleBlur,
 );
 const { canClear, clearLabel, clear, text, open, toggle, editable, pickerLabel, change } = editor;
-const errors = computed(() => control.value.errors || editor.error.value);
-
-function blur() {
-  editor.flush();
-  handleBlur();
-}
 </script>
-
-<style scoped>
-.cron-surface {
-  --jsonforms-cron-surface: rgb(var(--v-theme-surface));
-  --jsonforms-cron-color: rgb(var(--v-theme-on-surface));
-  --jsonforms-cron-error: rgb(var(--v-theme-error));
-}
-</style>

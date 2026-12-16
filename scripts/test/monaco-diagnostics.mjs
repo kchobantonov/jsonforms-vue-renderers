@@ -153,7 +153,36 @@ export async function testEmbeddedJsonCompletions(page, editor) {
   await inputArea.press('Escape');
 }
 
+const unavailableContent = {
+  type: 'string',
+  contentMediaType: 'application/json',
+  contentSchema: { $ref: 'https://example.test/missing.json' },
+};
+
+async function testMissingEmbeddedSchema(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: unavailableContent,
+    uischema: { type: 'Control', scope: '#', options: { format: 'code' } },
+    data: '{}',
+  });
+  try {
+    const editor = form.locator(
+      '[data-mode-id="json"] .monaco-editor, .monaco-editor[data-mode-id="json"]',
+    );
+    await editor.waitFor({ timeout: 5000 });
+    await replaceJson(page, editor, '{ broken');
+    await editor.locator('.squiggly-error').first().waitFor();
+    await page.waitForFunction((name) => {
+      const form = [...document.querySelectorAll(name)].at(-1);
+      return form?.latestData === '{ broken' && form.latestErrors?.length === 0;
+    }, tag);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 export async function testMonacoJsonString(page, tag) {
+  await testMissingEmbeddedSchema(page, tag);
   const { input, expected } = embeddedJson;
   const key = input.scope.split('/').at(-1);
   const initial = codeEditorData[key];
@@ -168,7 +197,10 @@ export async function testMonacoJsonString(page, tag) {
     data: { [key]: input.sourceEdits[0] },
   });
   const form = await mountTemplateForm(page, tag, {
-    schema: codeEditorSchema,
+    schema: {
+      ...codeEditorSchema,
+      properties: { ...codeEditorSchema.properties, unavailableContent },
+    },
     uischema: code,
     data: { [key]: initial },
   });

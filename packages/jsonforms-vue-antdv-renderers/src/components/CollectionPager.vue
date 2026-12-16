@@ -10,6 +10,31 @@
         @update:value="change(Number($event))"
       />
     </template>
+    <template #page-navigation="{ previousLabel, nextLabel, change }">
+      <Pagination
+        :current="page + 1"
+        :total="pageCount"
+        :page-size="1"
+        :show-size-changer="false"
+        show-less-items
+        size="small"
+        @change="change($event - 1)"
+      >
+        <template #itemRender="{ type, originalElement }">
+          <Button
+            v-if="type === 'prev' || type === 'next'"
+            :aria-label="type === 'prev' ? previousLabel : nextLabel"
+            :disabled="type === 'prev' ? page === 0 : page + 1 >= pageCount"
+            size="small"
+            type="text"
+          >
+            <LeftOutlined v-if="type === 'prev'" />
+            <RightOutlined v-else />
+          </Button>
+          <component :is="originalElement" v-else />
+        </template>
+      </Pagination>
+    </template>
   </SharedCollectionPager>
 </template>
 
@@ -18,7 +43,8 @@ import {
   AdditionalPropertiesPager as SharedCollectionPager,
   type CollectionPagerProps,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { Button, Select } from 'ant-design-vue';
+import { LeftOutlined, RightOutlined } from '@ant-design/icons-vue';
+import { Button, Pagination, Select } from 'ant-design-vue';
 import { useId } from 'vue';
 
 defineProps<CollectionPagerProps>();

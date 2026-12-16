@@ -215,7 +215,10 @@ export async function testTupleControls(page, tag) {
     el.data = { ...el.tupleResult.data, coordinates: ['', 9, true] };
   });
   await waitForTuple(page, tag, 'coordinates', ['', 9, true]);
-  await coordinates.getByText(/more than 2 items/).waitFor();
+  await coordinates
+    .locator(':scope > .jsonforms-tuple-error')
+    .filter({ hasText: /more than 2 items/ })
+    .waitFor();
   assert.equal(await coordinates.getByRole('button', { name: 'Add item' }).count(), 0);
   await coordinates.getByRole('button', { name: 'Delete Item 3' }).click();
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click();
@@ -225,43 +228,58 @@ export async function testTupleControls(page, tag) {
   await testNestedTupleDelete(page, tag);
 }
 
-export async function testContainsRemoval(page, tag) {
+export async function testContainsRemoval(page, tag, collection = 'table') {
   const matches = { type: 'string', const: 'match' };
-  const row = { type: 'object', properties: { value: { type: 'string' } } };
+  const row = {
+    type: 'object',
+    properties: {
+      value: { type: 'string' },
+      ...(collection === 'expandable'
+        ? { detail: { type: 'object', properties: { note: { type: 'string' } } } }
+        : {}),
+    },
+  };
   const initial = {
     tuple: ['fixed', 'match', 'keep'],
     table: [{ value: 'match' }, { value: 'keep' }],
   };
   const form = await mountTemplateForm(page, tag, {
     schema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
       type: 'object',
-      definitions: {
-        tupleMinimum: { contains: matches },
+      $defs: {
+        tupleShape: { type: 'array', prefixItems: [{ type: 'string' }], items: { type: 'string' } },
+        tableShape: { type: 'array', items: row },
         tableMinimum: {
           contains: { type: 'object', required: ['value'], properties: { value: matches } },
+          minItems: 1,
+          maxItems: 2,
         },
       },
       properties: {
         tuple: {
-          type: 'array',
+          $ref: '#/$defs/tupleShape',
           title: 'Tuple minimum',
-          items: [{ type: 'string' }],
-          additionalItems: { type: 'string' },
-          allOf: [{ $ref: '#/definitions/tupleMinimum' }],
+          contains: matches,
+          minItems: 2,
+          maxItems: 3,
         },
         table: {
-          type: 'array',
+          $ref: '#/$defs/tableShape',
           title: 'Table minimum',
-          items: row,
-          allOf: [{ $ref: '#/definitions/tableMinimum' }],
+          allOf: [{ $ref: '#/$defs/tableMinimum' }],
         },
       },
     },
     uischema: {
       type: 'VerticalLayout',
       elements: [
-        { type: 'Control', scope: '#/properties/tuple' },
-        { type: 'Control', scope: '#/properties/table', options: { table: true } },
+        { type: 'Control', scope: '#/properties/tuple', label: 'Tuple minimum' },
+        {
+          type: collection === 'list' ? 'ListWithDetail' : 'Control',
+          scope: '#/properties/table',
+          options: { table: collection === 'table' },
+        },
       ],
     },
     config: { restrict: true, jsonformsExtended: { confirmation: { default: 'never' } } },
@@ -270,11 +288,15 @@ export async function testContainsRemoval(page, tag) {
   try {
     const tuple = form.getByRole('group', { name: 'Tuple minimum' });
     const protectedItem = tuple.getByRole('button', { name: 'Delete Item 2' });
+    const rowActions = { name: /^(Remove item(?: \d+)?|Delete button)$/i };
     const removeRow = (index) =>
-      form
-        .locator(`[data-array-table-row="${index}"]`)
-        .getByRole('button', { name: /^(Remove item \d+|Delete button)$/ });
+      collection === 'table'
+        ? form.locator(`[data-array-table-row="${index}"]`).getByRole('button', rowActions)
+        : form.locator('[data-array-panel-body]').getByRole('button', rowActions).nth(index);
     const protectedRow = removeRow(0);
+    const [addTuple, addRow] = await form.getByRole('button', { name: /^Add/ }).all();
+    assert.equal(await addTuple.isDisabled(), true);
+    assert.equal(await addRow.isDisabled(), true);
     assert.equal(await protectedItem.isDisabled(), true);
     assert.equal(await protectedRow.isDisabled(), true);
     await tuple.getByRole('button', { name: 'Delete Item 3' }).click();
@@ -284,6 +306,21 @@ export async function testContainsRemoval(page, tag) {
       tuple: ['fixed', 'match'],
       table: [{ value: 'match' }],
     });
+    assert.equal(await addTuple.isEnabled(), true);
+    assert.equal(await addRow.isEnabled(), true);
+
+    // Remove the matching value externally so only the length minimum protects the row.
+    const withoutMatches = { tuple: ['fixed', 'keep'], table: [{ value: 'keep' }] };
+    await form.evaluate((el, data) => (el.data = data), withoutMatches);
+    await page.waitForFunction(
+      (tag) =>
+        [...document.querySelectorAll(tag)]
+          .at(-1)
+          ?.latestErrors.some(({ keyword }) => keyword === 'contains'),
+      tag,
+    );
+    assert.equal(await protectedItem.isDisabled(), true);
+    assert.equal(await protectedRow.isDisabled(), true);
 
     await form.evaluate((el) => {
       el.config = { ...el.config, restrict: false };
@@ -363,11 +400,12 @@ async function testTupleTemporalInitialization(page, tag) {
     schema: {
       type: 'array',
       items: [
-        { type: 'string', format: 'date', title: 'Start date' },
+        { type: ['string'], format: 'date', title: 'Start date' },
         { type: 'string', format: 'time', title: 'Start time' },
         { type: 'integer', title: 'People' },
       ],
-      additionalItems: { type: 'string', format: 'date-time' },
+      additionalItems: { $ref: '#/definitions/timestamp' },
+      definitions: { timestamp: { type: ['string'], format: 'date-time' } },
     },
     data: [],
     uischema: { type: 'Control', scope: '#' },
@@ -400,6 +438,25 @@ async function testTupleTemporalInitialization(page, tag) {
     assert.deepEqual(actual.slice(0, 3), [date, clock, count]);
     const initializedAt = Date.parse(actual[3]);
     assert.ok(initializedAt >= start && initializedAt <= finish);
+
+    const replaceTail = (allowed) =>
+      form.evaluate((el, allowed) => {
+        el.schema = {
+          ...el.schema,
+          additionalItems: { $ref: '#/definitions/tail' },
+          definitions: { tail: allowed },
+        };
+      }, allowed);
+    const add = form.getByRole('button', { name: 'Add item', exact: true });
+    await replaceTail(true);
+    await add.click();
+    await waitForLength(5);
+    assert.deepEqual(await data(), [...actual, '']);
+
+    await replaceTail(false);
+    await add.waitFor({ state: 'hidden' });
+    assert.deepEqual(await data(), [...actual, '']);
+    assert.equal(await form.getByRole('button', { name: 'Delete Item 5' }).isEnabled(), true);
   } finally {
     await form.evaluate((el) => el.remove());
   }
@@ -437,6 +494,12 @@ export async function testTupleDialect(page, tag) {
     form.schema = form.modernSchema;
     form.data = { booking: ['bad email', 2, true] };
     form.uischema = { type: 'Control', scope: '#/properties/booking' };
+    form.translations = {
+      en: {
+        'error.items': 'Remove the forbidden extra item.',
+        'error.additionalItems': 'This tuple has no trailing items.',
+      },
+    };
     form.addEventListener('change', ({ detail }) => {
       [form.tupleResult] = Array.isArray(detail) ? detail : [detail];
     });
@@ -445,11 +508,17 @@ export async function testTupleDialect(page, tag) {
 
   const form = page.locator(tag).last();
   const email = form.getByLabel('Email', { exact: true });
+  const tailError = form.locator('[data-additional-items-errors]');
   await email.waitFor();
   await waitForTupleErrors(page, tag, ['format', 'items']);
+  await tailError
+    .and(form.getByText('Remove the forbidden extra item.', { exact: true }))
+    .waitFor();
+  assert.equal(await form.locator('[data-additional-items-summary]').count(), 0);
   assert.equal(await form.evaluate((el) => Object.hasOwn(el.modernSchema, '$id')), false);
   assert.equal(await form.getByRole('button', { name: 'Add item' }).count(), 0);
   await form.getByRole('button', { name: 'Delete Item 3' }).click();
+  await tailError.waitFor({ state: 'hidden' });
   await email.fill('test@example.org');
   await email.press('Tab');
   await waitForTuple(page, tag, 'booking', ['test@example.org', 2]);
@@ -472,6 +541,9 @@ export async function testTupleDialect(page, tag) {
     el.data = { booking: ['test@example.org', 2, true] };
   });
   await waitForTupleErrors(page, tag, ['additionalItems']);
+  await tailError
+    .and(form.getByText('This tuple has no trailing items.', { exact: true }))
+    .waitFor();
   await form.evaluate((el) => {
     el.schema = el.modernSchema;
   });
@@ -503,6 +575,7 @@ export async function testTupleDialect(page, tag) {
     };
   });
   await waitForTupleErrors(page, tag, ['const']);
+  await tailError.waitFor({ state: 'hidden' });
   assert.equal(
     await form.evaluate((el) => el.compiledDialect),
     'https://json-schema.org/draft/2020-12/schema',
@@ -512,6 +585,48 @@ export async function testTupleDialect(page, tag) {
     el.ajv = undefined;
   });
   await waitForTupleErrors(page, tag, ['items']);
+  await form.evaluate((el) => el.remove());
+}
+
+export async function testTupleTailValidation(page, tag) {
+  const value = ['bad', 'valid', 'off', 'bad'];
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        tuple: {
+          type: 'array',
+          items: [{ type: 'string', minLength: 5 }],
+          additionalItems: { type: 'string', minLength: 5 },
+        },
+      },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/tuple',
+      options: { additionalItems: { pagination: { pageSize: 1 } } },
+    },
+    data: { tuple: value },
+  });
+  const tail = form.getByRole('region', { name: 'Additional items', exact: true });
+  const notice = tail.locator('[data-additional-items-summary]');
+  await notice.getByText('Some items contain errors.', { exact: true }).waitFor();
+  await tail.locator('[data-tuple-index="1"]').waitFor();
+  await form.evaluate((el) => {
+    el.config = { jsonformsExtended: { showValidationIndicatorCount: true } };
+  });
+  await notice.getByText('2 errors in items.', { exact: true }).waitFor();
+  await notice.getByRole('button', { name: 'Go to first error', exact: true }).press('Enter');
+  const invalid = tail.locator('[data-tuple-index="2"]');
+  await invalid.and(page.locator(':focus')).waitFor();
+  assert.deepEqual(await form.evaluate((el) => el.latestData), { tuple: value });
+  await form.evaluate((el) => {
+    el.config = {
+      jsonformsExtended: { showValidationIndicatorCount: true, hideArraySummaryValidation: true },
+    };
+  });
+  await notice.waitFor({ state: 'hidden' });
+  assert.equal(await invalid.isVisible(), true);
   await form.evaluate((el) => el.remove());
 }
 
@@ -672,7 +787,7 @@ async function testTupleDialogSession(page, tag) {
           title: 'Complex positions',
           items: [
             {
-              type: 'object',
+              type: ['object'],
               title: 'Address',
               properties: {
                 street: { type: 'string' },
@@ -687,7 +802,7 @@ async function testTupleDialogSession(page, tag) {
                 },
               },
             },
-            { type: 'array', title: 'Phones', items: { type: 'string' } },
+            { type: ['array'], title: 'Phones', items: { type: 'string' } },
             { type: 'object', title: 'Contact', properties: { name: { type: 'string' } } },
             { type: 'object', title: 'Missing position', properties: { code: { type: 'string' } } },
           ],
@@ -698,7 +813,16 @@ async function testTupleDialogSession(page, tag) {
     form.uischema = {
       type: 'Control',
       scope: '#/properties/positions',
-      options: { showEmptyButton: true },
+      options: { showEmptyButton: true, emptyLabel: 'tuple.empty' },
+    };
+    form.translations = {
+      en: {
+        'tuple.empty': 'Empty position',
+        'tuple.emptyAddress': 'Empty address',
+        'composite.applyTooltip': 'Apply tuple changes',
+        'composite.cancelTooltip': 'Discard tuple changes',
+        'composite.emptyTooltip': 'Empty the draft',
+      },
     };
     form.uischemas = [
       {
@@ -707,6 +831,7 @@ async function testTupleDialogSession(page, tag) {
           type: 'Control',
           scope: '#',
           options: {
+            emptyLabel: 'tuple.emptyAddress',
             summary: { type: 'Control', scope: '#/properties/street' },
             detail: {
               type: 'Group',
@@ -747,6 +872,9 @@ async function testTupleDialogSession(page, tag) {
         { name: 'Riley' },
       ],
     };
+    form.addEventListener('validity-change', ({ detail }) => {
+      [form.tupleValidity] = Array.isArray(detail) ? detail : [detail];
+    });
     form.addEventListener('change', ({ detail }) => {
       [form.tupleResult] = Array.isArray(detail) ? detail : [detail];
     });
@@ -770,6 +898,18 @@ async function testTupleDialogSession(page, tag) {
   await expectTupleIconButton(openAddress, tag, 'Edit Address');
   await openAddress.press('Enter');
   await address.getByText('Address details', { exact: true }).waitFor();
+  await waitForTuplePending(page, tag, true);
+  const clearAddress = address.getByRole('button', { name: 'Empty address', exact: true });
+  const cancelAddress = address.getByRole('button', { name: 'Cancel', exact: true });
+  const applyAddress = address.getByRole('button', { name: 'Apply', exact: true });
+  await clearAddress.hover();
+  await tupleTooltip(page, tag, 'Empty the draft').waitFor();
+  await cancelAddress.hover();
+  await tupleTooltip(page, tag, 'Discard tuple changes').waitFor();
+  await page.mouse.move(8, 8);
+  await cancelAddress.press('Tab');
+  await waitForFocus(page, applyAddress);
+  await tupleTooltip(page, tag, 'Apply tuple changes').waitFor();
   const bounds = await address.boundingBox();
   assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 420);
   const family = tag.split('-').at(-1);
@@ -785,6 +925,7 @@ async function testTupleDialogSession(page, tag) {
   await address.getByRole('button', { name: 'Cancel' }).click();
   await address.waitFor({ state: 'hidden' });
   await waitForFocus(page, openAddress);
+  await waitForTuplePending(page, tag, false);
   assert.deepEqual(await form.evaluate((el) => el.tupleResult.data.positions), expected);
 
   await openAddress.click();
@@ -802,6 +943,7 @@ async function testTupleDialogSession(page, tag) {
   await note.getByRole('button', { name: 'Apply' }).click();
   await note.waitFor({ state: 'hidden' });
   await waitForFocus(page, openNote);
+  await waitForTuplePending(page, tag, true);
   assert.deepEqual(await form.evaluate((el) => el.tupleResult.data.positions), expected);
   await address.getByRole('button', { name: 'Cancel' }).click();
   await address.waitFor({ state: 'hidden' });
@@ -823,7 +965,7 @@ async function testTupleDialogSession(page, tag) {
 
   await openAddress.click();
   await street.fill('Superseded');
-  await address.getByRole('button', { name: 'Clear', exact: true }).click();
+  await clearAddress.click();
   await address.getByRole('button', { name: 'Apply' }).click();
   expected[0] = {};
   await waitForTuple(page, tag, 'positions', expected);
@@ -850,7 +992,7 @@ async function testTupleDialogSession(page, tag) {
   const phones = page.getByRole('dialog', { name: 'Edit Phones' });
   await phones
     .locator('.jsonforms-tuple-detail-actions')
-    .getByRole('button', { name: 'Clear', exact: true })
+    .getByRole('button', { name: 'Empty position', exact: true })
     .click();
   await phones.getByRole('button', { name: 'Apply' }).click();
   expected[1] = [];
@@ -872,7 +1014,39 @@ async function testTupleDialogSession(page, tag) {
   await address.waitFor({ state: 'hidden' });
   expected[0] = { street: 'External replacement' };
   await waitForTuple(page, tag, 'positions', expected);
+  await waitForTuplePending(page, tag, false);
+  await checkTupleReadonlyTransition(page, tag, form, openAddress, address, expected);
   await form.evaluate((element) => element.remove());
+}
+
+async function checkTupleReadonlyTransition(page, tag, form, trigger, dialog, expected) {
+  await form.evaluate((element) => (element.config = { separateReadonlyFromDisabled: true }));
+  await trigger.click();
+  const street = dialog.getByLabel('Street name', { exact: true });
+  await street.fill('Draft before lock');
+  await street.press('Tab');
+  await form.evaluate((element) => (element.readonly = true));
+  await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+  await waitForTuplePending(page, tag, false);
+  await waitForFocus(page, trigger);
+  await waitForTuple(page, tag, 'positions', expected);
+
+  await trigger.press('Enter');
+  assert.equal(await street.inputValue(), expected[0].street);
+  assert.equal(await street.isEditable(), false);
+  assert.ok(await dialog.getByRole('button', { name: 'Apply', exact: true }).isDisabled());
+  await waitForTuplePending(page, tag, false);
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await waitForTuplePending(page, tag, false);
+}
+
+async function waitForTuplePending(page, tag, pending) {
+  await page.waitForFunction(
+    ({ tag, pending }) =>
+      [...document.querySelectorAll(tag)].at(-1)?.tupleValidity?.pending === pending,
+    { tag, pending },
+  );
 }
 
 async function waitForFocus(page, locator) {

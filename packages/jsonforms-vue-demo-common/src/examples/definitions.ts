@@ -1,12 +1,16 @@
 import type { JsonFormsI18nState, JsonSchema, UISchemaElement } from '@jsonforms/core';
 import type { ExampleDescription } from '@jsonforms/examples';
+import type { UISchemaRegistrySource } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { createTranslator } from '../i18n/index';
 import type { DemoActionEvent } from './actions.js';
 
 export type DemoExamplesVariant = string;
 
-export type DemoExample = Omit<ExampleDescription, 'schema'> & {
+export type DemoExample = Omit<ExampleDescription, 'schema' | 'uischema' | 'uischemas'> & {
+  source?: 'jsonforms';
   schema?: JsonSchema;
+  uischema?: UISchemaElement;
+  uischemas?: UISchemaRegistrySource[];
   i18n?: JsonFormsI18nState & { translations?: Record<string, unknown> };
   onHandleAction?: (event: DemoActionEvent) => void | Promise<void>;
 };

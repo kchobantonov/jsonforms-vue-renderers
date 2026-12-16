@@ -49,21 +49,29 @@ function ignoreChangeDuringUnmount(event: Event) {
   if (unmounting) event.stopPropagation();
 }
 
-async function clear() {
-  const input =
+function clearTarget() {
+  return (
     field.value?.querySelector<HTMLInputElement>(
       'input:is([type="radio"], [type="checkbox"]):checked:not(:disabled)',
     ) ??
     field.value?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
       'input:not([type="hidden"], :disabled), textarea:not(:disabled)',
     ) ??
-    null;
+    null
+  );
+}
+
+async function restoreFocusAfterUpdate(input: ReturnType<typeof clearTarget>) {
+  await nextTick();
+  if (input?.isConnected && !input.matches(':disabled')) return;
+  (clearTarget() ?? field.value)?.focus();
+}
+
+function clear() {
+  const input = clearTarget();
   if (props.restoreFocus) (input ?? field.value)?.focus();
   emit('clear', input);
-  if (props.restoreFocus && input) {
-    await nextTick();
-    if (input.disabled) field.value?.focus();
-  }
+  if (props.restoreFocus) void restoreFocusAfterUpdate(input);
 }
 </script>
 

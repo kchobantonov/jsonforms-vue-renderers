@@ -1,16 +1,18 @@
 import {
+  createArrayItemValue,
   isControlEditable,
   useArrayCollectionPages,
   useArrayItemIdentity,
   useArrayRowRemoval,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { createDefaultValue, type ArrayTranslations, type JsonSchema7 } from '@jsonforms/core';
+import type { ArrayTranslations, JsonSchema7 } from '@jsonforms/core';
 import type { useJsonFormsArrayControl } from '@jsonforms/vue';
 import { computed, nextTick, type Ref } from 'vue';
 import { arrayItemEditorSchema, findArrayItemDetail } from './arrayItemDetail';
 
 type ArrayBinding = ReturnType<typeof useJsonFormsArrayControl>;
 type ArrayItemsInput = Omit<ArrayBinding, 'control'> & {
+  dispatchSchema?: () => ArrayBinding['control']['value']['rootSchema'];
   control: Readonly<Ref<ArrayBinding['control']['value'] & { translations: ArrayTranslations }>>;
   appliedOptions: Readonly<Ref<Record<string, any>>>;
 };
@@ -76,17 +78,10 @@ export function useArrayItems(
     schema: itemEditorSchema.value,
     index: activeIndex.value,
   }));
-  const addDisabled = computed(
-    () =>
-      !editable.value ||
-      appliedOptions.value.disableAdd === true ||
-      (appliedOptions.value.restrict === true &&
-        dataLength.value >= (control.value.arraySchema?.maxItems ?? Infinity)),
-  );
   const removal = useArrayRowRemoval(
     control,
     appliedOptions,
-    undefined,
+    identity,
     (path, indices) => {
       if (!input.removeItems) return;
       const [removed] = indices;
@@ -97,6 +92,13 @@ export function useArrayItems(
     },
     catalog,
     focusFallback,
+    input.dispatchSchema,
+  );
+  const addDisabled = computed(
+    () =>
+      !editable.value ||
+      appliedOptions.value.disableAdd === true ||
+      dataLength.value >= removal.bounds.value.maxItems,
   );
   const removeDisabled = computed(() => !removal.canRemoveAny.value);
 
@@ -108,7 +110,7 @@ export function useArrayItems(
       catalog === 'listWithDetail' || !appliedOptions.value.collapseNewItems
         ? [index]
         : active.value;
-    identity.change(input.addItem(path, createDefaultValue(schema, rootSchema)), selection);
+    identity.change(input.addItem(path, createArrayItemValue(schema, rootSchema)), selection);
   }
 
   async function move(index: number, direction: -1 | 1) {

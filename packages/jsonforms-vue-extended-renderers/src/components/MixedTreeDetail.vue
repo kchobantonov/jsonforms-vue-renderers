@@ -1,6 +1,10 @@
 <template>
   <div :class="{ 'jsonforms-mixed-fixed-type-inline': inlineType }">
-    <div v-if="fixedType && $slots['type-selector']" class="jsonforms-mixed-fixed-type">
+    <div
+      v-if="fixedType && $slots['type-selector']"
+      class="jsonforms-mixed-fixed-type"
+      :class="{ 'jsonforms-mixed-fixed-type-full-width': complexType }"
+    >
       <slot name="type-selector" :selector="selector" />
     </div>
     <MixedNodeEditor
@@ -68,10 +72,14 @@ const emit = defineEmits<{ navigate: [segments: string[]] }>();
 const slots = useSlots();
 const t = useTranslator();
 const id = `${useId()}-mixed-detail-type`;
-const fixedType = computed(() => {
-  if (!props.node.segments.length || !slots['type-selector']) return undefined;
+const fixedSchema = computed(() => {
+  if (!props.node.segments.length) return undefined;
   const schema = resolveMixedSchema(props.detail.schema, props.rootSchema);
-  if (isMixedValueSchema(schema)) return undefined;
+  return isMixedValueSchema(schema) ? undefined : schema;
+});
+const fixedType = computed(() => {
+  const schema = fixedSchema.value;
+  if (!schema || !slots['type-selector']) return undefined;
   const types = getSchemaTypesAsArray(schema);
   return types.length === 1 ? types[0] : undefined;
 });
@@ -86,10 +94,8 @@ const selector = computed(() => {
   };
 });
 const showValue = computed(() => fixedType.value !== 'null');
-const inlineType = computed(() => {
-  const type = fixedType.value;
-  return type && type !== 'object' && type !== 'array' && type !== 'null';
-});
+const complexType = computed(() => fixedType.value === 'object' || fixedType.value === 'array');
+const inlineType = computed(() => !!fixedType.value && !complexType.value && showValue.value);
 
 const cancelEdits = providePendingEditScope();
 const form = useJsonForms();
@@ -99,10 +105,9 @@ const registryPath = computed(() =>
     : props.detail.path,
 );
 const registeredDetail = computed(() => {
-  if (!props.node.segments.length || !form.uischemas?.length) return undefined;
-  const schema = resolveMixedSchema(props.detail.schema, props.rootSchema);
   // The mixed renderer looks up the active type after resolving its branch.
-  if (isMixedValueSchema(schema)) return undefined;
+  const schema = fixedSchema.value;
+  if (!schema || !form.uischemas?.length) return undefined;
   const fallback = props.detail.uischema;
   const ui = findUISchema(form.uischemas, schema, '#', registryPath.value, () => fallback);
   return ui === fallback ? undefined : ui;
@@ -152,6 +157,10 @@ watch(
   inline-size: min(100%, 10rem);
   min-inline-size: 0;
   margin-block-end: 0.5rem;
+}
+
+.jsonforms-mixed-fixed-type-full-width {
+  inline-size: 100%;
 }
 
 .jsonforms-mixed-fixed-type-inline {

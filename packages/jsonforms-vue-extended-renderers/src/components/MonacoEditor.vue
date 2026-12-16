@@ -11,28 +11,43 @@
     @keydown.capture="handleKeydown"
   >
     <p v-if="loadFailed" role="alert">{{ messages.loadError }}</p>
-    <div v-else ref="container" class="jsonforms-monaco-editor__surface" />
+    <div
+      v-else
+      ref="container"
+      class="jsonforms-monaco-editor__surface"
+      :aria-disabled="disabled || undefined"
+    />
     <p v-if="operationFailed" role="alert" class="jsonforms-monaco-editor__message">
       {{ messages.runtimeError }}
     </p>
-    <button
-      v-if="!loadFailed"
-      type="button"
-      class="jsonforms-monaco-editor__maximize"
-      :aria-label="maximized ? messages.restore : messages.maximize"
-      :title="maximized ? messages.restore : messages.maximize"
-      @mousedown.prevent
-      @click="toggleMaximized"
-    >
-      <svg v-if="maximized" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          d="M8 3v3a2 2 0 0 1-2 2H3M16 3v3a2 2 0 0 0 2 2h3M8 21v-3a2 2 0 0 0-2-2H3M16 21v-3a2 2 0 0 1 2-2h3"
-        />
-      </svg>
-      <svg v-else viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
-      </svg>
-    </button>
+    <div v-if="!loadFailed" class="jsonforms-monaco-editor__maximize">
+      <slot
+        name="maximize"
+        :label="maximizeLabel"
+        :disabled="disabled && !maximized"
+        :maximized="maximized"
+        :toggle="toggleMaximized"
+      >
+        <button
+          type="button"
+          class="jsonforms-monaco-editor__fallback-button"
+          :disabled="disabled && !maximized"
+          :aria-label="maximizeLabel"
+          :title="maximizeLabel"
+          @mousedown.prevent
+          @click="toggleMaximized"
+        >
+          <svg v-if="maximized" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M8 3v3a2 2 0 0 1-2 2H3M16 3v3a2 2 0 0 0 2 2h3M8 21v-3a2 2 0 0 0-2-2H3M16 21v-3a2 2 0 0 1 2-2h3"
+            />
+          </svg>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+          </svg>
+        </button>
+      </slot>
+    </div>
   </div>
 </template>
 
@@ -53,11 +68,7 @@ import {
 import 'monaco-editor/min/vs/editor/editor.main.css';
 import { createMonacoPalette, monacoBaseColors } from '../util/monacoPalette';
 import { useMonacoMessages } from '../util/monacoMessages';
-import cssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker';
-import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import htmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker';
-import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
-import tsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
+import { ensureMonacoWorkers } from '../monaco/workers';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 
 type EditorOptions = Omit<
@@ -113,6 +124,9 @@ const maximized = ref(false);
 const loadFailed = ref(false);
 const operationFailed = ref(false);
 const messages = useMonacoMessages(() => props.label);
+const maximizeLabel = computed(() =>
+  maximized.value ? messages.value.restore : messages.value.maximize,
+);
 const contentRows = ref(props.rows);
 const rowMetrics = ref({ lineHeight: 20, verticalPadding: 0 });
 let runtime: typeof Monaco | undefined;
@@ -140,26 +154,6 @@ useMonacoJsonSchema(
   () => (props.language === 'json' ? props.jsonSchema : undefined),
 );
 
-const ensureWorkers = () => {
-  if (self.MonacoEnvironment?.getWorker || self.MonacoEnvironment?.getWorkerUrl) return;
-  self.MonacoEnvironment = {
-    ...self.MonacoEnvironment,
-    getWorker(_moduleId: string, label: string) {
-      if (label === 'json') return new jsonWorker();
-      if (label === 'css' || label === 'scss' || label === 'less') {
-        return new cssWorker();
-      }
-      if (label === 'html' || label === 'handlebars' || label === 'razor') {
-        return new htmlWorker();
-      }
-      if (label === 'typescript' || label === 'javascript') {
-        return new tsWorker();
-      }
-      return new editorWorker();
-    },
-  };
-};
-
 const editorHeight = computed(() => {
   const { lineHeight, verticalPadding } = rowMetrics.value;
   return `${resolveMonacoRowCount(props, contentRows.value) * lineHeight + verticalPadding}px`;
@@ -169,9 +163,15 @@ const updateContentRows = () => {
   contentRows.value = editor?.getModel()?.getLineCount() ?? props.rows;
 };
 
-const findDarkAncestor = (element: Element | undefined): boolean => {
-  let current: Element | null | undefined = element;
-  while (current) {
+const themeParent = (element: Element): Element | null => {
+  const parent = element.assignedSlot ?? element.parentElement;
+  if (parent) return parent;
+  const tree = element.getRootNode();
+  return tree instanceof ShadowRoot ? tree.host : null;
+};
+
+const findDarkAncestor = (element: Element): boolean => {
+  for (let current: Element | null = element; current; current = themeParent(current)) {
     if (
       current.classList.contains('dark') ||
       current.classList.contains('app-dark') ||
@@ -179,22 +179,20 @@ const findDarkAncestor = (element: Element | undefined): boolean => {
     ) {
       return true;
     }
-    if (current.parentElement) {
-      current = current.parentElement;
-      continue;
-    }
-    const currentRoot = current.getRootNode();
-    current = currentRoot instanceof ShadowRoot ? currentRoot.host : null;
   }
   return false;
 };
 
 const isDark = () => {
-  if (!root.value) return mediaQuery?.matches ?? false;
-  const colorScheme = getComputedStyle(root.value).colorScheme.trim();
-  if (colorScheme === 'dark' || colorScheme.startsWith('dark ')) return true;
-  if (colorScheme === 'light' || colorScheme.startsWith('light ')) return false;
-  return findDarkAncestor(root.value) || (mediaQuery?.matches ?? false);
+  const preferredDark = mediaQuery?.matches ?? false;
+  const element = root.value;
+  if (!element) return preferredDark;
+  const schemes = getComputedStyle(element).colorScheme.trim().split(/\s+/);
+  const light = schemes.includes('light');
+  const dark = schemes.includes('dark');
+  if (light && dark) return preferredDark;
+  if (light || dark) return dark;
+  return findDarkAncestor(element) || preferredDark;
 };
 
 const syncTheme = () => {
@@ -204,22 +202,11 @@ const syncTheme = () => {
 
 const observeThemeSources = () => {
   themeObserver = new MutationObserver(syncTheme);
-  let current: Element | null | undefined = root.value;
-  const observed = new Set<Element>();
-  while (current) {
-    if (!observed.has(current)) {
-      observed.add(current);
-      themeObserver.observe(current, {
-        attributes: true,
-        attributeFilter: ['class', 'data-theme', 'style'],
-      });
-    }
-    if (current.parentElement) {
-      current = current.parentElement;
-      continue;
-    }
-    const currentRoot = current.getRootNode();
-    current = currentRoot instanceof ShadowRoot ? currentRoot.host : null;
+  for (let current: Element | null = root.value ?? null; current; current = themeParent(current)) {
+    themeObserver.observe(current, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme', 'data-jsonforms-color-scheme', 'style'],
+    });
   }
 };
 
@@ -227,7 +214,7 @@ const toggleMaximized = () => {
   maximized.value = !maximized.value;
   void nextTick(() => {
     editor?.layout();
-    editor?.focus();
+    if (!props.disabled) editor?.focus();
   });
 };
 
@@ -247,6 +234,7 @@ function currentEditorOptions() {
     automaticLayout: true,
     readOnly: props.readonly || props.disabled || props.options.readOnly,
     domReadOnly: props.disabled || props.options.domReadOnly,
+    tabIndex: props.disabled ? -1 : (props.options.tabIndex ?? 0),
     ariaLabel: props.options.ariaLabel || messages.value.label,
   };
 }
@@ -260,7 +248,7 @@ async function mountEditor(mayFocus: (() => boolean) | undefined) {
   ]);
   if (disposed || !container.value) return;
   runtime = monaco;
-  ensureWorkers();
+  ensureMonacoWorkers();
   mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
   mediaQuery.addEventListener('change', syncTheme);
   observeThemeSources();
@@ -426,6 +414,15 @@ defineExpose({
 }
 
 .jsonforms-monaco-editor__maximize {
+  inset-block-start: 0.375rem;
+  inset-inline-end: 0.75rem;
+  opacity: 0;
+  position: absolute;
+  transition: opacity 0.15s ease;
+  z-index: 5;
+}
+
+.jsonforms-monaco-editor__fallback-button {
   align-items: center;
   background: var(--jsonforms-monaco-button-background, color-mix(in srgb, Canvas 88%, CanvasText));
   border: 1px solid var(--jsonforms-monaco-border);
@@ -434,17 +431,10 @@ defineExpose({
   cursor: pointer;
   display: flex;
   height: 1.75rem;
-  inset-block-start: 0.375rem;
-  inset-inline-end: 0.75rem;
   justify-content: center;
-  opacity: 0;
   padding: 0;
-  position: absolute;
-  transition:
-    opacity 0.15s ease,
-    background-color 0.15s ease;
+  transition: background-color 0.15s ease;
   width: 1.75rem;
-  z-index: 5;
 }
 
 .jsonforms-monaco-editor:hover .jsonforms-monaco-editor__maximize,
@@ -453,14 +443,14 @@ defineExpose({
   opacity: 1;
 }
 
-.jsonforms-monaco-editor__maximize:hover {
+.jsonforms-monaco-editor__fallback-button:hover {
   background: var(
     --jsonforms-monaco-button-hover-background,
     color-mix(in srgb, Canvas 78%, CanvasText)
   );
 }
 
-.jsonforms-monaco-editor__maximize svg {
+.jsonforms-monaco-editor__fallback-button svg {
   fill: none;
   height: 1rem;
   stroke: currentColor;

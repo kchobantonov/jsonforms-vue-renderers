@@ -8,6 +8,7 @@
         "table": true,
         "detail": "DEFAULT",
         "cells": {
+          "badgeNumber": { "mask": "###-###", "placeholder": "123-456" },
           "address": {
             "summary": { "type": "Control", "scope": "#/properties/street" },
             "detail": {

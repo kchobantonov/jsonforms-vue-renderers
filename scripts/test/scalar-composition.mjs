@@ -4,6 +4,7 @@ import data from '@chobantonov/jsonforms-extended-spec/examples/combinators/data
 import schema from '@chobantonov/jsonforms-extended-spec/examples/combinators/schema.json' with { type: 'json' };
 import translations from '@chobantonov/jsonforms-extended-spec/examples/combinators/translations.json' with { type: 'json' };
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/combinators/uischema.json' with { type: 'json' };
+import { activateClear, waitForClearVisibility } from './clear-button.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 
 async function assertOnlyTwoScalarInputs(form) {
@@ -14,6 +15,10 @@ async function assertOnlyTwoScalarInputs(form) {
 
 export async function testScalarComposition(page, tag) {
   await testNumericTypes(page, tag);
+  await testReferencedScalarConjunct(page, tag);
+  await testScalarAlongsideReference(page, tag);
+  await testCompositionSummaryMessages(page, tag);
+  if (tag.endsWith('vuetify')) await testVuetifyNumericClear(page, tag);
   await testConjunctiveReadonly(page, tag);
   const controls = uischema.elements[1].elements[3].elements.filter(({ scope }) => scope);
   await page.evaluate(
@@ -87,6 +92,105 @@ export async function testScalarComposition(page, tag) {
   }
 }
 
+async function testCompositionSummaryMessages(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        quantity: {
+          type: 'integer',
+          oneOf: [
+            { minimum: 5, maximum: 10 },
+            { minimum: 8, maximum: 12 },
+          ],
+          errorMessage: { oneOf: 'Choose a matching quantity.' },
+        },
+        band: { type: 'integer', anyOf: [{ maximum: 3 }, { minimum: 7 }] },
+      },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Control', scope: '#/properties/quantity', i18n: 'quantity' },
+        { type: 'Control', scope: '#/properties/band' },
+      ],
+    },
+    data: { quantity: 9, band: 5 },
+    locale: 'bg',
+    translations: {
+      bg: {
+        'composition.multipleMatches': 'More than one choice.',
+        'composition.noMatch': 'No matching choice.',
+      },
+    },
+  });
+  const message = (text) => form.getByText(text, { exact: true });
+  try {
+    await message('More than one choice.').waitFor({ timeout: 3000 });
+    await message('No matching choice.').waitFor();
+    const quantity = form.getByLabel('Quantity', { exact: true });
+    await quantity.fill('2');
+    await quantity.press('Tab');
+    await message('More than one choice.').waitFor({ state: 'hidden' });
+    await message('No matching choice.').nth(1).waitFor();
+    await form.evaluate((el) => {
+      el.translations = {
+        bg: {
+          ...el.translations.bg,
+          'quantity.error.oneOf': 'Field override.',
+          'error.oneOf': 'Global override.',
+        },
+      };
+    });
+    await message('Field override.').waitFor();
+    await form.evaluate((el) => {
+      el.translations = { bg: { ...el.translations.bg, 'quantity.error.custom': '' } };
+    });
+    await message('Field override.').waitFor({ state: 'hidden' });
+    assert.equal(await message('Global override.').count(), 0);
+    assert.ok(
+      await form.evaluate((el) => el.latestErrors.some(({ keyword }) => keyword === 'oneOf')),
+    );
+
+    await form.evaluate((el) => (el.translations = {}));
+    await message('Choose a matching quantity.').waitFor();
+    await message('трябва да съответства на схема в "anyOf"').waitFor();
+    assert.deepEqual(await form.evaluate((el) => el.latestData), { quantity: 2, band: 5 });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testVuetifyNumericClear(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { count: { type: 'integer' } } },
+    uischema: { type: 'Control', scope: '#/properties/count' },
+    data: { count: 0 },
+    config: { separateReadonlyFromDisabled: true },
+  });
+  const input = form.getByRole('textbox', { name: 'Count', exact: true });
+  const clear = form.locator('.v-field__clearable').getByRole('button', { name: 'Clear value' });
+  try {
+    await clear.waitFor();
+    await waitForClearVisibility(page, clear, false);
+    await input.focus();
+    await waitForClearVisibility(page, clear, true);
+    await activateClear(page, clear);
+    await input.and(page.locator(':focus')).waitFor();
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {});
+    await clear.waitFor({ state: 'detached' });
+
+    await input.fill('-');
+    await form.getByText('Enter a complete number.', { exact: true }).waitFor();
+    await activateClear(page, clear);
+    assert.equal(await input.inputValue(), '');
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {});
+    await clear.waitFor({ state: 'detached' });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 async function testConjunctiveReadonly(page, tag) {
   const ui = {
     type: 'Control',
@@ -141,6 +245,85 @@ async function testConjunctiveReadonly(page, tag) {
     assert.equal(await input.inputValue(), 'allowed by rule');
   } finally {
     await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testReferencedScalarConjunct(page, tag) {
+  // Multiples of both 2 and 3 are six positions apart.
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      $defs: { lower: { type: 'integer', minimum: 0, multipleOf: 2 } },
+      type: 'object',
+      properties: {
+        quantity: {
+          type: 'integer',
+          default: 6,
+          allOf: [{ $ref: '#/$defs/lower', maximum: 19, multipleOf: 3 }],
+        },
+      },
+    },
+    uischema: { type: 'Control', scope: '#/properties/quantity', options: { slider: true } },
+    data: { quantity: 6 },
+  });
+  try {
+    const slider = form.getByRole('slider', { name: 'Quantity' });
+    await slider.waitFor({ timeout: 5000 });
+    assert.equal(await slider.getAttribute('aria-valuemax'), '18');
+    await slider.press('ArrowRight');
+    assert.equal(await form.evaluate((el) => el.latestData.quantity), 12);
+    await slider.press('End');
+    assert.equal(await form.evaluate((el) => el.latestData.quantity), 18);
+    assert.equal(await form.evaluate((el) => el.latestErrors.length), 0);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testScalarAlongsideReference(page, tag) {
+  for (const [scoped, grouped] of [
+    [false, true],
+    [true, true],
+    [false, false],
+    [true, false],
+  ]) {
+    const bounds = { maximum: 19, multipleOf: 3 };
+    const reference = { $ref: '#/$defs/quantity', ...(grouped ? { allOf: [bounds] } : bounds) };
+    const form = await mountTemplateForm(page, tag, {
+      schema: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        $defs: {
+          quantity: { title: 'Quantity', type: 'integer', default: 6, minimum: 0, multipleOf: 2 },
+        },
+        ...(scoped ? { type: 'object', properties: { quantity: reference } } : reference),
+      },
+      uischema: {
+        type: 'Control',
+        scope: scoped ? '#/properties/quantity' : '#',
+        options: { slider: true },
+      },
+      data: scoped ? { quantity: 6 } : 6,
+    });
+    const slider = form.getByRole('slider', { name: 'Quantity' });
+    try {
+      await slider.waitFor({ timeout: 5000 });
+      assert.equal(await slider.getAttribute('aria-valuemax'), '18');
+      await slider.press('ArrowRight');
+      const next = await form.evaluate((el) => el.latestData);
+      assert.deepEqual(next, scoped ? { quantity: 12 } : 12);
+      await form.evaluate((el) => {
+        el.ajv = {
+          opts: { schemaId: '$id', ignoreKeywordsWithRef: true },
+          getSchema() {},
+          compile: () => () => true,
+        };
+      });
+      await slider.waitFor({ state: 'hidden', timeout: 5000 });
+      await form.locator('input').waitFor({ timeout: 5000 });
+      assert.deepEqual(await form.evaluate((el) => el.latestData), next);
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
   }
 }
 

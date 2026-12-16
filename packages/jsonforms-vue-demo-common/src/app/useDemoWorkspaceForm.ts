@@ -1,4 +1,3 @@
-import { withConditionalFields } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type {
   JsonFormsCellRendererRegistryEntry,
   JsonFormsRendererRegistryEntry,
@@ -17,6 +16,8 @@ import {
 } from './rendererConfig';
 import { useDemoEditorModels } from './useDemoEditorModels';
 import { useDemoSubmitFeedback } from './useDemoSubmitFeedback';
+import { useDemoServerErrors } from './useDemoServerErrors';
+import { useDemoValidation } from './validation';
 
 interface DemoWorkspaceOptions {
   example: Readonly<Ref<DemoExample | undefined>>;
@@ -28,6 +29,7 @@ interface DemoWorkspaceOptions {
   rtl: Readonly<Ref<boolean>>;
   renderers: JsonFormsRendererRegistryEntry[];
   cells: JsonFormsCellRendererRegistryEntry[];
+  directForm: Component;
   webComponent: {
     tag: string;
     enabled: Readonly<Ref<boolean>>;
@@ -43,7 +45,7 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   );
   const { state, errors, setData, onChange, ...editors } = useDemoEditorModels();
   const overrides = reactive<Partial<DemoRendererConfig>>({});
-  const renderers = markRaw(withConditionalFields(options.renderers));
+  const renderers = markRaw(options.renderers);
   const cells = markRaw(options.cells);
   const settings = computed(() => resolveRendererConfig(state.config, overrides));
   const filterKeywords = computed({
@@ -71,12 +73,21 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
       translations,
     };
   });
+  const { serverErrors, handleServerAction } = useDemoServerErrors({
+    example: () => example.value?.name,
+    data: () => state.data,
+    translate: () => i18n.value.translate,
+  });
+  const additionalErrors = computed(() => [
+    ...(state.additionalErrors ?? []),
+    ...serverErrors.value,
+  ]);
   const form = computed(() => ({
     data: state.data,
     schema: state.schema,
     uischema: state.uischema,
     uischemas: state.uischemas,
-    additionalErrors: state.additionalErrors ?? [],
+    additionalErrors: additionalErrors.value,
     config: settings.value,
     readonly: readonly.value,
     validationMode: validationMode.value,
@@ -91,26 +102,30 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
     readonly,
     validationMode,
     mode,
+    dark: options.dark,
     setData,
     onAction: (event) => {
+      if (handleServerAction(event)) return;
       const action = event as DemoActionEvent;
       action.showSubmitFeedback = showSubmitFeedback;
       return example.value?.onHandleAction?.(action);
     },
   });
+  const { validation, onValidityChange } = useDemoValidation();
   const JsonFormsHost = createDemoFormHost({
     form,
-    validatorI18n: () => state.i18n,
+    directForm: options.directForm,
     webComponent: options.webComponent,
     dark: options.dark,
     mode,
     rtl: options.rtl,
     onChange,
+    onValidityChange,
     onElementAction,
   });
   return {
     ...editors,
-    errors,
+    validation,
     settings,
     filterKeywords,
     updateSetting,

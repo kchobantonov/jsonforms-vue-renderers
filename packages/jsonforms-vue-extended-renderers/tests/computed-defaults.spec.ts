@@ -138,6 +138,66 @@ it('keeps renderer providers local to their validator', () => {
   expect(dynamicDefaults.DEFAULTS.date).toBe(builtin);
 });
 
+it.each(['draft-07', 'draft-2020-12'] as const)(
+  'validates computed properties on the first %s pass',
+  (dialect) => {
+    const ajv = createAjv(undefined, undefined, dialect);
+    const schema = {
+      type: 'object',
+      required: ['day'],
+      minProperties: 1,
+      properties: { day: { type: 'string', minLength: 10 } },
+      dynamicDefaults: { day: { func: 'date', args: { date: '2025-02-15' } } },
+    };
+    const data = {};
+    expect(ajv.validate(schema, data)).toBe(true);
+    expect(data).toEqual({ day: '2025-02-15' });
+    const invalid = {};
+    expect(
+      ajv.validate(
+        { ...schema, maxProperties: 0, properties: { day: { type: 'integer' } } },
+        invalid,
+      ),
+    ).toBe(false);
+    expect(ajv.errors?.map(({ keyword }) => keyword).sort()).toEqual(['maxProperties', 'type']);
+    expect(invalid).toEqual(data);
+  },
+);
+
+it('uses the date of validation when a cached validator initializes a new value', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2025, 11, 31, 10));
+    const validate = createAjv().compile({
+      type: 'object',
+      dynamicDefaults: {
+        day: { func: 'date', args: { duration: 'P1D' } },
+        time: { func: 'time', args: {} },
+        year: { func: 'dateUnit', args: { unit: 'year' } },
+      },
+    });
+
+    vi.setSystemTime(new Date(2026, 0, 1, 11));
+    const first = {};
+    expect(validate(first)).toBe(true);
+    const firstTime = new Date().toISOString().slice(11);
+    expect(first).toEqual({ day: '2026-01-02', time: firstTime, year: 2026 });
+
+    vi.setSystemTime(new Date(2026, 0, 2, 12));
+    const second = {};
+    expect(validate(second)).toBe(true);
+    expect(second).toEqual({
+      day: '2026-01-03',
+      time: new Date().toISOString().slice(11),
+      year: 2026,
+    });
+    expect(validate(first)).toBe(true);
+    expect(first).toEqual({ day: '2026-01-02', time: firstTime, year: 2026 });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('assigns a default to a missing own property with a name shared by the prototype', () => {
   const validate = createAjv().compile({
     type: 'object',

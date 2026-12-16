@@ -1,20 +1,52 @@
 import {
+  useTemporalInputMask,
   createTemporalMaskFormat,
   parseTemporalText,
   useTemporalDraft,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { JsonSchema } from '@jsonforms/core';
+import { expandLocaleFormat, parseDateTime } from '@jsonforms/vue-vuetify';
 import { computed, mergeProps, type Ref } from 'vue';
 
 const timeFormats = ['HH:mm:ss.SSSZ', 'HH:mm:ss.SSS', 'HH:mm:ssZ', 'HH:mm:ss'];
 const profiles = {
-  date: { option: 'dateSaveFormat', fallback: 'YYYY-MM-DD', formats: ['YYYY-MM-DD'] },
-  time: { option: 'timeSaveFormat', fallback: 'HH:mm:ssZ', formats: timeFormats },
+  date: {
+    option: 'dateSaveFormat',
+    fallback: 'YYYY-MM-DD',
+    formats: ['YYYY-MM-DD'],
+    displayOption: 'dateFormat',
+    display: 'L',
+    displayFallback: 'YYYY-MM-DD',
+  },
+  time: {
+    option: 'timeSaveFormat',
+    fallback: 'HH:mm:ssZ',
+    formats: timeFormats,
+    displayOption: 'timeFormat',
+    display: 'LT',
+    displayFallback: 'H:mm',
+  },
   'date-time': {
     option: 'dateTimeSaveFormat',
     fallback: 'YYYY-MM-DDTHH:mm:ssZ',
     formats: timeFormats.map((format) => `YYYY-MM-DDT${format}`),
+    displayOption: 'dateTimeFormat',
+    display: 'L LT',
+    displayFallback: 'YYYY-MM-DD HH:mm',
   },
 } as const;
+
+type TemporalOptions = Readonly<Ref<Record<string, unknown>>>;
+type TemporalTarget = Readonly<
+  Ref<{
+    path: string;
+    schema: JsonSchema;
+    data?: unknown;
+    errors?: string;
+    enabled: boolean;
+    readonly: boolean;
+  }>
+>;
 
 type TemporalMaskOptions = Parameters<typeof createTemporalMaskFormat>[0];
 
@@ -31,15 +63,66 @@ function monthMask(options: TemporalMaskOptions, format: string): TemporalMaskOp
 }
 
 type TemporalBinding = {
-  control: Readonly<
-    Ref<{ path: string; data?: unknown; errors?: string; enabled: boolean; readonly: boolean }>
-  >;
-  appliedOptions: Readonly<Ref<Record<string, unknown>>>;
+  control: TemporalTarget;
+  appliedOptions: TemporalOptions;
   options: Readonly<Ref<TemporalMaskOptions | null>>;
   vuetifyProps: (path: string) => Record<string, unknown>;
   adaptValue: (value: unknown) => unknown;
   onChange: (value: string | undefined) => void;
 };
+
+export function useVuetifyTemporalCellInput(
+  {
+    cell,
+    appliedOptions,
+    onChange,
+  }: {
+    cell: TemporalTarget;
+    appliedOptions: TemporalOptions;
+    onChange: (value: string | undefined) => void;
+  },
+  mode: keyof typeof profiles,
+  clearValue: string | undefined,
+) {
+  const profile = profiles[mode];
+  const editable = computed(() => cell.value.enabled && !cell.value.readonly);
+  const display = computed(() => {
+    const configured = appliedOptions.value[profile.displayOption];
+    const format = typeof configured === 'string' ? configured : profile.display;
+    return (
+      expandLocaleFormat(format) ??
+      (typeof configured === 'string' ? configured : profile.displayFallback)
+    );
+  });
+  const save = computed(() => {
+    const configured = appliedOptions.value[profile.option];
+    return typeof configured === 'string' ? configured : profile.fallback;
+  });
+  const data = computed(() => cell.value.data);
+  const parsedValue = computed(() => {
+    const formats = [save.value, display.value, ...profile.formats];
+    const value = data.value;
+    if (mode === 'date')
+      return formats.map((format) => parseTemporalText(value, format)).find(Boolean);
+    return parseDateTime(value as Parameters<typeof parseDateTime>[0], formats);
+  });
+  const draft = useTemporalDraft({
+    value: () => cell.value.data,
+    schemaFormat: () => cell.value.schema.format,
+    displayValue: () => parsedValue.value?.format(display.value) ?? String(cell.value.data ?? ''),
+    path: () => cell.value.path,
+    editable: () => editable.value,
+    inputFormat: useTemporalInputMask(
+      () => display.value,
+      () => appliedOptions.value.mask !== false,
+    ),
+    mode: () => mode,
+    displayFormat: () => display.value,
+    saveFormat: () => save.value,
+    onChange: (value) => onChange(value ?? clearValue),
+  });
+  return { ...draft, display, save, editable, parsedValue };
+}
 
 export type TemporalInputBinding = {
   temporalDraftValue: string;
@@ -71,6 +154,7 @@ export function useVuetifyTemporalInput(
   };
   const draft = useTemporalDraft({
     value: () => binding.control.value.data,
+    schemaFormat: () => binding.control.value.schema.format,
     displayValue: () => {
       const value = binding.control.value.data;
       if (typeof value !== 'string') return '';
@@ -82,10 +166,14 @@ export function useVuetifyTemporalInput(
     },
     path: () => binding.control.value.path,
     editable: () => binding.control.value.enabled && !binding.control.value.readonly,
-    inputFormat: computed(() => {
-      const options = binding.options.value;
-      return options ? createTemporalMaskFormat(monthMask(options, displayFormat())) : undefined;
-    }),
+    inputFormat: useTemporalInputMask(
+      displayFormat,
+      () => binding.options.value !== null,
+      (format) => {
+        const options = binding.options.value;
+        return options ? createTemporalMaskFormat(monthMask(options, format)) : undefined;
+      },
+    ),
     mode: () => mode,
     displayFormat,
     saveFormat,

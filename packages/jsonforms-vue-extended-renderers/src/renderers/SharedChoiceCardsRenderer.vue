@@ -8,33 +8,35 @@
       :description="control.description"
       :description-id="descriptionId"
       :described-by="describedBy"
-      :config="control.config"
-      :invalid="!!control.errors"
+      :presentation-context="{ schema: control.schema, path: control.path }"
+      :invalid="!!errors"
       :required="control.required"
       :can-clear="canClear"
       :pending="!!pending"
+      :show-selector="showSelector"
       :appearance="appearance"
       @select="select"
-    />
-    <p v-if="invalidValue" class="jsonforms-card-error">{{ invalidValue }}</p>
-    <p v-if="control.errors" :id="errorId" class="jsonforms-card-error" role="alert">
-      {{ control.errors }}
-    </p>
-    <DispatchRenderer
-      v-if="enclosingLayout"
-      :schema="enclosingSchema"
-      :uischema="enclosingLayout"
-      v-bind="dispatchProps"
-    />
-    <CombinatorBranch
-      v-if="detail"
-      :key="selected"
-      :schema="detail.schema"
-      :validation-schema="validationSchema"
-      :validate-active-branch="control.uischema.options?.validateActiveBranch"
-      :uischema="withoutEnclosingFields(detail.uischema)"
-      v-bind="dispatchProps"
-    />
+    >
+      <p v-if="invalidValue" class="jsonforms-card-error">{{ invalidValue }}</p>
+      <p v-if="errors" :id="errorId" class="jsonforms-card-error" role="alert">
+        {{ errors }}
+      </p>
+      <DispatchRenderer
+        v-if="enclosingLayout"
+        :schema="enclosingSchema"
+        :uischema="enclosingLayout"
+        v-bind="dispatchProps"
+      />
+      <CombinatorBranch
+        v-if="detail"
+        :key="selected"
+        :schema="detail.schema"
+        :validation-schema="validationSchema"
+        :validate-active-branch="control.uischema.options?.validateActiveBranch"
+        :uischema="withoutEnclosingFields(detail.uischema)"
+        v-bind="dispatchProps"
+      />
+    </ChoiceCardsGroup>
     <MixedTypeConfirmation
       v-if="pending"
       :id="groupId"
@@ -72,10 +74,12 @@ const {
   descriptionId,
   describedBy,
   canClear,
+  showSelector,
   pending,
   select,
   invalidValue,
   errorId,
+  errors,
   enclosingLayout,
   enclosingSchema,
   dispatchProps,

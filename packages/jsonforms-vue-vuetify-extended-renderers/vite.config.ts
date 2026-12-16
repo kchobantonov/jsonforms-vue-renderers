@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 import { resolve } from 'node:path';
+import { rendererFileName } from '../../scripts/renderer-build';
 import packageJson from './package.json';
 
 // https://vitejs.dev/config/
@@ -17,12 +18,7 @@ export default defineConfig({
       entry: resolve(__dirname, 'src/index.ts'),
       name: packageJson.name,
       formats: ['es', 'cjs'],
-      fileName: (format: string) => {
-        if (format === 'es') {
-          format = 'esm';
-        }
-        return `jsonforms-vue-vuetify-extended.${format === 'cjs' ? 'cjs' : format + '.js'}`;
-      },
+      fileName: rendererFileName('jsonforms-vue-vuetify-extended'),
     },
     rollupOptions: {
       external: [
@@ -37,42 +33,6 @@ export default defineConfig({
         'monaco-editor/esm/vs/editor/common/languages.js',
       ],
       output: {
-        globals: (name: string) => {
-          if (name === 'vue') {
-            return 'Vue';
-          } else if (name.startsWith('vuetify')) {
-            // check https://vuetifyjs.com/en/getting-started/installation/#using-cdn
-            // Replace all slashes with dots
-            let result = name.replace(/\//g, '.');
-
-            // Capitalize the first letter
-            result = result.charAt(0).toUpperCase() + result.slice(1);
-
-            return result;
-          } else if (name.startsWith('lodash')) {
-            if (name === 'lodash') {
-              return '_';
-            }
-            // Replace occurrences of 'lodash/XYZ' with '_.XYZ'
-            const result = name.replace(/lodash\/(.*)/g, (match, p1) => {
-              return '_.' + p1.replace(/\//g, '.');
-            });
-
-            return result;
-          } else if (name.startsWith('dayjs')) {
-            if (name === 'dayjs') {
-              return 'dayjs';
-            }
-            // check https://day.js.org/docs/en/plugin/loading-into-browser
-            // Replace occurrences of 'dayjs/XYZ' with 'dayjs_XYZ'
-            const result = name.replace(/dayjs\/(.*)/g, (match, p1) => {
-              return 'dayjs_' + p1.replace(/\//g, '_');
-            });
-
-            return result;
-          }
-          return name;
-        },
         assetFileNames: 'jsonforms-vue-vuetify-extended.[ext]',
       },
     },

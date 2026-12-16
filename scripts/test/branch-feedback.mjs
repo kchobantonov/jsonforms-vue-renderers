@@ -22,8 +22,15 @@ async function assertDocument(page, form, expectedData, valid = true) {
 }
 
 export async function testBranchFeedback(page, tag) {
+  await testRequiredDiscriminator(page, tag);
   await testAbsentAnyOf(page, tag);
+  await testAnyOfPendingTab(page, tag);
+  await testAnyOfReferencedBranchChange(page, tag);
+  await testAuthoredReadonlyReference(page, tag, 'anyOf');
+  await testAuthoredReadonlyReference(page, tag, 'allOf');
   await testAllOfLayout(page, tag);
+  await testAllOfReferenceSiblings(page, tag);
+  await testAllOfAlongsideReference(page, tag);
   await testCombinedConjuncts(page, tag);
   await testObjectConjunctPermissions(page, tag);
   const scalarUI = (validateActiveBranch) => ({
@@ -151,6 +158,101 @@ export async function testBranchFeedback(page, tag) {
     await assertDocument(page, fixture, publishedData);
   } finally {
     await fixture.evaluate((el) => el.remove());
+  }
+}
+
+export async function testRequiredDiscriminator(page, tag) {
+  const branch = (title, kind) => ({
+    type: 'object',
+    title,
+    required: ['kind'],
+    properties: { kind: { const: kind } },
+  });
+  const choice = {
+    type: 'object',
+    properties: { kind: { type: 'string' } },
+    oneOf: [branch('Email', 'email'), branch('Postal', 'postal')],
+  };
+  const guidance = 'Choose a delivery method.';
+  const key = 'delivery/method~primary';
+  for (const format of ['dropdown', 'tabs', 'cards']) {
+    const field = (scope, label) => ({
+      type: 'Control',
+      scope,
+      label,
+      options: { format },
+    });
+    const valid = { kind: 'email' };
+    const form = await mountTemplateForm(page, tag, {
+      schema: {
+        type: 'object',
+        properties: {
+          [key]: choice,
+          backup: { ...choice, discriminator: { propertyName: 'kind' } },
+        },
+      },
+      uischema: {
+        type: 'VerticalLayout',
+        elements: [
+          field('#/properties/delivery~1method~0primary', 'Primary delivery'),
+          field('#/properties/backup', 'Backup delivery'),
+        ],
+      },
+      data: { [key]: {}, backup: valid },
+      translations: { en: { 'oneOf.chooseKind': guidance } },
+    });
+    try {
+      const role =
+        format === 'cards'
+          ? 'radiogroup'
+          : format === 'dropdown'
+            ? 'combobox'
+            : tag === 'jsonforms-vue-antdv'
+              ? 'group'
+              : 'tablist';
+      const selector = (label) => form.getByRole(role, { name: label, exact: true }).last();
+      const primary = selector('Primary delivery');
+      const backup = selector('Backup delivery');
+      const feedback = form.getByText(guidance);
+      await feedback.waitFor();
+      assert.equal(await feedback.count(), 1);
+      assert.equal(
+        await primary.getAttribute('aria-invalid'),
+        'true',
+        `${tag} ${format} is invalid`,
+      );
+      assert.equal(await backup.getAttribute('aria-invalid'), 'false');
+      assert.ok(
+        await primary.evaluate((el, text) => {
+          const root = el.getRootNode();
+          const ids = el.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
+          return ids.some((id) => root.getElementById(id)?.textContent.includes(text));
+        }, guidance),
+        `${tag} ${format} describes the missing choice`,
+      );
+
+      await form.evaluate((el) => {
+        el.validationMode = 'ValidateAndHide';
+      });
+      await feedback.waitFor({ state: 'hidden' });
+      assert.equal(await primary.getAttribute('aria-invalid'), 'false');
+      await form.evaluate((el) => {
+        el.validationMode = 'ValidateAndShow';
+      });
+      await feedback.waitFor();
+      await form.evaluate(
+        (el, data) => {
+          el.data = data;
+        },
+        { [key]: valid, backup: {} },
+      );
+      await form.locator('[aria-invalid="true"]').and(backup).waitFor();
+      assert.equal(await primary.getAttribute('aria-invalid'), 'false');
+      await feedback.nth(1).waitFor({ state: 'hidden' });
+      await feedback.waitFor();
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
   }
 }
 
@@ -301,6 +403,177 @@ async function testCombinedConjuncts(page, tag) {
     await assertDocument(page, form, { quantity: 18 });
   } finally {
     await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testAuthoredReadonlyReference(page, tag, combinator) {
+  const tabs = combinator === 'anyOf';
+  const ui = { type: 'Control', scope: '#' };
+  const data = { alias: 'Ada', email: 'ada@example.com', subject: 'Hello', phone: '123' };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      $ref: '#/$defs/contact',
+      readOnly: true,
+      properties: { alias: { type: 'string' } },
+      $defs: {
+        email: { type: 'object', properties: { email: { type: 'string' } } },
+        contact: {
+          type: 'object',
+          [combinator]: [
+            {
+              title: 'Email details',
+              $ref: '#/$defs/email',
+              readOnly: true,
+              properties: { subject: { type: 'string' } },
+            },
+            {
+              title: 'Phone details',
+              type: 'object',
+              properties: { phone: { type: 'string' } },
+            },
+          ],
+        },
+      },
+    },
+    uischema: ui,
+    data,
+    config: { separateReadonlyFromDisabled: true },
+  });
+  try {
+    const email = form.getByRole('textbox', { name: 'Email', exact: true });
+    const phone = form.getByRole('textbox', { name: 'Phone', exact: true });
+    const alias = form.getByRole('textbox', { name: 'Alias', exact: true });
+    await email.waitFor({ timeout: 5000 });
+    const subject = form.getByRole('textbox', { name: 'Subject', exact: true });
+    assert.equal(await subject.inputValue({ timeout: 5000 }), data.subject);
+    assert.equal(await email.isEditable(), false, `${tag} readonly ${combinator} email`);
+    if (tabs) await form.getByRole('tab', { name: 'Phone details' }).click();
+    await phone.waitFor({ timeout: 5000 });
+    assert.equal(await phone.isEditable(), false, `${tag} readonly ${combinator} phone`);
+    await alias.waitFor({ timeout: 5000 });
+    assert.equal(await alias.inputValue(), data.alias);
+    assert.equal(await alias.isEditable(), false);
+    await assertDocument(page, form, data);
+
+    await form.evaluate((el, ui) => {
+      el.uischema = { ...ui, options: { readonly: false } };
+    }, ui);
+    if (tabs) await form.getByRole('tab', { name: 'Phone details' }).click();
+    assert.equal(await phone.isEditable(), true);
+    if (tabs) {
+      await form.getByRole('tab', { name: 'Email details' }).click();
+      await subject.waitFor({ timeout: 5000 });
+      assert.equal(await alias.isEditable(), true);
+      assert.equal(await subject.isEditable(), false);
+      await form.evaluate((el) => (el.config = { readonly: false }));
+      assert.equal(await subject.isEditable(), true);
+      await form.getByRole('tab', { name: 'Phone details' }).click();
+      await phone.waitFor();
+    }
+    await form.evaluate((el) => (el.readonly = true));
+    assert.equal(await phone.isEditable(), false);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testAllOfReferenceSiblings(page, tag) {
+  const initial = { name: 'Ada', alias: 'A', email: 'ada@example.com', phone: '123', city: 'Rome' };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      $ref: '#/$defs/contact',
+      properties: { alias: { type: 'string', pattern: '^A' } },
+      allOf: [{ properties: { city: { type: 'string' } } }],
+      $defs: {
+        contact: {
+          type: 'object',
+          properties: { name: { type: 'string' } },
+          allOf: [{ $ref: '#/$defs/email', properties: { phone: { type: 'string' } } }],
+        },
+        email: { type: 'object', properties: { email: { type: 'string' } } },
+      },
+    },
+    uischema: { type: 'Control', scope: '#' },
+    data: initial,
+  });
+  const fields = form.getByRole('textbox');
+  const values = () => fields.evaluateAll((inputs) => inputs.map(({ value }) => value));
+  try {
+    await form.getByRole('textbox', { name: 'City' }).waitFor({ timeout: 5000 });
+    assert.deepEqual(await values(), Object.values(initial));
+    await assertDocument(page, form, initial);
+
+    await form.evaluate((el) => {
+      el.uischemas = [
+        {
+          tester: (schema) => (schema.allOf?.length === 2 ? 2 : -1),
+          uischema: {
+            type: 'VerticalLayout',
+            elements: ['city', 'phone', 'email', 'alias', 'name'].map((name) => ({
+              type: 'Control',
+              scope: '#/properties/' + name,
+            })),
+          },
+        },
+      ];
+    });
+    assert.deepEqual(await values(), Object.values(initial).reverse());
+    const alias = form.getByRole('textbox', { name: 'Alias' });
+    await alias.fill('wrong');
+    await alias.press('Tab');
+    await form.getByText(/pattern/i).waitFor({ timeout: 5000 });
+    assert.equal(await form.evaluate((el) => el.latestValidity.valid), false);
+    await alias.fill(initial.alias);
+    await alias.press('Tab');
+    await assertDocument(page, form, initial);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testAllOfAlongsideReference(page, tag) {
+  const reference = {
+    $ref: '#/$defs/contact',
+    allOf: [{ properties: { city: { type: 'string', pattern: '^R' } } }],
+  };
+  for (const scoped of [false, true]) {
+    const data = { name: 'Ada', city: 'Rome' };
+    const form = await mountTemplateForm(page, tag, {
+      schema: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        $defs: { contact: { type: 'object', properties: { name: { type: 'string' } } } },
+        ...(scoped ? { type: 'object', properties: { contact: reference } } : reference),
+      },
+      uischema: { type: 'Control', scope: scoped ? '#/properties/contact' : '#' },
+      data: scoped ? { contact: data } : data,
+    });
+    try {
+      const city = form.getByRole('textbox', { name: 'City', exact: true });
+      await city.waitFor({ timeout: 5000 });
+      assert.equal(await city.inputValue(), data.city);
+      const name = form.getByRole('textbox', { name: 'Name', exact: true });
+      assert.equal(await name.inputValue(), data.name);
+      await city.fill('Paris');
+      await city.press('Tab');
+      await form.getByText(/pattern/i).waitFor({ timeout: 5000 });
+      assert.equal(await form.evaluate((el) => el.latestValidity.valid), false);
+      await form.evaluate((el) => {
+        el.ajv = {
+          opts: { schemaId: '$id', ignoreKeywordsWithRef: true },
+          getSchema() {},
+          compile: () => () => true,
+        };
+      });
+      await city.waitFor({ state: 'hidden', timeout: 5000 });
+      await name.fill('Grace');
+      await name.press('Tab');
+      const current = await form.evaluate((el) => el.latestData);
+      assert.deepEqual(scoped ? current.contact : current, { name: 'Grace', city: 'Paris' });
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
   }
 }
 
@@ -464,5 +737,96 @@ async function testAbsentAnyOf(page, tag) {
     assert.equal(await form.getByRole('dialog').count(), 0);
   } finally {
     await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testAnyOfReferencedBranchChange(page, tag) {
+  const schema = {
+    type: 'object',
+    definitions: {
+      first: { title: 'Short text', type: 'string', maxLength: 5 },
+      second: { title: 'Free text', type: 'string' },
+    },
+    properties: {
+      selection: { anyOf: [{ $ref: '#/definitions/first' }, { $ref: '#/definitions/second' }] },
+    },
+  };
+  const data = { selection: 'Imported text' };
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    uischema: { type: 'Control', scope: '#/properties/selection', options: { variant: 'tab' } },
+    data,
+  });
+  const short = form.getByRole('tab', { name: 'Short text', exact: true });
+  const free = form.getByRole('tab', { name: 'Free text', exact: true });
+  const active = form.locator('[role="tab"][aria-selected="true"]');
+  try {
+    await free.and(active).waitFor({ timeout: 5000 });
+    await short.click();
+    await short.and(active).waitFor({ timeout: 5000 });
+
+    await form.evaluate((el) => {
+      el.schema = {
+        ...el.schema,
+        properties: { ...el.schema.properties, other: { type: 'string' } },
+      };
+    });
+    await short.and(active).waitFor({ timeout: 5000 });
+
+    await form.evaluate((el) => {
+      el.schema = {
+        ...el.schema,
+        definitions: { ...el.schema.definitions, first: { title: 'Quantity', type: 'integer' } },
+      };
+    });
+    await form.getByRole('tab', { name: 'Quantity', exact: true }).waitFor({ timeout: 5000 });
+    await free.and(active).waitFor({ timeout: 5000 });
+    assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+
+    await form.evaluate((el, schema) => (el.schema = schema), schema);
+    await short.waitFor({ timeout: 5000 });
+    assert.equal(await free.getAttribute('aria-selected'), 'true');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testAnyOfPendingTab(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      anyOf: [
+        {
+          title: 'Quantity',
+          type: 'object',
+          required: ['quantity'],
+          properties: { quantity: { type: 'integer' } },
+        },
+        { title: 'Notes', type: 'object', properties: { note: { type: 'string' } } },
+      ],
+    },
+    uischema: { type: 'Control', scope: '#' },
+    data: { quantity: 2 },
+  });
+  const quantityTab = form.getByRole('tab', { name: 'Quantity', exact: true });
+  const notesTab = form.getByRole('tab', { name: 'Notes', exact: true });
+  const quantity = form.getByLabel('Quantity', { exact: true }).and(form.locator('input'));
+  const note = form.getByRole('textbox', { name: 'Note', exact: true });
+  try {
+    await quantity.fill('2.5');
+    await form.getByText('Enter a whole number.', { exact: true }).waitFor();
+    await notesTab.click();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await quantityTab.getAttribute('aria-selected'), 'true');
+    assert.equal(await quantity.inputValue(), '2.5');
+    assert.equal(await note.count(), 0);
+    assert.deepEqual(await form.evaluate((el) => el.latestData), { quantity: 2 });
+
+    await quantity.fill('7');
+    await notesTab.click();
+    await note.waitFor();
+    assert.equal(await notesTab.getAttribute('aria-selected'), 'true');
+    await assertDocument(page, form, { quantity: 7 });
+  } finally {
+    await form.evaluate((el) => el.remove());
   }
 }

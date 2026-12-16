@@ -35,6 +35,7 @@ type Composition = ReturnType<typeof createRendererComposition<ReturnType<typeof
 export const useShadcnArrayControl: Composition['useArrayControl'] = composition.useArrayControl;
 export const {
   useControl: useShadcnControl,
+  useTextControl: useShadcnTextControl,
   useLayout: useShadcnLayout,
   useLabel: useShadcnLabel,
 } = composition;

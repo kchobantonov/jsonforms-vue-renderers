@@ -5,7 +5,23 @@
       restore-focus
       @clear="model.clear"
     >
+      <Input
+        v-if="control.readonly && !isReadonlyInputDisabled(control)"
+        :id="inputId(control)"
+        :class="styles.control.input"
+        :value="model.selectedText.value"
+        :placeholder="appliedOptions.placeholder"
+        :aria-label="control.label"
+        :aria-invalid="invalid"
+        :aria-describedby="describedBy"
+        :autofocus="appliedOptions.focus"
+        :status="invalid ? 'error' : undefined"
+        readonly
+        @focus="handleFocus"
+        @blur="handleBlur"
+      />
       <Select
+        v-else
         ref="select"
         :id="inputId(control)"
         :class="styles.control.input"
@@ -18,7 +34,7 @@
         :aria-label="control.label"
         :show-search="appliedOptions.autocomplete === true"
         :filter-option="filterOption"
-        :not-found-content="search.empty.value"
+        :not-found-content="empty"
         mode="multiple"
         style="width: 100%"
         v-bind="antdvProps('Select')"
@@ -35,13 +51,15 @@
 <script setup lang="ts">
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from '@jsonforms/vue';
-import { Select } from 'ant-design-vue';
-import { useTemplateRef, watchPostEffect } from 'vue';
+import { Input, Select } from 'ant-design-vue';
+import { useTemplateRef } from 'vue';
+import { useAntdvChoiceSearch } from '../util/choiceSearch';
+import { useSelectFeedback } from '../util/selectFeedback';
 import { ArrayChoiceFeedback } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
+  isReadonlyInputDisabled,
   useArrayChoiceFeedback,
   useMultiSelectChoices,
-  useChoiceSearch,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useAntdvControl } from '../util';
 import ClearableTextField from './ClearableTextField.vue';
@@ -61,30 +79,11 @@ const {
   styles,
 } = useAntdvControl(useJsonFormsMultiEnumControl(props as RendererProps<ControlElement>));
 const { id: feedbackId, entries, describedBy, invalid } = useArrayChoiceFeedback(control);
-const model = useMultiSelectChoices(control, appliedOptions, onChange);
-const select = useTemplateRef('select');
-watchPostEffect((onCleanup) => {
-  const root = select.value?.$el as HTMLElement | undefined;
-  const input = root?.querySelector<HTMLInputElement>('input[role="combobox"]');
-  if (!input) return;
-  // Ant Select forwards these attributes to its wrapper rather than the input.
-  input.setAttribute('aria-invalid', String(invalid.value));
-  const id = describedBy.value;
-  if (!id) return;
-
-  const updateDescription = (add: boolean) => {
-    const ids = (input.getAttribute('aria-describedby') ?? '')
-      .split(/\s+/)
-      .filter((current) => current && current !== id);
-    if (add) ids.push(id);
-    if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
-    else input.removeAttribute('aria-describedby');
-  };
-
-  updateDescription(true);
-  onCleanup(() => updateDescription(false));
-});
-const search = useChoiceSearch();
-const filterOption = (query: string, option?: { label?: string }) =>
-  search.matches(option?.label, query);
+const model = useMultiSelectChoices(control, appliedOptions, onChange, () => props.schema);
+useSelectFeedback(
+  useTemplateRef('select'),
+  () => invalid.value,
+  () => describedBy.value,
+);
+const { empty, filterOption } = useAntdvChoiceSearch();
 </script>

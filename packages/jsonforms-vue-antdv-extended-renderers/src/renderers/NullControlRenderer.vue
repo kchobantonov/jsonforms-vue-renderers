@@ -2,9 +2,7 @@
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
     <PrimitiveField
       kind="null"
-      :value="control.data"
-      :path="control.path"
-      :disabled="!control.enabled || control.readonly"
+      v-bind="primitiveFieldState(control)"
       :clearable="clearable"
       :input-props="inputProps"
       @change="onChange"
@@ -13,6 +11,7 @@
 </template>
 
 <script setup lang="ts">
+import { primitiveFieldState } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import {

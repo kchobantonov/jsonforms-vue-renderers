@@ -1,26 +1,25 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <Popover v-model:open="open">
+    <Input
+      v-if="inspectReadonly"
+      :id="inputId(control)"
+      :model-value="model.selectedText.value"
+      :placeholder="appliedOptions.placeholder"
+      :aria-label="control.label"
+      :aria-invalid="invalid"
+      :aria-describedby="describedBy"
+      :autofocus="appliedOptions.focus"
+      readonly
+      @focus="handleFocus"
+      @blur="handleBlur"
+    />
+    <Popover v-else v-model:open="open">
       <PopoverAnchor class="jsonforms-shadcn-multi-select">
-        <div v-if="model.selectedItems.value.length" class="jsonforms-shadcn-multi-select-values">
-          <span
-            v-for="item in model.selectedItems.value"
-            :key="item.id"
-            class="jsonforms-shadcn-choice-pill"
-          >
-            {{ item.label }}
-            <Button
-              v-if="model.canRemoveItem(item.id)"
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              :aria-label="removeLabel(item.label)"
-              @click="remove(item.id, $event)"
-            >
-              <XIcon aria-hidden="true" />
-            </Button>
-          </span>
-        </div>
+        <SelectedChoicePills
+          :items="model.selectedItems.value"
+          :can-remove="model.canRemoveItem"
+          @remove="remove"
+        />
         <PopoverTrigger>
           <Button
             :id="inputId(control)"
@@ -78,22 +77,12 @@
             @focus="handleFocus"
             @blur="handleBlur"
           />
-          <ListboxContent :id="listboxId" :aria-label="control.label">
-            <ListboxItem
-              v-for="option in visibleOptions"
-              :key="option.value"
-              :value="option.value"
-              :disabled="option.disabled"
-              :aria-disabled="option.disabled || undefined"
-              class="jsonforms-shadcn-select-item"
-            >
-              <ListboxItemIndicator><CheckIcon aria-hidden="true" /></ListboxItemIndicator>
-              {{ option.label }}
-            </ListboxItem>
-          </ListboxContent>
-          <div v-if="!visibleOptions.length" class="jsonforms-shadcn-select-item" role="status">
-            {{ search.empty.value }}
-          </div>
+          <ChoiceListboxOptions
+            :id="listboxId"
+            :label="control.label"
+            :options="visibleOptions"
+            :empty-message="search.empty.value"
+          />
         </ListboxRoot>
       </PopoverContent>
     </Popover>
@@ -104,6 +93,7 @@
 <script setup lang="ts">
 import { ArrayChoiceFeedback } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
+  isReadonlyInputDisabled,
   useChoiceSearch,
   useArrayChoiceFeedback,
   useMultiSelectChoices,
@@ -116,19 +106,15 @@ import {
   type RendererProps,
 } from '@jsonforms/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@jsonforms-vue-shadcn-ui/popover';
-import { CheckIcon, ChevronDownIcon, XIcon } from '@lucide/vue';
-import {
-  ListboxContent,
-  ListboxFilter,
-  ListboxItem,
-  ListboxItemIndicator,
-  ListboxRoot,
-  PopoverAnchor,
-} from 'reka-ui';
+import { ChevronDownIcon, XIcon } from '@lucide/vue';
+import { ListboxFilter, ListboxRoot, PopoverAnchor } from 'reka-ui';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
+import ChoiceListboxOptions from './ChoiceListboxOptions.vue';
+import SelectedChoicePills from './SelectedChoicePills.vue';
 import { inputId } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
@@ -143,7 +129,10 @@ const {
   styles,
 } = useShadcnControl(useJsonFormsMultiEnumControl(props as RendererProps<ControlElement>));
 const { id: feedbackId, entries, describedBy, invalid } = useArrayChoiceFeedback(control);
-const model = useMultiSelectChoices(control, appliedOptions, onChange);
+const model = useMultiSelectChoices(control, appliedOptions, onChange, () => props.schema);
+const inspectReadonly = computed(
+  () => control.value.readonly && !isReadonlyInputDisabled(control.value),
+);
 const search = useChoiceSearch();
 const translate = useTranslator(true);
 const searchLabel = computed(
@@ -168,12 +157,6 @@ watch(open, (shown) => {
 watch(model.disabled, (disabled) => {
   if (disabled) open.value = false;
 });
-
-function removeLabel(label: string) {
-  return (
-    translate?.value('arrayChoices.remove', 'Remove {label}', { label }) ?? 'Remove {label}'
-  ).replace('{label}', label);
-}
 
 async function remove(id: string, event: MouseEvent) {
   const button = event.currentTarget as HTMLButtonElement;

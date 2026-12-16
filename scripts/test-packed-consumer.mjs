@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -30,35 +31,48 @@ const packages = publicPackages();
 const packed = new Map(
   packages.map(({ manifest }) => [manifest.name, join(modules, manifest.name)]),
 );
-const stylesheetImports = [];
-const rendererNames = [];
 const headlessRendererPackage = '@chobantonov/jsonforms-vue-renderer-common';
+const typesOnly = process.argv.includes('--types-only');
 
 function write(name, content) {
   writeFileSync(join(consumer, name), content);
 }
 
-function installArchives() {
-  for (const { directory, manifest } of packages) {
-    const target = packed.get(manifest.name);
-    const archive = join(
-      archiveDir,
-      `${manifest.name.slice(1).replace('/', '-')}-${manifest.version}.tgz`,
-    );
-    mkdirSync(target, { recursive: true });
-    execFileSync('tar', ['-xf', archive, '-C', target, '--strip-components', '1']);
-    const published = readJson(join(target, 'package.json'));
-    for (const name of Object.keys({ ...published.dependencies, ...published.peerDependencies })) {
-      if (!packed.has(name)) linkDependency(name, directory);
-    }
-    if (published.main) {
-      const styles = Object.keys(published.exports ?? {}).filter((key) => key.endsWith('.css'));
-      if (manifest.name !== headlessRendererPackage)
-        assert.ok(styles.length, `${manifest.name} is missing a public stylesheet`);
-      stylesheetImports.push(...styles.map((key) => manifest.name + key.slice(1)));
-      rendererNames.push(manifest.name);
-    }
+function installArchive({ directory, manifest }) {
+  const target = packed.get(manifest.name);
+  const archive = join(
+    archiveDir,
+    `${manifest.name.slice(1).replace('/', '-')}-${manifest.version}.tgz`,
+  );
+  mkdirSync(target, { recursive: true });
+  extractArchive(archive, target);
+  const published = readJson(join(target, 'package.json'));
+  for (const name of Object.keys({ ...published.dependencies, ...published.peerDependencies })) {
+    if (!packed.has(name)) linkDependency(name, directory);
   }
+  return { directory: target, manifest: published };
+}
+
+function rendererStylesheets({ manifest }) {
+  const styles = Object.keys(manifest.exports ?? {}).filter((key) => key.endsWith('.css'));
+  if (manifest.name !== headlessRendererPackage) {
+    assert.ok(styles.length, `${manifest.name} is missing a public stylesheet`);
+  }
+  return styles.map((key) => manifest.name + key.slice(1));
+}
+
+function extractArchive(archive, target) {
+  const args = ['-xf', archive, '-C', target, '--strip-components', '1'];
+  if (!typesOnly) {
+    execFileSync('tar', ['--exclude=*.map', ...args]);
+    return;
+  }
+  // TypeScript only needs the package metadata and the sources its declarations reference.
+  const entries = execFileSync('tar', ['-tf', archive], { encoding: 'utf8' })
+    .split('\n')
+    .filter((entry) => /\.(?:[cm]?tsx?|json)$/.test(entry));
+  write('archive-entries.txt', entries.join('\n') + '\n');
+  execFileSync('tar', [...args, '-T', join(consumer, 'archive-entries.txt')]);
 }
 
 function linkDependency(name, importer) {
@@ -70,7 +84,7 @@ function linkDependency(name, importer) {
   symlinkSync(realpathSync(packageDir), target, 'dir');
 }
 
-function verifyDeclarations() {
+function writeDeclarationFixture() {
   const anchors = new Map([
     ['antdv-renderers', 'antdvRenderers'],
     ['antdv-extended-renderers', 'advancedAntdvRenderers'],
@@ -113,6 +127,25 @@ function verifyDeclarations() {
   }
   const entry = join(consumer, 'declarations.ts');
   write('declarations.ts', assertTypes.join('\n'));
+  return entry;
+}
+
+function installedDeclarations(entry, options) {
+  return [...packed].flatMap(([name, directory]) => {
+    const resolved = ts.resolveModuleName(name, entry, options, ts.sys).resolvedModule
+      ?.resolvedFileName;
+    assert.ok(
+      resolved?.startsWith(directory + '/') && resolved.endsWith('.d.ts'),
+      `${name}: got ${resolved}`,
+    );
+    return readdirSync(dirname(resolved), { recursive: true, withFileTypes: true })
+      .filter((file) => file.isFile() && /\.d\.[cm]?ts$/.test(file.name))
+      .map((file) => join(file.parentPath, file.name));
+  });
+}
+
+function verifyDeclarations() {
+  const entry = writeDeclarationFixture();
   const options = {
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -121,23 +154,16 @@ function verifyDeclarations() {
     noEmit: true,
     types: [],
   };
-  const program = ts.createProgram([entry], options);
-  for (const [name, directory] of packed) {
-    const resolved = ts.resolveModuleName(name, entry, options, ts.sys).resolvedModule
-      ?.resolvedFileName;
-    assert.ok(
-      resolved?.startsWith(directory + '/') && resolved.endsWith('.d.ts'),
-      `${name}: got ${resolved}`,
-    );
-  }
-  // Ignore existing vendor declaration diagnostics. Check all declarations owned by our tarballs.
+  const program = ts.createProgram([entry, ...installedDeclarations(entry, options)], options);
+  const ownedDirectories = [...packed.values()].map((path) => path + '/');
+  // Check the shipped declarations even when the consumer imports no symbol from a module.
   const errors = ts
     .getPreEmitDiagnostics(program)
     .filter(
       ({ file }) =>
         !file ||
         file.fileName === entry ||
-        [...packed.values()].some((path) => file.fileName.startsWith(path + '/')),
+        ownedDirectories.some((path) => file.fileName.startsWith(path)),
     );
   assert.equal(
     errors.length,
@@ -158,7 +184,7 @@ const namesForViews = [
   'vuetify-extended-renderers',
 ].map((suffix) => `@chobantonov/jsonforms-vue-${suffix}`);
 
-function writeConsumer(mode) {
+function writeConsumer(mode, stylesheetImports) {
   const requireEntry = mode === 'cjs';
   const source = `consumer.${mode === 'esm' ? 'mjs' : 'cjs'}`;
   const imports = [
@@ -188,7 +214,7 @@ ${stylesheetImports.map((file) => (requireEntry ? `require('${file}');` : `impor
 const { createApp, defineAsyncComponent, h, markRaw, ref } = module0;
 const { JsonForms } = module1;
 const { createVuetify } = module2;
-const { extendedVuetifyRenderers, mixedRendererEntry } = module3;
+const { extendedVuetifyRenderers, mixedRendererEntry, stringMaskControlRendererEntry } = module3;
 const { createAjv, createMixedRenderInfos, withConditionalFields } = module4;
 if (typeof createMixedRenderInfos !== 'function') throw new Error('Missing shared renderer helper');
 const translate = module10.createTranslator('en', { en: { minimum: 'Minimum {limit}' } });
@@ -196,10 +222,12 @@ if (translate('minimum', undefined, { error: { params: { limit: 0 } } }) !== 'Mi
   throw new Error('The shared translation entry did not resolve the validation parameter');
 }
 const vuetifyRenderers = module9.vuetifyRenderersWithExtensions;
-if (vuetifyRenderers.includes(mixedRendererEntry) || extendedVuetifyRenderers.some(
-  (entry) => entry !== mixedRendererEntry && !vuetifyRenderers.includes(entry),
-)) {
-  throw new Error('The Vuetify registry must replace only the upstream mixed entry');
+const inherited = vuetifyRenderers.filter((entry) => extendedVuetifyRenderers.includes(entry));
+const expected = extendedVuetifyRenderers.filter(
+  (entry) => entry !== mixedRendererEntry && entry !== stringMaskControlRendererEntry,
+);
+if (inherited.length !== expected.length || inherited.some((entry, index) => entry !== expected[index])) {
+  throw new Error('The Vuetify registry must preserve upstream order with local mixed and masked string rendering');
 }
 const families = [
   ['antdv', [...module5.antdvRenderers, ...module6.advancedAntdvRenderers], module5.antdvCells],
@@ -280,7 +308,7 @@ createApp({
   );
 }
 
-async function verifyBrowser() {
+async function verifyBrowser(renderers, stylesheetImports) {
   const ui = join(consumer, 'ui');
   cpSync(join(workspace, 'apps/jsonforms-vue-shadcn-demo/src/components/ui'), ui, {
     recursive: true,
@@ -292,7 +320,10 @@ async function verifyBrowser() {
   const browser = await chromium.launch();
   try {
     for (const mode of ['esm', 'cjs']) {
-      await verifyBrowserMode(mode, ui, nodePolyfills, browser);
+      writeConsumer(mode, stylesheetImports);
+      const entry = mode === 'esm' ? 'module' : 'main';
+      const paths = renderers.map(({ directory, manifest }) => join(directory, manifest[entry]));
+      await verifyBrowserMode(mode, paths, ui, nodePolyfills, browser);
       rmSync(join(consumer, `dist-${mode}`), { force: true, recursive: true });
     }
   } finally {
@@ -300,9 +331,8 @@ async function verifyBrowser() {
   }
 }
 
-async function verifyBrowserMode(mode, ui, nodePolyfills, browser) {
-  writeConsumer(mode);
-  const loaded = new Set();
+async function verifyBrowserMode(mode, expectedEntries, ui, nodePolyfills, browser) {
+  let loaded = new Set();
   const config = {
     configFile: false,
     logLevel: 'error',
@@ -317,14 +347,7 @@ async function verifyBrowserMode(mode, ui, nodePolyfills, browser) {
       {
         name: 'verify-packed-entries',
         generateBundle() {
-          for (const name of rendererNames) {
-            const published = readJson(join(packed.get(name), 'package.json'));
-            const entry = join(
-              packed.get(name),
-              mode === 'esm' ? published.module : published.main,
-            );
-            if (this.getModuleIds && [...this.getModuleIds()].includes(entry)) loaded.add(name);
-          }
+          loaded = new Set(this.getModuleIds());
         },
       },
     ],
@@ -337,8 +360,8 @@ async function verifyBrowserMode(mode, ui, nodePolyfills, browser) {
   };
   await build(config);
   assert.deepEqual(
-    [...loaded].sort(),
-    [...rendererNames].sort(),
+    expectedEntries.filter((entry) => loaded.has(entry)),
+    expectedEntries,
     `Expected packed ${mode} entry files`,
   );
   const { httpServer, resolvedUrls } = await preview({
@@ -422,12 +445,13 @@ async function verifyBrowserMode(mode, ui, nodePolyfills, browser) {
 
 try {
   write('package.json', JSON.stringify({ private: true, type: 'module' }));
-  installArchives();
+  const renderers = packages.map(installArchive).filter(({ manifest }) => manifest.main);
+  const stylesheetImports = renderers.flatMap(rendererStylesheets);
   if (!process.argv.includes('--browser-only')) {
     verifyDeclarations();
     console.log('Verified downstream declarations for all public packages');
   }
-  if (!process.argv.includes('--types-only')) await verifyBrowser();
+  if (!typesOnly) await verifyBrowser(renderers, stylesheetImports);
 } finally {
   rmSync(consumer, { force: true, recursive: true });
 }

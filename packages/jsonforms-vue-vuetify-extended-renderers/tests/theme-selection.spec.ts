@@ -9,6 +9,11 @@ const palettes = new Map([
   ['charcoal', true],
   ['paper', false],
   ['paperDark', false],
+  ['DarkroomLight', false],
+  ['DarkroomDark', true],
+  ['ink', false],
+  ['inkLight', true],
+  ['inkDark', true],
 ]);
 
 it.each([
@@ -18,6 +23,9 @@ it.each([
   [false, 'charcoal', 'light'],
   [true, 'paper', 'dark'],
   [false, 'paperDark', 'paperDark'],
+  [true, 'DarkroomLight', 'DarkroomDark'],
+  [false, 'DarkroomDark', 'DarkroomLight'],
+  [false, 'inkDark', 'ink'],
   [false, 'removed', 'light'],
 ] as const)('resolves dark=%s and palette %s to %s', (dark, current, expected) => {
   expect(

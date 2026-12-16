@@ -1,35 +1,16 @@
 import { resolveData } from '@jsonforms/core';
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import dayjs from 'dayjs';
-import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { computed, ref, watch, type Ref } from 'vue';
 import { usePendingEdits } from '../interaction/pendingEdits';
 import { useTextInput, type TextFormat } from '../controls/textInput';
+import { watchUIDiagnostics } from '../validation/uiDiagnostics';
 
-dayjs.extend(customParseFormat);
-
-export function parseTemporalText(text: unknown, format: string) {
-  if (typeof text !== 'string') return undefined;
-  const parsed = dayjs(text, format, true);
-  if (parsed.isValid()) return parsed;
-
-  // Strict Day.js round-trips offsets through the local timezone. Validate
-  // the calendar and clock separately when the user supplied another offset.
-  const zoneToken = /Z{1,2}$/.exec(format);
-  if (!zoneToken) return undefined;
-  const zoneFormat =
-    zoneToken[0] === 'Z'
-      ? /(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
-      : /(?:Z|[+-](?:[01]\d|2[0-3])[0-5]\d)$/;
-  const zone = zoneFormat.exec(text);
-  if (!zone || !dayjs(text.slice(0, zone.index), format.slice(0, zoneToken.index), true).isValid())
-    return undefined;
-  const zoned = dayjs(text, format);
-  return zoned.isValid() ? zoned : undefined;
-}
+import { parseTemporalText } from './temporalFormats';
 
 type TemporalDraftOptions = {
   value: () => unknown;
+  schemaFormat?: () => string | undefined;
   displayValue?: () => string;
   inputFormat?: Readonly<Ref<TextFormat | undefined>>;
   path: () => string | undefined;
@@ -40,7 +21,40 @@ type TemporalDraftOptions = {
   onChange: (value: string | undefined) => void;
 };
 
+const datePattern = String.raw`\d{4}-\d{2}-\d{2}`;
+const timePattern = String.raw`\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::?\d{2})?)`;
+const temporalSavePatterns = new Map([
+  ['date', new RegExp(`^${datePattern}$`)],
+  ['time', new RegExp(`^${timePattern}$`, 'i')],
+  ['date-time', new RegExp(`^${datePattern}[T ]${timePattern}$`, 'i')],
+]);
+const saveFormatSample = dayjs('2001-02-03T04:05:06.789');
+
+function watchTemporalSaveFormat({ schemaFormat, saveFormat, path }: TemporalDraftOptions) {
+  if (!schemaFormat) return;
+  watchUIDiagnostics(
+    () => {
+      const format = schemaFormat();
+      const pattern = format && temporalSavePatterns.get(format);
+      if (!pattern) return [];
+      const save = saveFormat();
+      const example = saveFormatSample.format(save);
+      if (pattern.test(example)) return [];
+      return [
+        {
+          code: 'temporal.saveFormatInvalid',
+          severity: 'warning',
+          message: `The save format "${save}" produces "${example}", which does not match the schema format "${format}".`,
+          details: { path: path(), schemaFormat: format, saveFormat: save, example },
+        },
+      ];
+    },
+    (diagnostic) => JSON.stringify(diagnostic.details),
+  );
+}
+
 export function useTemporalDraft(options: TemporalDraftOptions) {
+  watchTemporalSaveFormat(options);
   const draft = ref<string>();
   const form = useJsonForms(true);
   const translate = useTranslator(true);

@@ -12,6 +12,7 @@
     @resized="resizing = false"
   >
     <Pane
+      :id="primaryPaneId"
       class="demo-splitter-main"
       :class="{ panel: !showData }"
       :size="showData ? size : 100"
@@ -35,7 +36,7 @@
 <script setup lang="ts">
 import { useSplitPanePair } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { Pane, Splitpanes } from 'splitpanes';
-import { ref, useTemplateRef, type ComponentPublicInstance } from 'vue';
+import { ref, useId, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import 'splitpanes/dist/splitpanes.css';
 import { useDemoMediaQuery } from '../app/useDemoMediaQuery';
 
@@ -43,8 +44,10 @@ const props = defineProps<{ rtl: boolean; showData: boolean }>();
 const resizing = ref(false);
 const compact = useDemoMediaQuery('(max-width: 700px)');
 const splitter = useTemplateRef<ComponentPublicInstance>('splitter');
+const primaryPaneId = useId();
 const { size, rememberSize, resizeWithKeyboard } = useSplitPanePair(splitter, 75, () => ({
   label: 'Resize form and data panes',
+  primaryPaneId,
   enabled: props.showData && !compact.value,
   minSize: 20,
   maxSize: 80,

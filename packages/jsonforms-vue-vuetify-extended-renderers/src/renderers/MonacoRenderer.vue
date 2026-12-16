@@ -19,7 +19,6 @@
         v-disabled-icon-focus
         :id="control.id + '-input'"
         :class="styles.control.input"
-        :disabled="!control.enabled"
         :autofocus="appliedOptions.focus"
         :placeholder="appliedOptions.placeholder"
         :label="computedLabel"
@@ -28,6 +27,7 @@
         :required="control.required"
         :error-messages="draftMessage || control.errors"
         v-bind="monacoProps"
+        :disabled="editorDisabled"
         :model-value="editorValue"
         :language="language"
         :readonly="control.readonly"
@@ -43,7 +43,7 @@
             icon
             size="small"
             variant="text"
-            :disabled="!editorRef?.editor"
+            :disabled="!editorRef?.editor || (editorDisabled && !isMaximized)"
             :aria-label="isMaximized ? messages.restore : messages.maximize"
             @mousedown.prevent
             @click="toggleMaximize"
@@ -59,17 +59,13 @@
 </template>
 
 <script lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import { useIcons } from '../icons';
 import { useMonacoMessages, useMonacoControl } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { editor } from 'monaco-editor';
 import type { ControlElement } from '@jsonforms/core';
 import { type RendererProps, rendererProps, useJsonFormsControl } from '@jsonforms/vue';
-import {
-  ControlWrapper,
-  determineClearValue,
-  DisabledIconFocus,
-  useVuetifyControl,
-} from '@jsonforms/vue-vuetify';
+import { ControlWrapper, determineClearValue, DisabledIconFocus } from '@jsonforms/vue-vuetify';
 import { computed, defineAsyncComponent, defineComponent, h, nextTick, ref, watch } from 'vue';
 import { VBtn, VIcon } from 'vuetify/components';
 
@@ -101,9 +97,12 @@ const controlRenderer = defineComponent({
     const clearValue = determineClearValue('');
 
     const control = useJsonFormsControl(props);
-    const vuetifyControl = useVuetifyControl(control, (v) => v, 300);
-    const editor = useMonacoControl(control.control, control.handleChange, (value) =>
-      vuetifyControl.onChange(value === undefined ? clearValue : value),
+    const vuetifyControl = useVuetifyControl(control);
+    const editor = useMonacoControl(
+      control.control,
+      control.handleChange,
+      (value) => vuetifyControl.onChange(value === undefined ? clearValue : value),
+      300,
     );
     const monacoProps = computed(() => {
       const portable = editor.monacoOptions.value;
@@ -115,7 +114,13 @@ const controlRenderer = defineComponent({
     });
 
     const messages = useMonacoMessages(() => vuetifyControl.computedLabel.value);
-    const focusEditor = () => void nextTick(() => editorRef.value?.editor?.focus());
+    const editorDisabled = computed(
+      () => editor.inputDisabled.value || monacoProps.value.disabled === true,
+    );
+    const focusEditor = () =>
+      void nextTick(() => {
+        if (!editorDisabled.value) editorRef.value?.editor?.focus();
+      });
 
     const restore = () => {
       const dialog = surface.value;
@@ -128,7 +133,7 @@ const controlRenderer = defineComponent({
     const toggleMaximize = () => {
       if (isMaximized.value) return restore();
       const dialog = surface.value;
-      if (!dialog || !editorRef.value?.editor) return;
+      if (!dialog || !editorRef.value?.editor || editorDisabled.value) return;
       dialog.removeAttribute('open');
       dialog.showModal();
       isMaximized.value = true;
@@ -150,9 +155,14 @@ const controlRenderer = defineComponent({
       ...vuetifyControl,
       ...editor,
       onChange: editor.updateValue,
+      handleBlur() {
+        editor.flush();
+        vuetifyControl.handleBlur();
+      },
       icons,
       isMaximized,
       editorRef,
+      editorDisabled,
       surface,
       messages,
       restore,

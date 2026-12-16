@@ -1,11 +1,16 @@
-import { encode, type JsonSchema } from '@jsonforms/core';
+import { encode, type JsonSchema, type UISchemaElement } from '@jsonforms/core';
 import {
+  arrayItemConstraints,
+  authoredReferenceSchema,
+  containsRemovalGuard,
+  isReadonlyInputDisabled,
   useOwnedAdditionalErrors,
   usePendingEdits,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { resolveFileItemSchema } from '../core/fileSchema';
-import { useTranslator } from '@jsonforms/vue';
-import { computed, ref, shallowRef, watch, type Ref } from 'vue';
+import { useJsonForms, useTranslator } from '@jsonforms/vue';
+import { computed, inject, ref, shallowRef, watch, type Ref } from 'vue';
+import { AuthoredCellSchema } from './authoredCellSchema';
 
 type LimitKey =
   | 'formatMinimum'
@@ -23,9 +28,12 @@ type FileTarget = {
   data: unknown;
   schema: FileSchema;
   rootSchema?: JsonSchema;
+  uischema?: UISchemaElement;
+  label?: string;
   readonly: boolean;
   enabled: boolean;
   visible: boolean;
+  config?: { separateReadonlyFromDisabled?: boolean };
 };
 
 function finiteByteLimit(value: unknown): number | undefined {
@@ -100,6 +108,18 @@ export function getEncodedFileNames(value: unknown): string {
 }
 
 type Attachment = { value: unknown; size?: number; name?: string };
+function appendAttachments(
+  existing: Attachment[],
+  incoming: Attachment[],
+  uniqueItems: boolean | undefined,
+) {
+  const next = [...existing];
+  for (const entry of incoming) {
+    if (!uniqueItems || !next.some(({ value }) => value === entry.value)) next.push(entry);
+  }
+  return next;
+}
+
 type FileValue = string | unknown[] | undefined;
 type Batch = {
   files: File[];
@@ -125,8 +145,12 @@ export function useFileSelection(
   options: Readonly<Ref<FileOptions>>,
   onChange: (value: FileValue) => void,
   clearValue?: string,
+  focusPicker?: () => void,
+  dispatchSchema?: () => JsonSchema,
 ) {
   const translate = useTranslator();
+  const form = useJsonForms(true);
+  const authoredCell = inject(AuthoredCellSchema, undefined);
   const active = shallowRef<Batch>();
   const reading = computed(() => active.value !== undefined);
   const progress = ref<number>();
@@ -134,23 +158,23 @@ export function useFileSelection(
   const selectedFile = shallowRef<File>();
   const metadata = shallowRef<Attachment[]>([]);
   const multiple = computed(() => control.value.schema.type === 'array');
+  const rootSchema = computed(
+    () => control.value.rootSchema ?? form?.core?.schema ?? control.value.schema,
+  );
   const fileSchema = computed<FileSchema>(() => {
-    const { schema, rootSchema } = control.value;
-    return resolveFileItemSchema(schema, rootSchema ?? schema) ?? schema;
+    const { schema } = control.value;
+    return resolveFileItemSchema(schema, rootSchema.value) ?? schema;
   });
-  const attachments = computed(() => {
+  const values = computed<unknown[]>(() => {
     const value = control.value.data;
-    const values: unknown[] = multiple.value
-      ? Array.isArray(value)
-        ? value
-        : []
-      : typeof value === 'string' && value
-        ? [value]
-        : [];
-    return values.map((value, index) =>
-      Object.is(metadata.value[index]?.value, value) ? metadata.value[index] : { value },
-    );
+    if (multiple.value) return Array.isArray(value) ? value : [];
+    return typeof value === 'string' ? [value].filter(Boolean) : [];
   });
+  const attachments = computed(() =>
+    values.value.map((value, index) =>
+      Object.is(metadata.value[index]?.value, value) ? metadata.value[index] : { value },
+    ),
+  );
   const names = computed(() =>
     attachments.value.map(
       ({ name, value }, index) =>
@@ -178,22 +202,65 @@ export function useFileSelection(
     const { enabled, readonly, visible } = control.value;
     return enabled && !readonly && visible;
   });
+  const inspectReadonly = computed(
+    () => control.value.readonly && !isReadonlyInputDisabled(control.value),
+  );
+  const attachmentList = computed(() => ({
+    names: multiple.value || inspectReadonly.value ? names.value : [],
+    inspection: inspectReadonly.value,
+    label: inspectReadonly.value ? control.value.label || control.value.schema.title : undefined,
+  }));
   const accept = computed(() =>
     resolveFileAccept(options.value.accept, fileSchema.value.contentMediaType),
   );
   const restricted = computed(() => options.value.restrict !== false);
+  const constraintSchema = computed(() => {
+    const { schema, uischema, path } = control.value;
+    const cell = authoredCell?.();
+    if (cell?.path === path) return cell.schema;
+    const authored = dispatchSchema?.();
+    return (authored && uischema && authoredReferenceSchema(authored, uischema)) || schema;
+  });
+  const constraints = computed(() =>
+    arrayItemConstraints(
+      constraintSchema.value,
+      rootSchema.value,
+      form?.core?.ajv,
+      control.value.schema,
+    ),
+  );
+  const containsGuard = computed(() =>
+    multiple.value && restricted.value
+      ? containsRemovalGuard(form?.core?.ajv, constraintSchema.value, rootSchema.value)
+      : undefined,
+  );
 
   function canReduce(count: number) {
-    const minimum = control.value.schema.minItems ?? 0;
     return (
       editable.value &&
       options.value.clearable !== false &&
-      (!multiple.value || !restricted.value || count >= minimum)
+      (!multiple.value || !restricted.value || count >= constraints.value.minItems)
     );
   }
 
-  const canRemove = computed(() => canReduce(attachments.value.length - 1));
-  const canClear = computed(() => canReduce(0));
+  function canRemoveAt(index: number) {
+    return (
+      !!attachments.value[index] &&
+      canReduce(attachments.value.length - 1) &&
+      containsGuard.value?.(values.value, [index]) !== false
+    );
+  }
+
+  const canRemove = computed(() => attachments.value.some((_, index) => canRemoveAt(index)));
+  const canClear = computed(
+    () =>
+      canReduce(0) &&
+      containsGuard.value?.(
+        values.value,
+        attachments.value.map((_, index) => index),
+      ) !== false,
+  );
+  const showClear = computed(() => canClear.value && (names.value.length > 0 || reading.value));
   let lastWrite: { value: FileValue } | undefined;
 
   const ownedErrors = computed(() => {
@@ -261,13 +328,25 @@ export function useFileSelection(
   }
 
   function remove(index: number) {
-    if (!canRemove.value || !attachments.value[index]) return;
+    if (!canRemoveAt(index)) return;
     cancel();
     const next = attachments.value.filter((_, position) => position !== index);
     write(
       next,
       next.map(({ value }) => value),
     );
+  }
+
+  function clearAndFocus() {
+    if (!canClear.value) return;
+    focusPicker?.();
+    clear();
+  }
+
+  function removeAndFocus(index: number) {
+    if (!canRemoveAt(index)) return;
+    focusPicker?.();
+    remove(index);
   }
 
   watch(
@@ -303,9 +382,8 @@ export function useFileSelection(
   }
 
   function warnAboutCount(count: number) {
-    const maximum = control.value.schema.maxItems;
-    if (!multiple.value || !restricted.value || maximum === undefined || count <= maximum)
-      return false;
+    const maximum = constraints.value.maxItems;
+    if (!multiple.value || !restricted.value || count <= maximum) return false;
     operationFeedback.value = {
       message: translate.value('file.maxItems', `Choose no more than ${maximum} attachments.`, {
         limit: maximum,
@@ -315,8 +393,16 @@ export function useFileSelection(
     return true;
   }
 
+  function warnAboutIncomingCount(count: number) {
+    return (
+      multiple.value &&
+      !constraints.value.uniqueItems &&
+      warnAboutCount(attachments.value.length + count)
+    );
+  }
+
   function finish(batch: Batch) {
-    const { schema, data, path } = control.value;
+    const { data, path } = control.value;
     if (!editable.value || path !== batch.path || !sameValue(data, batch.source)) {
       cancel();
       return;
@@ -334,10 +420,11 @@ export function useFileSelection(
       return;
     }
 
-    const next = [...attachments.value];
-    for (const entry of batch.converted) {
-      if (!schema.uniqueItems || !next.some(({ value }) => value === entry.value)) next.push(entry);
-    }
+    const next = appendAttachments(
+      attachments.value,
+      batch.converted,
+      constraints.value.uniqueItems,
+    );
     if (!warnAboutCount(next.length) && next.length > attachments.value.length) {
       write(
         next,
@@ -406,11 +493,7 @@ export function useFileSelection(
       return;
     }
     cancel();
-    if (
-      warnAboutSize(files) ||
-      (!control.value.schema.uniqueItems && warnAboutCount(attachments.value.length + files.length))
-    )
-      return;
+    if (warnAboutSize(files) || warnAboutIncomingCount(files.length)) return;
     if (!multiple.value) selectedFile.value = files[0];
     const batch: Batch = {
       files,
@@ -423,14 +506,32 @@ export function useFileSelection(
     read(batch, 0);
   }
 
+  function selectFiles(files: File | File[] | null, input?: HTMLInputElement | null) {
+    if (input) input.value = '';
+    pick(files ?? []);
+  }
+
+  function selectFromInput(event: Event) {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const input = event.target;
+    selectFiles(Array.from(input.files ?? []), input);
+  }
+
   return {
     pick,
+    selectFiles,
+    selectFromInput,
     clear,
+    clearAndFocus,
     remove,
+    removeAndFocus,
     canClear,
+    showClear,
     canRemove,
+    canRemoveAt,
     multiple,
     names,
+    attachmentList,
     selectedFile,
     displayName,
     selectLabel,
@@ -439,6 +540,7 @@ export function useFileSelection(
     progress,
     feedback,
     editable,
+    inspectReadonly,
     accept,
   };
 }

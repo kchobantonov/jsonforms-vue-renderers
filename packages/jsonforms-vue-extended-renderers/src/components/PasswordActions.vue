@@ -4,6 +4,7 @@
       :is="button ?? 'button'"
       v-if="showClear"
       v-bind="appearance"
+      class="jsonforms-password-clear"
       :disabled="disabled || readonly"
       :aria-label="clearLabel"
       :title="clearLabel"
@@ -78,5 +79,9 @@ const appearance = computed(() => ({ type: 'button', ...props.buttonProps }));
 .native button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+.jsonforms-password-clear {
+  opacity: var(--jsonforms-password-clear-opacity, 1);
+  pointer-events: var(--jsonforms-password-clear-events, auto);
 }
 </style>

@@ -20,6 +20,22 @@ Use `pnpm example:<family>:dev` to start a demo or `pnpm wc:<family>:dev`
 to start its Web Component dev server. Both script families provide `build`
 and `preview` variants.
 
+For a renderer change, build the affected packages and run the matching
+browser checks. `pnpm test:standalone --templates-only` checks template rendering
+and diagnostics. `pnpm test:demos --templates-only` checks the published example
+in both host modes. The `--tables-only` option scopes either command to tables
+and row details. `pnpm test:demos --job-theme-only` checks theme toggling and
+switching renderers in the Job Application demo. Use `--slider-only` with
+either browser command to check numeric sliders, `--schema-resources-only`
+to check nested schema references, `--choice-cards-only` to check choice cards,
+or `--categorization-only` to check category navigation. The standalone
+`--mixed-type-only` check covers the mixed-type selector and pending drafts.
+Demo-specific selectors such as `--registry-editor-only` and
+`--demo-host-switch-only` select the demo suite on their own. For a selector
+shared by both surfaces, use `--demos` to exercise the demo instead of the
+standalone Web Component. A focused invocation without a matching suite fails
+before starting Chromium.
+
 ## Formatting, lint, and types
 
 | Command                                | Purpose                                         |

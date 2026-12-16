@@ -4,6 +4,7 @@ import sharedExtendedRendererStyles from '@chobantonov/jsonforms-vue-extended-re
 import { defineCustomElement } from 'vue';
 import {
   registerVueFormElement,
+  webComponentPresentationStyles,
   type FormElementRegistration,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import JsonFormsShadcnElementComponent from './web-components/JsonFormsShadcn.ce.vue';
@@ -18,6 +19,7 @@ component.styles = [
   ...(component.styles ?? []),
   rendererStyles,
   sharedExtendedRendererStyles,
+  webComponentPresentationStyles,
   extendedRendererStyles,
 ];
 

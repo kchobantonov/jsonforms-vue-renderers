@@ -9,54 +9,45 @@
     <Popover :open="open" @update:open="toggle">
       <InputAdornmentFrame family="shadcn" :options="appliedOptions" :invalid="!!errors">
         <ClearableField
-          class="duration-field"
+          class="schedule-picker-field"
           :show="canClear"
           :clear-label="clearLabel"
           @clear="clearAndFocus"
         >
           <Input
-            class="duration-input"
-            :id="`${control.id}-input`"
+            class="schedule-picker-input"
+            ref="expression"
             :class="controlBinding?.styles.control.input"
-            :list="suggestionsId"
-            :aria-invalid="!!errors"
-            :disabled="!control.enabled"
-            :readonly="control.readonly"
             :autofocus="appliedOptions.focus"
             :placeholder="appliedOptions.placeholder ?? 'P1Y2M3DT4H5M6S'"
-            v-bind="shadcnProps('input')"
+            v-bind="inputProps"
             :model-value="text"
             @update:model-value="change"
             @focus="handleFocus"
             @blur="handleBlur"
           />
-          <PopoverTrigger as-child>
-            <Button
-              type="button"
-              variant="ghost"
-              class="duration-trigger"
-              size="icon"
-              :disabled="!editable"
-              :aria-label="pickerLabel"
-            >
-              <Clock3Icon aria-hidden="true" />
-            </Button>
-          </PopoverTrigger>
+          <SchedulePickerTrigger :disabled="!editable" :label="pickerLabel" />
         </ClearableField>
       </InputAdornmentFrame>
       <PopoverContent
         align="start"
         :side-offset="4"
-        class="duration-popover"
+        :collision-padding="8"
+        class="schedule-picker-popover duration-popover"
         @close-auto-focus="focusAfterClear"
       >
-        <DurationPicker :editor="editor" :widgets="pickerWidgets">
-          <template #mode="mode">
-            <Select :model-value="mode.value" @update:model-value="mode.change">
+        <div ref="selectLayer" />
+        <DurationPicker :editor="editor" :widgets="pickerWidgets" :style="pickerViewportStyle">
+          <template #select="mode">
+            <Select :model-value="mode.value ?? ''" @update:model-value="mode.change">
               <SelectTrigger :id="mode.id" :aria-labelledby="mode.labelId">
-                <SelectValue />
+                <SelectValue :placeholder="mode.placeholder" />
               </SelectTrigger>
-              <SelectContent position="popper">
+              <SelectContent
+                position="popper"
+                :portal-to="selectLayer"
+                @close-auto-focus="mode.closeAutoFocus"
+              >
                 <SelectItem
                   v-for="option in mode.options"
                   :key="option.value"
@@ -81,16 +72,13 @@ import {
   DurationPicker,
   InputAdornmentFrame,
   useControlAppliedOptions,
-  useDurationInput,
+  useControlOrCell,
+  useControlOrCellWrapper,
+  useDurationField,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
-import {
-  rendererProps,
-  useJsonFormsCell,
-  useJsonFormsControl,
-  type RendererProps,
-} from '@jsonforms/vue';
-import { computed, useId } from 'vue';
+import { rendererProps } from '@jsonforms/vue';
+import { useTemplateRef } from 'vue';
 import {
   ClearableField,
   ControlWrapper,
@@ -101,7 +89,7 @@ import {
 } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@jsonforms-vue-shadcn-ui/popover';
+import { Popover, PopoverContent } from '@jsonforms-vue-shadcn-ui/popover';
 import {
   Select,
   SelectContent,
@@ -109,36 +97,30 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@jsonforms-vue-shadcn-ui/select';
-import { Clock3Icon } from '@lucide/vue';
+import { usePickerClearFocus } from '../util/usePickerClearFocus';
+import SchedulePickerTrigger from '../components/SchedulePickerTrigger.vue';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
-const renderer = props as RendererProps<ControlElement>;
-const controlBinding = props.asCell ? undefined : useShadcnControl(useJsonFormsControl(renderer));
-const cellBinding = props.asCell ? useShadcnCell(useJsonFormsCell(renderer)) : undefined;
-const binding = (cellBinding ?? controlBinding)!;
-const control = (cellBinding?.cell ?? controlBinding?.control)!;
-const appliedOptions = useControlAppliedOptions({ control });
-const compact = computed(
-  () => props.asCell || (props.uischema.label === false && props.uischema.options?.table === true),
+const { binding, controlBinding, control } = useControlOrCell(
+  props,
+  useShadcnControl,
+  useShadcnCell,
 );
-const wrapper = computed(() => (compact.value ? ShadcnCellContent : ControlWrapper));
-const wrapperProps = computed(() =>
-  controlBinding && !compact.value
-    ? {
-        ...controlBinding.controlWrapper.value,
-        styles: controlBinding.styles,
-        appliedOptions: appliedOptions.value,
-        isFocused: controlBinding.isFocused.value,
-      }
-    : {},
+const appliedOptions = useControlAppliedOptions({ control });
+const { wrapper, wrapperProps } = useControlOrCellWrapper(
+  props,
+  { control: ControlWrapper, cell: ShadcnCellContent, compactTable: true },
+  controlBinding,
+  appliedOptions,
 );
 const { handleFocus, handleBlur, shadcnProps } = binding;
-const editor = useDurationInput(
+const { editor, inputProps, errors, suggestionsId } = useDurationField(
   control,
   appliedOptions,
-  (value) => binding.handleChange(control.value.path, value),
+  binding.handleChange,
   determineClearValue(''),
+  () => shadcnProps('input'),
 );
 const {
   canClear,
@@ -146,57 +128,31 @@ const {
   clear,
   clearLabel,
   editable,
-  error,
   open,
   pickerLabel,
   suggestions,
   text,
   toggle,
 } = editor;
-const errors = computed(() => error.value || control.value.errors);
-const suggestionsId = useId();
 const pickerWidgets = {
   input: Input,
   button: Button,
   cancelProps: { variant: 'outline', size: 'sm' },
   confirmProps: { size: 'sm' },
+  removeProps: { variant: 'ghost', size: 'icon-sm' },
 };
-let clearedPickerInput: HTMLInputElement | HTMLTextAreaElement | null = null;
-
-function clearAndFocus(input: HTMLInputElement | HTMLTextAreaElement | null) {
-  if (!canClear.value) return;
-  if (open.value) clearedPickerInput = input;
-  else input?.focus();
-  clear();
-}
-
-function focusAfterClear(event: Event) {
-  const target = clearedPickerInput;
-  if (!target) return;
-  clearedPickerInput = null;
-  event.preventDefault();
-  target.focus();
-}
+const { clearAndFocus, focusAfterClear } = usePickerClearFocus(open, canClear, clear);
+const selectLayer = useTemplateRef<HTMLElement>('selectLayer');
+const pickerViewportStyle = {
+  maxBlockSize: 'calc(var(--reka-popover-content-available-height, 100dvh) - 2px)',
+  overflowY: 'auto',
+  overscrollBehavior: 'contain',
+} as const;
 </script>
 
+<style src="./schedulePickerField.css" scoped></style>
 <style scoped>
-.duration-field {
-  position: relative;
-}
-.duration-input {
-  padding-inline-start: 2.5rem;
-}
-.duration-trigger {
-  position: absolute;
-  inset-inline-start: 0.25rem;
-  inset-block: 0;
-  margin-block: auto;
-  inline-size: 2rem;
-  block-size: 2rem;
-}
 .duration-popover {
-  width: auto;
-  padding: 0;
   --jsonforms-duration-color: var(--jsonforms-shadcn-text);
   --jsonforms-duration-surface: var(--jsonforms-shadcn-surface);
 }

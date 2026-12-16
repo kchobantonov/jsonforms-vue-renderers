@@ -10,7 +10,7 @@ import AnyOfStringOrEnumControlRenderer from './AnyOfStringOrEnumControlRenderer
 
 const simpleAnyOf = and(
   uiTypeIs('Control'),
-  schemaMatches((schema) => stringEnumSuggestions(schema) !== undefined),
+  schemaMatches((schema, rootSchema) => stringEnumSuggestions(schema, rootSchema) !== undefined),
 );
 
 export const anyOfStringOrEnumControlRendererEntry: JsonFormsRendererRegistryEntry = {

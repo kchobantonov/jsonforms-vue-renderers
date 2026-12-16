@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import {
   arrayItemEditorSchema,
   findArrayItemDetail,
+  isMixedItemArray,
   isUnrestrictedArray,
 } from '../src/util/arrayItemDetail';
 
@@ -28,6 +29,24 @@ it('matches unrestricted items through the array binding and keeps typed or forb
       false,
     );
   }
+});
+
+it('selects whole-value detail for constrained mixed items while retaining their schema', () => {
+  const itemSchema: JsonSchema = { type: ['boolean', 'null'] };
+  const schema: JsonSchema = { type: 'array', items: { $ref: '#/definitions/value' } };
+  schema.definitions = { value: itemSchema };
+  const context = { rootSchema: schema };
+  expect(isMixedItemArray(rootControl, schema, context)).toBe(true);
+  expect(isUnrestrictedArray(rootControl, schema, context)).toBe(false);
+  expect(arrayItemEditorSchema(itemSchema)).toBe(itemSchema);
+  expect(
+    findArrayItemDetail({
+      schema: itemSchema,
+      uischema: rootControl,
+      path: '',
+      rootSchema: schema,
+    }),
+  ).toEqual(rootControl);
 });
 
 it('uses a whole-value Control only as the generated detail for unrestricted items', () => {

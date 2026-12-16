@@ -41,6 +41,19 @@ it('updates retained default errors without validating or applying defaults agai
   expect(validate.errors).toBeNull();
 });
 
+it('localizes retained errors using the matching regional locale regardless of spelling', () => {
+  const i18n = ref<JsonFormsI18nState>({ locale: 'en' });
+  const validate = createAjv(i18n).compile({ type: 'string', format: 'email' });
+  expect(validate('invalid')).toBe(false);
+  const error = validate.errors![0];
+  i18n.value = { locale: 'pt_br' };
+  expect(error.message).toBe('deve corresponder ao formato "email"');
+  i18n.value = { locale: 'ZH-tw' };
+  expect(error.message).toBe('應該要符合email格式');
+  i18n.value = { locale: 'zh-CN' };
+  expect(error.message).toBe('应当匹配格式 "email"');
+});
+
 it('keeps authored text on its original errors and updates translations and parameters', () => {
   const i18n = ref<JsonFormsI18nState>({ locale: 'en' });
   const validate = createAjv(i18n).compile({

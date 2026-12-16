@@ -65,37 +65,19 @@
           </div>
         </section>
 
-        <section v-else-if="currentExample" class="workspace">
-          <div v-if="!formOnly" class="workspace-title">
-            <h1>{{ currentExample.label }}</h1>
-          </div>
-
-          <Card v-if="formOnly" class="form-card standalone" :key="currentExample.name">
-            <JsonFormsHost />
-          </Card>
-
-          <DemoWorkspace
-            v-else
-            v-model="activeTab"
-            :tabs="visibleEditorTabs"
-            :layout="layout"
-            :rtl="rtl"
-            :error-count="errors.length"
-            :messages="validationMessages"
-          >
-            <template #demo><DemoPanel /></template>
-            <template #editor="{ tab }">
-              <EditorPanel
-                :model-value="readModel(tab.key)"
-                :title="tab.label"
-                :dark="dark"
-                @update:model-value="updateModel(tab.key, $event)"
-                @reload="reloadModel(tab.key)"
-                @apply="applyModel(tab.key)"
-              />
-            </template>
-          </DemoWorkspace>
-        </section>
+        <DemoWorkspaceView v-else-if="currentExample" v-model="activeTab" v-bind="workspaceView">
+          <template #actions>
+            <Space wrap>
+              <Button
+                v-for="action in currentExample.actions"
+                :key="action.label"
+                @click="applyExampleAction(action)"
+              >
+                {{ action.label }}
+              </Button>
+            </Space>
+          </template>
+        </DemoWorkspaceView>
       </main>
       <Modal
         :open="!!submitFeedback"
@@ -115,26 +97,22 @@
 
 <script setup lang="ts">
 import {
-  createDemoExamples,
-  useDemoEditorTabs,
+  WebComponentLogo,
+  useDemoWorkspaceProps,
+  DemoWorkspaceView,
+  useDemoNavigation,
   useDemoWorkspaceForm,
   useDemoViewPreferences,
   useDemoColorMode,
   downloadEmbeddedFormDocument,
-  parseEmbeddedFormDocument,
-  formatValidationErrors,
   type DemoEditorKind as EditorKey,
-  type DemoExample,
-  useDemoActiveTab,
-  useDemoDrawer,
   useDemoMediaQuery,
-  useHistoryHash,
-  useHistoryHashQuery,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import { antdvCells, antdvRenderers } from '@chobantonov/jsonforms-vue-antdv-renderers';
 import {
   antdvExtendedCells,
   antdvExtendedRenderers,
+  ResolvedJsonForms,
 } from '@chobantonov/jsonforms-vue-antdv-extended-renderers';
 import type { ValidationMode } from '@jsonforms/core';
 import {
@@ -146,9 +124,8 @@ import {
   message,
   theme as antdTheme,
 } from 'ant-design-vue';
-import { computed, defineComponent, h, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
-import WebComponentLogo from './assets/WebComponentLogo.vue';
 import DemoHeader from './components/DemoHeader.vue';
 import DemoSettings from './components/DemoSettings.vue';
 import DemoSidebar from './components/DemoSidebar.vue';
@@ -157,14 +134,23 @@ import EditorPanel from './components/EditorPanel.vue';
 
 const { locale, mode, layout } = useDemoViewPreferences('antdv');
 const rtl = ref(false);
-const readonly = useHistoryHashQuery<boolean>('read-only', false);
-const formOnly = useHistoryHashQuery<boolean>('form-only', false);
-const useWebComponent = useHistoryHashQuery<boolean>('use-webcomponent', false);
-const sidebarOpen = useDemoDrawer();
+const {
+  readonly,
+  formOnly,
+  useWebComponent,
+  sidebarOpen,
+  activeTab,
+  exampleName,
+  examples,
+  currentExample,
+  formHostKey,
+  home,
+  openExample,
+  importExample,
+} = useDemoNavigation('antdv', locale);
 const compact = useDemoMediaQuery('(max-width: 700px)');
 const header = ref<InstanceType<typeof DemoHeader>>();
 const validationMode = ref<ValidationMode>('ValidateAndShow');
-const activeTab = useDemoActiveTab();
 const settingsOpen = ref(false);
 const modalOpen = computed(
   () => !formOnly.value && (settingsOpen.value || (compact.value && sidebarOpen.value)),
@@ -172,28 +158,11 @@ const modalOpen = computed(
 watch(formOnly, (isFormOnly) => {
   if (isFormOnly) settingsOpen.value = false;
 });
-const exampleName = useHistoryHash('');
 const formDocumentInput = ref<HTMLInputElement>();
-const importedExample = ref<DemoExample>();
-const examples = computed(() => [
-  ...(importedExample.value ? [importedExample.value] : []),
-  ...createDemoExamples(
-    'antdv',
-    () => locale.value,
-    (next) => {
-      locale.value = next;
-    },
-  ),
-]);
-const currentExample = computed(() =>
-  examples.value.find((item) => item.name === exampleName.value),
-);
-const home = computed(() => !currentExample.value);
 const dark = useDemoColorMode(mode);
 const themeConfig = computed(() => ({
   algorithm: dark.value ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
 }));
-const visibleEditorTabs = useDemoEditorTabs(layout, activeTab);
 
 const webComponentCustomStyle = `
   .jsonforms-antdv-webcomponent {
@@ -203,7 +172,7 @@ const webComponentCustomStyle = `
 const {
   models,
   originals,
-  errors,
+  validation,
   settings: formSettings,
   filterKeywords,
   updateSetting,
@@ -223,6 +192,7 @@ const {
   rtl,
   renderers: [...antdvRenderers, ...antdvExtendedRenderers],
   cells: [...antdvExtendedCells, ...antdvCells],
+  directForm: ResolvedJsonForms,
   webComponent: {
     enabled: useWebComponent,
     tag: 'jsonforms-vue-antdv',
@@ -230,51 +200,16 @@ const {
     customStyle: webComponentCustomStyle,
   },
 });
-const validationMessages = computed(() => formatValidationErrors(errors.value));
 
-const DemoPanel = defineComponent({
-  setup() {
-    return () =>
-      h('div', [
-        h('div', { class: 'jsonform-toolbar' }, [
-          h('h2', 'JSON Forms'),
-          h(Space, { wrap: true }, () =>
-            (currentExample.value?.actions ?? []).map((action: any) =>
-              h(
-                Button,
-                {
-                  key: action.label,
-                  onClick: () => applyExampleAction(action),
-                },
-                () => action.label,
-              ),
-            ),
-          ),
-        ]),
-        h(Card, { class: 'form-card', key: currentExample.value?.name }, () => h(JsonFormsHost)),
-      ]);
-  },
-});
+const workspaceProps = useDemoWorkspaceProps({ activeTab, layout, formOnly, rtl, validation });
 
-const openExample = (name: string) => {
-  activeTab.value = 'demo';
-  exampleName.value = name;
-};
 const importForm = async (event: Event) => {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
   try {
-    const { i18n, ...parts } = parseEmbeddedFormDocument(await file.text());
-    importedExample.value = {
-      ...parts,
-      name: 'imported-form',
-      label: file.name,
-      i18n: { translations: i18n },
-    } as DemoExample;
-    formOnly.value = false;
-    openExample('imported-form');
+    await importExample(file);
   } catch (error) {
     void message.error(String(error));
   }
@@ -307,6 +242,13 @@ const applyModel = (key: EditorKey) => {
     void message.error(String(error));
   }
 };
+const workspaceView = computed(() => ({
+  workspace: { ...workspaceProps.value, title: currentExample.value?.label ?? '' },
+  components: { surface: Card, workspace: DemoWorkspace, form: JsonFormsHost, editor: EditorPanel },
+  formKey: formHostKey.value,
+  dark: dark.value,
+  editor: { read: readModel, update: updateModel, reload: reloadModel, apply: applyModel },
+}));
 watch(currentExample, (example) => example && loadExample(example), {
   immediate: true,
 });

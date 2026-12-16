@@ -1,5 +1,5 @@
 import { Resolve, type JsonSchema, type JsonSchema7 } from '@jsonforms/core';
-import type { Ajv } from 'ajv';
+import type { Ajv, ErrorObject } from 'ajv';
 import isEqual from 'lodash/isEqual';
 import { isolateValueSchema } from './isolatedSchema';
 
@@ -21,10 +21,16 @@ export function requiresLiteralEditor(name: string) {
   );
 }
 
-function matchingPropertyPatterns(schema: JsonSchema, name: string) {
+function matchesPropertyPattern(pattern: string, name: string, validator?: Ajv) {
+  const flags = validator?.opts.unicodeRegExp === false ? '' : 'u';
+  const compile = validator?.opts.code.regExp ?? RegExp;
+  return compile(pattern, flags).test(name);
+}
+
+function matchingPropertyPatterns(schema: JsonSchema, name: string, validator?: Ajv) {
   return Object.entries(schema.patternProperties ?? {})
+    .filter(([pattern]) => matchesPropertyPattern(pattern, name, validator))
     .sort(([first], [second]) => first.localeCompare(second))
-    .filter(([pattern]) => new RegExp(pattern).test(name))
     .map(([, constraint]) => constraint);
 }
 
@@ -57,7 +63,12 @@ export function showAdditionalPropertyEditor(
 
 const invalidNameMessage = 'This property name is not permitted here.';
 
-export function createPropertyNameValidator(schema: JsonSchema, rootSchema: JsonSchema, ajv: Ajv) {
+export function createPropertyNameValidator(
+  schema: JsonSchema,
+  rootSchema: JsonSchema,
+  ajv: Ajv,
+  format: (errors: ErrorObject[]) => string | undefined = (errors) => errors[0]?.message,
+) {
   const constraint = (schema as JsonSchema7).propertyNames;
   const validate =
     typeof constraint === 'object'
@@ -65,11 +76,34 @@ export function createPropertyNameValidator(schema: JsonSchema, rootSchema: Json
       : undefined;
   return (name: string) => {
     if ((constraint as unknown) === false) return invalidNameMessage;
-    if (validate && !validate(name)) return validate.errors?.[0]?.message ?? invalidNameMessage;
+    if (validate && !validate(name)) return format(validate.errors ?? []) || invalidNameMessage;
   };
 }
 
 type TranslateName = (key: string, fallback: string, values?: { name: string }) => string;
+
+function nameFeedback(
+  translate: TranslateName,
+  key: string,
+  fallback: string,
+  values?: { name: string },
+) {
+  return translate(key, fallback, values) || fallback;
+}
+
+function nameTaken(schema: JsonSchema, data: object, name: string, reserved?: ReadonlySet<string>) {
+  return (
+    ownsProperty(schema.properties ?? {}, name) || ownsProperty(data, name) || reserved?.has(name)
+  );
+}
+
+function patternAdmissionError(schema: JsonSchema, name: string, validator?: Ajv) {
+  if (schema.additionalProperties !== false) return;
+  const patterns = Object.keys(schema.patternProperties ?? {});
+  if (!patterns.some((pattern) => matchesPropertyPattern(pattern, name, validator))) {
+    return invalidNameMessage;
+  }
+}
 
 export function additionalPropertyNameError(
   name: string,
@@ -79,26 +113,26 @@ export function additionalPropertyNameError(
   validate: ReturnType<typeof createPropertyNameValidator>,
   translate: TranslateName = (_key, fallback) => fallback,
   reserved?: ReadonlySet<string>,
+  previous?: string,
+  validator?: Ajv,
 ) {
-  if (!allowEmptyNames && name.trim().length === 0) {
-    return translate('additionalProperties.nameRequired', 'Enter a property name.');
+  if (name !== previous) {
+    if (!allowEmptyNames && name.trim().length === 0) {
+      return nameFeedback(translate, 'additionalProperties.nameRequired', 'Enter a property name.');
+    }
+    if (nameTaken(schema, data, name, reserved)) {
+      return nameFeedback(
+        translate,
+        'additionalProperties.nameTaken',
+        'This property name is already defined.',
+        { name },
+      );
+    }
   }
-  if (
-    ownsProperty(schema.properties ?? {}, name) ||
-    ownsProperty(data, name) ||
-    reserved?.has(name)
-  ) {
-    return translate('additionalProperties.nameTaken', 'This property name is already defined.', {
-      name,
-    });
-  }
-  const invalid = validate(name);
-  const allowed =
-    schema.additionalProperties !== false || matchingPropertyPatterns(schema, name).length > 0;
-  if (invalid || !allowed) {
-    return translate('additionalProperties.nameInvalid', invalid ?? invalidNameMessage, { name });
-  }
-  return '';
+  const invalid = validate(name) || patternAdmissionError(schema, name, validator);
+  return invalid
+    ? nameFeedback(translate, 'additionalProperties.nameInvalid', invalid, { name })
+    : '';
 }
 
 /** Describe a dynamic value without changing the containing object's validation schema. */
@@ -106,16 +140,18 @@ export function additionalPropertySchema(
   schema: JsonSchema,
   rootSchema: JsonSchema,
   name: string,
+  validator?: Ajv,
 ): JsonSchema {
-  return intersectValueSchemas(propertyValueConstraints(schema, name), rootSchema);
+  return intersectValueSchemas(propertyValueConstraints(schema, name, validator), rootSchema);
 }
 
 /** A branch's catch-all applies only when that same branch has no matching declaration. */
 export function propertyValueConstraints(
   schema: JsonSchema,
   name: string,
+  validator?: Ajv,
 ): (JsonSchema | boolean)[] {
-  const matches: (JsonSchema | boolean)[] = matchingPropertyPatterns(schema, name);
+  const matches: (JsonSchema | boolean)[] = matchingPropertyPatterns(schema, name, validator);
   const properties = schema.properties ?? {};
   if (ownsProperty(properties, name)) matches.unshift(properties[name]);
   if (matches.length || schema.additionalProperties === undefined) return matches;
@@ -149,11 +185,18 @@ function resolveValueSchema(
 }
 
 const scalarKinds = ['string', 'number', 'integer', 'boolean', 'null'];
-const minimums = new Set(['minimum', 'exclusiveMinimum', 'minLength']);
-const maximums = new Set(['maximum', 'exclusiveMaximum', 'maxLength']);
+const numericKinds = new Set<unknown>(['number', 'integer']);
+const scalarPermissions = new Set(['readOnly', 'writeOnly']);
+const intersectBounds = new Map([
+  ['minimum', Math.max],
+  ['exclusiveMinimum', Math.max],
+  ['minLength', Math.max],
+  ['maximum', Math.min],
+  ['exclusiveMaximum', Math.min],
+  ['maxLength', Math.min],
+]);
 const scalarKeywords = new Set([
-  ...minimums,
-  ...maximums,
+  ...intersectBounds.keys(),
   'type',
   'multipleOf',
   'pattern',
@@ -163,8 +206,7 @@ const scalarKeywords = new Set([
   'title',
   'description',
   'default',
-  'readOnly',
-  'writeOnly',
+  ...scalarPermissions,
   'i18n',
 ]);
 
@@ -174,7 +216,8 @@ function projectScalars(schemas: JsonSchema[]): JsonSchema | undefined {
     if (!scalarKeywords.has(keyword)) return;
     if (keyword.startsWith('exclusive') && typeof value === 'boolean') return;
     const previous = merged[keyword];
-    const intersection = intersectKeyword(keyword, previous, value);
+    const intersection =
+      previous === undefined ? value : intersectKeyword(keyword, previous, value);
     if (intersection === undefined) return;
     merged[keyword] = intersection;
   }
@@ -183,18 +226,14 @@ function projectScalars(schemas: JsonSchema[]): JsonSchema | undefined {
 }
 
 function intersectKeyword(keyword: string, previous: unknown, value: unknown) {
-  if (previous === undefined || isEqual(previous, value)) return value;
-  if (typeof previous === 'number' && typeof value === 'number') {
-    if (minimums.has(keyword)) return Math.max(previous, value);
-    if (maximums.has(keyword)) return Math.min(previous, value);
-  }
-  if (
-    keyword === 'type' &&
-    [previous, value].every((type) => type === 'integer' || type === 'number')
-  ) {
+  if (isEqual(previous, value)) return value;
+  const intersect = intersectBounds.get(keyword);
+  if (intersect && typeof previous === 'number' && typeof value === 'number')
+    return intersect(previous, value);
+  if (keyword === 'type' && [previous, value].every((type) => numericKinds.has(type))) {
     return 'integer';
   }
-  if (keyword === 'readOnly' || keyword === 'writeOnly') return previous || value;
+  if (scalarPermissions.has(keyword)) return previous || value;
 }
 
 export function propertyValueReadonly(schema: JsonSchema): boolean {

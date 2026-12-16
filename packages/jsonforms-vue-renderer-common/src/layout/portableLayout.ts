@@ -7,7 +7,12 @@ type Dimension = string | number;
 type Direction = 'row' | 'column';
 
 const containerKeys = ['gap', 'gridColumns', 'wrap', 'minItemWidth', 'align', 'justify'];
-const constraints = ['minWidth', 'maxWidth', 'minHeight', 'maxHeight'] as const;
+const constraints = [
+  ['minWidth', 'min-width'],
+  ['maxWidth', 'max-width'],
+  ['minHeight', 'min-height'],
+  ['maxHeight', 'max-height'],
+] as const;
 const alignment = ['start', 'center', 'end', 'stretch'];
 const justification = ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly'];
 
@@ -15,10 +20,21 @@ const defaultsOf = (config: unknown) =>
   (config as { jsonformsExtended?: { layoutDefaults?: Options } } | undefined)?.jsonformsExtended
     ?.layoutDefaults;
 
-const dimension = (value: unknown): value is Dimension =>
-  typeof value === 'number'
-    ? Number.isFinite(value) && value >= 0
-    : typeof value === 'string' && value.trim() !== '';
+function dimensionFor(property: string) {
+  return (value: unknown): value is Dimension => {
+    if (typeof value === 'number') return Number.isFinite(value) && value >= 0;
+    if (typeof value !== 'string') return false;
+    const length = value.trim();
+    if (!length || /^(inherit|initial|unset|revert|revert-layer)$/i.test(length)) return false;
+    // Keep simple negative lengths invalid even when rendering without a browser CSS parser.
+    if (Number.parseFloat(length) < 0) return false;
+    return globalThis.CSS?.supports?.(property, length) ?? true;
+  };
+}
+
+// Padding accepts one CSS length or percentage without admitting sizing keywords.
+export const isLayoutLength = dimensionFor('padding-top');
+const minWidthDimension = dimensionFor('min-width');
 
 const css = (value: Dimension) => (typeof value === 'number' ? `${value}px` : value.trim());
 
@@ -132,12 +148,12 @@ export function resolveLayoutSizing(
 ) {
   const defaults = defaultsOf(config);
   const diagnostics: UIDiagnostic[] = [];
-  const gap = resolveOption(options, defaults, 'gap', dimension, diagnostics) ?? 16;
+  const gap = resolveOption(options, defaults, 'gap', isLayoutLength, diagnostics) ?? 16;
   const grid = resolveGrid(options, defaults, direction, diagnostics);
   const wrap = resolveWrap(options, defaults, splitter, diagnostics);
   const minimum =
     direction === 'row'
-      ? resolveOption(options, defaults, 'minItemWidth', dimension, diagnostics)
+      ? resolveOption(options, defaults, 'minItemWidth', minWidthDimension, diagnostics)
       : undefined;
   const align = resolveOption(options, undefined, 'align', alignmentIn(alignment), diagnostics);
   const justify = resolveOption(
@@ -169,21 +185,27 @@ function spanBasis(span: number, grid: number, gap: Dimension) {
 
 export function spacerDimension(element: UISchemaElement, fallback: Dimension = 32): Dimension {
   const size = (element as UISchemaElement & { size?: unknown }).size;
-  return dimension(size) ? size : fallback;
+  return isLayoutLength(size) ? size : fallback;
+}
+
+function intrinsicItemSize(element: UISchemaElement, direction: Direction) {
+  if (element.type === 'Spacer') return spacerDimension(element);
+  if (direction === 'row' && element.type === 'Separator' && element.options?.vertical === true)
+    return 1;
 }
 
 function itemBasis(
-  options: { fixed?: Dimension; span?: number; weight?: number; spacer?: Dimension },
+  options: { fixed?: Dimension; span?: number; weight?: number; intrinsic?: Dimension },
   layout: ReturnType<typeof resolveLayoutSizing>,
 ) {
-  const { fixed, span, weight, spacer } = options;
+  const { fixed, span, weight, intrinsic } = options;
   const { grid, gap } = layout;
   const horizontal = layout.direction === 'row';
   const fixedBasis = (size: Dimension) => `0 ${horizontal ? 1 : 0} ${css(size)}`;
   if (fixed !== undefined) return fixedBasis(fixed);
   if (span !== undefined && grid !== undefined) return `0 1 ${spanBasis(span, grid, gap)}`;
   if (weight !== undefined) return `${weight} 1 ${horizontal ? '0px' : 'auto'}`;
-  if (spacer !== undefined) return fixedBasis(spacer);
+  if (intrinsic !== undefined) return fixedBasis(intrinsic);
   return horizontal ? '1 1 0px' : '0 0 auto';
 }
 
@@ -208,10 +230,12 @@ function itemDimensions(
   layout: ReturnType<typeof resolveLayoutSizing>,
   warn: (message: string) => void,
 ) {
-  const measure = (key: string) =>
-    validated(options?.[key], dimension, () => warn(`${key} must be a non-negative dimension.`));
   const horizontal = layout.direction === 'row';
-  const fixed = measure(horizontal ? 'width' : 'height');
+  const measure = (key: string, property = key) =>
+    validated(options?.[key], dimensionFor(property), () =>
+      warn(`${key} must be a non-negative dimension.`),
+    );
+  const fixed = measure(horizontal ? 'width' : 'height', 'flex-basis');
   const crossKey = horizontal ? 'height' : 'width';
   const crossSize = measure(crossKey);
   return {
@@ -247,6 +271,20 @@ function warnConflictingModes(
   }
 }
 
+function horizontalSplitWeight(
+  layout: ReturnType<typeof resolveLayoutSizing>,
+  style: CSSProperties,
+  basis: Dimension | undefined,
+  weight = 1,
+) {
+  // Percentage panes cannot express the natural content basis of a vertical pane.
+  if (!layout.splitter || layout.direction !== 'row' || basis !== undefined) return;
+  const minimum = style.minWidth;
+  const hasMinimum = minimum !== undefined && minimum !== 0 && minimum !== '0px';
+  if (hasMinimum || style.maxWidth !== undefined) return;
+  return weight;
+}
+
 export function resolveLayoutItem(
   element: UISchemaElement,
   index: number,
@@ -259,10 +297,10 @@ export function resolveLayoutItem(
   const { span, weight, hasSplitSpan } = itemMode(options, layout, warn);
   const modes = { fixed, span, weight };
   warnConflictingModes(modes, warn);
-  const spacer = !hasSplitSpan && element.type === 'Spacer' ? spacerDimension(element) : undefined;
+  const intrinsic = hasSplitSpan ? undefined : intrinsicItemSize(element, layout.direction);
   const style: CSSProperties = {
     minWidth: layout.minimum === undefined ? 0 : css(layout.minimum),
-    flex: itemBasis({ ...modes, spacer }, layout),
+    flex: itemBasis({ ...modes, intrinsic }, layout),
     ...crossStyle,
   };
 
@@ -275,9 +313,13 @@ export function resolveLayoutItem(
       ),
     );
   }
-  for (const key of constraints) {
-    const value = measure(key);
+  for (const [key, property] of constraints) {
+    const value = measure(key, property);
     if (value !== undefined) style[key] = css(value);
   }
-  return { style, diagnostics };
+  return {
+    style,
+    diagnostics,
+    splitWeight: horizontalSplitWeight(layout, style, fixed ?? intrinsic, weight),
+  };
 }

@@ -10,14 +10,13 @@ import {
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import isPlainObject from 'lodash/isPlainObject';
 import {
   computed,
   nextTick,
+  onScopeDispose,
   shallowRef,
-  toRaw,
   useTemplateRef,
   watchEffect,
   type ComponentPublicInstance,
@@ -25,19 +24,25 @@ import {
 import { useControlAppliedOptions } from '../controls/controlOptions';
 import { needsDestructiveConfirmation } from '../interaction/confirmation';
 import { usePendingEdits } from '../interaction/pendingEdits';
-import { fittingBranchIndex } from './branchValidation';
 import {
-  cardBranchData,
-  cardDiscardedData,
-  cardDiscriminatorIndex,
-  clearedBranchData,
-  createBranchDefault,
-} from './choiceCards';
-import { useOneOfEnclosing } from './oneOfEnclosing';
+  snapshotBranchRequest,
+  useBranchSelection,
+  type BranchRequest,
+} from './useBranchSelection';
+import { branchSwitchData, cardDiscardedData, clearedBranchData } from './choiceCards';
+import { useOneOfEnclosing, useReferencedEnclosingSchema } from './oneOfEnclosing';
+import { useOneOfSelectorErrors } from './useOneOfSelectorErrors';
+import { resolveBranchReference } from './branchReference';
+import { authoredReferenceSchema } from '../objects/schemaConjunction';
+import { useAuthoredReadonly } from '../controls/useAuthoredReadonly';
 
 export function useOneOfSelection(props: RendererProps<ControlElement>, restoreFocus: () => void) {
-  const binding = useJsonFormsControl(props);
-  const { control, handleChange } = binding;
+  const source = useJsonFormsControl(props);
+  const { handleChange } = source;
+  const authored = () => authoredReferenceSchema(props.schema, props.uischema);
+  const control = useAuthoredReadonly(source.control, authored);
+  const enclosing = useReferencedEnclosingSchema(() => control.value, authored);
+  const binding = { ...source, control };
   const root = useJsonForms();
   const pendingEdits = usePendingEdits(root);
   const appliedOptions = useControlAppliedOptions(binding);
@@ -46,22 +51,18 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     () => control.value.visible && control.value.enabled && !control.value.readonly,
   );
   const placeholder = computed(
-    () => appliedOptions.value.placeholder ?? t.value('oneOf.chooseKind', 'Select an option'),
+    () => appliedOptions.value.placeholder ?? t.value('control.selectOption', 'Select an option'),
   );
   const dispatchProps = computed(() => {
     const { path, enabled, readonly, cells, renderers } = control.value;
     return { path, enabled, readonly, cells, renderers };
   });
-  const {
-    schema: enclosingSchema,
-    layout: enclosingLayout,
-    containsOnlyEnclosingFields: onlyEnclosing,
-    withoutEnclosingFields: withoutEnclosing,
-  } = useOneOfEnclosing(() => control.value.schema);
   const infos = computed(() => {
     const { schema, rootSchema, uischema, path } = control.value;
     return createCombinatorRenderInfos(
-      schema.oneOf ?? [],
+      (schema.oneOf ?? []).map((branch) =>
+        resolveBranchReference(branch, rootSchema, root.core?.ajv),
+      ),
       rootSchema,
       'oneOf',
       uischema,
@@ -70,48 +71,40 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     );
   });
   const branches = computed(() => infos.value.map(({ schema }) => schema));
-  const identified = computed(() => cardDiscriminatorIndex(branches.value, control.value.data));
-  const fittingIndex = computed(() => {
-    const { data, schema, rootSchema } = control.value;
-    return fittingBranchIndex(root.core?.ajv, schema, rootSchema, data);
-  });
-
-  type Target = { path: string; schema: JsonSchema; rootSchema: JsonSchema };
-  type Selection = Target & { index: number | null; value: unknown };
-  const chosen = shallowRef<Selection>();
-  const pending = shallowRef<Selection>();
+  const errors = useOneOfSelectorErrors(
+    props,
+    () => control.value,
+    () => branches.value,
+  );
+  const errorId = computed(() => control.value.id + '-error');
+  const {
+    schema: enclosingSchema,
+    layout: enclosingLayout,
+    containsOnlyEnclosingFields: onlyEnclosing,
+    withoutEnclosingFields: withoutEnclosing,
+  } = useOneOfEnclosing(
+    () => enclosing.value,
+    () => branches.value,
+  );
+  const {
+    chosen,
+    selected: branchIndex,
+    beginRequest,
+    matchesRequest,
+  } = useBranchSelection(
+    () => control.value,
+    () => branches.value,
+    onlyEnclosing,
+    () => root.core?.ajv,
+    () => root.core?.data,
+  );
+  const pending = shallowRef<BranchRequest>();
   let changing = false;
+  let disposed = false;
+  onScopeDispose(() => (disposed = true));
   const selectionDisabled = computed(() => !editable.value || !!pending.value);
 
-  function sameTarget(target: Target) {
-    const { path, schema, rootSchema } = control.value;
-    return (
-      target.path === path &&
-      isEqual(target.schema, schema) &&
-      isEqual(target.rootSchema, rootSchema)
-    );
-  }
-
-  function stillShowsChoice(view: Selection, data: unknown) {
-    if (data === undefined) return view.value === undefined;
-    if (isPlainObject(data) && Object.keys(data as object).length === 0 && fittingIndex.value < 0) {
-      // Explicit selection may create an empty draft. An empty replacement from the host
-      // must not inherit that draft's branch.
-      return toRaw(data) === toRaw(view.value);
-    }
-    return true;
-  }
-
-  const selected = computed(() => {
-    if (infos.value.length === 1) return 0;
-    const { data } = control.value;
-    const view = chosen.value;
-    if (view?.index === null && sameTarget(view) && onlyEnclosing(data)) return null;
-    if (identified.value >= 0) return identified.value;
-    if (view && view.index !== null && sameTarget(view) && stillShowsChoice(view, data))
-      return view.index;
-    return data !== undefined && fittingIndex.value >= 0 ? fittingIndex.value : null;
-  });
+  const selected = computed(() => (infos.value.length === 1 ? 0 : branchIndex.value));
   const showClear = computed(
     () => editable.value && appliedOptions.value.clearable !== false && selected.value !== null,
   );
@@ -134,18 +127,6 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
   });
 
   watchEffect(() => {
-    const view = chosen.value;
-    const data = control.value.data;
-    if (
-      view &&
-      (!sameTarget(view) ||
-        (view.index === null && !onlyEnclosing(data)) ||
-        (view.index !== null &&
-          ((identified.value >= 0 && identified.value !== view.index) ||
-            !stillShowsChoice(view, data))))
-    ) {
-      chosen.value = undefined;
-    }
     if (pending.value && !current(pending.value)) close();
   });
 
@@ -166,40 +147,38 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     );
   }
 
-  function current(request: Selection) {
-    return (
-      sameTarget(request) && canSelect(request.index) && isEqual(request.value, control.value.data)
+  function current(request: BranchRequest) {
+    return !disposed && canSelect(request.index) && matchesRequest(request);
+  }
+
+  function shouldConfirm() {
+    const { data, config, uischema } = control.value;
+    const schema = enclosing.value;
+    const discarded = cardDiscardedData(data, schema, branches.value);
+    if (
+      discarded === undefined ||
+      (isPlainObject(discarded) && !Object.keys(discarded as object).length)
+    )
+      return false;
+    return needsDestructiveConfirmation(
+      discarded,
+      'branchChange',
+      'oneOf',
+      uischema.options,
+      config,
+      cardDiscardedData(data, schema, branches.value, true),
     );
   }
 
   async function requestChange(index: number | null) {
-    if (changing || pending.value || !canSelect(index)) return;
+    if (disposed || changing || pending.value || !canSelect(index)) return;
     changing = true;
     try {
-      const { path, schema, rootSchema } = control.value;
-      const target = { path, schema, rootSchema };
-      if (pendingEdits.pending.value && !(await pendingEdits.resolve())) return;
-      if (!sameTarget(target) || !canSelect(index)) return;
-      const { data, config, uischema } = control.value;
-      const discarded = cardDiscardedData(data, schema, branches.value);
-      const losesValue =
-        discarded !== undefined &&
-        (!isPlainObject(discarded) || Object.keys(discarded as object).length > 0);
-      if (
-        losesValue &&
-        needsDestructiveConfirmation(
-          discarded,
-          'branchChange',
-          'oneOf',
-          uischema.options,
-          config,
-          cardDiscardedData(data, schema, branches.value, true),
-        )
-      ) {
-        pending.value = cloneDeep({ ...target, index, value: data });
-      } else {
-        commit(index);
-      }
+      const { request, settlement } = beginRequest(index, pendingEdits);
+      if (settlement && !(await settlement)) return;
+      if (!current(request)) return;
+      if (shouldConfirm()) pending.value = snapshotBranchRequest(request);
+      else commit(index);
     } finally {
       changing = false;
     }
@@ -209,10 +188,10 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     const { path, schema, rootSchema, data } = control.value;
     const value =
       index === null
-        ? clearedBranchData(data, schema, branches.value, path, root.core?.data)
-        : cardBranchData(data, createBranchDefault(infos.value[index].schema, rootSchema), schema);
+        ? clearedBranchData(data, enclosing.value, branches.value, path, root.core?.data)
+        : branchSwitchData(data, enclosing.value, rootSchema, branches.value, index);
     const changed = !isEqual(data, value);
-    chosen.value = { index, path, schema, rootSchema, value: changed ? value : data };
+    chosen.value = { index, path, schema, rootSchema, data: changed ? value : data };
     if (changed) handleChange(path, value);
     restoreFocus();
   }
@@ -233,6 +212,7 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     return labels.value.length > 1 && (options?.format === 'tabs' || options?.variant === 'tab');
   });
   const showDropdown = computed(() => labels.value.length > 1 && !showTabs.value);
+  const showSelector = computed(() => showTabs.value || showDropdown.value);
   const content = computed(() => ({
     visible: control.value.visible,
     dispatchProps: dispatchProps.value,
@@ -246,6 +226,24 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
   const options = computed(() =>
     labels.value.map((label, index) => ({ label, value: String(index) })),
   );
+  const tabs = computed(() =>
+    options.value.map((option, index) => ({
+      ...option,
+      branch: selected.value === index ? branch.value : undefined,
+      focusable: index === (selected.value ?? 0),
+    })),
+  );
+  const clearableSelector = computed(() => showClear.value && !selectionDisabled.value);
+  const selectorA11y = computed(() => ({
+    'aria-label': control.value.label || placeholder.value,
+    'aria-required': control.value.required || undefined,
+    'aria-invalid': !!errors.value,
+  }));
+  const tabA11y = computed(() => ({
+    'aria-label': selectorA11y.value['aria-label'],
+    'aria-invalid': selectorA11y.value['aria-invalid'],
+    'aria-describedby': errors.value ? errorId.value : undefined,
+  }));
   const value = computed(() => (selected.value === null ? undefined : String(selected.value)));
   const confirmation = computed(() => ({
     title: t.value('confirm.branchChange.title', 'Change selection?'),
@@ -259,6 +257,9 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
   function selectValue(value: unknown) {
     if (typeof value === 'string' && value !== '') return requestChange(Number(value));
   }
+  function updateConfirmation(open: boolean) {
+    if (!open) close();
+  }
   return {
     binding,
     control,
@@ -269,16 +270,24 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     showClear,
     labels,
     branch,
+    clearableSelector,
+    selectorA11y,
+    tabA11y,
+    errors,
+    errorId,
+    tabs,
     pending,
     requestChange,
     close,
     confirm,
     showTabs,
     showDropdown,
+    showSelector,
     options,
     value,
     confirmation,
     selectValue,
+    updateConfirmation,
   };
 }
 

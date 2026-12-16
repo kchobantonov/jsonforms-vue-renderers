@@ -125,6 +125,7 @@ async function checkTabs(page, tag) {
 export async function testContainerValidation(page, tag) {
   await checkStepper(page, tag);
   await checkTabs(page, tag);
+  await checkSectionDisclosure(page, tag);
   if (tag === 'jsonforms-vue-vuetify') {
     for (const tabs of [false, true]) {
       const form = await mount(page, tag, tabs, true);
@@ -133,6 +134,72 @@ export async function testContainerValidation(page, tag) {
       await unmount(form);
     }
   }
+}
+
+async function checkSectionDisclosure(page, tag) {
+  const contact = {
+    type: 'Control',
+    scope: '#/properties/contact',
+    i18n: 'contactField',
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        contact: { type: 'string', minLength: 4 },
+        other: { type: 'string', minLength: 4 },
+      },
+    },
+    data: { contact: 'x', other: 'y' },
+    config: { jsonformsExtended: { showValidationIndicator: true } },
+    translations: {
+      en: {
+        'contactField.label': 'Contact address',
+        'contactField.error.custom': 'Review the contact address.',
+      },
+    },
+    uischema: {
+      type: 'Categorization',
+      elements: [
+        {
+          type: 'Category',
+          label: 'Contact',
+          elements: [
+            {
+              type: 'Group',
+              label: 'Contact details',
+              options: { collapsible: true, collapsed: true },
+              elements: [contact],
+            },
+          ],
+        },
+        {
+          type: 'Category',
+          label: 'Other',
+          elements: [{ type: 'Control', scope: '#/properties/other' }],
+        },
+      ],
+    },
+  });
+  const open = form.getByRole('button', { name: 'Show error details', exact: true });
+  const summary = form.getByRole('region', { name: '1 error in this section' });
+  await open.first().press('Enter');
+  await summary.getByText('Contact address: Review the contact address.').waitFor();
+  assert.equal(await summary.getAttribute('aria-label'), '1 error in this section');
+  await form.getByRole('button', { name: 'Hide error details', exact: true }).press('Enter');
+  await open.nth(1).press('Enter');
+  await summary.getByText('Contact address: Review the contact address.').waitFor();
+  assert.equal(await form.getByRole('textbox', { name: 'Contact address' }).count(), 0);
+  const other = form.getByRole('tab', { name: /^Other/ });
+  await other.click();
+  await summary.waitFor({ state: 'hidden' });
+  await open.press('Enter');
+  await summary
+    .getByRole('listitem')
+    .getByText(/^other$/i)
+    .waitFor();
+  assert.equal(await summary.getByText('Contact address', { exact: true }).count(), 0);
+  await unmount(form);
 }
 
 export async function testValidatorLocalization(page, tag) {
@@ -176,6 +243,18 @@ export async function testValidatorLocalization(page, tag) {
   assert.deepEqual(await form.evaluate((el) => el.latestData), original);
 
   await form.evaluate((el) => {
+    el.locale = 'pt_br';
+  });
+  await form.getByText('deve corresponder ao formato "email"', { exact: true }).waitFor();
+  await form.evaluate((el) => {
+    el.translations = {
+      ...el.translations,
+      'pt-BR': { 'email.error.format': 'Verifique o e-mail.' },
+    };
+  });
+  await form.getByText('Verifique o e-mail.', { exact: true }).waitFor();
+
+  await form.evaluate((el) => {
     el.locale = 'en';
   });
   await form.getByText(/must match format/).waitFor();
@@ -192,5 +271,197 @@ export async function testValidatorLocalization(page, tag) {
       ['/email', 'format'],
     ].sort(),
   );
+  await form.evaluate((el) => {
+    el.customValidationCalls = 0;
+    el.ajv = {
+      opts: { schemaId: '$id' },
+      getSchema() {},
+      compile() {
+        const validate = () => {
+          el.customValidationCalls++;
+          return false;
+        };
+        validate.errors = [
+          {
+            keyword: 'format',
+            instancePath: '/email',
+            schemaPath: '#/properties/email/format',
+            params: { format: 'email' },
+            message: 'Message from the host validator.',
+          },
+        ];
+        return validate;
+      },
+    };
+  });
+  const custom = form.getByText('Message from the host validator.', { exact: true });
+  await custom.waitFor();
+  const validations = await form.evaluate((el) => el.customValidationCalls);
+  assert.ok(validations > 0);
+  await form.evaluate((el) => {
+    el.locale = 'bg';
+    el.translations = { ...el.translations, bg: { 'email.label': 'Поща' } };
+  });
+  await form.getByRole('textbox', { name: 'Поща', exact: true }).waitFor();
+  assert.ok(await custom.isVisible());
+  assert.equal(await form.evaluate((el) => el.customValidationCalls), validations);
+  assert.deepEqual(await form.evaluate((el) => el.latestData), original);
+  await unmount(form);
+}
+
+export async function testObjectValidation(page, tag) {
+  const field = (name) => ({ type: 'Control', scope: `#/properties/${name}` });
+  const object = (type, name) => ({
+    ...field(name),
+    i18n: name,
+    label: name === 'contact' ? false : undefined,
+    options: {
+      detail: {
+        type,
+        label: name === 'account' ? 'Account' : undefined,
+        elements: [field('name'), field('city')],
+      },
+    },
+  });
+  const objectSchema = {
+    type: 'object',
+    minProperties: 2,
+    required: ['name'],
+    properties: { name: { type: 'string', minLength: 2 }, city: { type: 'string' } },
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { account: objectSchema, contact: objectSchema },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [object('Group', 'account'), object('VerticalLayout', 'contact')],
+    },
+    translations: {
+      en: {
+        'account.error.custom': 'Complete the account details.',
+        'contact.error.custom': 'Complete the contact details.',
+      },
+      bg: {
+        'account.error.custom': 'Попълнете данните за профила.',
+        'contact.error.custom': 'Попълнете данните за контакт.',
+      },
+    },
+    data: { account: {}, contact: {} },
+  });
+  const marker = form.getByRole('img', { name: 'Complete the account details.', exact: true });
+  const inline = form.getByText('Complete the contact details.', { exact: true });
+  await marker.waitFor();
+  await inline.waitFor();
+  assert.equal(await form.locator('[data-object-validation]').count(), 2);
+  await form.evaluate((el) => {
+    el.locale = 'bg';
+  });
+  await form.getByRole('img', { name: 'Попълнете данните за профила.', exact: true }).waitFor();
+  await form.getByText('Попълнете данните за контакт.', { exact: true }).waitFor();
+  await form.evaluate((el) => {
+    // The object now has both properties, but a field remains invalid.
+    el.data = { account: { name: 'X', city: 'Sofia' }, contact: { name: 'X', city: 'Sofia' } };
+  });
+  await form.locator('[data-object-validation]').first().waitFor({ state: 'hidden' });
+  assert.equal(await form.evaluate((el) => el.latestErrors.length), 2);
+  await form.evaluate((el) => {
+    el.validationMode = 'ValidateAndHide';
+    el.additionalErrors = [
+      {
+        instancePath: '/contact',
+        schemaPath: '#/host',
+        keyword: 'host',
+        params: {},
+        message: 'Contact review required.',
+      },
+    ];
+  });
+  await form.getByText('Попълнете данните за контакт.', { exact: true }).waitFor();
+  assert.equal(await form.locator('[data-object-validation]').count(), 1);
+  await unmount(form);
+}
+
+export async function testObjectBoundaries(page, tag) {
+  const dynamic = { type: 'object', additionalProperties: { type: 'string' } };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        mixed: { ...dynamic, properties: { known: { type: 'string' } } },
+        bag: { ...dynamic, minProperties: 2 },
+        untitled: { ...dynamic, title: 'Suppressed title' },
+      },
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        {
+          type: 'Control',
+          scope: '#/properties/mixed',
+          label: 'Superseded title',
+          options: {
+            detail: {
+              type: 'Group',
+              label: 'Authored title',
+              i18n: 'authored',
+              elements: [
+                {
+                  type: 'Group',
+                  label: 'Inner group',
+                  elements: [{ type: 'Control', scope: '#/properties/known' }],
+                },
+              ],
+            },
+          },
+        },
+        {
+          type: 'Control',
+          scope: '#/properties/bag',
+          label: 'Bag title',
+          i18n: 'bag',
+          options: { detail: { type: 'VerticalLayout', elements: [] } },
+        },
+        { type: 'Control', scope: '#/properties/untitled', label: false },
+      ],
+    },
+    translations: {
+      en: { 'authored.label': 'Translated group', 'bag.error.custom': 'Complete the bag.' },
+    },
+    data: {
+      mixed: { known: 'Static', existing: 'Dynamic' },
+      bag: { contents: 'Bag' },
+      untitled: { hidden: 'Shown' },
+    },
+  });
+  const groupSelector = tag.endsWith('antdv')
+    ? '.ant-card'
+    : tag.endsWith('shadcn')
+      ? 'fieldset'
+      : '.v-card';
+  const outer = form
+    .locator(groupSelector)
+    .filter({ has: page.getByText('Translated group', { exact: true }) });
+  const inner = outer
+    .locator(groupSelector)
+    .filter({ has: page.getByText('Inner group', { exact: true }) });
+  const additional = '[class$="-additional-properties"]';
+  await outer.getByRole('textbox', { name: 'existing', exact: true }).waitFor();
+  assert.equal(await outer.locator(additional).count(), 1);
+  assert.equal(await inner.locator(additional).count(), 0);
+  assert.equal(await form.getByText('Translated group', { exact: true }).count(), 1);
+  assert.equal(await form.getByText('Superseded title', { exact: true }).count(), 0);
+
+  const bag = form
+    .locator('[data-object-boundary]')
+    .filter({ has: page.getByText('Bag title', { exact: true }) });
+  await bag.getByRole('textbox', { name: 'contents', exact: true }).waitFor();
+  await bag.getByRole('img', { name: 'Complete the bag.', exact: true }).waitFor();
+  assert.equal(await form.locator('[data-object-boundary]').count(), 1);
+  assert.equal(await bag.locator(additional).count(), 1);
+
+  await form.getByRole('textbox', { name: 'hidden', exact: true }).waitFor();
+  assert.equal(await form.getByText('Suppressed title', { exact: true }).count(), 0);
   await unmount(form);
 }

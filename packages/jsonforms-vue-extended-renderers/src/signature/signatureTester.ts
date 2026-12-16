@@ -5,6 +5,12 @@ export const signatureControlTester = rankWith(
   and(
     uiTypeIs('Control'),
     optionIs('format', 'signature'),
-    schemaMatches((schema) => schema.type === 'string'),
+    schemaMatches(
+      (schema) =>
+        schema.type === 'string' &&
+        (schema as { contentEncoding?: unknown }).contentEncoding === undefined &&
+        schema.format !== 'byte' &&
+        schema.format !== 'binary',
+    ),
   ),
 );

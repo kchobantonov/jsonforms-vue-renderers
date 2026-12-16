@@ -1,17 +1,27 @@
 <template>
   <div class="jsonforms-slider-field">
-    <div class="jsonforms-slider-values">
+    <div v-if="!hideValues" class="jsonforms-slider-values">
       <span data-slider-min>{{ minimum }}</span>
       <span data-slider-value>{{ valueText }}</span>
       <span data-slider-max>{{ maximum }}</span>
     </div>
-    <div ref="track"><slot /></div>
+    <div
+      ref="track"
+      @keydown.capture="blockReadonlyKey"
+      @pointerdown.capture="blockReadonlyPointer"
+      @mousedown.capture="blockReadonlyPointer"
+      @touchstart.capture="blockReadonlyPointer"
+      @click.capture="blockReadonlyPointer"
+    >
+      <slot />
+    </div>
     <div v-if="diagnostic" :id="`${id}-diagnostic`" role="status">{{ diagnostic }}</div>
     <slot name="clear" :clear="clearAndFocus" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { isSliderKey } from '@chobantonov/jsonforms-vue-renderer-common';
 import { onMounted, onUpdated, useTemplateRef } from 'vue';
 
 const props = defineProps<{
@@ -24,15 +34,21 @@ const props = defineProps<{
   diagnostic?: string;
   invalid?: boolean;
   disabled?: boolean;
+  readonly?: boolean;
+  hideValues?: boolean;
 }>();
 const emit = defineEmits<{ clear: [] }>();
 const track = useTemplateRef<HTMLDivElement>('track');
+
+function sliderThumb() {
+  return track.value?.querySelector<HTMLElement>('[role="slider"]');
+}
 
 function syncThumb() {
   // Library sliders generally forward attributes to the track wrapper. The
   // focusable thumb needs the form label and schema values, including when
   // the widget is moving on an internal index track.
-  const thumb = track.value?.querySelector<HTMLElement>('[role="slider"]');
+  const thumb = sliderThumb();
   if (!thumb) return;
   const attrs = {
     id: props.id,
@@ -41,20 +57,38 @@ function syncThumb() {
     'aria-valuemax': props.maximum,
     'aria-valuenow': props.position,
     'aria-valuetext': props.valueText,
-    'aria-describedby': props.diagnostic ? `${props.id}-diagnostic` : undefined,
     'aria-invalid': props.invalid || undefined,
     'aria-disabled': props.disabled || undefined,
+    'aria-readonly': props.readonly || undefined,
   };
   for (const [name, value] of Object.entries(attrs)) {
     if (value === undefined) thumb.removeAttribute(name);
     else thumb.setAttribute(name, String(value));
   }
+  const diagnosticId = `${props.id}-diagnostic`;
+  const descriptions = new Set(thumb.getAttribute('aria-describedby')?.match(/\S+/g));
+  if (props.diagnostic) descriptions.add(diagnosticId);
+  else descriptions.delete(diagnosticId);
+  if (descriptions.size) thumb.setAttribute('aria-describedby', [...descriptions].join(' '));
+  else thumb.removeAttribute('aria-describedby');
 }
 
 function clearAndFocus() {
-  const thumb = track.value?.querySelector<HTMLElement>('[role="slider"]');
-  thumb?.focus();
+  sliderThumb()?.focus();
   emit('clear');
+}
+
+function blockReadonlyKey(event: KeyboardEvent) {
+  if (!props.readonly || !isSliderKey(event, true)) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function blockReadonlyPointer(event: Event) {
+  if (!props.readonly) return;
+  event.preventDefault();
+  event.stopPropagation();
+  sliderThumb()?.focus();
 }
 
 onMounted(syncThumb);

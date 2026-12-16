@@ -25,7 +25,11 @@ export function parseDuration(value: unknown) {
   const parts = weeks?.slice(1) ?? componentsPattern.exec(value)?.slice(1);
   if (!parts?.some(Boolean) || parts.some((part) => part && durationQuantity(part) === undefined))
     return;
-  return { weeksOnly: !!weeks, parts: parts.map((part) => part ?? '0') };
+  return {
+    weeksOnly: !!weeks,
+    parts: parts.map((part) => part ?? '0'),
+    units: weeks ? [] : durationComponents.filter((_, index) => parts[index] !== undefined),
+  };
 }
 
 export function emptyDurationParts(): DurationParts {
@@ -33,7 +37,10 @@ export function emptyDurationParts(): DurationParts {
 }
 
 export function formatDurationParts(parts: DurationParts, weeksOnly: boolean): string {
-  if (weeksOnly) return `P${Number(parts.weeks)}W`;
+  if (weeksOnly) {
+    const weeks = Number(parts.weeks);
+    return weeks ? `P${weeks}W` : 'P0D';
+  }
   const unit = (key: DurationUnit, suffix: string) => {
     const count = Number(parts[key]);
     return count ? `${count}${suffix}` : '';

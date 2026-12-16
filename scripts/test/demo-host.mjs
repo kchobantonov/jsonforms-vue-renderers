@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
+import { testSpecButtonActionsDemo } from './button-actions-demo.mjs';
 import { createReadStream } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
+import additionalErrorsData from '@chobantonov/jsonforms-extended-spec/examples/additional-errors/data.json' with { type: 'json' };
 import groupConfig from '@chobantonov/jsonforms-extended-spec/examples/group-layout/config.json' with { type: 'json' };
 import interpolationData from '@chobantonov/jsonforms-extended-spec/examples/label-interpolation/data.json' with { type: 'json' };
 import { branchLengthMessage } from './branch-feedback.mjs';
+import { assertEmptyPropertyActions } from './additional-properties.mjs';
 import { activateClear } from './clear-button.mjs';
 import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
+import { chooseHour, clearPickerField } from './cron.mjs';
 import { selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
 import { replaceJson } from './mixed-json.mjs';
 import { mixedTreeRows } from './mixed-tree.mjs';
@@ -14,12 +18,21 @@ import { startMixedTreeRenameComposition } from './mixed-tree-rename.mjs';
 import { finishComposition } from './text.mjs';
 import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
 import {
+  downloadDemoForm,
+  importDemoForm,
   testAppliedTranslations,
   testFormDocument,
   testImportedConfigSettings,
+  testRegistryEditor,
+  testSchemaEditorDrafts,
 } from './form-document.mjs';
 import { testEmbeddedJsonCompletions } from './monaco-diagnostics.mjs';
 import { waitForMonacoSurface } from './monaco-themes.mjs';
+import { testObjectControlDemo } from './object-control-demo.mjs';
+import { testTreeMaxDepthDemo } from './tree-max-depth-demo.mjs';
+import { testJsonEditorDemo } from './json-editor-demo.mjs';
+import { testDraft07MetaschemaDemo } from './draft-07-metaschema-demo.mjs';
+import { testSpecSplitLayoutDemo } from './spec-split-layout-demo.mjs';
 
 const types = {
   '.html': 'text/html',
@@ -50,6 +63,37 @@ function serveDemo(root) {
   );
 }
 
+export async function testExampleSources(page, url, tag, webcomponent) {
+  await page.goto(`${url}#/examples/main?drawer=true&use-webcomponent=${webcomponent}`);
+  const source = page.getByLabel('Example source', { exact: true });
+  const search = page.getByLabel('Search examples', { exact: true });
+  const navigation = page.getByRole('navigation', { name: 'Examples', exact: true });
+  const chooseSource = (label) =>
+    tag.endsWith('-shadcn') ? source.selectOption({ label }) : selectOneOf(page, source, label);
+
+  await chooseSource('Spec examples');
+  await search.fill('  NUMERIC CONTROLS ');
+  await navigation.getByText('Spec · Numeric Controls', { exact: true }).waitFor();
+  await chooseSource('JSON Forms originals');
+  await page.getByRole('status').getByText('No examples match your search.').waitFor();
+  await search.fill('control options');
+  const original = navigation.getByText(/^(JSON Forms: )?Control Options$/);
+  assert.equal(await navigation.getByText('Extended Control Options', { exact: true }).count(), 0);
+  await original.click();
+  const originalPath = tag.endsWith('-vuetify') ? 'jsonforms-control-options' : 'control-options';
+  await page.waitForFunction(
+    (path) => location.hash.startsWith(`#/examples/${path}?`),
+    originalPath,
+  );
+  assert.equal(
+    await navigation.locator('[aria-current="page"]').innerText(),
+    await original.innerText(),
+  );
+
+  await chooseSource('All examples');
+  await navigation.getByText('Extended Control Options', { exact: true }).waitFor();
+}
+
 export async function testInferenceExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}#/examples/spec-json-inference?drawer=false&use-webcomponent=${webcomponent}`,
@@ -73,12 +117,10 @@ export async function testInferenceExample(page, url, tag, webcomponent) {
   };
   const demo = tab(/^Demo(?:\s|$)/);
   const name = page.getByRole('textbox', { name: 'Name', exact: true });
-  const badge = demo.locator(
-    tag.endsWith('-vuetify') ? '.v-badge [aria-describedby]' : '.demo-tab-validation',
-  );
+  const badge = page.getByRole('status', { name: /^Schema errors:/ });
   const expectValidation = async (message) => {
     await badge.waitFor();
-    if (tag.endsWith('-vuetify')) await badge.hover();
+    if (tag.endsWith('-vuetify')) await demo.hover();
     await page.getByText(message).filter({ visible: true }).first().waitFor();
   };
 
@@ -127,6 +169,16 @@ export async function testInferenceExample(page, url, tag, webcomponent) {
   await applyWhitespace('Schema');
   await tab('Data').click();
   await lines.filter({ hasText: /Repaired/ }).waitFor();
+  await replaceJson(page, editor, '[1, 1.5]');
+  await apply('Data').click();
+  await demo.click();
+  await page.getByRole('button', { name: /^Add/ }).first().waitFor();
+  await badge.waitFor({ state: 'hidden' });
+  await tab('Schema').click();
+  await lines.waitFor();
+  assert.equal((await lines.textContent()).trim(), '');
+
+  await tab('Data').click();
   await replaceJson(page, editor, 'false');
   await apply('Data').click();
   await demo.click();
@@ -146,11 +198,60 @@ export async function testInferenceExample(page, url, tag, webcomponent) {
   const text = page.getByRole('textbox', { name: 'JSON value', exact: true });
   await text.waitFor();
   assert.equal(await text.inputValue(), 'false');
+
+  await tab(/^UI Schema$/i).click();
+  await applyWhitespace('UI schema');
+  await tab('Data').click();
+  await replaceJson(page, editor, '{}');
+  await apply('Data').click();
+  await demo.click();
+  const propertyName = page.getByRole('textbox', { name: 'Property name', exact: true });
+  await propertyName.fill('demo_property', { timeout: 5000 });
+  await page.getByRole('button', { name: 'Add property', exact: true }).click();
+  await tab('Data').click();
+  await lines.filter({ hasText: 'demo_property' }).waitFor();
+
+  await replaceJson(page, editor, '{"a.b":"Literal","a":{"b":"Nested"}}');
+  await apply('Data').click();
+  await demo.click();
+  const literal = page.locator('[class$="-additional-properties-item-row"]').getByRole('textbox');
+  assert.equal(await literal.inputValue(), 'Literal');
+  await literal.fill('Edited literal');
+  await literal.press('Tab');
+  await tab('Data').click();
+  await lines.filter({ hasText: /"a\.b":\s*"Edited\s+literal"/ }).waitFor();
+  await lines.filter({ hasText: /"b":\s*"Nested"/ }).waitFor();
+
+  await tab('Schema').click();
+  await replaceJson(
+    page,
+    editor,
+    JSON.stringify({
+      $ref: '#/definitions/form',
+      definitions: {
+        form: {
+          type: 'object',
+          properties: { a: { type: 'object', properties: { b: { type: 'string' } } } },
+          additionalProperties: { type: 'string', minLength: 4 },
+        },
+      },
+    }),
+  );
+  await apply('Schema').click();
+  await demo.click();
+  await literal.fill('Referenced edit');
+  await literal.press('Tab');
+  await tab('Data').click();
+  await lines.filter({ hasText: /"a\.b":\s*"Referenced\s+edit"/ }).waitFor();
+  await lines.filter({ hasText: /"b":\s*"Nested"/ }).waitFor();
 }
 
 async function testMonacoExample(page, url, tag, webcomponent) {
   const vuetify = tag.endsWith('-vuetify');
   await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => {
+    self.MonacoEnvironment = { globalAPI: false };
+  });
   if (vuetify) {
     await page.addInitScript(() => localStorage.setItem('vuetify-example-theme', 'shrine'));
   }
@@ -166,6 +267,7 @@ async function testMonacoExample(page, url, tag, webcomponent) {
     ),
   ]);
   assert.ok(response.ok(), `${worker} worker returned ${response.status()}`);
+  assert.equal(await page.evaluate(() => self.MonacoEnvironment.globalAPI), false);
 
   const input = page.getByRole('textbox', {
     name: vuetify ? 'HTML' : 'Dynamic language editor',
@@ -196,6 +298,33 @@ async function testMonacoExample(page, url, tag, webcomponent) {
   assert.equal(await editor.getAttribute('data-uri'), model);
   assert.equal(await lines.textContent(), original);
   assert.equal(await input.evaluate((el) => el.getRootNode().activeElement === el), true);
+}
+
+export async function testTableSummaryExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}#/examples/spec-table-summaries?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const summaries = page.locator('.jsonforms-table-label-summary');
+  await summaries.getByText('Boston · 555-01000', { exact: true }).waitFor();
+  await summaries.getByText('Applicant 01 — applicant1@example.com', { exact: true }).waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+export async function testMaskedTableExample(page, url, tag, webcomponent) {
+  await page.goto(`${url}#/examples/table-cells?drawer=false&use-webcomponent=${webcomponent}`);
+  const badge = page.getByPlaceholder('123-456', { exact: true }).first();
+  await badge.waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  assert.equal(await badge.inputValue(), '482-913');
+  await badge.fill('123456');
+  await badge.press('Tab');
+  assert.equal(await badge.inputValue(), '123-456');
+  const { document } = await downloadDemoForm(page);
+  assert.deepEqual(
+    document.data.people.map(({ badgeNumber }) => badgeNumber),
+    ['123456', '572631'],
+  );
+  assert.equal(document.uischema.elements[0].options.cells.badgeNumber.mask, '###-###');
 }
 
 export async function testTableDetailExample(page, url, tag, webcomponent) {
@@ -249,9 +378,42 @@ export async function testTableDetailExample(page, url, tag, webcomponent) {
     .press('Enter');
   await inline.and(page.locator(':focus')).waitFor();
   assert.equal(await inline.inputValue(), '');
+
+  await page.goto(
+    `${url}#/examples/spec-collection-pagination?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const pagination = page.getByRole('navigation', { name: 'Pagination', exact: true });
+  await pagination.getByRole('button', { name: 'Next page', exact: true }).click();
+  await pagination.getByText('Page 2 of 3', { exact: true }).waitFor();
 }
 
-async function testOneOfExample(page, url, tag, webcomponent) {
+export async function testListLabelExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}#/examples/spec-array-controls?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  await page.getByRole('tab', { name: 'List with detail', exact: true }).click();
+  const item = page.locator('[data-array-item="0"]:visible').filter({ hasText: 'Meridian Press' });
+  await item.click();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+
+  const editor = page.getByRole('textbox', { name: 'Name', exact: true }).filter({ visible: true });
+  const longName = 'Meridian Press and Independent Publications '.repeat(12).trim();
+  await editor.fill(longName);
+  await editor.press('Tab');
+  const label = page.locator('[data-array-item="0"]').getByText(longName, { exact: true });
+  await label.waitFor();
+  assert.ok(
+    await label.evaluate(
+      (element) =>
+        element.clientWidth > 0 &&
+        element.scrollWidth > element.clientWidth &&
+        getComputedStyle(element).textOverflow === 'ellipsis',
+    ),
+  );
+  assert.equal(await editor.inputValue(), longName);
+}
+
+export async function testOneOfExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=oneof#/examples/spec-combinators?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -294,7 +456,23 @@ async function testOneOfExample(page, url, tag, webcomponent) {
     .waitFor({ state: 'hidden' });
 }
 
-async function testBranchFeedbackExample(page, url, tag, webcomponent) {
+export async function testTemplateLanguagesExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?fixture=template-languages#/examples/spec-template-layout?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const customer = page.getByRole('textbox', { name: 'Customer', exact: true });
+  const greeting = page.locator('[data-greeting]:visible');
+  await greeting.waitFor();
+  assert.equal(await greeting.textContent(), `Hello ${await customer.inputValue()}`);
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await customer.fill('Grace Hopper');
+  await customer.press('Tab');
+  await greeting.and(page.getByText('Hello Grace Hopper', { exact: true })).waitFor();
+  await page.getByRole('tab', { name: 'Language resolution', exact: true }).click();
+  await page.getByText('Resolved by config: Grace Hopper', { exact: true }).waitFor();
+  await page.locator('[data-template-diagnostic="template.unsupportedLanguage"]').waitFor();
+}
+export async function testBranchFeedbackExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}#/examples/spec-mixed-control?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -382,6 +560,16 @@ export async function testMixedDemo(page, url, tag, webcomponent) {
   await testMixedTreeFilterExample(page, tag);
 }
 
+export async function testAdditionalPropertiesExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}#/examples/spec-additional-properties?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const row = page.locator('[data-empty-name]:visible');
+  await assertEmptyPropertyActions(row, tag, 'Delete property');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  assert.equal(await row.getByRole('textbox').inputValue(), 'unnamed label');
+}
+
 export async function testRecursiveTreeExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=recursive-tree#/examples/spec-recursive-tree?drawer=false&use-webcomponent=${webcomponent}`,
@@ -403,6 +591,33 @@ export async function testRecursiveTreeExample(page, url, tag, webcomponent) {
   assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width + 1);
 }
 
+export async function testEditorDetailsExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}#/examples/spec-editor-details?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const field = (name) => page.getByRole('textbox', { name, exact: true });
+  await field('Note').waitFor();
+  assert.equal(await field('Note').inputValue(), 'Generated field');
+  assert.equal(await field('Name').inputValue(), 'Ada');
+  assert.equal(await field('Object-specific note').inputValue(), 'Type-specific field');
+  assert.equal(await field('Registered name').count(), 0);
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+
+  await page.getByRole('button', { name: 'Edit details', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const registered = dialog.getByRole('textbox', { name: 'Registered name', exact: true });
+  await registered.waitFor();
+  assert.equal(await registered.inputValue(), 'Ada');
+  assert.equal(await dialog.getByRole('textbox').count(), 1);
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  const selector = page.getByRole('combobox', { name: 'Mixed type layouts', exact: true });
+  await selectOneOf(page, selector, 'string');
+  const confirm = page.getByRole('dialog', { name: 'Change value type?' });
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await page.getByText('String-specific editor', { exact: true }).waitFor();
+}
+
 async function testRecursiveObjectExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=recursive-object#/examples/recursive-object?drawer=false&use-webcomponent=${webcomponent}`,
@@ -421,7 +636,7 @@ async function testRecursiveObjectExample(page, url, tag, webcomponent) {
   assert.equal(await fields.nth(2).inputValue(), 'Created in the demo');
 }
 
-async function testSchemaResourcesExample(page, url, tag, webcomponent) {
+export async function testSchemaResourcesExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=schema-resources&webcomponent=${webcomponent}#/examples/schema-resources?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -442,9 +657,141 @@ async function testSchemaResourcesExample(page, url, tag, webcomponent) {
   await feedback.waitFor({ state: 'hidden' });
   assert.equal(await fields.first().inputValue(), 'Root');
   assert.equal(await leaf.inputValue(), 'Renamed');
+  await testScopedReferenceInDemo(page, fields);
 }
 
-async function testTemporalClearingExample(page, url, tag, webcomponent) {
+async function testScopedReferenceInDemo(page, fields) {
+  const setSchema = async (node) => {
+    await page.getByRole('tab', { name: 'Schema', exact: true }).click();
+    const editor = page.locator('.monaco-editor:visible');
+    await replaceJson(
+      page,
+      editor,
+      JSON.stringify({
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        $defs: {
+          Node: {
+            $dynamicAnchor: 'node',
+            type: 'object',
+            properties: {
+              label: { type: 'string', title: 'Node label' },
+              child: { $ref: '#/$defs/Node' },
+            },
+          },
+        },
+        properties: { node },
+      }),
+    );
+    await page.getByRole('button', { name: 'Apply Schema', exact: true }).click();
+    await page.getByRole('tab', { name: /^Demo\b/i }).click();
+  };
+  await setSchema({ $dynamicRef: '#node' });
+  const alert = page.getByRole('alert').filter({ hasText: '$dynamicRef: #node' });
+  await alert.waitFor();
+  await fields.first().waitFor({ state: 'hidden' });
+
+  await setSchema({ $ref: '#/$defs/Node' });
+  await alert.waitFor({ state: 'detached' });
+  assert.equal(await fields.nth(1).inputValue(), 'Renamed');
+}
+
+export async function testFileExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?webcomponent=${webcomponent}#/examples/spec-file-control?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const attachments = page.getByRole('list', { name: 'Attachments', exact: true }).first();
+  await attachments.getByText('agreement.txt', { exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await page
+    .locator('input[type="file"][multiple]')
+    .first()
+    .setInputFiles({
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('notes'),
+    });
+  await attachments.getByText('notes.txt', { exact: true }).waitFor({ timeout: 5000 });
+}
+
+export async function testSliderExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?webcomponent=${webcomponent}#/examples/extended-control-options?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const thumb = page.getByRole('slider', { name: 'Slider', exact: true });
+  await thumb.waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  assert.equal(await thumb.getAttribute('aria-valuetext'), '4');
+  if (tag.endsWith('vuetify')) {
+    const label = thumb.locator('.v-slider-thumb__label');
+    const slider = thumb.locator(
+      'xpath=ancestor::div[contains(@class, "jsonforms-slider-field")][1]',
+    );
+    assert.equal(await slider.getByRole('button', { name: 'Clear value' }).count(), 0);
+    assert.equal(await slider.locator('[data-slider-value]').count(), 0);
+    await label.waitFor({ state: 'hidden' });
+    const track = await slider.locator('.v-slider-track').boundingBox();
+    assert.ok(track);
+    await page.mouse.click(track.x + track.width * 0.35, track.y + track.height / 2);
+    assert.equal(await thumb.getAttribute('aria-valuenow'), '2');
+    await label.waitFor({ state: 'hidden', timeout: 3000 });
+    await thumb.press('ArrowRight');
+    await thumb.press('ArrowRight');
+    await thumb.hover();
+    await label.filter({ hasText: /^4$/ }).waitFor();
+    await page.mouse.down();
+    try {
+      // Stop between ticks to exercise dragging while the pointer is off the snapped thumb.
+      await page.mouse.move(track.x + track.width * 0.35, track.y + track.height / 2, { steps: 4 });
+      await label.filter({ hasText: /^2$/ }).waitFor({ timeout: 3000 });
+    } finally {
+      await page.mouse.up();
+    }
+    await page.mouse.move(0, 0);
+    await label.waitFor({ state: 'hidden' });
+    await thumb.press('End');
+    await label.filter({ hasText: /^5$/ }).waitFor();
+    assert.equal(await thumb.getAttribute('aria-valuenow'), '5');
+    const hint = page.getByText('Slider Example', { exact: true });
+    await hint.waitFor();
+    const detailsId = await hint.locator('xpath=ancestor::*[@id][1]').getAttribute('id');
+    assert.ok((await thumb.getAttribute('aria-describedby'))?.split(/\s+/).includes(detailsId));
+    return;
+  }
+  if (tag.endsWith('antdv')) {
+    await thumb.hover();
+    const tip = page.locator('.ant-slider-tooltip').filter({ hasText: /^4$/ });
+    await tip.waitFor();
+    await thumb.press('End');
+    assert.equal(await thumb.getAttribute('aria-valuenow'), '5');
+    // The thumb moved away from the pointer. Hover its new position to read the updated tooltip.
+    await thumb.hover();
+    await page.locator('.ant-slider-tooltip').filter({ hasText: /^5$/ }).waitFor();
+    return;
+  }
+  await thumb.press('End');
+  await page.locator('[data-slider-value]').filter({ hasText: /^5$/ }).waitFor({ timeout: 5000 });
+  assert.equal(await thumb.getAttribute('aria-valuenow'), '5');
+}
+
+export async function testColorExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}?webcomponent=${webcomponent}#/examples/spec-color-control?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  await page.getByRole('tab', { name: 'Picker options', exact: true }).click();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  const trigger = page.getByRole('button', { name: 'Choose color for Print spot color' });
+  await trigger.click();
+  const picker = page.getByRole('dialog', { name: 'Choose a color', exact: true });
+  assert.equal(
+    await picker.getByRole('textbox', { name: 'Channel value', exact: true }).inputValue(),
+    '#8c4a9e',
+  );
+  await picker.getByRole('button', { name: 'Close', exact: true }).click();
+  await trigger.and(page.locator(':focus')).waitFor({ timeout: 5000 });
+}
+
+export async function testTemporalClearingExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=temporal-clear&webcomponent=${webcomponent}#/examples/spec-temporal-controls?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -452,6 +799,20 @@ async function testTemporalClearingExample(page, url, tag, webcomponent) {
   await field.waitFor();
   assert.ok(await field.inputValue());
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  if (tag.endsWith('vuetify')) {
+    const trigger = page
+      .locator('.v-input')
+      .filter({ has: field })
+      .getByRole('button', { name: 'Choose date', exact: true });
+    const saved = await field.inputValue();
+    await trigger.press('ArrowDown');
+    const calendar = page.locator('.v-overlay--active .v-date-picker');
+    await calendar.waitFor();
+    await page.keyboard.press('Escape');
+    await calendar.waitFor({ state: 'hidden' });
+    await trigger.and(page.locator(':focus')).waitFor();
+    assert.equal(await field.inputValue(), saved);
+  }
   await field.focus();
   const clear = page
     .getByRole('button', { name: 'Clear value', exact: true })
@@ -462,6 +823,8 @@ async function testTemporalClearingExample(page, url, tag, webcomponent) {
   await clear.press('Enter', { timeout: 4000 });
   await field.and(page.locator(':focus')).waitFor();
   assert.equal(await field.inputValue(), '');
+  const schemaStatus = page.getByRole('status', { name: /Schema errors: [1-9]/ });
+  await schemaStatus.waitFor();
 
   const duration = page.locator(
     'input[id*="/properties/schemaBased/properties/duration"][id$="-input"]',
@@ -472,9 +835,16 @@ async function testTemporalClearingExample(page, url, tag, webcomponent) {
   await activateClear(page, page.getByRole('button', { name: 'Clear duration', exact: true }));
   await duration.and(page.locator(':focus')).waitFor();
   assert.equal(await duration.inputValue(), '');
+  const pending = page.getByRole('status', { name: /Schema errors: [1-9].*Validation pending/ });
+  await duration.fill('PT90');
+  await pending.waitFor();
+  await duration.fill('PT3H');
+  await duration.press('Tab');
+  await pending.waitFor({ state: 'hidden' });
+  await schemaStatus.waitFor();
 }
 
-async function testSuggestionClearingExample(page, url, tag, webcomponent) {
+export async function testSuggestionClearingExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=suggestion-clear&webcomponent=${webcomponent}#/examples/anyOf_simple?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -488,7 +858,7 @@ async function testSuggestionClearingExample(page, url, tag, webcomponent) {
   assert.equal(await field.inputValue(), '');
 }
 
-async function testChoiceClearingExample(page, url, tag, webcomponent) {
+export async function testChoiceClearingExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=choice-clear&webcomponent=${webcomponent}#/examples/spec-choice-controls?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -504,7 +874,7 @@ async function testChoiceClearingExample(page, url, tag, webcomponent) {
   await clear.waitFor({ state: 'hidden' });
 }
 
-async function testChoiceCardsClearingExample(page, url, tag, webcomponent) {
+export async function testChoiceCardsClearingExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=choice-card-clear&webcomponent=${webcomponent}#/examples/spec-choice-controls?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -531,7 +901,7 @@ async function testChoiceCardsClearingExample(page, url, tag, webcomponent) {
   await clearCard.waitFor({ state: 'detached' });
 }
 
-async function testCategorizationExample(page, url, tag, webcomponent) {
+export async function testCategorizationExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=categorization&webcomponent=${webcomponent}#/examples/spec-categorization?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -552,7 +922,7 @@ async function testCategorizationExample(page, url, tag, webcomponent) {
   assert.equal(await contact.getAttribute('aria-expanded'), 'true');
 }
 
-async function testGroupDefaultsExample(page, url, tag, webcomponent) {
+export async function testGroupDefaultsExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=group-defaults#/examples/spec-group-layout?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -590,7 +960,7 @@ async function testGroupDefaultsExample(page, url, tag, webcomponent) {
   assert.equal(await field.inputValue(), original);
 }
 
-async function testArrayChoiceClearingExample(page, url, tag, webcomponent) {
+export async function testArrayChoiceClearingExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=array-choice-clear&webcomponent=${webcomponent}#/examples/spec-array-choices?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -630,7 +1000,7 @@ async function testInputAdornmentsExample(page, url, tag, webcomponent) {
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
 }
 
-async function testCronExample(page, url, tag, webcomponent) {
+export async function testCronExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=cron#/examples/spec-cron-control?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -640,13 +1010,20 @@ async function testCronExample(page, url, tag, webcomponent) {
   await trigger.click();
   const picker = page.getByRole('group', { name: 'Choose a schedule', exact: true });
   await picker.waitFor();
-  assert.equal(await picker.getByRole('combobox', { name: 'Repeats' }).inputValue(), 'hour');
-  await picker.getByRole('button', { name: 'Apply', exact: true }).click();
+  await waitForOneOfLabel(picker, 'Hourly');
+  await selectOneOf(page, picker.getByRole('combobox', { name: 'Repeats' }), 'Daily');
+  await waitForOneOfLabel(picker, 'Daily');
+  await chooseHour(picker, ['9', '17']);
+  const expression = picker.getByRole('textbox', { name: 'Expression' });
+  assert.equal((await expression.inputValue()).split(' ')[2], '9,17');
+  await clearPickerField(picker, expression, 'Clear value: Expression');
+  assert.equal(await expression.inputValue(), '');
+  await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
   assert.equal(await stock.inputValue(), '0 0/15 * * * *');
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
 }
 
-async function testPrimitiveExamples(page, url, tag, webcomponent) {
+export async function testPrimitiveExamples(page, url, tag, webcomponent) {
   const mode = `?drawer=false&use-webcomponent=${webcomponent}`;
   await page.goto(`${url}?fixture=boolean#/examples/spec-boolean-controls${mode}`);
   const newsletter = page.locator('[id$="newsletter-input"]:visible');
@@ -661,6 +1038,11 @@ async function testPrimitiveExamples(page, url, tag, webcomponent) {
     true,
   );
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  const newsletterField = page.locator(
+    '.jsonforms-primitive-presence:has([id$="newsletter-input"])',
+  );
+  await newsletterField.getByText('Subscribe to the newsletter', { exact: true }).click();
+  assert.ok(await newsletter.isChecked());
 
   await page.goto(`${url}?fixture=null#/examples/spec-null-control${mode}`);
   const surcharge = page.locator('[id$="noSurcharge-input"]:visible');
@@ -721,7 +1103,7 @@ async function testSpecLayoutSizingExample(page, url, tag, webcomponent) {
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
 }
 
-async function testSplitLayoutExample(page, url, tag, webcomponent) {
+export async function testSplitLayoutExample(page, url, tag, webcomponent) {
   await page.setViewportSize({ width: 1280, height: 880 });
   await page.goto(
     `${url}?fixture=split-layout#/examples/split-layout?drawer=false&use-webcomponent=${webcomponent}`,
@@ -739,7 +1121,7 @@ async function testSplitLayoutExample(page, url, tag, webcomponent) {
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
 }
 
-async function testConditionalFieldsExample(page, url, tag, webcomponent) {
+export async function testConditionalFieldsExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=conditional-fields#/examples/spec-conditional-fields?drawer=false&use-webcomponent=${webcomponent}`,
   );
@@ -826,16 +1208,24 @@ async function testLabelInterpolationExample(page, url, tag, webcomponent) {
 async function testButtonExample(page, url, tag, webcomponent) {
   await page.goto(`${url}#/examples/button?drawer=false&use-webcomponent=${webcomponent}`);
   const vuetify = tag.endsWith('-vuetify');
-  const field = vuetify
-    ? page.getByRole('textbox', { name: /^Username\b/i })
-    : page.getByRole('textbox', { name: 'Status', exact: true });
+  const example = vuetify
+    ? { field: /^Username\b/i, script: 'Clear', submit: 'Simulate Login', afterScript: '' }
+    : {
+        field: 'Status',
+        script: 'Run Script',
+        submit: 'Simulate Submit',
+        afterScript: 'Updated from inline script',
+      };
+  const field = page.getByRole('textbox', { name: example.field, exact: true });
   await field.waitFor();
-  const expected = vuetify ? '' : 'Updated from inline script';
   if (vuetify) assert.equal(await field.inputValue(), 'john.doe@email.com');
   const input = await field.elementHandle();
   try {
-    await page.getByRole('button', { name: vuetify ? 'Clear' : 'Run Script', exact: true }).click();
-    await page.waitForFunction(([input, expected]) => input.value === expected, [input, expected]);
+    await page.getByRole('button', { name: example.script, exact: true }).click();
+    await page.waitForFunction(
+      ([input, expected]) => input.value === expected,
+      [input, example.afterScript],
+    );
     assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   } finally {
     await input.dispose();
@@ -846,9 +1236,7 @@ async function testButtonExample(page, url, tag, webcomponent) {
     await page.locator('input[type="password"]').fill('example-password');
     await page.locator('input[type="password"]').press('Tab');
   }
-  await page
-    .getByRole('button', { name: vuetify ? 'Simulate Login' : 'Simulate Submit', exact: true })
-    .click();
+  await page.getByRole('button', { name: example.submit, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Submit', exact: true });
   await dialog.getByText('Please wait, action in progress...', { exact: true }).waitFor();
   await dialog.getByText(/^Action complete!/).waitFor();
@@ -863,11 +1251,141 @@ async function testButtonExample(page, url, tag, webcomponent) {
   }
 }
 
+export async function testJobTheme(page, url, tag, webcomponent) {
+  const vuetify = tag.endsWith('vuetify');
+  if (vuetify) {
+    await page.addInitScript(() => localStorage.setItem('vuetify-example-theme', 'shrine'));
+  }
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(
+    `${url}?fixture=job-theme#/examples/job?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const toggle = page.getByRole('button', { name: /^(Toggle Theme|Смени тема)$/ });
+  const name = page.getByRole('textbox', { name: 'First Name', exact: true });
+  async function expectTheme(dark, isElement = webcomponent) {
+    if (vuetify) {
+      const button = await toggle.elementHandle();
+      try {
+        await page.waitForFunction(
+          ([element, scheme]) => getComputedStyle(element).colorScheme === scheme,
+          [button, dark ? 'dark' : 'light'],
+        );
+      } finally {
+        await button.dispose();
+      }
+      return;
+    }
+    const mode = dark ? '.dark' : ':not(.dark)';
+    await page.locator(dark ? 'html.app-dark' : 'html:not(.app-dark)').waitFor();
+    if (isElement)
+      await page
+        .locator(tag)
+        .locator(`.jsonforms-${tag.split('-').at(-1)}-webcomponent${mode}`)
+        .waitFor();
+  }
+  await toggle.waitFor();
+  if (vuetify) await toggle.locator('.mdi-weather-sunny, .mdi-weather-night').waitFor();
+  else assert.match(await toggle.textContent(), /◐/);
+  await name.fill('Grace');
+  await name.press('Tab');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await expectTheme(true);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expectTheme(false);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expectTheme(true);
+  assert.equal(await name.inputValue(), 'Grace');
+  if (vuetify) {
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem('vuetify-example-theme')),
+      'shrine',
+    );
+    if (webcomponent) {
+      assert.equal(
+        await page.locator(tag).evaluate((element) => element.vuetifyOptions.theme.defaultTheme),
+        'shrine',
+      );
+    }
+    await page.getByRole('button', { name: 'Customize theme' }).click();
+    await page.getByText('BasilDark', { exact: true }).click();
+    await page.locator('.v-application.v-theme--basilDark').waitFor();
+    await page.keyboard.press('Escape');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.locator('.v-application.v-theme--basil').waitFor();
+    await expectTheme(false);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expectTheme(true);
+    assert.equal(
+      await page.evaluate(() => JSON.parse(localStorage.getItem('vuetify-example-theme'))),
+      'basilDark',
+    );
+  }
+  await toggle.press('Enter');
+  await expectTheme(false);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expectTheme(false);
+  await toggle.press('Space');
+  await expectTheme(true);
+  await selectJobLocale(page, vuetify, 'Locale', 'Български');
+  const localizedName = page.getByRole('textbox', { name: 'Първо име', exact: true });
+  await localizedName.waitFor();
+  assert.equal(await localizedName.inputValue(), 'Grace');
+  const switchHost = webcomponent ? 'Use Vue renderer' : 'Use web component';
+  await page.getByRole('button', { name: switchHost, exact: true }).click();
+  await page.locator(tag).waitFor({ state: webcomponent ? 'detached' : 'attached' });
+  await expectTheme(true, !webcomponent);
+  await localizedName.waitFor();
+  assert.equal(await localizedName.inputValue(), 'Grace');
+  await selectJobLocale(page, vuetify, 'Език', 'English');
+  await name.waitFor();
+  assert.equal(await name.inputValue(), 'Grace');
+  const field = await name.elementHandle();
+  try {
+    await page.getByRole('button', { name: 'Show form only', exact: true }).press('Enter');
+    await page.getByRole('tab', { name: 'Schema', exact: true }).waitFor({ state: 'hidden' });
+    assert.ok(await name.evaluate((element, original) => element === original, field));
+    await name.fill('Grace Hopper');
+    await name.press('Tab');
+    await page.getByRole('button', { name: 'Show full app', exact: true }).press('Enter');
+    assert.ok(await name.evaluate((element, original) => element === original, field));
+    assert.equal(await name.inputValue(), 'Grace Hopper');
+  } finally {
+    await field.dispose();
+  }
+  const schemaTab = page.getByRole('tab', { name: 'Schema', exact: true });
+  await schemaTab.click();
+  await page.getByRole('button', { name: 'Show form only', exact: true }).press('Enter');
+  await name.waitFor();
+  await page.getByRole('button', { name: 'Show full app', exact: true }).press('Enter');
+  await schemaTab.and(page.locator('[aria-selected="true"]')).waitFor();
+}
+
+async function selectJobLocale(page, vuetify, label, locale) {
+  if (vuetify) {
+    await page.getByRole('combobox', { name: label, exact: true }).press('Enter');
+    await page.getByRole('option', { name: locale, exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: locale, exact: true }).click();
+  }
+}
+
 async function testDemoNavigation(page, url, tag, webcomponent) {
   const route = '#/examples/spec-input-adornments';
   const preferences = `drawer=false&use-webcomponent=${webcomponent}&read-only=false`;
   await page.goto(`${url}?read-only=true${route}?${preferences}&active-tab=uiSchema`);
   await page.locator('.monaco-editor:visible .view-lines').first().waitFor();
+  const hostButton = page.getByRole('button', {
+    name: webcomponent ? 'Use Vue renderer' : 'Use web component',
+    exact: true,
+  });
+  const logo = hostButton.locator('svg');
+  const animation = () => logo.evaluate((element) => getComputedStyle(element).animationName);
+  assert.equal(await logo.getAttribute('aria-hidden'), 'true');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  assert.equal((await animation()) !== 'none', webcomponent);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await animation(), 'none');
 
   const tab = (name) =>
     page
@@ -899,11 +1417,22 @@ async function testDemoSpec13(page, origin, tag, webcomponent) {
   await page.getByRole('button', { name: 'Tap to sign', exact: true }).waitFor();
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   const field = page.getByRole('group', { name: 'New signature', exact: true });
-  await field.getByRole('button', { name: 'Tap to sign', exact: true }).click();
-  const canvas = field.locator('[data-signature-surface]');
-  await canvas.waitFor();
-  const bounds = await canvas.boundingBox();
-  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  const sign = field.getByRole('button', { name: 'Tap to sign', exact: true });
+  const draw = async () => {
+    const canvas = field.locator('[data-signature-surface]');
+    await canvas.waitFor();
+    const bounds = await canvas.boundingBox();
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  };
+  await sign.press('Enter');
+  await draw();
+  await field.getByRole('button', { name: 'Clear drawing', exact: true }).press('Enter');
+  const cancel = field.getByRole('button', { name: 'Cancel', exact: true });
+  assert.ok(await cancel.evaluate((button) => button.getRootNode().activeElement === button));
+  await page.keyboard.press('Escape');
+  await sign.and(page.locator(':focus')).waitFor({ timeout: 5000 });
+  await sign.press('Enter');
+  await draw();
   await field.getByRole('button', { name: 'Accept', exact: true }).click();
   await field.getByRole('img', { name: 'Saved signature' }).waitFor();
   await testEmbeddedJsonExample(page, origin, tag, webcomponent);
@@ -927,11 +1456,136 @@ export async function testDemoMonaco(page, origin, tag, webcomponent) {
   await testEmbeddedJsonExample(page, origin, tag, webcomponent);
 }
 
-async function testWorkspaceFormDocument(page, origin, tag, webcomponent) {
+export async function testDemoAdditionalErrors(page, origin, tag, webcomponent) {
+  await page.goto(
+    `${origin}#/examples/spec-additional-errors?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const report = page.getByRole('button', { name: 'Submit (rejected)', exact: true });
+  await report.click();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  const emailError = page.getByText('That address is already registered.', { exact: true });
+  const phoneError = page.getByText('We could not reach this number.', { exact: true });
+  const twoErrors = page.getByRole('status', { name: 'Additional errors: 2', exact: true });
+  await emailError.waitFor();
+  await phoneError.waitFor();
+  await twoErrors.waitFor();
+
+  const email = page.getByRole('textbox', { name: 'Email', exact: true });
+  await email.fill('updated@example.com');
+  await email.press('Tab');
+  await emailError.waitFor({ state: 'hidden' });
+  await phoneError.waitFor();
+  const oneError = page.getByRole('status', { name: 'Additional errors: 1', exact: true });
+  await oneError.waitFor();
+
+  await page.getByRole('tab', { name: 'Reported', exact: true }).click();
+  const editorError = page.getByText(/^Code contains \d+ errors?\./);
+  await editorError.waitFor();
+  await twoErrors.waitFor();
+  const summary = page.getByRole('textbox', { name: 'Summary', exact: true });
+  await summary.fill('x');
+  await summary.press('Tab');
+  await page.getByRole('status', { name: 'Schema errors: 1, Additional errors: 2' }).waitFor();
+  await summary.fill('Ready');
+  await summary.press('Tab');
+  const editor = page.locator('.monaco-editor:visible').filter({
+    has: page.getByRole('textbox', { name: 'Access policy (JSON)', exact: true }),
+  });
+  await replaceJson(page, editor, '{"allow":["deploy"],"deny":[]}');
+  await editorError.waitFor({ state: 'hidden' });
+  await oneError.waitFor();
+
+  await page.getByRole('tab', { name: 'From the server', exact: true }).click();
+  await phoneError.waitFor();
+  await page.getByRole('button', { name: 'Clear them', exact: true }).click();
+  await phoneError.waitFor({ state: 'hidden' });
+  await oneError.waitFor({ state: 'hidden' });
+
+  await page.getByRole('tab', { name: 'Not reported', exact: true }).click();
+  const quietEditor = page.locator('.monaco-editor:visible').filter({
+    has: page.getByRole('textbox', { name: 'Draft policy (JSON, not reported)', exact: true }),
+  });
+  await quietEditor.locator('.squiggly-error, .squiggly-warning').first().waitFor();
+  assert.equal(await page.getByRole('status', { name: /Additional errors:/ }).count(), 0);
+}
+
+export async function testDemoHostSwitch(page, origin, tag, webcomponent) {
+  await page.goto(
+    `${origin}#/examples/spec-additional-errors?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const tab = (name) => page.getByRole('tab', { name, exact: typeof name === 'string' });
+  const demo = tab(/^Demo\b/);
+  const host = page.locator(tag);
+  const errors = page.getByRole('status', {
+    name: 'Schema errors: 1, Additional errors: 2',
+    exact: true,
+  });
+  const email = page.getByRole('textbox', { name: 'Email', exact: true });
+  const editor = page.locator('.monaco-editor:visible');
+  const draft = '{\n  "draft":';
+  const expectDraft = () =>
+    editor
+      .locator('.view-lines')
+      .getByText(/"draft":/)
+      .waitFor();
+  const switchHost = async (toElement) => {
+    await page
+      .getByRole('button', {
+        name: toElement ? 'Use web component' : 'Use Vue renderer',
+        exact: true,
+      })
+      .click();
+    await host.waitFor({ state: toElement ? 'attached' : 'detached' });
+    await expectDraft();
+    assert.equal(await tab(/^Data$/).getAttribute('aria-selected'), 'true');
+    await demo.click();
+    await errors.waitFor();
+    assert.equal(await email.inputValue(), 'ada@example.com');
+    assert.equal(await email.isEditable(), false);
+  };
+
+  await tab('Data').click();
+  await replaceJson(
+    page,
+    editor,
+    JSON.stringify({ ...additionalErrorsData, summary: 'x', policy: '{}' }),
+  );
+  await page.getByRole('button', { name: 'Apply Data', exact: true }).click();
+  await demo.click();
+  await page.getByRole('button', { name: 'Submit (rejected)', exact: true }).click();
+  await errors.waitFor();
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Settings' });
+  await settings.click();
+  await drawer.getByRole('checkbox', { name: 'Read-only', exact: true }).check();
+  await drawer.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await expectDrawerClosed(page, drawer, settings);
+  await tab(/^Data$/).click();
+  await replaceJson(page, editor, draft);
+  await expectDraft();
+  await switchHost(!webcomponent);
+  await tab(/^Data$/).click();
+  await switchHost(webcomponent);
+  await tab('Reported').click();
+  const summary = page.getByRole('textbox', { name: 'Summary', exact: true });
+  assert.equal(await summary.inputValue(), 'x');
+}
+
+export async function testWorkspaceFormDocument(page, origin, tag, webcomponent) {
   await testFormDocument(page, origin, webcomponent);
   await page.getByRole('tab', { name: 'Demo', exact: true }).click();
   await testImportedConfigSettings(page);
-  if (tag !== 'jsonforms-vue-vuetify') await testAppliedTranslations(page, tag);
+  await testAppliedTranslations(page, tag);
+
+  const payload = { data: { message: 'Inferred from imported data' } };
+  await importDemoForm(page, 'data-only.form.json', payload);
+  const field = page.getByRole('textbox', { name: 'Message', exact: true });
+  await field.waitFor();
+  assert.equal(await field.inputValue(), payload.data.message);
+  const { document } = await downloadDemoForm(page);
+  assert.deepEqual(document.data, payload.data);
+  assert.equal(Object.hasOwn(document, 'schema'), false);
+  assert.equal(Object.hasOwn(document, 'uischema'), false);
 }
 
 async function testDemoWorkspace(page, origin, tag, webcomponent) {
@@ -1072,6 +1726,15 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
   const split = page.locator('.demo-splitter');
   const divider = split.getByRole('separator', { name: /^Resize form and data/ });
   await divider.waitFor();
+  assert.equal(
+    await divider.evaluate((element) => {
+      const id = element.getAttribute('aria-controls');
+      return Boolean(
+        id && element.getRootNode().getElementById(id)?.classList.contains('demo-splitter-main'),
+      );
+    }),
+    true,
+  );
   const dataPane = split.locator('.demo-splitter-data');
   const editor = dataPane.locator('.monaco-editor');
   await editor.waitFor();
@@ -1086,7 +1749,17 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
   }
   const before = Number(await divider.getAttribute('aria-valuenow'));
   await divider.press('ArrowRight');
-  assert.ok(Number(await divider.getAttribute('aria-valuenow')) > before);
+  const after = await divider.evaluate(
+    (element) =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => resolve(Number(element.getAttribute('aria-valuenow')))),
+      ),
+  );
+  assert.ok(after > before, `Form pane should widen after ArrowRight (${before} to ${after})`);
+  await page.getByRole('button', { name: 'Show form only' }).press('Enter');
+  await divider.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Show full app' }).press('Enter');
+  await divider.and(page.locator(`[aria-valuenow="${after}"]`)).waitFor();
   if (tag.endsWith('-antdv')) {
     await testAntdvSplitterDirection(page, divider, split.locator('.demo-splitter-main'), dataPane);
   }
@@ -1171,6 +1844,132 @@ async function testSplitEditorActions(page, pane, editor) {
 
 const demoFamilies = ['antdv', 'shadcn', 'vuetify'];
 
+function assertMonacoCoverage(hits, { tag, family, webcomponent }) {
+  assert.ok(
+    [...hits].some(
+      ([file, lines]) =>
+        file.startsWith('packages/jsonforms-vue-demo-common/src/') && lines.size > 0,
+    ),
+    `No shared demo source coverage from ${tag}`,
+  );
+  if (webcomponent) return;
+  const editorSource =
+    family === 'vuetify'
+      ? 'packages/jsonforms-vue-vuetify-extended-renderers/src/components/VMonacoEditor/VMonacoEditor.vue'
+      : 'packages/jsonforms-vue-extended-renderers/src/components/MonacoEditor.vue';
+  assert.ok(hits.get(editorSource)?.size, `No direct Monaco source coverage from ${tag}`);
+}
+
+function assertTableCoverage(hits, { tag, webcomponent }) {
+  if (webcomponent) return;
+  const source = 'packages/jsonforms-vue-renderer-common/src/interaction/detailDialogGeometry.ts';
+  assert.ok(hits.get(source)?.size, `No direct dialog coverage from ${tag}`);
+}
+
+async function runDemoExamples(page, host, hits) {
+  const { root, origin, tag, webcomponent } = host;
+  const run = (example) => example(page, origin, tag, webcomponent);
+
+  async function collect(resetOnNavigation = true, verify) {
+    if (!hits) return;
+    const lineHits = await collectBrowserLineHits(page, root, origin);
+    verify?.(lineHits, host);
+    mergeLineHits(hits, lineHits);
+    await page.coverage.startJSCoverage({ resetOnNavigation });
+  }
+
+  if (hits) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+  await run(testDemoNavigation);
+  await run(testInferenceExample);
+  await run(testJsonEditorDemo);
+  await run(testDraft07MetaschemaDemo);
+  await run(testMonacoExample);
+  await collect(false, assertMonacoCoverage);
+
+  await run(testTableDetailExample);
+  await run(testMaskedTableExample);
+  await run(testEditorDetailsExample);
+  await collect(true, assertTableCoverage);
+
+  for (const example of [
+    testOneOfExample,
+    testTemplateLanguagesExample,
+    testMixedDemo,
+    testRecursiveTreeExample,
+    testRecursiveObjectExample,
+    testObjectControlDemo,
+    testTreeMaxDepthDemo,
+    testSchemaResourcesExample,
+    testTemporalClearingExample,
+    testDemoAdditionalErrors,
+    testDemoHostSwitch,
+    testSliderExample,
+    testSuggestionClearingExample,
+    testChoiceClearingExample,
+    testChoiceCardsClearingExample,
+    testCategorizationExample,
+    testGroupDefaultsExample,
+  ]) {
+    await run(example);
+    await collect();
+  }
+  await run(testArrayChoiceClearingExample);
+  await run(testInputAdornmentsExample);
+  await collect();
+  await run(testCronExample);
+  await collect(false);
+
+  for (const example of [
+    testPrimitiveExamples,
+    testHorizontalSizingExample,
+    testSpecLayoutSizingExample,
+    testSplitLayoutExample,
+    testSpecSplitLayoutDemo,
+    testConditionalFieldsExample,
+    testLabelInterpolationExample,
+    testButtonExample,
+    testSpecButtonActionsDemo,
+    testWorkspaceFormDocument,
+    testRegistryEditor,
+    testSchemaEditorDrafts,
+    testJobTheme,
+  ]) {
+    await run(example);
+  }
+  if (hits) mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
+}
+
+async function verifyDemoHost(browser, host, hits, focused) {
+  const { origin, tag, webcomponent } = host;
+  const page = await browser.newPage({ viewport: { width: 1280, height: 880 } });
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  try {
+    // Third-party font and image hosts are unnecessary for form interactions.
+    await page.route(/^https:/, (route) => route.abort());
+    if (focused) await focused(page, origin, tag, webcomponent);
+    else await runDemoExamples(page, host, hits);
+    assert.deepEqual(errors, []);
+    const mode = webcomponent ? 'Web Component' : 'Vue';
+    console.log(`Verified ${tag} demos (${mode})`);
+  } catch (error) {
+    const visibleEditor = await page
+      .locator('.monaco-editor:visible .view-lines')
+      .allTextContents();
+    const pageText = await page.locator('body').innerText();
+    throw new Error(
+      `${tag} (${webcomponent ? 'web component' : 'Vue'}) at ${page.url()}
+${errors.join('\n')}
+${visibleEditor.join('\n').slice(0, 500)}
+${pageText.slice(-1000)}`,
+      { cause: error },
+    );
+  } finally {
+    await page.close();
+  }
+}
+
 export async function testDemoHosts(browser, hits, focused, families = demoFamilies) {
   for (const family of families) {
     const tag = `jsonforms-vue-${family}`;
@@ -1179,114 +1978,7 @@ export async function testDemoHosts(browser, hits, focused, families = demoFamil
     const origin = `http://127.0.0.1:${server.address().port}/`;
     try {
       for (const webcomponent of [false, true]) {
-        const page = await browser.newPage({ viewport: { width: 1280, height: 880 } });
-        page.setDefaultTimeout(10000);
-        const errors = [];
-        page.on('pageerror', (error) => errors.push(error.message));
-        try {
-          // Third-party font and image hosts are unnecessary for form interactions.
-          await page.route(/^https:/, (route) => route.abort());
-          if (focused) {
-            await focused(page, origin, tag, webcomponent);
-            assert.deepEqual(errors, []);
-            console.log(`Verified ${tag} focused demos (Web Component mode: ${webcomponent})`);
-            continue;
-          }
-          async function collect(resetOnNavigation = true) {
-            if (!hits) return;
-            mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-            await page.coverage.startJSCoverage({ resetOnNavigation });
-          }
-          if (hits) await page.coverage.startJSCoverage({ resetOnNavigation: false });
-          await testDemoNavigation(page, origin, tag, webcomponent);
-          await testInferenceExample(page, origin, tag, webcomponent);
-          await testMonacoExample(page, origin, tag, webcomponent);
-          if (hits) {
-            // Collect Monaco's lazy chunk before leaving the editor demo.
-            const demoHits = await collectBrowserLineHits(page, root, origin);
-            assert.ok(
-              [...demoHits].some(
-                ([file, lines]) =>
-                  file.startsWith('packages/jsonforms-vue-demo-common/src/') && lines.size > 0,
-              ),
-              `No shared demo source coverage from ${tag}`,
-            );
-            if (!webcomponent) {
-              const editorSource =
-                family === 'vuetify'
-                  ? 'packages/jsonforms-vue-vuetify-extended-renderers/src/components/VMonacoEditor/VMonacoEditor.vue'
-                  : 'packages/jsonforms-vue-extended-renderers/src/components/MonacoEditor.vue';
-              assert.ok(
-                demoHits.get(editorSource)?.size,
-                `No direct Monaco source coverage from ${tag}`,
-              );
-            }
-            mergeLineHits(hits, demoHits);
-            await page.coverage.startJSCoverage({ resetOnNavigation: false });
-          }
-          await testTableDetailExample(page, origin, tag, webcomponent);
-          if (hits) {
-            const tableHits = await collectBrowserLineHits(page, root, origin);
-            if (!webcomponent) {
-              const dialogSource =
-                'packages/jsonforms-vue-renderer-common/src/interaction/detailDialogGeometry.ts';
-              assert.ok(tableHits.get(dialogSource)?.size, `No direct dialog coverage from ${tag}`);
-            }
-            mergeLineHits(hits, tableHits);
-            await page.coverage.startJSCoverage();
-          }
-          await testOneOfExample(page, origin, tag, webcomponent);
-          await collect();
-          await testMixedDemo(page, origin, tag, webcomponent);
-          await collect();
-          await testRecursiveTreeExample(page, origin, tag, webcomponent);
-          await collect();
-          await testRecursiveObjectExample(page, origin, tag, webcomponent);
-          await collect();
-          await testSchemaResourcesExample(page, origin, tag, webcomponent);
-          await collect();
-          await testTemporalClearingExample(page, origin, tag, webcomponent);
-          await collect();
-          await testSuggestionClearingExample(page, origin, tag, webcomponent);
-          await collect();
-          await testChoiceClearingExample(page, origin, tag, webcomponent);
-          await collect();
-          await testChoiceCardsClearingExample(page, origin, tag, webcomponent);
-          await collect();
-          await testCategorizationExample(page, origin, tag, webcomponent);
-          await collect();
-          await testGroupDefaultsExample(page, origin, tag, webcomponent);
-          await collect();
-          await testArrayChoiceClearingExample(page, origin, tag, webcomponent);
-          await testInputAdornmentsExample(page, origin, tag, webcomponent);
-          await collect();
-          await testCronExample(page, origin, tag, webcomponent);
-          await collect(false);
-          await testPrimitiveExamples(page, origin, tag, webcomponent);
-          await testHorizontalSizingExample(page, origin, tag, webcomponent);
-          await testSpecLayoutSizingExample(page, origin, tag, webcomponent);
-          await testSplitLayoutExample(page, origin, tag, webcomponent);
-          await testConditionalFieldsExample(page, origin, tag, webcomponent);
-          await testLabelInterpolationExample(page, origin, tag, webcomponent);
-          await testButtonExample(page, origin, tag, webcomponent);
-          await testWorkspaceFormDocument(page, origin, tag, webcomponent);
-          assert.deepEqual(errors, []);
-          if (hits) mergeLineHits(hits, await collectBrowserLineHits(page, root, origin));
-          console.log(
-            `Verified ${tag} JSON Inference, Monaco, Table Row Details, Combinators, Mixed Control, Recursive tree, Recursive object, Nested schema resources, Temporal Controls, AnyOf Simple, Choice Controls, Categorization, Group Layout, Array Choices, Input Adornments, Cron Control, Boolean Controls, Null Control, Horizontal Layout Sizing, Spec Layout Sizing, Split Layout, Conditional Fields, and Label Interpolation demos (${webcomponent ? 'web component' : 'Vue'})`,
-          );
-        } catch (error) {
-          const visibleEditor = await page
-            .locator('.monaco-editor:visible .view-lines')
-            .allTextContents();
-          const pageText = await page.locator('body').innerText();
-          throw new Error(
-            `${tag} (${webcomponent ? 'web component' : 'Vue'}) at ${page.url()}\n${errors.join('\n')}\n${visibleEditor.join('\n').slice(0, 500)}\n${pageText.slice(-1000)}`,
-            { cause: error },
-          );
-        } finally {
-          await page.close();
-        }
+        await verifyDemoHost(browser, { family, root, origin, tag, webcomponent }, hits, focused);
       }
     } finally {
       server.close();

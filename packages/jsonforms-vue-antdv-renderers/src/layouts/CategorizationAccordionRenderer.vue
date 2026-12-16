@@ -15,6 +15,10 @@
     <CollapsePanel
       v-for="entry in entries"
       :key="entry.key"
+      v-collapse-panel-accessibility="{
+        label: entry.category.label || entry.name || `Category ${entry.originalIndex + 1}`,
+        contentId: `${accordionId}-panel-${entry.key}`,
+      }"
       @keydown.space="activateCollapseHeader"
     >
       <template #header>
@@ -24,6 +28,7 @@
           :path="input.layout.value.path"
         />
       </template>
+      <SectionValidationSummary :layout="input.layout.value" :element="entry.category.uischema" />
       <DispatchRenderer
         v-bind="dispatchProps(input.layout, entry.category.uischema, entry.originalIndex)"
         :key="entry.key"
@@ -33,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ContainerValidationIndicator,
@@ -42,13 +48,19 @@ import type { Layout } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
 import { RightOutlined } from '@ant-design/icons-vue';
 import { Collapse, CollapsePanel } from 'ant-design-vue';
+import { useId } from 'vue';
 import { useAntdvLayout } from '../util';
-import { activateCollapseHeader, dispatchProps } from './common';
+import {
+  activateCollapseHeader,
+  collapsePanelAccessibility as vCollapsePanelAccessibility,
+  dispatchProps,
+} from './common';
 
 const props = defineProps(rendererProps<Layout>());
 const selection = useCategorySelection(props, true);
 const input = useAntdvLayout(selection);
 const { entries, activeKey, select } = selection;
+const accordionId = useId();
 </script>
 
 <style scoped>

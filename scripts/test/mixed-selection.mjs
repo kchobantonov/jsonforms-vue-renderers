@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import { activateClear, waitForClearVisibility } from './clear-button.mjs';
 import { selectOneOf } from './oneof-select.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
@@ -67,10 +68,175 @@ export async function testMixedSelection(page, tag) {
   assert.equal(await readValue(), null);
   await form.evaluate((element) => element.remove());
   await testMixedConfirmationInCell(page, tag);
+  await testMixedConfirmationAfterSchemaChange(page, tag);
+  await testMixedObjectDefaults(page, tag);
   await testMixedPrimitivePresentation(page, tag);
   await testMixedDescriptions(page, tag);
   await testMixedSelectorAccessibility(page, tag);
   await testMixedSelectorClearing(page, tag);
+  await testMixedTypeDraft(page, tag);
+  await testReferencedMixedReadonly(page, tag, false);
+  await testReferencedMixedReadonly(page, tag, true);
+}
+
+async function testMixedObjectDefaults(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      $defs: {
+        contactFields: {
+          properties: {
+            channel: { type: 'string', default: 'Email' },
+            active: { type: 'boolean', default: false },
+          },
+        },
+      },
+      properties: {
+        settings: { type: ['object', 'null'], allOf: [{ $ref: '#/$defs/contactFields' }] },
+        other: { type: 'string' },
+      },
+    },
+    uischema: { type: 'Control', scope: '#/properties/settings', label: 'Settings' },
+    validationMode: 'NoValidation',
+    data: { settings: null, other: 'Keep' },
+  });
+  try {
+    const selector = form.getByRole('combobox', { name: 'Settings', exact: true });
+    await selectOneOf(page, selector, 'object');
+    await form.getByRole('region', { name: 'Value structure', exact: true }).waitFor();
+    assert.deepEqual(await form.evaluate((element) => element.latestData), {
+      settings: { channel: 'Email', active: false },
+      other: 'Keep',
+    });
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testMixedConfirmationAfterSchemaChange(page, tag) {
+  const { input } = behavior.find(({ id }) => id === 'confirmation-complex-old');
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { value: { type: ['object', 'string'], default: input.new } },
+    },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/value',
+      label: 'Mixed field',
+      options: { confirmation: { typeChange: input.policy } },
+    },
+    data: { value: input.old },
+  });
+  const selector = form.getByRole('combobox', { name: 'Mixed field' });
+  const dialog = page.getByRole('dialog', { name: 'Change value type?' });
+  try {
+    await selectOneOf(page, selector, 'string');
+    await dialog.waitFor({ timeout: 5000 });
+    assert.deepEqual(await form.evaluate((el) => el.latestData.value), input.old);
+
+    await form.evaluate((el) => {
+      const schema = JSON.parse(JSON.stringify(el.schema));
+      schema.properties.value.default = 'New schema default';
+      el.schema = schema;
+    });
+    await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+    await selector.and(page.locator(':focus')).waitFor({ timeout: 5000 });
+    assert.deepEqual(await form.evaluate((el) => el.latestData.value), input.old);
+
+    await selectOneOf(page, selector, 'string');
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await form
+      .getByRole('textbox', { name: 'Mixed field', exact: true })
+      .waitFor({ timeout: 5000 });
+    assert.equal(await form.evaluate((el) => el.latestData.value), 'New schema default');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testReferencedMixedReadonly(page, tag, root) {
+  const value = { extra: { note: 'Keep' } };
+  const reference = { $ref: '#/$defs/value', allOf: [{ readOnly: true }] };
+  const definitions = {
+    value: { type: ['object', 'string'], additionalProperties: true },
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      $defs: definitions,
+      ...(root ? reference : { type: 'object', properties: { value: reference } }),
+    },
+    uischema: {
+      type: 'Control',
+      scope: root ? '#' : '#/properties/value',
+      label: 'Locked mixed value',
+      options: { confirmation: { typeChange: 'always' } },
+    },
+    data: root ? value : { value },
+  });
+  const selector = form.getByRole('combobox', { name: 'Locked mixed value', exact: true });
+  const tree = form.locator(`.jsonforms-${tag.split('-').at(-1)}-mixed-tree-pane`);
+  const remove = tree.getByRole('button', { name: 'Delete', exact: true });
+  const dialog = form.getByRole('dialog', { name: 'Change value type?' });
+  const readValue = () =>
+    form.evaluate((el, root) => (root ? el.latestData : el.latestData.value), root);
+  try {
+    await selector.waitFor({ timeout: 5000 });
+    await tree.getByPlaceholder('Search tree...').fill('extra');
+    assert.equal(await remove.count(), 0);
+    await selector.press('Enter');
+    assert.equal(await page.getByRole('option', { name: 'string', exact: true }).count(), 0);
+    assert.deepEqual(await readValue(), value);
+
+    await form.evaluate((el) => {
+      el.uischema = { ...el.uischema, options: { ...el.uischema.options, readonly: false } };
+    });
+    await remove.waitFor({ timeout: 5000 });
+    await selectOneOf(page, selector, 'string');
+    await dialog.waitFor();
+    await form.evaluate((el) => (el.readonly = true));
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await remove.count(), 0);
+    assert.deepEqual(await readValue(), value);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testMixedTypeDraft(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { value: { type: ['integer', 'string'] } } },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/value',
+      label: 'Mixed field',
+      options: { confirmation: { typeChange: 'never' } },
+    },
+    data: { value: 2 },
+  });
+  const selector = form.getByRole('combobox', { name: 'Mixed field', exact: true });
+  const number = form
+    .locator('input')
+    .filter({ visible: true })
+    .and(form.getByLabel('Mixed field', { exact: true }))
+    .and(form.locator(':not([role="combobox"])'));
+  try {
+    await number.fill('2.5');
+    await form.getByText('Enter a whole number.', { exact: true }).waitFor();
+    await selectOneOf(page, selector, 'string');
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await number.inputValue(), '2.5');
+    assert.equal(await form.evaluate((el) => el.latestData.value), 2);
+
+    await number.fill('7');
+    await selectOneOf(page, selector, 'string');
+    await form.getByRole('textbox', { name: 'Mixed field', exact: true }).waitFor();
+    assert.equal(typeof (await form.evaluate((el) => el.latestData.value)), 'string');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 async function testMixedConfirmationInCell(page, tag) {

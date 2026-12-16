@@ -2,7 +2,12 @@ import { type Layout, type UISchemaElement } from '@jsonforms/core';
 import vectors from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json';
 import type { ErrorObject } from 'ajv';
 import { expect, test } from 'vitest';
-import { containerValidation } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  containerValidation,
+  directValidationErrors,
+  rejectedPropertyErrors,
+  rejectedPropertyName,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 
 const error = (instancePath: string, keyword = 'type', params = {}): ErrorObject => ({
   instancePath,
@@ -19,6 +24,22 @@ const counts = {
   jsonformsExtended: { showValidationIndicator: true, showValidationIndicatorCount: true },
 };
 const collection = bound('#');
+
+test('keeps a forbidden property name and a limit-only array error at their reported paths', () => {
+  const property = error('/profiles/a.b~1c~0d', 'unevaluatedProperties', {
+    unevaluatedProperty: '',
+  });
+  const limit = error('/rows', 'unevaluatedItems', { limit: 1 });
+  const core = { errors: [property, limit] };
+  expect(rejectedPropertyName(property)).toBe('');
+  expect(rejectedPropertyErrors(core, ['profiles', 'a.b/c~d'])).toEqual([property]);
+  expect(rejectedPropertyErrors(core, ['profiles', 'a', 'b/c~d'])).toEqual([]);
+  expect(
+    rejectedPropertyErrors({ ...core, validationMode: 'ValidateAndHide' }, ['profiles', 'a.b/c~d']),
+  ).toEqual([]);
+  expect(directValidationErrors(core, 'rows')).toEqual([limit]);
+  expect(containerValidation(core, collection, 'rows', counts, 'collection')).toBeUndefined();
+});
 
 test('uses segment boundaries from the published array-error-boundary vector', () => {
   const vector = vectors.find(({ id }) => id === 'array-error-boundary')!;

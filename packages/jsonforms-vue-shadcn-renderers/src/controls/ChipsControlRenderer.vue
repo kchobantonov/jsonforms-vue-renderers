@@ -1,6 +1,7 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
     <ChipsField
+      :dispatch-schema="props.schema"
       v-bind="{
         control,
         options: appliedOptions,

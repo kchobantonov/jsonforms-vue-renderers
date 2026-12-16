@@ -48,7 +48,6 @@
 
 <script setup lang="ts">
 import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { createMaskFormat, useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import {
   rendererProps,
@@ -61,13 +60,12 @@ import every from 'lodash/every';
 import isArray from 'lodash/isArray';
 import isString from 'lodash/isString';
 import { computed, mergeProps, nextTick, onBeforeUnmount, ref } from 'vue';
-import { determineClearValue, useAntdvControl } from '../util';
+import { determineClearValue, useAntdvTextControl } from '../util';
 import ClearableTextField from './ClearableTextField.vue';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isControlDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const clearValue = determineClearValue('');
 const {
   control,
   appliedOptions,
@@ -75,15 +73,15 @@ const {
   clearable,
   controlWrapper,
   handleBlur,
-  flushTextChange,
-  pendingTextValue,
   handleFocus,
   onChange,
   styles,
-} = useAntdvControl(
+  maskFormat,
+  text: { value, events: textInput, commitText, clearText },
+} = useAntdvTextControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => value || clearValue,
-  300,
+  determineClearValue(''),
+  { mask: true, nativeComposition: true },
 );
 
 const suggestions = computed(() => {
@@ -106,13 +104,6 @@ const focusAutoComplete = (event: FocusEvent) => {
   }
 };
 const t = useTranslator();
-const maskFormat = computed(() => createMaskFormat(appliedOptions.value));
-const {
-  value,
-  events: textInput,
-  commitText,
-  clearText,
-} = useTextInput(control, appliedOptions, flushTextChange, onChange, maskFormat, pendingTextValue);
 let unmounting = false;
 onBeforeUnmount(() => {
   unmounting = true;

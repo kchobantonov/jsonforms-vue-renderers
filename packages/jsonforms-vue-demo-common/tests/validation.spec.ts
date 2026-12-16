@@ -1,6 +1,6 @@
 import { createAjv } from '@jsonforms/core';
 import { expect, it } from 'vitest';
-import { formatValidationErrors } from '../src/app/validation';
+import { formatValidationErrors, useDemoValidation } from '../src/app/validation';
 
 it('labels Ajv errors for missing and escaped literal properties', () => {
   const validate = createAjv().compile({
@@ -31,4 +31,39 @@ it('groups matching rules and preserves titles, fallback messages, and distinct 
     'Form: Invalid value',
     'Postal code: Invalid value',
   ]);
+});
+
+it('keeps schema errors, additional errors, and pending validation separate', () => {
+  const { validation, onValidityChange } = useDemoValidation();
+  const error = {
+    instancePath: '/name',
+    schemaPath: '#/properties/name/minLength',
+    keyword: 'minLength',
+    params: { limit: 3 },
+    message: 'is too short',
+  };
+  onValidityChange({
+    current: true,
+    valid: false,
+    errors: [error],
+    additionalErrors: [{ ...error, keyword: 'server', message: 'is already used' }],
+    pending: true,
+  });
+  expect(validation.value).toEqual({
+    errorCount: 2,
+    label: 'Schema errors: 1, Additional errors: 1, Validation pending',
+    groups: [
+      { title: 'Schema errors', count: 1, messages: ['Name: is too short'] },
+      { title: 'Additional errors', count: 1, messages: ['Name: is already used'] },
+    ],
+    pending: true,
+  });
+  onValidityChange({
+    current: false,
+    valid: false,
+    errors: [],
+    additionalErrors: [],
+    pending: false,
+  });
+  expect(validation.value).toEqual({ errorCount: 0, label: '', groups: [], pending: false });
 });

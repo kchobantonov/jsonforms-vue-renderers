@@ -1,5 +1,7 @@
 <template>
   <CellFeedbackFrame
+    :error-id="errorId"
+    :errors="errors"
     class="jsonforms-vuetify-cell"
     :class="{ 'jsonforms-vuetify-cell-invalid': hasErrors }"
   >
@@ -61,7 +63,7 @@ import {
   CellFeedbackFrame,
   useCellErrorFeedback,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-const props = defineProps<{ errors?: string; errorCount?: number }>();
+const props = defineProps<{ errors?: string; errorCount?: number; errorId?: string }>();
 const { hasErrors, usesPopover, multiple, expanded, summary, label } = useCellErrorFeedback(props);
 const trigger = useTemplateRef<InstanceType<typeof VBtn>>('trigger');
 

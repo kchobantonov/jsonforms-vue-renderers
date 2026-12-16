@@ -1,4 +1,5 @@
 import { createTranslator as coreTranslator, type Translator } from '@jsonforms/core';
+import { normalizeLocale } from './locale';
 
 function ownValue(source: unknown, key: string): unknown {
   if (
@@ -37,8 +38,16 @@ export const createTranslator = (
   translations?: Record<string, unknown>,
   fallbackCatalog?: Readonly<Record<string, string>>,
 ): Translator => {
-  const normalized = locale.replace(/_/g, '-').toLowerCase();
-  const locales = [...new Set([locale, normalized, normalized.split('-')[0], 'en'])];
+  const normalized = normalizeLocale(locale);
+  const language = normalized.split('-')[0];
+  const keys = Object.keys(translations ?? {});
+  const aliases = (key: string) => [
+    key,
+    ...keys.filter((locale) => normalizeLocale(locale) === key),
+  ];
+  const locales = [
+    ...new Set([locale, ...aliases(normalized), ...aliases(language), ...aliases('en')]),
+  ];
   const catalogs = locales.map((language) => ownValue(translations, language));
   return coreTranslator((key, fallback, values) => {
     for (const catalog of catalogs) {

@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 
 import { flushPromises, mount } from '@vue/test-utils';
-import { rankWith, uiTypeIs, type ControlElement, type JsonSchema } from '@jsonforms/core';
+import {
+  rankWith,
+  uiTypeIs,
+  type ControlElement,
+  type JsonSchema,
+  type UpdateAction,
+} from '@jsonforms/core';
 import { JsonForms, rendererProps, type RendererProps } from '@jsonforms/vue';
 import { expect, it } from 'vitest';
-import { defineComponent, h, markRaw, nextTick, ref } from 'vue';
+import { defineComponent, h, markRaw, nextTick, reactive, ref, watch } from 'vue';
 import {
   oneOfDropdownTester,
   useOneOfSelection,
@@ -49,6 +55,79 @@ const Harness = defineComponent({
   },
 });
 
+const branch = (kind: string) =>
+  ({
+    type: 'object',
+    title: kind,
+    properties: { kind: { type: 'string', const: kind, default: kind } },
+    required: ['kind'],
+  }) satisfies JsonSchema;
+
+it.each([
+  { index: 1, replace: false, expected: { kind: 'Phone' } },
+  { index: 1, replace: true, expected: { kind: 'Email', note: 'Host replacement' } },
+  { index: null, replace: true, expected: { kind: 'Email', note: 'Host replacement' } },
+])(
+  'guards branch $index after draft settlement (host replacement: $replace)',
+  async ({ index, replace, expected }) => {
+    const schema = { oneOf: [branch('Email'), branch('Phone')] };
+    const uischema: ControlElement = {
+      type: 'Control',
+      scope: '#',
+      options: { confirmation: { branchChange: 'never' } },
+    };
+    const form = reactive({
+      core: { schema, uischema, data: { kind: 'Email', note: 'Before' } },
+      i18n: { translate: (_key: string, fallback?: string) => fallback },
+    });
+    const queued = ref(true);
+    let selection!: ReturnType<typeof useOneOfSelection>;
+    const wrapper = mount(
+      defineComponent({
+        props: rendererProps<ControlElement>(),
+        setup(props) {
+          selection = useOneOfSelection(props, () => {});
+          usePendingEdits().register({
+            isPending: () => queued.value,
+            cancel: () => {},
+            flush() {
+              queued.value = false;
+              form.core.data = { kind: 'Email', note: 'Flushed draft' };
+            },
+          });
+          if (replace) {
+            watch(
+              () => form.core.data?.note,
+              (note) => {
+                if (note === 'Flushed draft')
+                  form.core.data = { kind: 'Email', note: 'Host replacement' };
+              },
+              { flush: 'post' },
+            );
+          }
+          return () => null;
+        },
+      }),
+      {
+        props: { schema, uischema, path: '' },
+        global: {
+          provide: {
+            jsonforms: form,
+            dispatch: (action: UpdateAction) => (form.core.data = action.updater(form.core.data)),
+          },
+        },
+      },
+    );
+    try {
+      await selection.requestChange(index);
+      expect(form.core.data).toEqual(expected);
+      expect(selection.pending.value).toBeUndefined();
+    } finally {
+      wrapper.unmount();
+    }
+  },
+);
+
 it('leaves an absent branch unselected until explicitly chosen and blocks clear during an unresolved edit', async () => {
   const blocked = ref(false);
   const Detail = defineComponent({
@@ -57,13 +136,6 @@ it('leaves an absent branch unselected until explicitly chosen and blocks clear 
       return () => h('div', { 'data-active-detail': '' });
     },
   });
-  const branch = (kind: string) =>
-    ({
-      type: 'object',
-      title: kind,
-      properties: { kind: { type: 'string', const: kind, default: kind } },
-      required: ['kind'],
-    }) satisfies JsonSchema;
   const view = mount(JsonForms, {
     attachTo: document.body,
     props: {

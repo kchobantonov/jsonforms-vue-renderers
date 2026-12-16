@@ -1,5 +1,5 @@
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
-import { computed, ref, watch, type Ref } from 'vue';
+import { computed, mergeProps, reactive, ref, watch, type Ref } from 'vue';
 import {
   CRON_FIELDS,
   NOTHING_CHOSEN,
@@ -15,6 +15,7 @@ import {
   type CronPeriod,
 } from '../core/cron';
 import { useDeferredChange, usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
+import { usePickerPermissions, useSchedulePickerInput, useScheduleText } from './pickerPermissions';
 
 type CronTarget = {
   path: string;
@@ -23,6 +24,7 @@ type CronTarget = {
   enabled: boolean;
   readonly: boolean;
   visible?: boolean;
+  config?: { separateReadonlyFromDisabled?: boolean };
 };
 
 const errors = {
@@ -41,29 +43,45 @@ export function useCronInput(
     Ref<{ showActions?: boolean; clearable?: boolean; okLabel?: string; cancelLabel?: string }>
   >,
   commit: (value: string | undefined) => void,
+  expressionInput?: Readonly<Ref<{ $el: HTMLElement } | null>>,
 ) {
   const translate = useTranslator();
   const form = useJsonForms();
   const data = computed(() => control.value.data);
-  const editable = computed(
-    () => control.value.enabled && !control.value.readonly && control.value.visible !== false,
-  );
+  const open = ref(false);
+  const { editable, inputDisabled } = usePickerPermissions(control, open, close, expressionInput);
   let written: { value: string | undefined } | undefined;
   const input = useDeferredChange(
     control,
     (_, value) => write(typeof value === 'string' ? value : undefined),
     300,
   );
-  const text = computed(() => String(input.pendingValue.value ?? data.value ?? ''));
-  const open = ref(false);
+  const expression = useScheduleText(
+    control,
+    editable,
+    () => String(input.pendingValue.value ?? data.value ?? ''),
+    input.flush,
+    change,
+  );
+  const text = expression.value;
   const draft = ref('');
+  const pickerText = useScheduleText(
+    control,
+    computed(() => editable.value && open.value),
+    () => draft.value,
+    () => {},
+    changeExpression,
+  );
+  const composingFields = reactive(new Set<CronField>());
+  const composingPicker = computed(
+    () => pickerText.draftText.value !== undefined || composingFields.size > 0,
+  );
   const period = ref<CronPeriod>();
   const fields = computed(() => splitCron(draft.value) ?? NOTHING_CHOSEN);
   const shownFields = computed(() => (period.value ? fieldsForPeriod(period.value) : []));
   const showActions = computed(() => options.value.showActions !== false);
-  const canClear = computed(
-    () => editable.value && options.value.clearable !== false && !!text.value,
-  );
+  const clearAllowed = computed(() => editable.value && options.value.clearable !== false);
+  const canClear = computed(() => clearAllowed.value && !!text.value);
   const pickerError = computed(() => (draft.value.trim() ? message(cronProblem(draft.value)) : ''));
   const error = computed(() => {
     const mode = form.core?.validationMode;
@@ -95,10 +113,16 @@ export function useCronInput(
   }
 
   function close() {
+    pickerText.cancelComposition();
     open.value = false;
   }
 
-  watch([() => control.value.path, () => control.value.schema, editable], close, { flush: 'sync' });
+  function setFieldComposition(field: CronField, active: boolean) {
+    if (active) composingFields.add(field);
+    else composingFields.delete(field);
+  }
+
+  watch([() => control.value.path, () => control.value.schema], close, { flush: 'sync' });
   watch(
     data,
     (next) => {
@@ -111,7 +135,7 @@ export function useCronInput(
 
   function toggle(next: boolean) {
     if (!next) return close();
-    if (!editable.value || open.value) return;
+    if (!editable.value || open.value || expression.draftText.value !== undefined) return;
     draft.value = text.value;
     const parsed = splitCron(draft.value);
     period.value = parsed ? periodOf(parsed) : undefined;
@@ -121,13 +145,21 @@ export function useCronInput(
   }
 
   function change(value: string | null) {
-    if (editable.value) input.change?.(control.value.path, value || undefined, value ?? '');
+    if (!editable.value || expression.draftText.value !== undefined) return;
+    input.change?.(control.value.path, value || undefined, value ?? '');
   }
 
   function clear() {
     if (!canClear.value) return;
+    expression.cancelComposition();
     close();
     change('');
+  }
+
+  function clearPickerText() {
+    if (!clearAllowed.value) return;
+    pickerText.cancelComposition();
+    changeExpression('');
   }
 
   function commitDraft() {
@@ -167,13 +199,18 @@ export function useCronInput(
   }
 
   function apply() {
-    if (!editable.value || pickerError.value) return;
+    if (!editable.value || pickerError.value || composingPicker.value) return;
     commitDraft();
     close();
   }
 
   return {
     text,
+    inputEvents: expression.events,
+    pickerText: pickerText.value,
+    pickerInputEvents: pickerText.events,
+    composingPicker,
+    setFieldComposition,
     open,
     draft,
     period,
@@ -181,7 +218,9 @@ export function useCronInput(
     shownFields,
     showActions,
     editable,
+    inputDisabled,
     canClear,
+    clearAllowed,
     pickerError,
     error,
     pickerLabel,
@@ -192,9 +231,35 @@ export function useCronInput(
     toggle,
     change,
     clear,
+    clearPickerText,
     changeExpression,
     changeField,
     changePeriod,
     apply,
   };
+}
+
+export function useCronField(
+  control: Readonly<Ref<CronTarget & { id: string; errors?: string }>>,
+  options: Parameters<typeof useCronInput>[1],
+  handleChange: (path: string, value: string | undefined) => void,
+  frameworkProps: () => Record<string, unknown>,
+  handleBlur: () => void,
+) {
+  const { expression, target, inputProps } = useSchedulePickerInput(control, frameworkProps);
+  const editor = useCronInput(
+    target,
+    options,
+    (value) => handleChange(control.value.path, value),
+    expression,
+  );
+  const errors = computed(() => control.value.errors || editor.error.value);
+  const fieldProps = computed(() =>
+    mergeProps(editor.inputEvents, inputProps(editor.inputDisabled.value, !!errors.value)),
+  );
+  function blur() {
+    editor.flush();
+    handleBlur();
+  }
+  return { editor, inputProps: fieldProps, errors, blur };
 }

@@ -104,10 +104,11 @@ async function testGeneratedDefaults(page, tag) {
     schema: {
       type: 'object',
       properties: {
-        source: { type: 'string', title: 'Source' },
+        source: { type: 'string', title: 'Source', minLength: 3 },
         opensOn: { type: 'string', title: 'Opens on' },
         confirmed: { type: 'boolean', title: 'Confirmed', default: false },
       },
+      required: ['source'],
       dynamicDefaults: {
         source: { func: 'searchParams', args: { param: 'defaultSource' } },
         opensOn: {
@@ -121,6 +122,7 @@ async function testGeneratedDefaults(page, tag) {
     const source = form.getByRole('textbox', { name: 'Source', exact: true });
     await source.waitFor();
     assert.equal(await source.inputValue(), 'query');
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
     assert.equal(
       await form.getByRole('textbox', { name: 'Opens on', exact: true }).inputValue(),
       '2025/02/14',
@@ -141,12 +143,19 @@ async function testGeneratedDefaults(page, tag) {
     await form.evaluate((el) => (el.data = {}));
     await sourceValue(form, 'current');
     assert.equal(await source.inputValue(), 'current');
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
 
-    await replaceLocation(page, '?defaultSource=after-clear');
+    await replaceLocation(page, '?defaultSource=x');
     await source.fill('');
     await source.press('Tab');
-    await sourceValue(form, 'after-clear');
-    assert.equal(await source.inputValue(), 'after-clear');
+    await sourceValue(form, 'x');
+    assert.equal(await source.inputValue(), 'x');
+    assert.deepEqual(
+      await form.evaluate((el) =>
+        el.latestErrors.map(({ instancePath, keyword }) => [instancePath, keyword]),
+      ),
+      [['/source', 'minLength']],
+    );
   } finally {
     await form.evaluate((el) => el.remove());
     await replaceLocation(page, url);

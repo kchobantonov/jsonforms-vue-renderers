@@ -1,34 +1,22 @@
 <template>
   <OneOfContent :content="oneOf.content" v-bind="$attrs">
     <ControlWrapper
-      v-if="oneOf.showTabs || oneOf.showDropdown"
+      v-if="oneOf.showSelector"
       v-bind="{ ...$attrs, ...controlWrapper }"
       :styles="styles"
       :applied-options="appliedOptions"
+      :errors="oneOf.errors"
       data-oneof-field
     >
-      <Tabs
+      <OneOfTabs
         v-if="oneOf.showTabs"
         ref="tabs"
-        class="jsonforms-shadcn-categorization"
-        :model-value="oneOf.value ?? ''"
-        @update:model-value="oneOf.selectValue"
-      >
-        <TabsList class="jsonforms-shadcn-tabs-list" :aria-label="oneOf.control.label">
-          <TabsTrigger
-            v-for="(title, index) in oneOf.labels"
-            :key="index"
-            :value="String(index)"
-            :disabled="oneOf.selectionDisabled"
-            class="jsonforms-shadcn-tab-trigger"
-          >
-            {{ title }}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent v-for="(_, index) in oneOf.labels" :key="index" :value="String(index)">
-          <CombinatorBranch v-if="oneOf.selected === index && oneOf.branch" v-bind="oneOf.branch" />
-        </TabsContent>
-      </Tabs>
+        :items="oneOf.tabs"
+        :value="oneOf.value"
+        :aria="oneOf.tabA11y"
+        :disabled="oneOf.selectionDisabled"
+        @select="oneOf.selectValue"
+      />
       <ClearableField
         v-else
         select
@@ -45,11 +33,9 @@
           <SelectTrigger
             ref="selector"
             :id="oneOf.control.id + '-input'"
-            :aria-label="oneOf.control.label || oneOf.placeholder"
-            :aria-required="oneOf.control.required || undefined"
-            :aria-invalid="!!oneOf.control.errors"
             class="jsonforms-shadcn-select-trigger"
-            v-bind="shadcnProps('SelectTrigger')"
+            v-bind="{ ...oneOf.selectorA11y, ...shadcnProps('SelectTrigger') }"
+            :aria-describedby="oneOf.tabA11y['aria-describedby']"
             @focus="handleFocus"
             @blur="handleBlur"
           >
@@ -64,7 +50,7 @@
       </ClearableField>
     </ControlWrapper>
     <template #confirmation>
-      <Dialog :open="!!oneOf.pending" @update:open="!$event && oneOf.close()">
+      <Dialog :open="!!oneOf.pending" @update:open="oneOf.updateConfirmation">
         <DialogContent @close-auto-focus.prevent="restoreFocus" @interact-outside.prevent>
           <DialogHeader>
             <DialogTitle>{{ oneOf.confirmation.title }}</DialogTitle>
@@ -83,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { CombinatorBranch, OneOfContent } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { OneOfContent } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   useOneOfSelection,
   useOneOfSelectorFocus,
@@ -107,7 +93,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@jsonforms-vue-shadcn-ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@jsonforms-vue-shadcn-ui/tabs';
+import OneOfTabs from './components/OneOfTabs.vue';
 import ClearableField from '../controls/ClearableField.vue';
 import ControlWrapper from '../controls/ControlWrapper.vue';
 import { useShadcnControl } from '../util';

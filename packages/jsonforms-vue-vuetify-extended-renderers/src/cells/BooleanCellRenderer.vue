@@ -1,9 +1,7 @@
 <template>
   <CellContent :errors="cell.errors">
     <PrimitiveField
-      :value="cell.data"
-      :path="cell.path"
-      :disabled="isInputDisabled(cell)"
+      v-bind="primitiveFieldState(cell)"
       :clearable="clearable"
       :toggle="toggle"
       :input-props="inputProps"
@@ -13,12 +11,13 @@
 </template>
 
 <script setup lang="ts">
+import { primitiveFieldState } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
 import PrimitiveField from '../components/PrimitiveField.vue';
 import CellContent from './CellContent.vue';
-import { inputId, isInputDisabled, useVuetifyExtendedCell } from './common';
+import { inputId, useVuetifyExtendedCell } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const { cell, appliedOptions, clearable, onChange, vuetifyProps, handleFocus, handleBlur } =

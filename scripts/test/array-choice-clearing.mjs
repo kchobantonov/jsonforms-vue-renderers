@@ -49,8 +49,17 @@ function getArrayChoiceInput(form, tag, presentation) {
   return form.getByRole('combobox');
 }
 
+function referenceArrayChoices(fixture, constraints) {
+  const array = fixture.schema.properties.channels;
+  fixture.schema.$schema = 'https://json-schema.org/draft/2020-12/schema';
+  fixture.schema.$defs = { channels: { ...array, minItems: 0 } };
+  fixture.schema.properties.channels = { $ref: '#/$defs/channels', ...constraints };
+  return fixture;
+}
+
 async function verifyArrayChoiceClear(page, tag, presentation) {
-  const form = await mountTemplateForm(page, tag, arrayChoiceControl(presentation));
+  const fixture = referenceArrayChoices(arrayChoiceControl(presentation), { minItems: 1 });
+  const form = await mountTemplateForm(page, tag, fixture);
   const field = getArrayChoiceInput(form, tag, presentation);
   const clear = form.getByRole('button', { name: clearLabel, exact: true });
   const updateOptions = (changes) =>
@@ -115,13 +124,19 @@ export async function testArrayChoiceClearing(page, tag) {
   }
 }
 
-export async function testArrayChoiceContains(page, tag) {
+export async function testArrayChoiceContains(page, tag, root = false) {
   for (const presentation of ['checkboxes', 'multi-select', 'chips', 'free chips']) {
-    const fixture = arrayChoiceControl(presentation);
-    fixture.schema.properties.channels.minItems = 0;
-    fixture.schema.definitions = { requiredChoice: { contains: { const: 'Email' } } };
-    fixture.schema.properties.channels.allOf = [{ $ref: '#/definitions/requiredChoice' }];
+    const fixture = referenceArrayChoices(arrayChoiceControl(presentation), {
+      allOf: [{ $ref: '#/$defs/requiredChoice' }],
+    });
+    fixture.schema.$defs.requiredChoice = { contains: { const: 'Email' } };
     fixture.data.channels = ['Email', 'SMS'];
+    if (root) {
+      const { $schema, $defs, properties } = fixture.schema;
+      fixture.schema = { $schema, $defs, ...properties.channels };
+      fixture.uischema = { ...fixture.uischema, scope: '#', rule: undefined };
+      fixture.data = fixture.data.channels;
+    }
     const form = await mountTemplateForm(page, tag, fixture);
     const field = getArrayChoiceInput(form, tag, presentation);
     const clear = form.getByRole('button', { name: clearLabel, exact: true });
@@ -144,7 +159,10 @@ export async function testArrayChoiceContains(page, tag) {
         assert.equal(await remove.count(), 1);
         await remove.click();
       }
-      assert.deepEqual(await form.evaluate((el) => el.latestData.channels), ['Email']);
+      assert.deepEqual(
+        await form.evaluate((el, root) => (root ? el.latestData : el.latestData.channels), root),
+        ['Email'],
+      );
       await form.evaluate((el) => {
         el.uischema = { ...el.uischema, options: { ...el.uischema.options, restrict: false } };
       });

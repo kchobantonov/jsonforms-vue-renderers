@@ -30,6 +30,41 @@ it('keeps named registrations separate from ranked tester selection', () => {
   expect(templateMatches(external, 'Inherited')).toEqual([]);
 });
 
+it('matches serialized registry entries by literal schema values and scope', () => {
+  const uischema = label('Matched');
+  const [value, missing] = parseAndTransformUISchemaRegistryEntries(
+    JSON.stringify([
+      {
+        uischema,
+        match: {
+          rank: 10,
+          schemaPointer: '/properties/a~1b~0c/const',
+          schemaPath: '#/properties/address',
+          equals: false,
+        },
+      },
+      {
+        uischema,
+        match: {
+          rank: 11,
+          schemaPointer: '/title',
+          exists: false,
+          notSchemaPath: '#/properties/default',
+        },
+      },
+    ]),
+  );
+  const schema = { properties: { 'a/b~c': { const: false } } };
+  expect(value.tester(schema, '#/properties/address', 'address')).toBe(10);
+  expect(value.tester(schema, '#/properties/contact', 'contact')).toBe(-1);
+  expect(
+    value.tester({ properties: { 'a/b~c': { const: 0 } } }, '#/properties/address', 'address'),
+  ).toBe(-1);
+  expect(missing.tester(Object.create({ title: 'Inherited' }), '#', '')).toBe(11);
+  expect(missing.tester({ title: '' }, '#', '')).toBe(-1);
+  expect(missing.tester({}, '#/properties/default', 'default')).toBe(-1);
+});
+
 it('merges only named caller children with exact own-key lookup', () => {
   const duplicate = vi.fn();
   const caller = [

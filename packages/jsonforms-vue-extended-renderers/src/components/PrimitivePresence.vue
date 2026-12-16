@@ -1,9 +1,26 @@
 <template>
-  <div ref="field" class="jsonforms-primitive-presence">
-    <slot :checked="checked" :indeterminate="indeterminate" :describe="describe" :change="change" />
-    <span v-if="message" :id="descriptionId" class="jsonforms-primitive-state">{{ message }}</span>
+  <div ref="field" class="jsonforms-primitive-presence" v-bind="activationListeners">
+    <slot
+      :checked="checked"
+      :indeterminate="indeterminate"
+      :disabled="disabled"
+      :readonly="readonly"
+      :describe="describe"
+      :change="change"
+      :can-clear="canClear"
+      :clear="clear"
+    />
+    <span
+      v-if="message"
+      :id="descriptionId"
+      class="jsonforms-primitive-state"
+      :class="{
+        'jsonforms-primitive-state-hidden': hideUnsetLabel && kind === 'boolean' && value == null,
+      }"
+      >{{ message }}</span
+    >
     <ChoiceClearButton
-      v-if="canClear"
+      v-if="canClear && !clearInControl"
       data-jsonforms-primitive-clear
       class="jsonforms-primitive-clear"
       @clear="clear"
@@ -16,7 +33,10 @@ import { resolveData } from '@jsonforms/core';
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import { computed, ref, useId } from 'vue';
 import ChoiceClearButton from './ChoiceClearButton.vue';
-import { useRetainedMixedTreeValue } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  readonlyActivationListeners,
+  useRetainedMixedTreeValue,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 
 const props = withDefaults(
   defineProps<{
@@ -25,8 +45,12 @@ const props = withDefaults(
     inputId?: string;
     kind?: 'boolean' | 'null';
     disabled?: boolean;
+    readonly?: boolean;
+    blockArrowKeys?: boolean;
     clearable?: boolean;
     clearValue?: boolean | null;
+    clearInControl?: boolean;
+    hideUnsetLabel?: boolean;
   }>(),
   { kind: 'boolean', clearable: true, clearValue: undefined },
 );
@@ -65,9 +89,16 @@ const clearedValue = computed(() => {
   if (!arrayPosition.value && !retainValue()) return props.clearValue;
   return props.kind === 'null' ? null : false;
 });
+const blocked = computed(() => props.disabled || props.readonly);
+const activationListeners = computed(() =>
+  readonlyActivationListeners(
+    props.readonly,
+    props.blockArrowKeys ? ['ArrowLeft', 'ArrowRight'] : undefined,
+  ),
+);
 const canClear = computed(
   () =>
-    !props.disabled &&
+    !blocked.value &&
     props.clearable &&
     props.value !== undefined &&
     (props.kind === 'boolean' || clearedValue.value !== props.value),
@@ -80,7 +111,7 @@ function describe(authored?: unknown) {
 }
 
 function change(next: unknown) {
-  if (props.disabled || typeof next !== 'boolean') return;
+  if (blocked.value || typeof next !== 'boolean') return;
   if (props.kind === 'boolean') emit('change', next);
   else if (next) emit('change', null);
   else if (canClear.value) emit('change', clearedValue.value);
@@ -97,6 +128,8 @@ function clear() {
 
 <style scoped>
 .jsonforms-primitive-presence {
+  --primitive-clear-opacity: 0;
+  --primitive-clear-events: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -104,9 +137,17 @@ function clear() {
   gap: 0.35rem;
 }
 .jsonforms-primitive-state {
-  font-size: 0.875em;
+  font-size: 0.875rem;
   opacity: 0.85;
   overflow-wrap: anywhere;
+}
+.jsonforms-primitive-state-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .jsonforms-primitive-clear {
   display: inline-grid;
@@ -115,21 +156,23 @@ function clear() {
   inline-size: 1.5rem;
   block-size: 1.5rem;
   border: 0;
-  border-radius: 0.25rem;
+  border-radius: var(--ant-border-radius, 4px);
   background: transparent;
   color: inherit;
   font: inherit;
-  opacity: 0;
-  pointer-events: none;
 }
-.jsonforms-primitive-presence:is(:hover, :focus-within) .jsonforms-primitive-clear {
-  opacity: 1;
-  pointer-events: auto;
+.jsonforms-primitive-presence :deep([data-jsonforms-primitive-clear]) {
+  opacity: var(--primitive-clear-opacity);
+  pointer-events: var(--primitive-clear-events);
+}
+.jsonforms-primitive-presence:is(:hover, :focus-within) {
+  --primitive-clear-opacity: 1;
+  --primitive-clear-events: auto;
 }
 @media (hover: none) {
-  .jsonforms-primitive-clear {
-    opacity: 1;
-    pointer-events: auto;
+  .jsonforms-primitive-presence {
+    --primitive-clear-opacity: 1;
+    --primitive-clear-events: auto;
   }
 }
 </style>

@@ -11,7 +11,7 @@
     >
       {{ node.label }}
     </component>
-    <ContainerValidationIndicator :element="element" :path="node.path" kind="item" />
+    <ContainerValidationIndicator :element="element" :path="segments" kind="item" />
     <component
       v-if="rename"
       :is="widgets?.button ?? 'button'"
@@ -26,7 +26,7 @@
       v-if="remove"
       :is="widgets?.button ?? 'button'"
       v-bind="widgets?.buttonProps.danger ?? { type: 'button' }"
-      @click.stop="emit('remove', node)"
+      @click.stop="emit('remove', node, $event)"
       @keydown.enter.stop
       @keydown.space.stop
     >
@@ -46,6 +46,7 @@ import { recursiveTreeWidgets } from '../util/recursiveTreeWidgets';
 defineProps<{
   node: RecursiveNode;
   element: UISchemaElement;
+  segments: string[];
   selected: boolean;
   rename: boolean;
   remove: boolean;
@@ -53,7 +54,7 @@ defineProps<{
 const emit = defineEmits<{
   select: [path: string];
   rename: [node: RecursiveNode];
-  remove: [node: RecursiveNode];
+  remove: [node: RecursiveNode, event: MouseEvent];
 }>();
 const translate = useTranslator();
 const widgets = inject(recursiveTreeWidgets, undefined);

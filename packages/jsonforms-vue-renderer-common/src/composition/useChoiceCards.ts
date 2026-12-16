@@ -1,49 +1,68 @@
-import { getI18nKey, type ControlElement, type JsonSchema } from '@jsonforms/core';
+import { getI18nKey, type ControlElement } from '@jsonforms/core';
 import {
   useJsonForms,
   useJsonFormsControl,
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
 import isPlainObject from 'lodash/isPlainObject';
-import { computed, nextTick, shallowRef, useId, watchEffect } from 'vue';
-import { fittingBranchIndex } from './branchValidation';
+import { computed, nextTick, onScopeDispose, shallowRef, useId, watchEffect } from 'vue';
 import {
-  cardBranchData,
+  snapshotBranchRequest,
+  useBranchSelection,
+  type BranchRequest,
+} from './useBranchSelection';
+import {
+  branchSwitchData,
   cardDiscardedData,
-  cardDiscriminatorIndex,
   cardValueText,
   clearedBranchData,
-  createBranchDefault,
   resolveCardChoices,
 } from './choiceCards';
 import { needsDestructiveConfirmation } from '../interaction/confirmation';
-import { useOneOfEnclosing } from './oneOfEnclosing';
+import { useOneOfEnclosing, useReferencedEnclosingSchema } from './oneOfEnclosing';
+import { useOneOfSelectorErrors } from './useOneOfSelectorErrors';
 import { usePendingEdits } from '../interaction/pendingEdits';
 import { watchUIDiagnostics } from '../validation/uiDiagnostics';
 import { useControlAppliedOptions } from '../controls/controlOptions';
+import { authoredReferenceSchema } from '../objects/schemaConjunction';
+import { useAuthoredReadonly } from '../controls/useAuthoredReadonly';
 
 export function useChoiceCards(props: RendererProps<ControlElement>, restoreFocus: () => void) {
   const binding = useJsonFormsControl(props);
-  const { control, handleChange } = binding;
+  const { handleChange } = binding;
+  const authored = () => authoredReferenceSchema(props.schema, props.uischema);
+  const control = useAuthoredReadonly(binding.control, authored);
+  const enclosing = useReferencedEnclosingSchema(() => control.value, authored);
   const form = useJsonForms();
   const appliedOptions = useControlAppliedOptions(binding);
   const t = useTranslator();
   const groupId = useId();
   const descriptionId = groupId + '-description';
   const errorId = groupId + '-error';
+  const model = computed(() => {
+    const { schema, uischema, rootSchema, path } = control.value;
+    return resolveCardChoices(
+      schema,
+      uischema,
+      rootSchema,
+      path,
+      form.uischemas ?? [],
+      form.core?.ajv,
+    );
+  });
+  const errors = useOneOfSelectorErrors(
+    props,
+    () => control.value,
+    () => model.value.branches,
+  );
   const describedBy = computed(
     () =>
-      [control.value.description && descriptionId, control.value.errors && errorId]
+      [control.value.description && descriptionId, errors.value && errorId]
         .filter(Boolean)
         .join(' ') || undefined,
   );
-  const model = computed(() => {
-    const { schema, uischema, rootSchema, path } = control.value;
-    return resolveCardChoices(schema, uischema, rootSchema, path, form.uischemas ?? []);
-  });
   watchUIDiagnostics(() => (control.value.visible ? model.value.diagnostics : []));
   const editable = computed(
     () => control.value.visible && control.value.enabled && !control.value.readonly,
@@ -57,38 +76,37 @@ export function useChoiceCards(props: RendererProps<ControlElement>, restoreFocu
     layout: branchEnclosingLayout,
     containsOnlyEnclosingFields,
     withoutEnclosingFields,
-  } = useOneOfEnclosing(() => control.value.schema);
+  } = useOneOfEnclosing(
+    () => enclosing.value,
+    () => model.value.branches,
+  );
   const enclosingLayout = computed(() =>
     model.value.branches.length > 0 ? branchEnclosingLayout.value : undefined,
   );
-  type Target = { path: string; schema: JsonSchema; rootSchema: JsonSchema };
-  type Selection = Target & { index: number | null; data: unknown };
-  const chosen = shallowRef<Selection>();
-  const cleared = computed(() => {
-    const view = chosen.value;
-    return (
-      view?.index === null && sameTarget(view) && containsOnlyEnclosingFields(control.value.data)
-    );
-  });
+  const {
+    chosen,
+    cleared,
+    selected: branchIndex,
+    beginRequest,
+    matchesRequest,
+  } = useBranchSelection(
+    () => control.value,
+    () => model.value.branches,
+    containsOnlyEnclosingFields,
+    () => form.core?.ajv,
+    () => form.core?.data,
+  );
+  const showSelector = computed(() => model.value.branches.length !== 1);
   const selected = computed(() => {
-    const { data, schema, rootSchema } = control.value;
     const { branches, values } = model.value;
-    if (!branches.length) return values.findIndex((value) => isEqual(value, data));
-    const view = chosen.value;
-    if (cleared.value) return -1;
-    const identified = cardDiscriminatorIndex(branches, data);
-    if (identified >= 0) return identified;
-    if (
-      view &&
-      view.index !== null &&
-      sameTarget(view) &&
-      (data !== undefined || view.data === undefined)
-    )
-      return view.index;
-    return data === undefined ? -1 : fittingBranchIndex(form.core?.ajv, schema, rootSchema, data);
+    if (!showSelector.value) return 0;
+    return branches.length
+      ? (branchIndex.value ?? -1)
+      : values.findIndex((value) => isEqual(value, control.value.data));
   });
   const canClear = computed(() => {
-    if (!editable.value || appliedOptions.value.clearable === false) return false;
+    if (!showSelector.value || !editable.value || appliedOptions.value.clearable === false)
+      return false;
     return model.value.branches.length ? selected.value >= 0 : control.value.data !== undefined;
   });
   const cards = computed(() => {
@@ -128,34 +146,21 @@ export function useChoiceCards(props: RendererProps<ControlElement>, restoreFocu
       .replace('{value}', () => value);
   });
   const pendingEdits = usePendingEdits(form);
-  const pending = shallowRef<Selection>();
+  const pending = shallowRef<BranchRequest>();
   let selecting = false;
+  let disposed = false;
+  onScopeDispose(() => (disposed = true));
 
   function canSelect(index: number | null) {
     if (index === null) return canClear.value;
     return editable.value && cards.value[index]?.disabled === false && selected.value !== index;
   }
 
-  function sameTarget(target: Target) {
-    const { path, schema, rootSchema } = control.value;
-    return (
-      target.path === path &&
-      isEqual(target.schema, schema) &&
-      isEqual(target.rootSchema, rootSchema)
-    );
-  }
-
-  function current(request: Selection) {
-    return (
-      sameTarget(request) && canSelect(request.index) && isEqual(request.data, control.value.data)
-    );
+  function current(request: BranchRequest) {
+    return !disposed && canSelect(request.index) && matchesRequest(request);
   }
 
   watchEffect(() => {
-    const view = chosen.value;
-    if (view && !sameTarget(view)) chosen.value = undefined;
-    else if (view?.index === null && !containsOnlyEnclosingFields(control.value.data))
-      chosen.value = undefined;
     if (pending.value && !current(pending.value)) close();
   });
 
@@ -165,23 +170,24 @@ export function useChoiceCards(props: RendererProps<ControlElement>, restoreFocu
     if (branches.length) {
       const next =
         index === null
-          ? clearedBranchData(data, schema, branches, path, form.core?.data)
-          : cardBranchData(data, createBranchDefault(branches[index], rootSchema), schema);
-      chosen.value = { path, schema, rootSchema, index, data: next };
-      if (!isEqual(data, next)) handleChange(path, next);
+          ? clearedBranchData(data, enclosing.value, branches, path, form.core?.data)
+          : branchSwitchData(data, enclosing.value, rootSchema, branches, index);
+      const changed = !isEqual(data, next);
+      chosen.value = { path, schema, rootSchema, index, data: changed ? next : data };
+      if (changed) handleChange(path, next);
     } else {
       handleChange(path, index === null ? undefined : values[index]);
     }
     if (index === null) restoreFocus();
   }
 
-  function shouldConfirm(index: number | null) {
-    const { data, schema, uischema, config } = control.value;
+  function shouldConfirm() {
+    const { data, uischema, config } = control.value;
+    const schema = enclosing.value;
     const { branches } = model.value;
     if (branches.length === 0) return false;
     const discarded = cardDiscardedData(data, schema, branches);
-    if (index === null && isPlainObject(discarded) && Object.keys(discarded as object).length === 0)
-      return false;
+    if (isPlainObject(discarded) && Object.keys(discarded as object).length === 0) return false;
     return needsDestructiveConfirmation(
       discarded,
       'branchChange',
@@ -193,20 +199,18 @@ export function useChoiceCards(props: RendererProps<ControlElement>, restoreFocu
   }
 
   async function select(index: number | null) {
-    if (selecting || pending.value || !canSelect(index)) return;
+    if (disposed || selecting || pending.value || !canSelect(index)) return;
     selecting = true;
     try {
-      const { path, schema, rootSchema } = control.value;
-      const target = { path, schema, rootSchema };
-      if (pendingEdits.pending.value && !(await pendingEdits.resolve())) return;
-      if (!sameTarget(target) || !canSelect(index)) return;
-      const request = { ...target, index, data: control.value.data };
-      if (shouldConfirm(index)) {
-        pending.value = cloneDeep(request);
+      const { request, settlement } = beginRequest(index, pendingEdits);
+      if (settlement && !(await settlement)) return;
+      await nextTick();
+      if (!current(request)) return;
+      if (shouldConfirm()) {
+        pending.value = snapshotBranchRequest(request);
         return;
       }
-      await nextTick();
-      if (current(request)) commit(index);
+      commit(index);
     } finally {
       selecting = false;
     }
@@ -236,9 +240,11 @@ export function useChoiceCards(props: RendererProps<ControlElement>, restoreFocu
     select,
     invalidValue,
     errorId,
+    errors,
     enclosingLayout,
     enclosingSchema,
     dispatchProps,
+    showSelector,
     detail,
     selected,
     validationSchema,

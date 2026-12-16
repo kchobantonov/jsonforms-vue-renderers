@@ -4,6 +4,7 @@
     :key="hostKey"
     v-bind="elementProps"
     @change="emit('change', $event)"
+    @validity-change="emit('validityChange', $event)"
     @handle-action="emit('handleAction', $event)"
   >
     <v-row v-if="showHeader" slot="form-header" justify="end" class="pr-4 mt-1">
@@ -17,11 +18,13 @@
     :state="state"
     :vuetify-config="vuetifyConfig"
     @change="emit('change', $event)"
+    @validity-change="emit('validityChange', $event)"
     @handle-action="emit('handleAction', $event)"
   />
 </template>
 
 <script setup lang="ts">
+import type { JsonFormsValidityEvent } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   ResolvedJsonForms,
   type ActionEvent,
@@ -40,5 +43,9 @@ defineProps<{
   elementProps: InstanceType<typeof JsonFormsVuetifyWrapper>['$props'];
   showHeader?: boolean;
 }>();
-const emit = defineEmits<{ change: [JsonFormsChangeEvent]; handleAction: [ActionEvent] }>();
+const emit = defineEmits<{
+  change: [JsonFormsChangeEvent];
+  validityChange: [JsonFormsValidityEvent];
+  handleAction: [ActionEvent];
+}>();
 </script>

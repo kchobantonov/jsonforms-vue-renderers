@@ -15,5 +15,6 @@ export const tupleActionButtons: TupleActionButtons = {
   },
   icons: { add: PlusOutlined, delete: DeleteOutlined, edit: EditOutlined },
   tooltip: ActionTooltip,
+  reveal: { type: 'link', size: 'small', htmlType: 'button' },
   confirmation: { cancel: detailButtons.cancel, accept: detailButtons.remove },
 };

@@ -54,16 +54,12 @@ import {
   jsonArrayValidator,
   jsonObjectValidator,
   normalizeJson,
-  parseMode,
-  toBoolean,
   useWebComponentChrome,
   useWebComponentForm,
+  useWebComponentPresentation,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  type FormContext,
-  FormContextKey,
   getLightDarkTheme,
-  HandleActionEmitterKey,
   type JsonFormsProps,
   ResolvedJsonForms,
   vuetifyRenderersWithExtensions,
@@ -71,7 +67,6 @@ import {
   type VuetifyConfig,
 } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
 import { type ValidationMode } from '@jsonforms/core';
-import { useMediaQuery } from '@vueuse/core';
 import {
   computed,
   defineComponent,
@@ -79,7 +74,6 @@ import {
   getCurrentInstance,
   markRaw,
   type PropType,
-  toRef,
   watch,
 } from 'vue';
 import { useTheme } from 'vuetify';
@@ -143,10 +137,10 @@ export default defineComponent({
     },
     locale: { type: String },
     // `dark` is kept as a deprecated alias for the shared `mode` contract.
-    dark: { type: String, default: undefined },
+    dark: { type: [String, Boolean], default: undefined },
     /** Shared dark/light contract across renderer sets: "system" | "dark" | "light". */
-    mode: { type: String, default: undefined },
-    rtl: { type: String, default: 'false' },
+    mode: { type: [String, Boolean], default: undefined },
+    rtl: { type: [String, Boolean], default: 'false' },
     vuetifyOptions: {
       type: [Object as PropType<VuetifyOptions>, String] as any,
       validator: isValidVuetifyOptions,
@@ -164,15 +158,16 @@ export default defineComponent({
         : undefined;
     });
     const locale = computed(() => props.locale ?? vuetifyOptions.value?.locale?.locale ?? 'en');
-    const dark = computed(() => {
-      const mode = parseMode(props.mode ?? vuetifyOptions.value?.['color-schema']);
-      return toBoolean(props.dark) ?? (mode === 'system' ? undefined : mode === 'dark');
-    });
+    const {
+      darkOverride: dark,
+      effectiveDark,
+      rtlEnabled,
+    } = useWebComponentPresentation(props, () => vuetifyOptions.value?.['color-schema']);
 
     const appStore = createAppStore({
       dark: dark.value,
       locale: locale.value,
-      rtl: toBoolean(props.rtl) ?? false,
+      rtl: rtlEnabled.value,
       vuetifyOptions: vuetifyOptions.value ?? {},
     });
 
@@ -184,41 +179,38 @@ export default defineComponent({
 
     // The shared composable owns the JsonForms state, context (uidata) and i18n.
     const localeRef = computed(() => appStore.locale);
-    const { state, context } = useWebComponentForm({
+    const { state } = useWebComponentForm({
       props,
       renderers,
       cells,
       locale: localeRef,
-      onUIDiagnostic: (diagnostic) => emit('ui-diagnostic', diagnostic),
+      emit,
     });
 
     const themeInstance = useTheme();
-    const isPreferredDark = useMediaQuery('(prefers-color-scheme: dark)');
+    const themeOptions = computed(() => {
+      const options = appStore.vuetifyOptions.theme;
+      return typeof options === 'object' ? options : undefined;
+    });
 
     const theme = computed(() => {
-      const preferDark = dark.value ?? isPreferredDark.value;
-      const options = appStore.vuetifyOptions.theme;
-      const defaultTheme = typeof options === 'object' ? options.defaultTheme : undefined;
+      const preferDark = effectiveDark.value;
+      const defaultTheme = themeOptions.value?.defaultTheme;
+      const preferred = preferDark ? 'dark' : 'light';
       const themes = themeInstance.themes.value;
       return getLightDarkTheme(
         preferDark,
-        defaultTheme === 'system' || !defaultTheme ? (preferDark ? 'dark' : 'light') : defaultTheme,
+        defaultTheme && defaultTheme !== 'system' ? defaultTheme : preferred,
         (name) => Object.prototype.hasOwnProperty.call(themes, name),
         (name) => themes[name].dark ?? false,
       );
     });
 
-    const stylesheetId = computed(() =>
-      typeof appStore.vuetifyOptions.theme === 'object'
-        ? (appStore.vuetifyOptions.theme.stylesheetId ?? 'vuetify-theme-stylesheet')
-        : 'vuetify-theme-stylesheet',
+    const stylesheetId = computed(
+      () => themeOptions.value?.stylesheetId ?? 'vuetify-theme-stylesheet',
     );
 
-    const stylesheetNonce = computed(() =>
-      typeof appStore.vuetifyOptions.theme === 'object'
-        ? appStore.vuetifyOptions.theme.cspNonce
-        : undefined,
-    );
+    const stylesheetNonce = computed(() => themeOptions.value?.cspNonce);
 
     const customStyleToUse = computed(() => props.customStyle);
     const vuetifyThemeCss = computed(() =>
@@ -245,10 +237,7 @@ export default defineComponent({
     };
 
     // ===== Vuetify-specific watchers =====
-    watch(
-      () => props.rtl,
-      (v) => (appStore.rtl = toBoolean(v) ?? false),
-    );
+    watch(rtlEnabled, (rtl) => (appStore.rtl = rtl));
     watch(locale, (value) => (appStore.locale = value));
     watch(
       vuetifyOptions,
@@ -283,13 +272,6 @@ export default defineComponent({
       customStyleToUse,
       vuetifyThemeCss,
       onChange,
-      context,
-    };
-  },
-  provide() {
-    return {
-      [HandleActionEmitterKey]: this.$root!.$emit,
-      [FormContextKey]: toRef(this, 'context'),
     };
   },
 });

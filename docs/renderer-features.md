@@ -8,14 +8,30 @@ Ordinary text fields and text table cells measure `maxLength` in Unicode code
 points when restriction is enabled. Existing overlength values remain editable
 so users can shorten them. An active input-method composition blocks actions
 that read form data.
-An `anyOf` with a free string branch and string enum choices offers the enum
-values as suggestions. Clearing uses the ordinary text editor's behavior and
-discards queued input and unfinished composition.
+When a change in Vuetify options replaces the text field, textarea, or combobox,
+the old editor discards queued text and unfinished composition. Focus follows
+the replacement when the old editor had focus.
+An `anyOf` offers suggestions when it has a free string branch and string enum
+choices. Branches can use schema references. Suggestions appear once in schema
+order, and free text still follows the authored validation constraints. An
+alternative that can store a non-string value uses the ordinary `anyOf` branch
+editor. Clearing the suggestion field discards queued input and unfinished
+composition.
+Table cells offer the same suggestions. Ant Design Vue uses AutoComplete,
+shadcn-vue uses its Input with a datalist, and Vuetify uses VCombobox.
 
-String controls accept a mask pattern or an array of alternative patterns. The
-default tokens are `#` for an ASCII digit, `@` for an ASCII letter, and `*` for
-either. Custom token patterns use JavaScript regular expressions in Unicode
-mode. Falsy entries remove tokens from the renderer token map.
+Declare a mask pattern or an array of alternative patterns in the Control's
+`options.mask`. Form config can supply token and storage defaults for masked
+fields. The default tokens are `#` (ASCII digit), `@` (ASCII letter), and `*`
+(either). Custom token patterns use JavaScript regular expressions in Unicode
+mode. Maska reads one UTF-16 code unit at each token position. Supplementary
+Unicode characters cannot fill a single token. Falsy entries remove tokens
+from the renderer token map.
+Color and duration controls keep their dedicated editors when a generic mask
+pattern is present, including when the schema format comes from a reference.
+Changing a label or placeholder preserves active input-method composition
+when the effective mask stays the same. A change to the mask discards the
+old composition.
 `tokensReplace: false` also enables Maska's default token definitions.
 
 A mask formats the field's display. It stores the value without the literals
@@ -24,9 +40,14 @@ values and validation still applies to the stored string. The input caret
 crosses a separator when deleting through it. A single pattern supplies the
 fallback placeholder. Clearing follows the ordinary string control's policy.
 Imported values the mask cannot represent stay visible until edited.
+Use `options.cells.<property>.mask` to apply the same behavior in an editable
+text column, including a Vuetify AG Grid column. Password cells keep their
+native password input behavior. An invalid mask token is reported on the cell
+and the field remains editable as ordinary text.
 
 Password controls accept schema `format: "password"` or UI
-`options.format: "password"`. The reveal and clear buttons are separate.
+`options.format: "password"`. The clear button appears on focus or hover
+and leaves the reveal button in place. Clearing discards unfinished text.
 One-time codes use character boxes when `variant: "otp"` is set and the schema
 supplies both length bounds. Partial codes stay strings and validate as entered.
 Table cells use a compact masked input.
@@ -49,6 +70,10 @@ ordered array. Localize an object through its `i18n` prefix. A tooltip opens on
 focus or hover and closes with Escape. The **Spec · Input Adornments** demo
 shows how these options compose with each library's native picker and clear
 actions. Cron fields also support both adornment edges.
+Malformed entries in a supported input emit `adornment.invalid` and are
+skipped. Sliders and Monaco editors emit `adornment.unsupportedVariant` when
+configured with adornments. These authoring warnings are separate from form
+validation.
 
 Boolean checkboxes and switches preserve unanswered, false, and invalid
 values. The switch reads as off for an unanswered or invalid value and has
@@ -71,6 +96,7 @@ Dropdowns, radios, and table cells compare enum and constant choices by JSON
 content. Reloading an object with its keys in a different order keeps the
 choice selected. Selecting a choice stores its original JSON value. Radio
 groups wrap horizontally by default and stack with `options.vertical: true`.
+The radio group exposes its visible description or validation error to assistive technology.
 When a radio group has no local setting, it uses
 `config.jsonformsExtended.radio.vertical`. Checkbox groups use the local
 setting and ignore the form-wide radio default. Arrays of unique finite choices
@@ -87,13 +113,30 @@ radio layouts, searchable dropdowns, and composite choices. Finite-choice
 dropdowns, radio groups, and choice cells expose a localized clear action on
 hover or keyboard focus. The action returns focus to the editor and is
 available for selections such as zero, false, and a permitted empty string.
-Set `options.clearable: false` to hide it. Use
+Set `options.clearable: false` to hide it. A disabled or read-only choice
+widget also hides the clear action, including when those restrictions come
+from UI-library options. Use
 `options.format: "cards"` to render an enum, constant choice, or schema branch
 as a card. Cards keep their radio keyboard behavior and can display translated
-text and permitted images. Selected cards expose a localized clear action on
-hover or keyboard focus. Branch details appear below the cards. Clearing a
-branch follows the same confirmation policy as switching and keeps enclosing
-properties available for editing.
+text and permitted images. Card labels support CEL interpolation under the
+same form configuration as ordinary labels. Links in card Markdown appear
+as plain text. An `ImageView` scope inside a card is relative to the choice
+control's value. If the host blocks an image or it cannot load, the card keeps
+its label and selection. Selected cards expose a localized clear action on
+hover or keyboard focus. Branch details appear below the cards. A `oneOf`
+with one schema branch opens its detail directly, keeping the field label,
+help, and enclosing fields. Switching branches initializes the selected
+discriminator even when it’s declared on the enclosing object. Clearing a
+branch follows the same confirmation policy, removes the discriminator, and
+keeps other enclosing properties available for editing.
+Dropdowns, tabs, and cards support referenced branch schemas at the root or
+on a property. The selector and branch fields share the control's effective
+read-only state, and a pending branch change is cancelled if editing becomes
+unavailable.
+When validation is visible, a missing required discriminator marks its
+dropdown, tabs, or card group invalid and links the selector to the translated
+`oneOf.chooseKind` message. Dropdowns use `control.selectOption` for the default
+placeholder.
 
 **Spec · Array Choices** shows multi-selects, checkboxes, and `options.variant: "chips"`. Chips
 take strings from a finite choice list or accept text that the user commits
@@ -103,10 +146,12 @@ and multi-selects, item errors identify the affected selection. An imported
 value remains visible until the user removes it.
 Checkbox groups, compact multi-selects, and chips can clear the whole array in
 one action. The localized button appears on hover or keyboard focus and clears
-to `[]`. A positive `minItems` hides the button while `restrict` is enabled.
-With `restrict: false`, clearing remains available and the form reports the
-`minItems` error. Set `options.clearable: false` to hide the clear-all button
-while retaining individual removal.
+to `[]`. While `restrict` is enabled, a positive `minItems` or a satisfied
+`contains` minimum hides the button. Individual removal also respects those
+constraints, including applicable siblings of a `$ref` at the root or on a
+property. With `restrict: false`, clearing remains available and the form
+reports validation errors. Set `options.clearable: false` to hide the clear-all
+button while retaining individual removal.
 
 ## Cron, duration, and calendar controls
 
@@ -142,15 +187,39 @@ Date, time, and date-time controls and table cells expose a localized clear
 button on hover or keyboard focus. Clearing returns focus to the input and
 preserves required-field validation. Set `options.clearable: false` to hide
 the button on an editable field.
+When a configured save format produces a value shaped differently from the
+schema's date, time, or date-time format, Vue emits
+`temporal.saveFormatInvalid`. To store a month such as `2026-10`, use a plain
+string schema with `options.format: "date"` and `dateSaveFormat: "YYYY-MM"`.
+
+Vuetify picker buttons use the `date.choose`, `time.choose`, and
+`dateTime.choose` translation keys. On narrow screens, use the arrow keys
+to move between the Date and Time tabs and Enter to select a tab. Their
+accessible names use `dateTime.dateTab` and `dateTime.timeTab`. Escape closes
+the picker and returns focus to its button.
 
 Time picker bounds use wall-clock values. Explicit clock columns retain
 second precision, and the default picker follows the display format.
-Date-time picker bounds compare
-complete instants when the bounds include offsets. Both intersect all
-applicable limits and resolve date and time values referenced by `$data`.
+Fractional bounds are rounded inward to the next eligible minute or second.
+Date-time picker bounds compare complete instants when the bounds include
+offsets. Offset-free date-times use the browser's local timezone. Pickers reject
+local times skipped by a daylight-saving transition. The calendar shows bounds
+in local time. Date, time, and date-time pickers intersect
+applicable limits and ignore missing or unparseable bounds. They resolve
+`$data` against the current form data, including absolute pointers and
+relative pointers to a value or property name.
+When a literal key opens an isolated editor, inline bounds and bounds in
+local reference targets still use the original form document when they
+refer outside the edited value.
 Use `options.views` to select clock columns for time and date-time pickers.
 For example, `["minutes"]` exposes minutes and retains the stored hours and
-seconds. For date and date-time pickers, `options.views` also accepts
+seconds. In Vuetify, unfinished and rejected clock-column edits stay local
+and block confirmation and form actions until corrected or dismissed. The
+affected fields reference the translated picker feedback.
+Vuetify also rechecks staged time selections when a referenced bound changes.
+The selection stays in the picker, and Apply becomes available again if the
+selection falls within the updated bounds.
+For date and date-time pickers, `options.views` also accepts
 `year`, `month`, and `day`. The picker opens at the finest calendar view
 requested, and a date-time selection preserves the stored clock. The save
 format still determines the serialized value.
@@ -174,11 +243,12 @@ schema bounds and a default. Number sliders without `multipleOf` step from
 the effective minimum by one. Short or open intervals can use finer movement.
 An authored `multipleOf` uses its zero-based grid within the bounds.
 
-The readout shows the committed value, including an invalid incoming value,
-and shows **Not set** when the thumb is provisional. Keyboard and pointer
+The slider shows **Not set** when the thumb is provisional and reports invalid
+incoming values separately from the thumb position. Keyboard and pointer
 actions can confirm the displayed position. An unavailable grid shows a
-diagnostic. Clear follows the number control's context-aware policy. A
-validator configured to assign schema defaults can restore a cleared value.
+diagnostic. Vuetify uses native endpoint ticks and displays the current value
+above the thumb on hover or interaction. Slider clear actions, when available,
+use the number control's context-aware policy.
 
 ## File attachments
 
@@ -188,13 +258,19 @@ read from restoring it. An explicit UI Schema option `format: "file"` selects
 the picker for string schemas, including `format: "uri"` fields that store the
 complete data URI. File size checks use the original byte count.
 Homogeneous arrays of file strings use the same picker. A batch appends in
-selection order after every file is read. The picker shows each attachment with
-a Remove action and offers Clear all when the configured minimum allows it.
-Item schemas can use `$ref`. For table cells with URI-formatted items, set
+selection order after every file is read. File arrays honor length limits and
+`uniqueItems` from applicable references and `allOf` branches. With restriction
+enabled, Remove and Clear all also preserve a satisfied `contains` minimum when
+the validator can evaluate matching in isolation. Those actions return keyboard
+focus to the file picker.
+Both the attachment array and its item schema can use `$ref`, including in
+ordinary table and AG Grid cells. For table cells with URI-formatted items, set
 `options.cells.<property>.format: "file"` on the array control.
 The **File Control** demo includes single and multiple attachment examples.
-Vuetify AG Grid can search embedded filenames in file columns. Encodings
-that omit the filename contribute empty search text.
+Vuetify AG Grid sorts and searches file columns by decoded filenames, including
+every named attachment in a multiple-file cell. Encodings without a filename
+contribute empty search text. A custom column filter still leaves Quick Filter
+searching filenames unless the host supplies its own `getQuickFilterText`.
 
 With `restrict: false`, a committed file-size error joins the demo or web
 component's validation results. Clearing or replacing that file retracts its
@@ -211,6 +287,8 @@ Cancel or Escape restores the committed image, even while the PNG is being
 encoded. An external value replacement or loss of edit permission also ends
 the session. Clearing the pad affects the draft, and removing a saved image
 follows the field's clear policy.
+With `separateReadonlyFromDisabled`, keyboard users can focus a read-only
+signature to inspect the saved preview or hear its status.
 
 Set `signaturePenColor`, `signatureBackgroundColor`, or
 `signatureStrokeWidth` in form config or the field's options. The drawing area
@@ -224,6 +302,9 @@ offer a separately authored PNG file picker as an alternative.
 Embedded Monaco editors follow their own form's light or dark mode. Vuetify
 also applies the selected theme's editor, gutter, and widget colors. The
 low-level Vuetify editor can opt into Monaco's global mode with `useGlobalTheme`.
+In global mode, Vuetify palettes use a renderer-owned Monaco theme name, so a
+Vuetify theme can use names such as `custom_theme` without replacing a host
+theme registered under the same authored name.
 The Vuetify web component accepts live palette changes through the
 `vuetifyOptions` property or the JSON `vuetify-options` attribute. `mode="system"`
 follows the browser's color preference. When `mode` is omitted, Vuetify uses
@@ -232,7 +313,9 @@ precedence when supplied.
 An unavailable theme name falls back to the built-in light or dark palette
 for the active mode. Set `vuetifyOptions.date.adapter` before mounting to use a
 custom adapter constructor, an adapter instance, or the built-in `"dayjs"` option.
-When the host provides a Monaco worker, the form uses that configuration.
+The renderers and demos preserve a host’s Monaco `getWorker` or
+`getWorkerUrl` hook. If neither hook is set, they install the bundled language
+workers and retain the rest of the host’s Monaco configuration.
 The editor uses the field label for its accessible name. When the label is
 hidden, it uses `editor.ariaLabel` from the form's translation catalog.
 `options.focus: true` requests focus when the editor mounts while visible and
@@ -240,19 +323,28 @@ enabled. Showing a previously hidden editor or changing the option on an
 existing editor leaves focus in place.
 Vuetify maximizes the existing editor and restores it with Escape, preserving
 the model and any uncommitted draft.
+The low-level Vuetify editor accepts a host-owned Monaco model. Switching
+back to a string creates a separate editor-owned model. The host model
+retains its text and remains usable after the editor unmounts.
 Use `options.format: "code"` for a string field to open Monaco. A language can
 come from a root-data path in `:language` or a fixed `language` option, with
 plaintext when no language can be inferred. Without a language option, an
 unencoded string with `contentMediaType: "application/json"` uses JSON editing.
 Its `contentSchema` supplies Monaco diagnostics and completions when references
-can be resolved using the form's schema and registered resources. The form
-continues to store the source text, including malformed JSON. Language changes
+can be resolved using the form's schema and registered resources. If a reference
+is unavailable, the editor still supports JSON source editing and syntax checks.
+The form continues to store the source text, including malformed JSON. Language changes
 keep the editor model and the field's schema validation.
+For structured data, set `language: "json"` and `convertJson: true`. The
+form commits parsed values and keeps invalid text in the editor with a syntax
+message. The draft blocks form actions until corrected or discarded and is
+discarded if the field becomes read-only.
 All three renderer families accept `options.monaco` for fixed `rows`,
 `autoGrow` with `minRows` and `maxRows`, standalone editor `options`, and
 `initActions`. Vuetify also accepts its existing `vuetify.v-monaco-editor`
 options. The portable settings take precedence when both bags set the same
-option.
+option. Set `monaco.options.readOnly` to allow inspection and prevent edits.
+Vuetify also hides its clear action while the editor is read-only.
 Set `options.propagateErrors` on a code control or
 `config.jsonformsExtended.propagateErrors` on the form to publish a single
 summary of Monaco language errors per editor. A control can override the form
@@ -269,12 +361,22 @@ provide the form-owned error store. Direct Vue hosts can use
 The Vue `DataProvider` extension loads remote options for child controls with
 `options.variant: "data-provider-select"`. The provider URL can reference
 `data`, `context`, and `config`. `item-value` and `item-text` templates can map
-response rows to stored strings and display labels. The provider refreshes
-when its URL changes and preserves the current form value. An enum on the
+response rows to stored strings and display labels. Executable templates require
+`config.jsonformsExtended.security.allowScriptEvaluation: true`. A literal
+URL and rows with ordinary `value` and `label` fields work without that setting.
+When its URL changes, the provider replaces the available options and preserves
+the current form value.
+With `separateReadonlyFromDisabled`, users can inspect that value while the
+field is read-only. An enum on the
 field continues to validate the selected value. External choice
 providers are outside the portable JSON Forms Extended Specification.
 
 ## Tables and collections
+
+Ordinary array tables use JSON Forms translations for their add, reorder, and
+delete buttons and the empty message. Set keys such as `applicants.addAriaLabel`
+and `applicants.noDataMessage` under the array's i18n prefix. Changing the
+locale updates the labels without editing the rows.
 
 The **Spec · Table Summaries** demo shows Label summaries in Vue tables.
 Author a Label in `options.cells[field].summary` and use `item` to read the
@@ -291,6 +393,18 @@ mounted table. An explicit empty list leaves the row actions available.
 The Vuetify demo also shows how `options.agGridOptions.columnDefs` replaces
 the portable list and defines grouped headers, computed values, or native
 cell renderers. Matching fields retain their JSON Forms editor by default.
+Text and numeric cells apply the property's read-only annotation and per-cell
+options, including annotations alongside `$ref` and in `allOf`. Tuple editors
+and Vuetify AG Grid native editing use the same precedence.
+With `separateReadonlyFromDisabled`, these cells stay focusable for
+inspection when read-only.
+Native edits to schema-backed columns use JSON Forms updates. Function-valued
+`valueSetter` callbacks receive a copy of the row. Use `onCellEditRequest` to
+handle computed columns or expression-based setters. Replacing the row closes
+its open native editor and discards the draft. Moving the same uniquely
+identified row keeps the edit bound to that row.
+Form actions wait for valid native drafts to commit. A rejected draft stays
+open and blocks the action.
 
 The **Spec · Table Row Details** demo opens an item-relative form with
 `options.rowDetail.detail`. Dialogs stage the whole row until Apply and
@@ -299,19 +413,27 @@ and focus returns to that row’s Edit details action. If a replacement leaves t
 target ambiguous, Apply is disabled and closing returns focus to the table.
 Side and bottom panels edit immediately and can start collapsed. Panel
 selection follows the source row and is independent of AG Grid's deletion
-checkboxes. On narrow screens, side panels stack below the table. Shadcn-vue
+checkboxes. Those checkboxes stay selected through edits and moves of the
+same row. A replacement row starts unselected even if its values match.
+On narrow screens, side panels stack below the table. Shadcn-vue
 uses Reka UI for the resizable panes. Vuetify uses its Splitpanes adapter
 in ordinary tables and AG Grid. Both restore the pane sizes when reopened.
 A row editor uses its own `rowDetail.dialog` geometry, and a composite cell
 uses `cells[field].dialog`. When dragging is enabled, focus the dialog title
 and use the arrow keys to move it. The resize handle also accepts arrow keys.
 The dialog and its action tooltips follow the active theme.
+The **Spec · Editor details** demo uses `GENERATE` for an object, supplies
+separate layouts for a mixed value’s object and string types, and uses
+`REGISTERED` for a composite cell. Composite cells also accept inline layouts
+relative to the cell value.
 
 Ordinary table row deletion uses `options.confirmation.delete`, then
 `config.jsonformsExtended.confirmation.renderers.arrayTable.delete`, then the
 global confirmation default. With no configured policy, only nonempty objects
 and arrays prompt. Confirmation rechecks the row, edit permission, and the
 minimum item count.
+Read-only tables keep row details available for inspection. The Add button is
+disabled and reorder and delete buttons are hidden while the table is read-only.
 Expandable arrays and ListWithDetail use the same policy with catalog IDs
 `arrayLayout` and `listWithDetail`. Moving or deleting an item keeps the open
 editor on the same item if it survives.
@@ -336,6 +458,8 @@ and “City not specified” are localized and use italic text.
 
 Composite cell dialogs support `showEmptyButton` and `showRemoveButton` in
 `cells[field]` or top-level `config`. Clear keeps an empty object or array.
+In restricted cell and tuple dialogs, Clear observes structural constraints
+alongside authored references. Apply checks those constraints again.
 Remove unsets a property where the collection allows it. Both actions use
 the deletion confirmation policy and take effect on Apply. Use
 `emptyLabel`, `removeLabel`, `okLabel` and `cancelLabel` for custom labels or
@@ -351,26 +475,48 @@ closed. Collapse leaves the actions and validation visible and preserves the
 mounted body. In expandable arrays, the same initial setting applies
 independently to item expansion. Collection renderers can open the panel and
 navigate to the first invalid item from the validation notice.
+The **Show error details** button opens a list of descendant errors with
+one-based row numbers and translated field labels and messages from the
+item’s detail layout. Nested arrays include the row number at each level.
+The summary shows three entries initially and lets readers expand the list.
+An open expandable item or the selected ListWithDetail item also offers its
+own error details. The item’s details remain available when
+`hideArraySummaryValidation` hides the collection toolbar summary.
 In Vuetify, `options.variant: "ag-grid"` also selects the grid for finite
 choices and unrestricted items. Unrestricted values open the mixed editor
 from the row's edit action.
 
 The **Spec · Collection Pagination** demo uses the shared table footer.
+Ant Design Vue and Vuetify use their native pagination controls in that footer.
+shadcn-vue uses Reka UI pagination with its existing shadcn buttons.
 Set `options.pagination` to `false`, `true`, or an object with `pageSize`
 and `pageSizeOptions`. The whole element setting overrides
 `config.jsonformsExtended.array.pagination`. Tables and AG Grid default to
-five rows per page. Expandable arrays and ListWithDetail start unpaginated
-and show a footer when pagination is enabled. Page changes preserve the
-selected ListWithDetail editor, and Add reveals the new item's page.
+five rows per page. The starting size stays available in the selector even
+when it is absent from `pageSizeOptions`. Expandable arrays and ListWithDetail
+start unpaginated and show a footer when pagination is enabled. Page changes
+preserve the selected ListWithDetail editor, and Add reveals the new item's page.
+Row details respect the collection's resolved editing permissions. A stale
+dialog stays open for inspection and locks edits throughout its private draft.
 AG Grid can override enablement, size and choices
 independently through `agGridOptions` and uses the same footer.
-When an AG Grid column filter or quick filter would hide a newly added
-row, Add clears those filters to reveal it.
+With `agGridOptions.paginationAutoPageSize: true`, the footer follows the
+grid's calculated page size and hides the manual size selector.
+When an AG Grid column filter or Quick Filter hides a newly added row, the grid
+keeps the filters and displays a notice. Choose **Clear filters** to show the
+new row on its page and move keyboard focus to it.
 
 In restricted tables, collection editors, tuple tails, array choice
 controls, and mixed and recursive trees, deletion preserves a satisfied
 `contains` minimum when the active validator can evaluate the
-array on its own. This includes `allOf` and local JSON Pointer references.
+array on its own. This includes `allOf`, local JSON Pointer references, and
+applicable `$ref` siblings on referenced collections and tuple tails.
+Vuetify AG Grid can open on a referenced root array or a referenced array
+property. It checks the entire selected batch before removing rows.
+In restricted collections, Add and Delete also honor the applicable
+`maxItems` and `minItems` across references and `allOf` branches.
+Document-dependent matching elsewhere in the
+schema does not disable a guard for an independently evaluable constraint.
 Draft 2020-12 uses `minContains` when present. Validation feedback still
 reports matching violations when restriction is off or matching depends on
 the enclosing document, alternative branches, or reference scopes that
@@ -396,6 +542,21 @@ for editing or cancellation.
 
 ## Mixed values and additional properties
 
+The Additional properties section lists keys rejected by
+`additionalProperties` validation with their translated messages. Existing
+keys remain available for correction. A valid rename keeps the value and
+clears the rejection.
+For Draft 2020-12, a named `unevaluatedProperties` error identifies the key
+in the Additional Properties notice or the object’s validation message.
+A limit-only `unevaluatedItems` error stays at the array. The renderer keeps
+existing values and applies the usual editing permissions.
+Additional Properties and mixed-tree Rename use the active validator’s regular
+expression settings for `patternProperties`. Unicode names use the same
+matching rules for admission and for selecting their value editor.
+For `propertyNames` errors, the key has its own validation indicator and
+tooltip. Rename checks the key when the editor opens and gives feedback while
+an invalid name remains in the draft.
+
 When a mixed field offers Integer and Number, changing the editor preserves an
 existing numeric value. Selecting Integer for a fractional value shows a local
 error while the Number branch can still validate the stored value. Mixed-type
@@ -404,14 +565,21 @@ policy and the default in `config.jsonformsExtended.confirmation`. The default
 behavior asks for confirmation before discarding a nonempty object or array.
 Selecting Null stores JSON null. The Clear action removes an object property
 and is unavailable for array positions.
+The mixed type selector, editors, and tree actions share the root control's
+effective read-only state, including on referenced schemas. When a control
+becomes read-only, it cancels any pending type-change confirmation.
 
 Ant Design Vue, shadcn-vue, and Vuetify use the shared mixed tree. The detail
 editor stays open while search or primitive visibility hides the selected row. Removing
 an earlier array item adjusts the selected descendant's path. Mixed-tree Rename
 uses the same name rules as the additional-properties editor and refreshes the
 value control for the new name. The tree uses the owning object's declared
-properties, matching patterns, and referenced `allOf` constraints for the
-selected editor and property actions. An isolated editor handles exact
+properties, matching patterns, and applicable constraints from `allOf` and
+`$ref` siblings for the selected editor and property actions. Tree actions
+also retain those constraints when the mixed control opens directly on a
+referenced property. Imported keys that fail `propertyNames` show a translated
+tooltip. Rename checks the current key when it opens and shows feedback as
+the draft changes. An isolated editor handles exact
 property names such as `"a.b"` and empty keys, with the same configuration
 and validation context for local references. It honors required properties,
 minimum property counts, and inherited read-only settings.
@@ -457,6 +625,11 @@ Positional arrays use the tuple renderer. Uniform fixed-length arrays opt in
 with `options.variant: "tuple"`. Each position uses its own schema, and an edit
 to a later position can initialize preceding positions from supported defaults.
 Trailing items can be paginated and removed independently of the fixed prefix.
+The **Additional items** section reports errors across its pages and links to
+the first invalid trailing item. Enable `showValidationIndicatorCount` to
+include a count. Set `config.jsonformsExtended.hideArraySummaryValidation` to
+hide the notice. When the schema forbids trailing items, the translated error
+appears both beside their removal controls and at the tuple boundary.
 An inline `options.detail` layout can group or reorder positions using scopes
 like `#/items/0` or `#/prefixItems/0`. A position omitted from the layout
 stays in the data and its validation errors appear at the tuple boundary.

@@ -15,6 +15,7 @@ export { default as SharedRactiveTemplateLayout } from './renderers/SharedRactiv
 export { default as SharedTemplateRenderer } from './renderers/SharedTemplateRenderer.vue';
 export { default as SharedSlotRenderer } from './renderers/SharedSlotRenderer.vue';
 export { default as SharedSplitLayoutRenderer } from './renderers/SharedSplitLayoutRenderer.vue';
+export { useSplitLayout } from './util/useSplitLayout';
 export { default as SharedDataProviderRenderer } from './renderers/SharedDataProviderRenderer.vue';
 export { default as SharedColorPicker } from './components/SharedColorPicker.vue';
 export { default as CombinatorBranch } from './components/CombinatorBranch.vue';
@@ -43,6 +44,7 @@ export {
   createChoiceCardsRendererEntry,
 } from './renderers/SharedChoiceCardsRenderer.entry';
 
+export { default as MarkupLabelRenderer } from './renderers/MarkupLabelRenderer.vue';
 export {
   createMarkupLabelRendererEntry,
   markupLabelRendererEntry,
@@ -85,9 +87,11 @@ export { default as RowDetailActions } from './components/RowDetailActions.vue';
 export { default as RowDetailFrame } from './components/RowDetailFrame.vue';
 export type { RowDetailButtons } from './components/rowDetailButtons';
 export { default as ListDetailPanes } from './components/ListDetailPanes.vue';
+export { default as ListItemDetail } from './components/ListItemDetail.vue';
 export { defaultDetailPaneSizes, type DetailPaneOptions } from './util/detailPaneOptions';
 export { default as CompositeDetailDialog } from './components/CompositeDetailDialog.vue';
 export { default as ContainerValidationIndicator } from './components/ContainerValidationIndicator.vue';
+export { default as SectionValidationSummary } from './components/SectionValidationSummary.vue';
 export { default as SectionDataIndicator } from './components/SectionDataIndicator.vue';
 export {
   useArrayPanelState,
@@ -99,10 +103,19 @@ export { default as ArrayPanelBody } from './components/ArrayPanelBody.vue';
 export { withConditionalFields } from './util/conditionalRenderers';
 export { isConditionalObjectControl } from './util/useConditionalFields';
 export { useObjectDetail } from './util/useObjectDetail';
-export { useInferredJsonSchema } from '@chobantonov/jsonforms-vue-renderer-common';
+export { default as AdditionalPropertyRejections } from './components/AdditionalPropertyRejections.vue';
+export { default as PropertyNameIndicator } from './components/PropertyNameIndicator.vue';
+export { default as ObjectDetailDispatch } from './components/ObjectDetailDispatch.vue';
+export {
+  generateRootUISchema,
+  useControlOrCell,
+  useControlOrCellWrapper,
+  useInferredJsonSchema,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 export {
   arrayItemEditorSchema,
   findArrayItemDetail,
+  isMixedItemArray,
   isUnrestrictedArray,
 } from './util/arrayItemDetail';
 export { useArrayItems } from './util/useArrayItems';
@@ -122,5 +135,6 @@ export { schemaPresentationRenderers } from './util/schemaPresentation';
 
 export { default as SignatureField } from './signature/SignatureField.vue';
 export { signatureControlTester } from './signature/signatureTester';
-export { useMonacoControl } from './monaco/useMonacoControl';
+export { useMonacoControl, useMonacoField } from './monaco/useMonacoControl';
 export { captureMonacoInitialFocus } from './monaco/initialFocus';
+export { ensureMonacoWorkers } from './monaco/workers';

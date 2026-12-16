@@ -53,32 +53,41 @@ const dangerousAttributes = new Set([
 
 type AllowedTag = (typeof allowedTags)[number];
 
-function isAllowedTag(value: any): value is AllowedTag {
-  return allowedTags.includes(
-    (typeof value === 'string' ? value.toLowerCase() : value) as AllowedTag,
-  );
+function isAllowedTag(value: unknown): value is AllowedTag {
+  return typeof value === 'string' && allowedTags.includes(value.toLowerCase() as AllowedTag);
 }
+
+const allowedUrlPrefixes = ['/', './', '../', 'http://', 'https://', 'mailto:', 'tel:', '#'];
 
 function isSafeUrl(url: string): boolean {
   const lower = url.toLowerCase().trim();
-
-  if (lower.startsWith('javascript:') || lower.startsWith('data:')) {
-    return false;
-  }
-
-  return (
-    lower.startsWith('/') ||
-    lower.startsWith('./') ||
-    lower.startsWith('../') ||
-    lower.startsWith('http://') ||
-    lower.startsWith('https://') ||
-    lower.startsWith('mailto:') ||
-    lower.startsWith('tel:') ||
-    lower.startsWith('#')
-  );
+  return allowedUrlPrefixes.some((prefix) => lower.startsWith(prefix));
 }
 
-const isDev = (): boolean => !!(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV;
+function warn(message: string) {
+  if ((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV) {
+    console.warn(`[DynamicElement] ${message}`);
+  }
+}
+
+function blockedAttribute(key: string, value: unknown) {
+  const lower = key.toLowerCase();
+  if (dangerousAttributes.has(lower)) return `Dangerous attribute "${key}" was blocked.`;
+  if (lower.startsWith('on')) return `Event handler "${key}" was blocked.`;
+  if ((lower === 'href' || lower === 'src') && typeof value === 'string' && !isSafeUrl(value)) {
+    return `Unsafe URL blocked: ${value}`;
+  }
+}
+
+function safeAttributes(attrs: Record<string, unknown>) {
+  const allowed: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(attrs)) {
+    const reason = blockedAttribute(key, value);
+    if (reason) warn(reason);
+    else allowed[key] = value;
+  }
+  return allowed;
+}
 
 export default defineComponent({
   name: 'dynamic-element',
@@ -87,7 +96,7 @@ export default defineComponent({
     tag: {
       type: String as PropType<AllowedTag>,
       required: true,
-      validator: (value: any) => isAllowedTag(value),
+      validator: isAllowedTag,
     },
   },
   setup(props, { attrs, slots }) {
@@ -95,41 +104,13 @@ export default defineComponent({
       const tag = typeof props.tag === 'string' ? props.tag.toLowerCase() : props.tag;
 
       if (!isAllowedTag(tag)) {
-        if (isDev()) {
-          console.warn(`[DynamicElement] Invalid tag "${props.tag}" was blocked.`);
-        }
+        warn(`Invalid tag "${props.tag}" was blocked.`);
         return null;
-      }
-
-      const safeAttrs: Record<string, unknown> = {};
-      for (const [key, val] of Object.entries(attrs)) {
-        const lowerKey = key.toLowerCase();
-        if (dangerousAttributes.has(lowerKey)) {
-          if (isDev()) {
-            console.warn(`[DynamicElement] Dangerous attribute "${key}" was blocked.`);
-          }
-          continue;
-        }
-        if (lowerKey.startsWith('on')) {
-          if (isDev()) {
-            console.warn(`[DynamicElement] Event handler "${key}" was blocked.`);
-          }
-          continue;
-        }
-        if ((lowerKey === 'href' || lowerKey === 'src') && typeof val === 'string') {
-          if (!isSafeUrl(val)) {
-            if (isDev()) {
-              console.warn(`[DynamicElement] Unsafe URL blocked: ${val}`);
-            }
-            continue;
-          }
-        }
-        safeAttrs[key] = val;
       }
 
       return h(
         tag,
-        safeAttrs,
+        safeAttributes(attrs),
         Object.keys(slots).length
           ? Object.fromEntries(Object.entries(slots).map(([name, slotFn]) => [name, slotFn]))
           : undefined,

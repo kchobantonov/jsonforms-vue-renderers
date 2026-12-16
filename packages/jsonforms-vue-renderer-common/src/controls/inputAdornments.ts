@@ -1,3 +1,6 @@
+import { computed } from 'vue';
+import { presentationWarning, watchUIDiagnostics } from '../validation/uiDiagnostics';
+
 type Description = { i18n?: string; tooltip?: string };
 
 export type InputAdornmentOptions = { startAdornment?: unknown; endAdornment?: unknown };
@@ -43,4 +46,58 @@ function normalizeEntry(raw: unknown): InputAdornment[] {
 export function normalizeInputAdornments(value: unknown): InputAdornment[] {
   if (typeof value === 'string') return value ? [{ kind: 'text', text: value }] : [];
   return (Array.isArray(value) ? value : [value]).flatMap(normalizeEntry);
+}
+const edges = ['startAdornment', 'endAdornment'] as const;
+
+function authoredAdornmentCount(value: unknown): number {
+  if (value === undefined || value === '') return 0;
+  return Array.isArray(value) ? value.length : 1;
+}
+
+export function useInputAdornments(options: () => InputAdornmentOptions | undefined) {
+  const startAdornments = computed(() => normalizeInputAdornments(options()?.startAdornment));
+  const endAdornments = computed(() => normalizeInputAdornments(options()?.endAdornment));
+
+  watchUIDiagnostics(
+    () =>
+      edges.flatMap((option) => {
+        const authored = authoredAdornmentCount(options()?.[option]);
+        const entries = option === 'startAdornment' ? startAdornments : endAdornments;
+        if (authored === entries.value.length) return [];
+        return [
+          {
+            ...presentationWarning(
+              'adornment.invalid',
+              'An input adornment does not match the text or icon format and was ignored.',
+            ),
+            details: { option },
+          },
+        ];
+      }),
+    ({ code, details }) => `${code}:${details?.option}`,
+  );
+
+  return { startAdornments, endAdornments };
+}
+
+export function watchUnsupportedInputAdornments(
+  options: () => InputAdornmentOptions | undefined,
+  path: () => string,
+) {
+  watchUIDiagnostics(
+    () => {
+      const authored = options();
+      if (!edges.some((edge) => authoredAdornmentCount(authored?.[edge]) > 0)) return [];
+      return [
+        {
+          ...presentationWarning(
+            'adornment.unsupportedVariant',
+            'This control has no supported input adornment boundary.',
+          ),
+          details: { path: path() },
+        },
+      ];
+    },
+    ({ code, details }) => `${code}:${details?.path}`,
+  );
 }

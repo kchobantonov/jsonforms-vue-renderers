@@ -3,6 +3,7 @@
     {
       "firstName": "Ada",
       "lastName": "Lovelace",
+      "badgeNumber": "482913",
       "age": 36,
       "role": "Researcher",
       "favoriteColor": "#7c3aed",
@@ -22,6 +23,7 @@
     {
       "firstName": "Grace",
       "lastName": "Hopper",
+      "badgeNumber": "572631",
       "age": 85,
       "role": "Leader",
       "favoriteColor": "#0ea5e9cc",

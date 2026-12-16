@@ -16,7 +16,12 @@ type TextEditTarget = {
 };
 type TextOptions = { restrict?: boolean; trim?: boolean };
 type TextElement = HTMLInputElement | HTMLTextAreaElement;
-type Snapshot = { text: string; start: number | null; end: number | null };
+type Snapshot = {
+  text: string;
+  start: number | null;
+  end: number | null;
+  direction: TextElement['selectionDirection'];
+};
 
 export function maximumStringLength(schema: JsonSchema, root: JsonSchema, validator?: Ajv) {
   const { fragments } = schemaConjunction(schema, root, validator);
@@ -30,13 +35,18 @@ function textElement(event: Event): TextElement | undefined {
 }
 
 function snapshot(input: TextElement): Snapshot {
-  return { text: input.value, start: input.selectionStart, end: input.selectionEnd };
+  return {
+    text: input.value,
+    start: input.selectionStart,
+    end: input.selectionEnd,
+    direction: input.selectionDirection,
+  };
 }
 
 function restore(input: TextElement, before: Snapshot) {
-  input.value = before.text;
+  if (input.value !== before.text) input.value = before.text;
   if (before.start !== null && before.end !== null) {
-    input.setSelectionRange(before.start, before.end);
+    input.setSelectionRange(before.start, before.end, before.direction ?? undefined);
   }
 }
 
@@ -72,6 +82,7 @@ export function useTextInput(
   commit: (value: string, displayedValue: string) => void,
   format?: Readonly<Ref<TextFormat | undefined>>,
   pending?: Readonly<Ref<unknown>>,
+  nativeComposition = false,
 ) {
   const composition = shallowRef<{
     input: TextElement;
@@ -86,7 +97,10 @@ export function useTextInput(
     const value = target.value.data;
     return typeof value === 'string' ? (format?.value?.display(value) ?? value) : '';
   });
-  const commitText = (value: string) => commit(format?.value?.stored(value) ?? value, value);
+  const writeText = (value: string) => commit(format?.value?.stored(value) ?? value, value);
+  const commitText = (value: string) => {
+    if (!composition.value) writeText(value);
+  };
 
   function cancel() {
     const current = composition.value;
@@ -100,7 +114,7 @@ export function useTextInput(
     if (!enabled || readonly || visible === false) return;
     cancel();
     input?.focus();
-    commitText('');
+    writeText('');
     flush();
   }
 
@@ -121,33 +135,43 @@ export function useTextInput(
     if (input && !composition.value) accepted.set(input, snapshot(input));
   }
 
+  function trackComposition(input: TextElement) {
+    const composing = composition.value;
+    if (composing?.input !== input) return false;
+    if (composing.valid && composing.text !== input.value) {
+      composition.value = { ...composing, text: input.value };
+    }
+    return true;
+  }
+
   function onInput(event: Event) {
     const input = textElement(event);
     if (!input || handled.has(event)) return;
     handled.add(event);
-    const composing = composition.value;
-    if (composing?.input === input && composing.valid && composing.text !== input.value) {
-      composition.value = { ...composing, text: input.value };
-    }
-    if (composing?.input === input || (event as InputEvent).isComposing) {
-      event.stopImmediatePropagation();
-      return;
-    }
+    if (handleComposingInput(input, event as InputEvent)) return;
     const before = accepted.get(input) ?? {
       text: display.value,
       start: null,
       end: null,
+      direction: null,
     };
     if (!finishEdit(input, before, (event as InputEvent).inputType)) {
       event.stopImmediatePropagation();
     }
   }
 
+  function handleComposingInput(input: TextElement, event: InputEvent) {
+    if (!trackComposition(input) && !event.isComposing) return false;
+    // Allow a composing widget to redraw its draft without committing it.
+    if (!nativeComposition || !composition.value?.valid) event.stopImmediatePropagation();
+    return true;
+  }
+
   function finishEdit(input: TextElement, before: Snapshot, inputType?: string) {
     const activeFormat = format?.value;
     if (activeFormat) {
       const { text, caret } = activeFormat.edit(input.value, input.selectionStart, inputType);
-      if (text !== input.value) restore(input, { text, start: caret, end: caret });
+      if (text !== input.value) restore(input, { text, start: caret, end: caret, direction: null });
     }
     if (!allowsEdit(input, before, options.value, target.value.schema.maxLength, activeFormat)) {
       restore(input, before);
@@ -166,6 +190,11 @@ export function useTextInput(
     draftText,
     value,
     cancelComposition: cancel,
+    discardComposition() {
+      cancel();
+      composition.value = undefined;
+      accepted = new WeakMap();
+    },
     clearText,
     display,
     commitText,

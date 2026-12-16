@@ -39,6 +39,11 @@ async function checkInference(page, tag) {
   await replaceData(page, form, [1, 'second']);
   assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
 
+  for (const sample of [[1, 1.5], [{ rows: [{ name: 'Short' }, { name: 'Wide', extra: 1 }] }]]) {
+    await replaceData(page, form, sample);
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), [], JSON.stringify(sample));
+  }
+
   await replaceData(page, form, 'Root text');
   const text = form.getByRole('textbox', { name: 'JSON value', exact: true });
   await text.waitFor();
@@ -163,7 +168,92 @@ async function checkSerializedHostEcho(page, tag) {
   }
 }
 
+async function checkGeneratedDynamicProperties(page, tag) {
+  const form = await mountTemplateForm(page, tag, { data: {} });
+  const propertyName = form.getByRole('textbox', { name: 'Property name', exact: true });
+  const add = form.getByRole('button', { name: 'Add property', exact: true });
+  try {
+    await propertyName.waitFor({ timeout: 3000 });
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {});
+
+    await form.evaluate((el) => {
+      el.schema = {
+        $ref: '#/definitions/form',
+        definitions: {
+          form: {
+            type: 'object',
+            properties: { title: { type: 'string' } },
+            additionalProperties: { type: 'string', minLength: 3 },
+            required: ['title'],
+          },
+        },
+      };
+      el.config = { restrict: false };
+      el.data = { title: 'Fixed field' };
+    });
+    const title = form.getByRole('textbox', { name: 'Title', exact: true });
+    await title.waitFor();
+    assert.equal(await title.inputValue(), 'Fixed field');
+    await propertyName.fill('a.b');
+    await add.click();
+    const value = form.getByRole('textbox', { name: 'a.b', exact: true });
+    const host = await form.elementHandle();
+    try {
+      await value.fill('x');
+      await value.press('Tab');
+      await page.waitForFunction(
+        (el) =>
+          el.latestData['a.b'] === 'x' &&
+          el.latestErrors.some(({ keyword }) => keyword === 'minLength'),
+        host,
+      );
+      await value.fill('Typed');
+      await value.press('Tab');
+      await page.waitForFunction(
+        (el) => el.latestData['a.b'] === 'Typed' && el.latestErrors.length === 0,
+        host,
+      );
+    } finally {
+      await host.dispose();
+    }
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      title: 'Fixed field',
+      'a.b': 'Typed',
+    });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function checkInferredLiteralProperties(page, tag) {
+  const data = { 'a.b': 'Literal value', a: { b: 'Nested value' } };
+  const form = await mountTemplateForm(page, tag, { data });
+  try {
+    const literal = form.locator('[class$="-additional-properties-item-row"]').getByRole('textbox');
+    await literal.waitFor({ timeout: 3000 });
+    assert.equal(await literal.inputValue(), 'Literal value');
+    assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+    await literal.fill('Edited literal');
+    await literal.press('Tab');
+    const host = await form.elementHandle();
+    try {
+      await page.waitForFunction((el) => el.latestData['a.b'] === 'Edited literal', host);
+    } finally {
+      await host.dispose();
+    }
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      ...data,
+      'a.b': 'Edited literal',
+    });
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 export async function testSchemaInference(page, tag) {
+  await checkGeneratedDynamicProperties(page, tag);
+  await checkInferredLiteralProperties(page, tag);
   await checkInference(page, tag);
   await checkExplicitSchemas(page, tag);
   await checkReplacementCancelsDraft(page, tag);

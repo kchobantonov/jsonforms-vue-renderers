@@ -75,6 +75,13 @@ export function useArrayPanelToggle(panel: () => ArrayPanelState, label: () => s
       expanded,
       label: title,
       controls: state.contentId,
+      attributes: {
+        'data-array-panel-toggle': '',
+        'aria-expanded': expanded,
+        'aria-controls': state.contentId,
+        'aria-label': title,
+        title,
+      },
     };
   });
 }

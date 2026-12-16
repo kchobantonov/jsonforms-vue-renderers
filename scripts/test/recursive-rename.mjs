@@ -7,6 +7,7 @@ const childSchema = {
   type: 'object',
   properties: {
     name: { ...labelSchema, allOf: [{ $ref: '#/definitions/nameLimit' }] },
+    alias: labelSchema,
     active: { type: 'boolean' },
   },
 };
@@ -55,6 +56,11 @@ export async function testRecursiveRenameComposition(page, tag) {
     const read = await watchReadAction(form);
     await rename('Child');
     await editor.fill('😀abcd');
+    assert.equal(await form.evaluate((el) => el.latestValidity.pending), true);
+    await read.expectBlocked();
+    assert.deepEqual(await current(), original);
+    await nav.getByRole('button', { name: 'Child', exact: true }).click();
+    assert.equal(await editor.inputValue(), '😀abcd');
     await editor.fill('😀abcde');
     assert.equal(await editor.inputValue(), '😀abcd');
     await startComposition(editor, '仮入力文字列');
@@ -63,13 +69,9 @@ export async function testRecursiveRenameComposition(page, tag) {
     await editor.waitFor({ timeout: 5000 });
     assert.equal(await confirm.isDisabled(), true);
     await editor.dispatchEvent('keydown', { key: 'Escape', isComposing: true });
-    await read.button.evaluate(async (button) => {
-      button.click();
-      await new Promise(requestAnimationFrame);
-    });
+    await read.expectBlocked();
     assert.equal(await editor.inputValue(), '仮入力文字列');
     assert.deepEqual(await current(), original);
-    assert.equal(await read.received(), undefined);
 
     await finishComposition(editor, '確定');
     await editor.dispatchEvent('input', { inputType: 'insertText', data: '確定' });
@@ -115,6 +117,29 @@ export async function testRecursiveRenameComposition(page, tag) {
     await confirm.click();
     await nav.getByRole('alert').getByText('Enter a valid name.').waitFor();
     assert.deepEqual(await current(), imported);
+    await read.expectBlocked();
+    await editor.press('Escape');
+    await read.expectData(imported);
+
+    await rename('Imported');
+    await editor.fill('Old draft');
+    await form.evaluate((element) => {
+      const [control, action] = element.uischema.elements;
+      element.uischema = {
+        ...element.uischema,
+        elements: [
+          {
+            ...control,
+            options: {
+              recursiveTree: { ...control.options.recursiveTree, labelProperty: 'alias' },
+            },
+          },
+          action,
+        ],
+      };
+    });
+    await editor.waitFor({ state: 'hidden' });
+    await read.expectData(imported);
   } finally {
     await form.evaluate((element) => element.remove());
   }

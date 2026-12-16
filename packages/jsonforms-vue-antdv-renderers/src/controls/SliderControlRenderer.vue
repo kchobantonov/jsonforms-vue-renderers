@@ -1,6 +1,12 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <SliderField v-bind="field" @clear="clear" @keydown.capture="commitMarkKey" @keyup="confirmKey">
+    <SliderField
+      v-bind="field"
+      hide-values
+      @clear="clear"
+      @keydown.capture="commitMarkKey"
+      @keyup="confirmKey"
+    >
       <Slider
         v-bind="nativeProps"
         :value="track.position"
@@ -8,12 +14,16 @@
         :max="track.maximum"
         :step="widget.step"
         :marks="widget.marks"
-        :disabled="disabled"
+        :tip-formatter="tipFormatter"
+        :disabled="unavailable"
         @update:value="change"
         @after-change="confirm"
         @focus="handleFocus"
         @blur="handleBlur"
       />
+      <TypographyText v-if="slider.missing || slider.invalid" type="secondary" data-slider-value>
+        {{ valueText }}
+      </TypographyText>
       <template v-if="canClear" #clear="{ clear: clearAndFocus }">
         <Button size="small" type="text" html-type="button" @click="clearAndFocus">
           {{ t('control.clearValue', 'Clear value') }}
@@ -39,7 +49,7 @@ import {
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import { Button, Slider, type SliderProps } from 'ant-design-vue';
+import { Button, Slider, TypographyText, type SliderProps } from 'ant-design-vue';
 import { determineClearValue, useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 
@@ -53,12 +63,9 @@ const nativeProps = computed(() => antdvProps('Slider'));
 const widget = computed(() => {
   const state = slider.value;
   const track = sliderTrack(state);
-  const marks = usableMarks(state, nativeProps.value.marks);
+  const marks = sliderMarks(state, nativeProps.value.marks);
   if (!state.usable) return { step: 1, marks, precisionLimited: false };
-  if (state.singleValue) {
-    marks[state.minimum] ??= '';
-    return { step: null, marks, precisionLimited: false };
-  }
+  if (state.singleValue) return { step: null, marks, precisionLimited: false };
   if (track.step > 0) {
     const digits = (String(track.step).split('.')[1] ?? '').length;
     const supported = [track.minimum, track.maximum, track.step].every(
@@ -66,16 +73,22 @@ const widget = computed(() => {
     );
     return { step: track.step, marks, precisionLimited: !supported };
   }
-  // A marks-only track keeps an open or sub-unit interval selectable.
-  const span = state.maximum - state.minimum;
-  const positions = Array.from({ length: 101 }, (_, index) => state.minimum + span * (index / 100));
-  for (const value of positions) if (state.accepts(value)) marks[value] ??= '';
-  for (const value of [state.minimum, state.maximum, state.position]) marks[value] ??= '';
+  addContinuousMarks(state, marks);
   return { step: null, marks, precisionLimited: false };
 });
 
-function usableMarks(state: ReturnType<typeof sliderState>, authored?: SliderProps['marks']) {
-  const marks: NonNullable<SliderProps['marks']> = {};
+type Marks = NonNullable<SliderProps['marks']>;
+
+function sliderMarks(state: ReturnType<typeof sliderState>, authored?: Marks): Marks {
+  if (!state.usable) return {};
+  const { mapped, minimum, maximum, singleValue } = state;
+  const endpoints: Marks = { [mapped ? 0 : minimum]: String(minimum) };
+  if (!singleValue) endpoints[mapped?.maximum ?? maximum] = String(maximum);
+  return { ...endpoints, ...authoredMarks(state, authored) };
+}
+
+function authoredMarks(state: ReturnType<typeof sliderState>, authored?: Marks): Marks {
+  const marks: Marks = {};
   for (const [value, mark] of Object.entries(authored ?? {})) {
     const number = Number(value);
     if (!state.accepts(number)) continue;
@@ -85,9 +98,33 @@ function usableMarks(state: ReturnType<typeof sliderState>, authored?: SliderPro
   return marks;
 }
 
+function addContinuousMarks(state: ReturnType<typeof sliderState>, marks: Marks) {
+  // A marks-only track keeps an open or sub-unit interval selectable.
+  const span = state.maximum - state.minimum;
+  const positions = Array.from({ length: 101 }, (_, index) => state.minimum + span * (index / 100));
+  for (const value of positions) if (state.accepts(value)) marks[value] ??= '';
+  marks[state.position] ??= '';
+}
+
 const marksLimited = computed(() => widget.value.precisionLimited);
-const { track, field, disabled, canClear, change, confirm, clear, confirmKey, commit } =
-  useSliderControl(binding, slider, marksLimited, determineClearValue(0));
+const {
+  track,
+  field,
+  disabled,
+  unavailable,
+  canClear,
+  change,
+  confirm,
+  clear,
+  confirmKey,
+  commit,
+  valueText,
+} = useSliderControl(binding, slider, marksLimited, determineClearValue(0));
+const tipFormatter = computed(() =>
+  nativeProps.value.tipFormatter === undefined
+    ? () => valueText.value
+    : nativeProps.value.tipFormatter,
+);
 
 function commitMarkKey(event: KeyboardEvent) {
   if (disabled.value || widget.value.step !== null || !isSliderKey(event, slider.value.singleValue))

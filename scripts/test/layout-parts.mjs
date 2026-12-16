@@ -253,6 +253,63 @@ async function testVerticalWeights(page, tag) {
   await form.evaluate((el) => el.remove());
 }
 
+async function testSpacerDimensions(page, tag) {
+  const spacer = (part, size, layout, rule) => ({
+    type: 'Spacer',
+    size,
+    options: { part, layout },
+    rule,
+  });
+  const form = await mount(
+    page,
+    tag,
+    {
+      type: 'HorizontalLayout',
+      options: { gap: '-8px' },
+      elements: [
+        spacer('default', undefined),
+        spacer('invalid', '-12px'),
+        spacer('zero', 0),
+        spacer('hidden', 64, undefined, hiddenRule),
+        spacer('push', 0, { weight: 2 }),
+        {
+          ...label('Remaining space', 'last'),
+          options: { part: 'last', layout: { width: '12p' } },
+        },
+      ],
+    },
+    { jsonformsExtended: { layoutDefaults: { gap: '12px' } } },
+  );
+  try {
+    await form.getByText('Remaining space').waitFor();
+    await expectSlots(form, ['default', 'invalid', 'zero', 'push', 'last']);
+    const items = await form.locator('[data-part]').evaluateAll((elements) =>
+      elements.map((element) => {
+        const { left, right, width } = element.getBoundingClientRect();
+        return { left, right, width };
+      }),
+    );
+    assert.deepEqual(
+      items.slice(0, 3).map(({ width }) => width),
+      [32, 32, 0],
+    );
+    assert.deepEqual(
+      items.slice(1).map(({ left }, index) => left - items[index].right),
+      [12, 12, 12, 12],
+    );
+    assert.ok(Math.abs(items[3].width - 2 * items[4].width) < 0.1);
+    assert.equal(await form.locator('.jsonforms-spacer[aria-hidden="true"]').count(), 4);
+    const diagnostics = await form.evaluate((element) => element.layoutDiagnostics);
+    assert.ok(diagnostics.some((message) => message.includes('options.gap is invalid')));
+    assert.ok(
+      diagnostics.some((message) => message.includes('width must be a non-negative dimension')),
+    );
+    assert.ok(diagnostics.some((message) => message.includes('Spacer size')));
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
 async function testVerticalSpacing(page, tag) {
   const form = await mount(
     page,
@@ -371,6 +428,108 @@ async function testSplitterSizes(page, tag) {
   await form.evaluate((el) => el.remove());
 }
 
+async function testWeightedSplitterVisibility(page, tag) {
+  const form = await mount(page, tag, {
+    type: 'HorizontalLayout',
+    options: { variant: 'splitter', gap: 0 },
+    elements: [
+      pane('Small pane', 'small', { weight: 1 }),
+      pane('Conditional pane', 'conditional', { weight: 10 }, hiddenRule),
+      pane('Large pane', 'large', { weight: 9 }),
+    ],
+  });
+  await form.evaluate((el) => Object.assign(el.style, { width: '640px', display: 'block' }));
+  const small = form.locator('[data-part="small"]');
+  const conditional = form.locator('[data-part="conditional"]');
+  const widths = () =>
+    form
+      .locator('[data-split-pane]')
+      .evaluateAll((elements) => elements.map((el) => el.getBoundingClientRect().width));
+  const assertShares = async (shares) => {
+    const sizes = await widths();
+    const total = sizes.reduce((sum, width) => sum + width, 0);
+    assert.equal(sizes.length, shares.length);
+    shares.forEach((share, index) => {
+      assert.ok(Math.abs(sizes[index] - total * share) < 1, `Unexpected pane widths: ${sizes}`);
+    });
+  };
+  try {
+    await small.waitFor();
+    if (tag.endsWith('-shadcn')) {
+      await form.locator('[data-slot="resizable-panel-group"]').waitFor();
+    }
+    await assertShares([0.1, 0.9]);
+    const original = await small.elementHandle();
+    try {
+      await form.evaluate((el) => (el.data = { show: true }));
+      await conditional.waitFor();
+      await assertShares([0.05, 0.5, 0.45]);
+      await form.evaluate((el) => (el.data = { show: false }));
+      await conditional.waitFor({ state: 'hidden' });
+      await assertShares([0.1, 0.9]);
+      assert.equal(await small.evaluate((el, before) => el === before, original), true);
+    } finally {
+      await original.dispose();
+    }
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testSplitterRtl(page, tag) {
+  const form = await mount(page, tag, {
+    type: 'HorizontalLayout',
+    options: { variant: 'splitter', gap: 0 },
+    elements: [
+      pane('Inline start', 'start', { weight: 1 }),
+      pane('Middle pane', 'middle', { weight: 1 }),
+      pane('Inline end', 'end', { weight: 1 }),
+    ],
+  });
+  await form.evaluate((el) => {
+    Object.assign(el.style, { width: '640px', display: 'block' });
+    el.setAttribute('rtl', 'true');
+  });
+  const start = form.locator('[data-part="start"]');
+  const divider = form.getByRole('separator').first();
+  const widths = () =>
+    form
+      .locator('[data-split-pane]')
+      .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().width));
+  try {
+    await divider.waitFor();
+    assert.equal(await divider.evaluate((el) => getComputedStyle(el).direction), 'rtl');
+    assert.ok((await start.boundingBox()).x > (await divider.boundingBox()).x);
+    const [initial, middle, end] = await widths();
+    await divider.press('ArrowRight');
+    assert.ok((await widths())[0] < initial);
+    await divider.press('ArrowLeft');
+    assert.ok(Math.abs((await widths())[0] - initial) < 1);
+
+    const handle = await divider.boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(handle.x - 20, handle.y + handle.height / 2, { steps: 4 });
+    } finally {
+      await page.mouse.up();
+    }
+    assert.ok((await widths())[0] > initial);
+
+    await divider.press('Home');
+    const home = await widths();
+    assert.ok(home[0] < 1, `Home pane widths: ${home}`);
+    assert.ok(Math.abs(home[2] - end) < 1);
+    await divider.press('End');
+    const maximum = await widths();
+    assert.ok(Math.abs(maximum[0] - initial - middle) < 1, `End pane widths: ${maximum}`);
+    assert.ok(Math.abs(maximum[2] - end) < 1);
+    assert.deepEqual(await form.evaluate((el) => el.data), { show: false });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 async function testStaticVerticalSplitter(page, tag) {
   const definition = (height) => ({
     type: 'VerticalLayout',
@@ -408,6 +567,94 @@ async function testStaticVerticalSplitter(page, tag) {
   assert.equal(nextFixed, 80);
   assert.ok(Math.abs(nextOne - one - 20) < 0.1);
   await form.evaluate((el) => el.remove());
+}
+
+async function testVerticalSplitterContentBasis(page, tag) {
+  const definition = (height) => ({
+    type: 'VerticalLayout',
+    options: { variant: 'splitter', height, resizable: false },
+    elements: [
+      pane('Natural height', 'natural'),
+      pane('One share', 'one', { weight: 1 }),
+      pane('Three shares', 'three', { weight: 3 }),
+    ],
+  });
+  const form = await mount(page, tag, definition(320));
+  const heightOf = async (part) =>
+    (await form.locator(`[data-part="${part}"]`).boundingBox()).height;
+  try {
+    await form.getByText('Natural height', { exact: true }).waitFor();
+    const natural = await heightOf('natural');
+    const one = await heightOf('one');
+    const three = await heightOf('three');
+    await form.evaluate((el, uischema) => (el.uischema = uischema), definition(400));
+    const splitter = form.locator('[data-split-layout="column"]');
+    await splitter.and(form.locator('[style*="height: 400px"]')).waitFor();
+    assert.ok(Math.abs((await heightOf('natural')) - natural) < 0.1);
+    assert.ok(Math.abs((await heightOf('one')) - one - 20) < 0.1);
+    assert.ok(Math.abs((await heightOf('three')) - three - 60) < 0.1);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testSplitterHostUpdates(page, tag) {
+  const definition = {
+    type: 'HorizontalLayout',
+    options: { variant: 'splitter', gap: 0 },
+    elements: [
+      { type: 'Spacer', size: 96, options: { part: 'spacer' } },
+      pane('Original pane', 'remaining', { weight: 1 }),
+    ],
+  };
+  const form = await mount(page, tag, definition);
+  await form.evaluate((element) =>
+    Object.assign(element.style, { width: '480px', display: 'block' }),
+  );
+  const divider = form.getByRole('separator');
+  const spacer = form.locator('[data-part="spacer"]');
+  const width = async () => (await spacer.boundingBox()).width;
+  const replace = (uischema) =>
+    form.evaluate((element, next) => (element.uischema = next), uischema);
+  try {
+    await divider.waitFor();
+    assert.equal(await width(), 96);
+    await divider.press('ArrowRight');
+    const resized = await width();
+    assert.ok(resized > 96);
+    await replace(definition);
+    assert.equal(await width(), resized);
+
+    const handle = await divider.boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    try {
+      await replace({
+        ...definition,
+        elements: [{ ...definition.elements[0], size: 144 }, definition.elements[1]],
+      });
+      assert.equal(await width(), 144);
+      await page.mouse.move(handle.x + 40, handle.y + handle.height / 2);
+      assert.equal(await width(), 144);
+    } finally {
+      await page.mouse.up();
+    }
+
+    await divider.press('ArrowRight');
+    assert.ok((await width()) > 144);
+    await replace({
+      ...definition,
+      elements: [
+        { ...definition.elements[0], size: 144 },
+        pane('Replacement pane', 'remaining', { weight: 1 }),
+      ],
+    });
+    await form.getByText('Replacement pane').waitFor();
+    assert.equal(await width(), 144);
+    assert.deepEqual(await form.evaluate((element) => element.data), { show: false });
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
 }
 
 async function testGroupSizingDiagnostics(page, tag) {
@@ -448,11 +695,16 @@ export async function testLayoutParts(page, tag) {
   await testGroupSizingDiagnostics(page, tag);
   await testPortableRow(page, tag);
   await testPortableWrap(page, tag);
+  await testSpacerDimensions(page, tag);
   await testVerticalWeights(page, tag);
   await testVerticalSpacing(page, tag);
   if (tag.endsWith('-vuetify')) await testVuetifyNativeColumn(page, tag);
   await testSplitterSizes(page, tag);
+  await testWeightedSplitterVisibility(page, tag);
+  await testSplitterRtl(page, tag);
+  await testSplitterHostUpdates(page, tag);
   await testStaticVerticalSplitter(page, tag);
+  await testVerticalSplitterContentBasis(page, tag);
   const form = await mount(page, tag, {
     type: 'Categorization',
     elements: [

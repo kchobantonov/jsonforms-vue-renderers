@@ -4,7 +4,7 @@
     :uischema="uischema"
     :path="path"
     :enabled="enabled"
-    :readonly="readonly"
+    :readonly="branchReadonly"
     :renderers="renderers"
     :cells="cells"
   />
@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
-import { Resolve, type JsonSchema } from '@jsonforms/core';
+import { isInherentlyReadonly, Resolve, type JsonSchema } from '@jsonforms/core';
 import { rendererProps, useJsonForms } from '@jsonforms/vue';
 import { computed, provide, reactive, toRefs, type PropType } from 'vue';
 import {
@@ -20,6 +20,7 @@ import {
   branchErrors,
   branchValidator,
   mergeBranchErrors,
+  schemaIsReadonly,
   sharePendingEdits,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
@@ -29,6 +30,19 @@ const props = defineProps({
   validationSchema: Object as PropType<JsonSchema>,
 });
 const parent = useJsonForms();
+const authoredSchema = computed(() => props.validationSchema ?? props.schema);
+const branchReadonly = computed(() => {
+  const core = parent.core;
+  const locked = schemaIsReadonly(authoredSchema.value, core?.schema ?? props.schema, core?.ajv);
+  return isInherentlyReadonly(
+    { jsonforms: parent },
+    props,
+    props.uischema,
+    locked ? { readOnly: true } : undefined,
+    core?.data,
+    parent.config,
+  );
+});
 const validator = computed(() => {
   const core = parent.core;
   if (
@@ -38,7 +52,7 @@ const validator = computed(() => {
     !(props.validateActiveBranch ?? parent.config?.validateActiveBranch ?? true)
   )
     return;
-  return branchValidator(core.ajv, props.validationSchema ?? props.schema, core.schema);
+  return branchValidator(core.ajv, authoredSchema.value, core.schema);
 });
 const localErrors = computed(() => {
   const validate = validator.value;

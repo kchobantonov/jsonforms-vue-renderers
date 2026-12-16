@@ -23,18 +23,17 @@
 </template>
 
 <script setup lang="ts">
-import { stringEnumSuggestions, useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
+import { stringEnumSuggestions } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { AutoComplete } from 'ant-design-vue';
 import { computed, mergeProps } from 'vue';
-import { determineClearValue, useAntdvControl } from '../util';
+import { determineClearValue, useAntdvTextControl } from '../util';
 import ClearableTextField from './ClearableTextField.vue';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isControlDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const clearValue = determineClearValue('');
 const {
   control,
   appliedOptions,
@@ -42,25 +41,19 @@ const {
   clearable,
   controlWrapper,
   handleBlur,
-  flushTextChange,
-  pendingTextValue,
   handleFocus,
   onChange,
   styles,
-} = useAntdvControl(
+  text: { value, events: textInput, commitText, clearText },
+} = useAntdvTextControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => value || clearValue,
-  300,
+  determineClearValue(''),
 );
 const options = computed(() =>
-  (stringEnumSuggestions(control.value.schema) ?? []).map((value) => ({ value })),
+  (stringEnumSuggestions(control.value.schema, control.value.rootSchema) ?? []).map((value) => ({
+    value,
+  })),
 );
-const {
-  value,
-  events: textInput,
-  commitText,
-  clearText,
-} = useTextInput(control, appliedOptions, flushTextChange, onChange, undefined, pendingTextValue);
 function commitSuggestion(value: unknown) {
   if (typeof value === 'string') commitText(value);
   else onChange(value);

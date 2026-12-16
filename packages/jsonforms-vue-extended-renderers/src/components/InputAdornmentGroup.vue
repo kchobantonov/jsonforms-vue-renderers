@@ -3,6 +3,8 @@
     <span v-for="(entry, index) in entries" :key="index" class="jsonforms-input-adornment">
       <span
         v-bind="entry.attributes"
+        :aria-describedby="entry.tooltip ? entry.tooltipId : undefined"
+        :tabindex="entry.tooltip ? 0 : undefined"
         @focus="showTooltip"
         @pointerenter="showTooltip"
         @blur="leaveTooltip"
@@ -39,32 +41,42 @@ const icons = new Map([
 ]);
 type DisplayAdornment = {
   text: string;
-  attributes: Record<string, string | number | undefined>;
+  attributes?: Record<string, string>;
   tooltip?: string;
   tooltipId?: string;
 };
+function localize(i18n: string | undefined, part: string, fallback: string) {
+  return i18n ? translate.value(`${i18n}.${part}`, fallback) : fallback;
+}
+
+function describeIcon(entry: Extract<InputAdornment, { label: string }>): DisplayAdornment {
+  const label = localize(entry.i18n, 'label', entry.label);
+  return {
+    text: icons.get(entry.icon) ?? label,
+    attributes: { role: 'img', 'aria-label': label },
+  };
+}
+
+function describeAdornment(
+  entry: Exclude<InputAdornment, { decorative: true }>,
+  index: number,
+): DisplayAdornment {
+  const text =
+    entry.kind === 'icon'
+      ? describeIcon(entry)
+      : { text: localize(entry.i18n, 'text', entry.text) };
+  return {
+    ...text,
+    tooltip: entry.tooltip ? localize(entry.i18n, 'tooltip', entry.tooltip) : undefined,
+    tooltipId: tooltipId(index),
+  };
+}
+
 const entries = computed(() =>
   props.entries.flatMap((entry, index): DisplayAdornment[] => {
-    const icon = entry.kind === 'icon' ? icons.get(entry.icon) : undefined;
-    if (entry.kind === 'icon' && entry.decorative) {
-      return icon ? [{ text: icon, attributes: { 'aria-hidden': 'true' } }] : [];
-    }
-    const localized = (key: string, value: string) =>
-      entry.i18n ? translate.value(`${entry.i18n}.${key}`, value) : value;
-    const label =
-      entry.kind === 'icon' ? localized('label', entry.label) : localized('text', entry.text);
-    const tooltip = entry.tooltip ? localized('tooltip', entry.tooltip) : undefined;
-    return [
-      {
-        text: icon ?? label,
-        attributes: {
-          ...(entry.kind === 'icon' ? { role: 'img', 'aria-label': label } : {}),
-          ...(tooltip ? { 'aria-describedby': tooltipId(index), tabindex: 0 } : {}),
-        },
-        tooltip,
-        tooltipId: tooltipId(index),
-      },
-    ];
+    if (entry.kind === 'text' || !entry.decorative) return [describeAdornment(entry, index)];
+    const icon = icons.get(entry.icon);
+    return icon ? [{ text: icon, attributes: { 'aria-hidden': 'true' } }] : [];
   }),
 );
 

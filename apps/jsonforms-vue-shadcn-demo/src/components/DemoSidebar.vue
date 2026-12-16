@@ -15,7 +15,8 @@
       </DialogHeader>
       <ExampleNavigation
         v-model="search"
-        :examples="examples"
+        v-model:source="source"
+        :matches="matches"
         :active-example="activeExample"
         @select="select"
       />
@@ -24,7 +25,8 @@
   <aside v-else-if="open" class="sidebar">
     <ExampleNavigation
       v-model="search"
-      :examples="examples"
+      v-model:source="source"
+      :matches="matches"
       :active-example="activeExample"
       @select="select"
     />
@@ -32,8 +34,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useDemoMediaQuery } from '@chobantonov/jsonforms-vue-demo-common';
+import {
+  useDemoMediaQuery,
+  useExampleFilter,
+  type ExampleLink,
+} from '@chobantonov/jsonforms-vue-demo-common';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Dialog,
@@ -45,11 +50,11 @@ import {
 import { XIcon } from '@lucide/vue';
 import ExampleNavigation from './ExampleNavigation.vue';
 
-defineProps<{ examples: ReadonlyArray<{ name: string; label: string }>; activeExample: string }>();
+const props = defineProps<{ examples: readonly ExampleLink[]; activeExample: string }>();
 const emit = defineEmits<{ select: [name: string]; restoreFocus: [] }>();
 const open = defineModel<boolean>('open', { required: true });
 const compact = useDemoMediaQuery('(max-width: 700px)');
-const search = ref('');
+const { search, source, matches } = useExampleFilter(() => props.examples);
 
 function select(name: string) {
   emit('select', name);

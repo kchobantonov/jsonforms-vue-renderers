@@ -1,9 +1,10 @@
 <template>
-  <CollectionFeedback :control="control" :reveal="reveal">
-    <template #reveal="{ label, reveal: openItem }">
-      <VBtn type="button" variant="text" size="small" @click="openItem">{{ label }}</VBtn>
-    </template>
-  </CollectionFeedback>
+  <CollectionFeedback
+    :summary-button="VBtn"
+    :summary-button-props="{ variant: 'text', size: 'small', type: 'button' }"
+    :control="control"
+    :reveal="reveal"
+  />
 </template>
 
 <script setup lang="ts">

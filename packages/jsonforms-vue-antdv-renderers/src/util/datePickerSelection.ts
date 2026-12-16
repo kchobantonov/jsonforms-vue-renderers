@@ -1,3 +1,4 @@
+import { formatCalendarPeriodDate } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useTranslator } from '@jsonforms/vue';
 import { Button } from 'ant-design-vue';
 import type { VueNode } from 'ant-design-vue/es/_util/type';
@@ -7,16 +8,26 @@ import type { TemporalOptions } from './temporalPanel';
 
 type DateValue = Dayjs | string | null;
 
+export function normalizeDatePickerSelection(
+  value: DateValue,
+  picker: 'date' | 'month' | 'year',
+  bounds: { min?: string; max?: string },
+) {
+  if (!value || typeof value === 'string' || picker === 'date') return value;
+  return formatCalendarPeriodDate(value, picker, bounds);
+}
+
 export function useDatePickerSelection(
   options: Readonly<Ref<TemporalOptions>>,
   value: Readonly<Ref<Dayjs | null | undefined>>,
+  editable: Readonly<Ref<boolean>>,
   onChange: (date: DateValue) => void,
   allows: (date: Dayjs | string) => boolean,
 ) {
   const visible = shallowRef(false);
   const draft = shallowRef<Dayjs | string>();
   const staged = computed(() => options.value.showActions === true);
-  const open = computed(() => (staged.value ? visible.value : undefined));
+  const open = computed(() => editable.value && (staged.value ? visible.value : undefined));
   const preview = computed(() => draft.value ?? value.value);
   const translate = useTranslator(true);
   let selectedThisTick = false;
@@ -29,15 +40,19 @@ export function useDatePickerSelection(
     draft.value = undefined;
     visible.value = false;
   }
+  watch(editable, (enabled) => {
+    if (!enabled) cancel();
+  });
 
   function confirm() {
     const next = draft.value;
-    if (!next || !allows(next)) return;
+    if (!editable.value || !next || !allows(next)) return;
     cancel();
     onChange(next);
   }
 
   function change(next: DateValue) {
+    if (!editable.value) return;
     if (!next || !staged.value) {
       cancel();
       onChange(next);
@@ -53,7 +68,7 @@ export function useDatePickerSelection(
   }
 
   function openChange(next: boolean) {
-    if (!staged.value) return;
+    if (!staged.value || !editable.value) return;
     if (next) visible.value = true;
     else if (!selectedThisTick) cancel();
   }

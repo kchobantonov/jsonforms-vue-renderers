@@ -8,6 +8,7 @@ export interface TuplePositionOptions {
   disableRemove?: boolean;
   okLabel?: string;
   cancelLabel?: string;
+  emptyLabel?: string;
 }
 
 export interface TuplePositionBinding {

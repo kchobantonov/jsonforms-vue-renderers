@@ -7,7 +7,7 @@
   >
     <SliderField
       v-bind="field"
-      @clear="clear"
+      hide-values
       @keydown.capture="!nativeProps.noKeyboard && commitSingleKey($event)"
       @keyup="!nativeProps.noKeyboard && confirmKey($event)"
     >
@@ -25,12 +25,20 @@
         :min="track.minimum"
         :max="track.maximum"
         :model-value="track.position"
+        :thumb-label="thumbLabel"
+        :ticks="nativeProps.ticks ?? endpointTicks"
+        :show-ticks="nativeProps.showTicks ?? 'always'"
         @update:model-value="change"
-        @end="confirm"
+        @start="dragging = true"
+        @end="finishDrag"
+        @touchcancel="dragging = false"
         @focus="handleFocus"
         @blur="handleBlur"
       >
         <template #thumb-label>{{ valueText }}</template>
+        <template v-if="slider.missing || slider.invalid" #details>
+          <VMessages active :messages="valueText" />
+        </template>
         <template v-if="$slots.prepend" #prepend>
           <slot name="prepend" />
         </template>
@@ -38,16 +46,12 @@
           <slot name="append" />
         </template>
       </VSlider>
-      <template v-if="canClear" #clear="{ clear: clearAndFocus }">
-        <VBtn size="small" variant="text" type="button" @click="clearAndFocus">
-          {{ t('control.clearValue', 'Clear value') }}
-        </VBtn>
-      </template>
     </SliderField>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import { SliderField } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   sliderState,
@@ -55,15 +59,10 @@ import {
   useSliderControl,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import { computed } from 'vue';
-import {
-  rendererProps,
-  useJsonFormsControl,
-  useTranslator,
-  type RendererProps,
-} from '@jsonforms/vue';
-import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
-import { VBtn, VSlider } from 'vuetify/components';
+import { computed, shallowRef } from 'vue';
+import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
+import { ControlWrapper, determineClearValue } from '@jsonforms/vue-vuetify';
+import { VMessages, VSlider } from 'vuetify/components';
 
 defineOptions({ name: 'slider-control-renderer' });
 const props = defineProps(rendererProps<ControlElement>());
@@ -80,7 +79,6 @@ const {
   handleFocus,
   handleBlur,
 } = binding;
-const t = useTranslator();
 const slider = computed(() => sliderState(control.value.schema, control.value.data));
 const nativeProps = computed(() => {
   const options = vuetifyProps('v-slider');
@@ -109,16 +107,24 @@ const widgetLimited = computed(() => {
   const digits = Math.max(decimals(minimum), decimals(step));
   return [minimum, maximum, step].some((value) => Number(value.toFixed(digits)) !== value);
 });
-const {
-  track,
-  field,
-  unavailable,
-  canClear,
-  valueText,
-  change,
-  confirm,
-  clear,
-  confirmKey,
-  commitSingleKey,
-} = useSliderControl(binding, slider, widgetLimited, determineClearValue(0));
+const { track, field, unavailable, valueText, change, confirm, confirmKey, commitSingleKey } =
+  useSliderControl(binding, slider, widgetLimited, determineClearValue(0));
+const dragging = shallowRef(false);
+const thumbLabel = computed(() => {
+  const mode = nativeProps.value.thumbLabel ?? 'hover';
+  return mode === 'hover' && dragging.value ? 'always' : mode;
+});
+
+function finishDrag() {
+  dragging.value = false;
+  confirm();
+}
+
+const endpointTicks = computed(() => {
+  const { minimum, maximum, usable, singleValue } = slider.value;
+  if (!usable) return [];
+  const ticks = { [track.value.minimum]: String(minimum) };
+  if (!singleValue) ticks[track.value.maximum] = String(maximum);
+  return ticks;
+});
 </script>

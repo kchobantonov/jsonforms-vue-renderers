@@ -2,11 +2,12 @@
   <component :is="inTable ? CellContent : ControlWrapper" v-bind="wrapperProps">
     <component
       :is="editor"
+      ref="nativeEditor"
       :id="`${control.id}-input`"
       :class="styles.control.input"
       :disabled="!control.enabled"
       :readonly="control.readonly"
-      :autofocus="appliedOptions.focus"
+      :autofocus="appliedOptions.focus && !editorReplaced"
       :placeholder="appliedOptions.placeholder ?? maskFormat?.placeholder"
       :label="appliedOptions.hideLabel ? undefined : computedLabel"
       :aria-label="appliedOptions.hideLabel ? control.label : undefined"
@@ -15,11 +16,9 @@
       :required="control.required"
       :model-value="value"
       :counter="control.schema.maxLength"
-      v-bind="mergeProps(fieldFeedback, textInput, editorProps)"
+      v-bind="mergeProps(fieldFeedback, textInput, editorProps, tableFeedback, editorEvents)"
       :clearable="false"
-      @update:model-value="commitText($event ?? '')"
       @focus="handleFocus"
-      @blur="blur"
     >
       <template v-if="startAdornments.length" #prepend-inner>
         <InputAdornmentGroup :entries="startAdornments" edge="start" />
@@ -47,13 +46,15 @@
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import { InputAdornmentGroup } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   applyControlValueOptions,
-  createMaskFormat,
-  normalizeInputAdornments,
+  useMaskFormat,
+  useInputAdornments,
   stringEnumSuggestions,
   useDeferredChange,
+  useCellFeedbackDescription,
   useTextInput,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
@@ -63,8 +64,15 @@ import {
   useTranslator,
   type RendererProps,
 } from '@jsonforms/vue';
-import { ControlWrapper, determineClearValue, useVuetifyControl } from '@jsonforms/vue-vuetify';
-import { computed, mergeProps } from 'vue';
+import { ControlWrapper, determineClearValue } from '@jsonforms/vue-vuetify';
+import {
+  computed,
+  mergeProps,
+  nextTick,
+  shallowRef,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue';
 import { VCombobox, VIcon, VTextarea, VTextField } from 'vuetify/components';
 import CellContent from '../cells/CellContent.vue';
 import TextClearButton from '../components/TextClearButton.vue';
@@ -88,9 +96,10 @@ const {
 const inTable = computed(
   () => props.uischema.label === false && props.uischema.options?.table === true,
 );
+const { errorId, feedbackProps } = useCellFeedbackDescription(control);
 const wrapperProps = computed(() =>
   inTable.value
-    ? { errors: control.value.errors }
+    ? { errors: control.value.errors, errorId }
     : {
         ...controlWrapper.value,
         styles,
@@ -105,7 +114,7 @@ const fieldFeedback = computed(() =>
       ? { error: !!control.value.errors, hideDetails: true }
       : { error: false, errorMessages: control.value.errors },
 );
-const { change, flush, pendingValue } = useDeferredChange(
+const { change, flush, cancel, pendingValue } = useDeferredChange(
   binding.control,
   binding.handleChange,
   300,
@@ -115,13 +124,15 @@ const suggestions = computed(() => {
   const values: unknown = appliedOptions.value.suggestion;
   return Array.isArray(values) && values.every((value) => typeof value === 'string')
     ? values
-    : stringEnumSuggestions(control.value.schema);
+    : stringEnumSuggestions(control.value.schema, control.value.rootSchema);
 });
 const editor = computed(() => {
   if (maskFormat.value) return VTextField;
   if (appliedOptions.value.multi) return VTextarea;
   return suggestions.value === undefined ? VTextField : VCombobox;
 });
+const nativeEditor = shallowRef<ComponentPublicInstance>();
+const editorReplaced = shallowRef(false);
 const editorProps = computed(() => {
   if (editor.value === VTextarea) return vuetifyProps('v-textarea');
   if (editor.value === VCombobox) {
@@ -129,6 +140,7 @@ const editorProps = computed(() => {
   }
   return vuetifyProps('v-text-field');
 });
+const tableFeedback = computed(() => (inTable.value ? feedbackProps(editorProps.value) : {}));
 function update(value: string, displayedValue: string) {
   const { data, path, schema } = control.value;
   const next = applyControlValueOptions(value, schema, appliedOptions.value, data);
@@ -139,17 +151,53 @@ function blur() {
   handleBlur();
 }
 const t = useTranslator();
-const maskFormat = computed(() => createMaskFormat(appliedOptions.value));
-const startAdornments = computed(() =>
-  normalizeInputAdornments(appliedOptions.value.startAdornment),
-);
-const endAdornments = computed(() => normalizeInputAdornments(appliedOptions.value.endAdornment));
+const maskFormat = useMaskFormat(appliedOptions, control);
+const { startAdornments, endAdornments } = useInputAdornments(() => appliedOptions.value);
 const {
   value,
   events: textInput,
   commitText,
   clearText,
+  discardComposition,
 } = useTextInput(control, appliedOptions, flush, update, maskFormat, pendingValue);
+
+const editorEvents = computed(() => {
+  const current = editor.value;
+  return {
+    'onUpdate:modelValue': (text?: string | null) => {
+      if (current === editor.value) commitText(text ?? '');
+    },
+    onBlur: () => {
+      if (current === editor.value) blur();
+    },
+  };
+});
+
+watch(editor, (current, _previous, onCleanup) => {
+  editorReplaced.value = true;
+  cancel();
+  discardComposition();
+  isFocused.value = false;
+  const element: unknown = nativeEditor.value?.$el;
+  if (!(element instanceof HTMLElement)) return;
+  const root = element.getRootNode();
+  if (!(root instanceof Document || root instanceof ShadowRoot)) return;
+  if (!element.contains(root.activeElement)) return;
+  const document = element.ownerDocument;
+  const previousFocus = document.activeElement;
+  let stale = false;
+  onCleanup(() => (stale = true));
+  void nextTick(() => {
+    if (stale || current !== editor.value || !control.value.enabled) return;
+    if (root.activeElement && root.activeElement !== document.body) return;
+    if (document.activeElement !== previousFocus && document.activeElement !== document.body)
+      return;
+    const replacement: HTMLElement | undefined = nativeEditor.value?.$el;
+    replacement?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea')?.focus({
+      preventScroll: true,
+    });
+  });
+});
 const showClear = computed(
   () => clearable.value && control.value.enabled && !control.value.readonly && !!value.value,
 );

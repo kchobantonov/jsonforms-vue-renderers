@@ -9,6 +9,7 @@
     @keydown="resizeWithKeyboard"
   >
     <VPane
+      :id="primaryPaneId"
       :class="[paneClass, primaryClass]"
       :size="split ? size : 100"
       :min-size="minSize"
@@ -30,7 +31,7 @@
 
 <script setup lang="ts">
 import { useSplitPanePair } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
+import { computed, useId, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import VPane from './VPane.vue';
 import VSplitpanes from './VSplitpanes.vue';
 
@@ -52,11 +53,13 @@ const props = withDefaults(
 );
 const horizontal = computed(() => props.stacked || props.orientation === 'bottom');
 const splitter = useTemplateRef<ComponentPublicInstance>('splitter');
+const primaryPaneId = useId();
 const { size, rememberSize, resizeWithKeyboard } = useSplitPanePair(
   splitter,
   props.initialSize,
   () => ({
     label: props.label,
+    primaryPaneId,
     enabled: props.split && props.resizable && !props.stacked,
     minSize: props.minSize,
     maxSize: props.maxSize,

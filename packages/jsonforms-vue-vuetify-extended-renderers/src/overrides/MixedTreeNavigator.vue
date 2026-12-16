@@ -50,6 +50,11 @@
       <span v-else class="jsonforms-vuetify-mixed-tree-label">
         <JsonTypeIcon :type="item.jsonType" />
         <span>{{ item.title }}</span>
+        <PropertyNameIndicator
+          :name="item.segments[item.segments.length - 1] ?? ''"
+          :message="propertyNameMessage(item)"
+          :tooltip="ActionTooltip"
+        />
       </span>
     </template>
     <template #append="{ item }">
@@ -91,7 +96,8 @@
 </template>
 
 <script setup lang="ts">
-import { JsonTypeIcon } from '@chobantonov/jsonforms-vue-extended-renderers';
+import ActionTooltip from '../components/ActionTooltip.vue';
+import { JsonTypeIcon, PropertyNameIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   flattenMixedTree,
   type MixedTreeNode,
@@ -110,6 +116,7 @@ const {
   openedNodeIds,
   primitiveToggleLabel,
   renameError,
+  propertyNameMessage,
   renameInputEvents,
   renameValue,
   renamingNodeId,

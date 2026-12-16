@@ -4,12 +4,7 @@
       v-if="!mixed.showStructuredPanel"
       :id="`${control.id}-input-selector`"
       class="jsonforms-shadcn-mixed-selector-field"
-      v-bind="mixed.selectorPresentation"
-      :value="mixed.selectValue"
-      :items="mixed.mixedTypeOptions"
-      :clearable="mixed.canClear"
-      :disabled="!control.enabled || control.readonly"
-      :invalid="!!control.errors"
+      v-bind="selectorProps"
       @change="mixed.handleSelectChange"
       @focus="handleFocus"
       :nested="mixed.isNestedComplexType"
@@ -45,121 +40,55 @@
     >
       <template #selector>
         <MixedTypeSelect
-          :id="`${control.id}${mixed.showTreeView ? '-tree' : ''}-input-selector`"
+          :id="structuredSelectorId"
           class="jsonforms-shadcn-mixed-selector-field jsonforms-shadcn-mixed-selector"
           structured
-          v-bind="mixed.selectorPresentation"
-          :value="mixed.selectValue"
-          :items="mixed.mixedTypeOptions"
-          :clearable="mixed.canClear"
-          :disabled="!control.enabled || control.readonly"
-          :invalid="!!control.errors"
+          v-bind="selectorProps"
           @click.stop
           @change="mixed.handleSelectChange"
           @focus="handleFocus"
           @blur="handleBlur"
         />
       </template>
-      <ResizablePanelGroup
-        v-if="mixed.showTreeView"
-        class="jsonforms-shadcn-mixed-tree-layout"
-        direction="horizontal"
-      >
-        <ResizablePanel :default-size="25" :min-size="15" :max-size="70">
-          <MixedTreeNavigator :mixed="tree" />
-        </ResizablePanel>
-        <ResizableHandle
-          class="jsonforms-shadcn-mixed-splitter"
-          :aria-label="t('mixed.resize', 'Resize tree pane')"
-        />
-        <ResizablePanel>
-          <MixedTreeViewport pane="detail" class="jsonforms-shadcn-mixed-detail-pane">
-            <MixedTreeBreadcrumbs :items="mixed.breadcrumbs" @navigate="mixed.selectSegments" />
-            <MixedTreeDetail
-              v-if="mixed.selectedNode && mixed.detail"
-              :key="mixed.selectedNode.nodeId"
-              :node="mixed.selectedNode"
-              :detail="mixed.detail"
-              :root-value="control.data"
-              :root-schema="control.rootSchema"
-              :renderers="control.renderers"
-              :cells="control.cells"
-              :update-node="mixed.updateIsolatedNode"
-              :dynamic-property-context="IsDynamicPropertyContext"
-              content-class="jsonforms-shadcn-mixed-content"
-              @navigate="mixed.selectSegments"
-            >
-              <template #type-selector="{ selector }">
-                <MixedTypeSelect v-bind="selector" compact />
-              </template>
-            </MixedTreeDetail>
-          </MixedTreeViewport>
-        </ResizablePanel>
-      </ResizablePanelGroup>
+      <MixedTreePanel v-if="mixed.showTreeView" :tree="tree" :control="control" />
       <DispatchRenderer
-        v-else-if="mixed.schema && mixed.uischema"
+        v-else
         class="jsonforms-shadcn-mixed-content"
-        :schema="mixed.schema"
-        :uischema="mixed.uischema"
-        :path="mixed.selected?.path ?? props.path"
-        :renderers="control.renderers"
-        :cells="control.cells"
-        :enabled="control.enabled"
-        :readonly="control.readonly"
+        v-bind="mixed.structuredBranch!"
       />
     </MixedExpansionPanel>
 
     <DispatchRenderer
-      v-else-if="mixed.showStandaloneBranch && mixed.schema && mixed.uischema"
+      v-else-if="mixed.standaloneBranch"
       class="jsonforms-shadcn-mixed-content"
-      :schema="mixed.schema"
-      :uischema="mixed.uischema"
-      :path="mixed.selected?.path ?? props.path"
-      :renderers="control.renderers"
-      :cells="control.cells"
-      :enabled="control.enabled"
-      :readonly="control.readonly"
+      v-bind="mixed.standaloneBranch"
     />
   </div>
 </template>
 
 <script setup lang="ts">
 import type { ControlElement } from '@jsonforms/core';
-import {
-  rendererProps,
-  useJsonFormsControl,
-  useTranslator,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
-  MixedTreeDetail,
-  MixedTreeViewport,
   MixedConfirmationDialogs,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
-import { reactive, useTemplateRef, provide } from 'vue';
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from '@jsonforms-vue-shadcn-ui/resizable';
+import { computed, reactive, useTemplateRef, provide } from 'vue';
 import MixedConfirmationDialog from './components/MixedConfirmationDialog.vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import MixedExpansionPanel from './components/MixedExpansionPanel.vue';
-import MixedTreeBreadcrumbs from './components/MixedTreeBreadcrumbs.vue';
-import MixedTreeNavigator from './components/MixedTreeNavigator.vue';
+import MixedTreePanel from './components/MixedTreePanel.vue';
 import MixedTypeSelect from './components/MixedTypeSelect.vue';
 import { IsDynamicPropertyContext, useShadcnControl } from '../util';
 
 const props = defineProps(rendererProps<ControlElement>());
 const input = useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 const mixedRoot = useTemplateRef<HTMLElement>('mixedRoot');
-const t = useTranslator();
 
 provide(IsDynamicPropertyContext, true);
 
-const { control, appliedOptions, clearable, handleBlur, handleFocus } = input;
+const { appliedOptions, clearable, handleBlur, handleFocus } = input;
 const tree = useMixedControl({
   ...input,
   mixedRoot,
@@ -168,4 +97,17 @@ const tree = useMixedControl({
   restrict: () => appliedOptions.value.restrict !== false,
 });
 const mixed = reactive(tree);
+const { control } = tree;
+
+const structuredSelectorId = computed(
+  () => `${control.value.id}${mixed.showTreeView ? '-tree' : ''}-input-selector`,
+);
+const selectorProps = computed(() => ({
+  ...mixed.selectorPresentation,
+  value: mixed.selectValue,
+  items: mixed.mixedTypeOptions,
+  clearable: mixed.canClear,
+  disabled: !control.value.enabled || control.value.readonly,
+  invalid: !!control.value.errors,
+}));
 </script>

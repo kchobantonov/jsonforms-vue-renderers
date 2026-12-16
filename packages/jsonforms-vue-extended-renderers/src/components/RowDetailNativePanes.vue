@@ -1,6 +1,7 @@
 <template>
   <div class="jsonforms-native-detail-panes" :style="{ '--detail-table-size': percentage + '%' }">
     <div
+      :id="primaryPaneId"
       class="jsonforms-detail-table-region"
       :class="{ 'jsonforms-native-detail-primary-pane': visible && !stacked }"
     >
@@ -12,6 +13,7 @@
       role="separator"
       tabindex="0"
       :aria-label="label"
+      :aria-controls="primaryPaneId"
       :aria-orientation="orientation === 'bottom' ? 'horizontal' : 'vertical'"
       :aria-valuenow="Math.round(percentage)"
       :aria-valuemin="minSize"
@@ -26,11 +28,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, useId } from 'vue';
 
 import { defaultDetailPaneSizes, type DetailPaneOptions } from '../util/detailPaneOptions';
 
 const props = withDefaults(defineProps<DetailPaneOptions>(), defaultDetailPaneSizes);
+const primaryPaneId = useId();
 const percentage = ref(props.initialSize);
 const drag = ref<{ start: number; pointer: number; size: number; percentage: number }>();
 

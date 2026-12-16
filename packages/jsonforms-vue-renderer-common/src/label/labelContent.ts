@@ -7,7 +7,7 @@ import {
   hasExpressions,
   splitTemplate,
 } from './interpolate';
-import { escapeLabelMarkdown } from './labelInterpolation';
+import { escapeLabelMarkdown, literalTemplateText } from './labelInterpolation';
 import { textParamSpansEnabled } from './textParamSpans';
 
 type Evaluator = typeof import('./celTemplate');
@@ -45,6 +45,17 @@ interface LabelContentOptions {
   trackParameters?: boolean;
 }
 
+function markdownParameterEscape(
+  options: NonNullable<LabelContentOptions['options']>,
+  config: LabelContentOptions['config'],
+): Parameters<Evaluator['renderTemplate']>[2] {
+  if (options.markup !== 'markdown') return;
+  const markdown = config?.jsonformsExtended?.markup?.markdown;
+  if (markdown?.enabled === false) return;
+  const allowHtml = markdown?.allowHtml === true;
+  return (value, index, segments) => escapeLabelMarkdown(value, index, segments, allowHtml);
+}
+
 export function resolveLabelContent({
   text,
   options,
@@ -60,7 +71,7 @@ export function resolveLabelContent({
   const segments = splitTemplate(text);
   if (!evaluator || !hasExpressions(segments)) {
     return {
-      text: segments.map((segment) => (segment.kind === 'literal' ? segment.text : '')).join(''),
+      text: literalTemplateText(segments),
       failures: [],
     };
   }
@@ -70,28 +81,26 @@ export function resolveLabelContent({
   const params = evaluator.resolveTextParams(
     options.textParams,
     buildNamespaceScope({
-      data: allowed ? form.core?.data : undefined,
+      get data() {
+        return form.core?.data;
+      },
       locale,
       config,
       dynamicAllowed: allowed,
       get item() {
         return item();
       },
-      context: allowed ? context() : undefined,
+      get context() {
+        return context();
+      },
     }),
     locale,
     translate,
   );
-  const markdown = config?.jsonformsExtended?.markup?.markdown;
-  const escape =
-    options.markup === 'markdown' && markdown?.enabled !== false
-      ? (value: string, index: number, segments: ReturnType<typeof splitTemplate>) =>
-          escapeLabelMarkdown(value, index, segments, markdown?.allowHtml === true)
-      : undefined;
   const result = evaluator.renderTemplate(
     segments,
     params.params,
-    escape,
+    markdownParameterEscape(options, config),
     locale,
     translate,
     trackParameters && textParamSpansEnabled(options, config),

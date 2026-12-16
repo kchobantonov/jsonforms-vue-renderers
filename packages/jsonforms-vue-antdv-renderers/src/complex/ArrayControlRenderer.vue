@@ -9,8 +9,8 @@
           type="primary"
           :class="styles.arrayList.addButton"
           :disabled="!table.canAdd"
-          aria-label="Add item"
-          title="Add item"
+          :aria-label="table.translations.addAriaLabel"
+          :title="table.translations.addTooltip"
           v-bind="antdvProps('AddButton')"
           @click="table.add"
         >
@@ -18,11 +18,7 @@
         </Button>
       </div>
     </Space>
-    <CollectionFeedback :control="table.control" :reveal="table.revealFirstError">
-      <template #reveal="{ label, reveal }">
-        <Button type="link" size="small" @click="reveal">{{ label }}</Button>
-      </template>
-    </CollectionFeedback>
+    <ArrayCollectionFeedback :control="table.control" :reveal="table.revealFirstError" />
     <ArrayPanelBody :panel="table.panel">
       <RowDetailFrame :buttons="detailButtons" :state="table.detail" :schema="table.control.schema">
         <Table
@@ -52,8 +48,8 @@
                 v-if="showSortButtons"
                 size="small"
                 :disabled="record.index === 0"
-                aria-label="Move up"
-                title="Move up"
+                :aria-label="table.translations.upAriaLabel"
+                :title="table.translations.up"
                 @click="table.moveUp(record.index)"
                 ><UpOutlined
               /></Button>
@@ -61,18 +57,18 @@
                 v-if="showSortButtons"
                 size="small"
                 :disabled="record.index === table.dataLength - 1"
-                aria-label="Move down"
-                title="Move down"
+                :aria-label="table.translations.downAriaLabel"
+                :title="table.translations.down"
                 @click="table.moveDown(record.index)"
                 ><DownOutlined
               /></Button>
               <Button
-                v-if="table.control.enabled"
+                v-if="table.editable"
                 danger
                 size="small"
                 :disabled="!table.removal.canRemove([record.index])"
-                :aria-label="`Remove item ${record.index + 1}`"
-                :title="`Remove item ${record.index + 1}`"
+                :aria-label="table.translations.removeAriaLabel"
+                :title="table.translations.removeTooltip"
                 v-bind="antdvProps('RemoveButton')"
                 @click="table.remove(record.index, $event)"
                 ><DeleteOutlined
@@ -80,7 +76,11 @@
             </Space>
           </template>
           <template #emptyText>
-            <Empty :class="styles.arrayList.noData" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
+            <Empty
+              :class="styles.arrayList.noData"
+              :image="Empty.PRESENTED_IMAGE_SIMPLE"
+              :description="table.translations.noDataMessage"
+            />
           </template>
         </Table>
         <CollectionPager
@@ -96,13 +96,13 @@
 </template>
 
 <script setup lang="ts">
+import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import CollectionPager from '../components/CollectionPager.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import {
   TableColumnResize,
   ArrayPanelBody,
-  CollectionFeedback,
   ExtendedDispatchCell as DispatchCell,
   RowDetailActions,
   RowDetailFrame,
@@ -125,7 +125,7 @@ const input = useJsonFormsArrayControl(props as RendererProps<ControlElement>);
 const appliedOptions = useControlAppliedOptions(input);
 const styles = useStyles(input.control.value.uischema);
 const antdvProps = useAntdvProps(appliedOptions);
-const model = useArrayTableControl(input, appliedOptions);
+const model = useArrayTableControl(input, appliedOptions, () => props.schema);
 const { tableRoot } = model;
 const table = proxyRefs(model);
 const { token } = theme.useToken();
@@ -133,9 +133,7 @@ const actionsKey = 'actions';
 type TableRow = { index: number };
 
 const rows = computed(() => table.visibleRows.map((index): TableRow => ({ index })));
-const showSortButtons = computed(
-  () => table.control.enabled && appliedOptions.value.showSortButtons,
-);
+const showSortButtons = computed(() => table.editable && appliedOptions.value.showSortButtons);
 const width = computed(() => table.columnWidths.tableStyle.value?.width);
 const tableStyle = computed(() => ({ width: width.value, maxWidth: '100%' }));
 const scroll = computed(() => ({ x: width.value ?? 'max-content' }));

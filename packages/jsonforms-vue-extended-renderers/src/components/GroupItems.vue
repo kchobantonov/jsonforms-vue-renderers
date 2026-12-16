@@ -1,4 +1,7 @@
 <template>
+  <p v-if="message && !layout.label" class="jsonforms-container-own-errors" data-object-validation>
+    {{ message }}
+  </p>
   <component
     :is="itemComponent ?? 'div'"
     v-for="{ element, index } in items"
@@ -18,15 +21,17 @@
       :cells="layout.cells"
     />
   </component>
+  <component :is="additional" />
 </template>
 
 <script setup lang="ts">
 import { ExtendedDispatchRenderer as DispatchRenderer } from './ExtendedDispatchRenderer';
 import type { LayoutProps, UISchemaElement } from '@jsonforms/core';
 import type { Component, CSSProperties } from 'vue';
+import { useObjectGroup } from '../util/objectValidation';
 import { normalizeLayoutPart } from '../util/layoutState';
 
-defineProps<{
+const props = defineProps<{
   layout: LayoutProps;
   items: readonly { element: UISchemaElement; index: number }[];
   itemStyle: (element: UISchemaElement, index: number) => CSSProperties;
@@ -34,4 +39,5 @@ defineProps<{
   itemClass?: string;
   itemProps?: (index: number) => Record<string, unknown> | undefined;
 }>();
+const { message, additional } = useObjectGroup(() => props.layout);
 </script>

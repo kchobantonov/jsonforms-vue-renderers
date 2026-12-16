@@ -1,19 +1,18 @@
 import {
-  arrayDefaultTranslations,
-  defaultJsonFormsI18nState,
-  getArrayTranslations,
   isDescriptionHidden,
   type ControlElement,
   type DispatchPropsOfControl,
   type DispatchPropsOfMultiEnumControl,
-  type JsonFormsSubStates,
   type JsonSchema,
   type UISchemaElement,
 } from '@jsonforms/core';
 import type { ErrorObject } from 'ajv';
-import { computed, inject, ref, type ComputedRef } from 'vue';
+import type { useJsonFormsControl } from '@jsonforms/vue';
+import { computed, ref, type ComputedRef } from 'vue';
 import { useArrayItemLabel } from '../collections/arrayItemLabel';
+import { useArrayTranslations } from '../collections/arrayTranslations';
 import { useDeferredChange } from '../interaction/useDeferredChange';
+import { useControlErrorFiltering } from '../validation/controlErrorFiltering';
 import {
   applyControlValueOptions,
   isControlEditable,
@@ -22,6 +21,8 @@ import {
   useLabelAppliedOptions,
   useLayoutAppliedOptions,
 } from './controlOptions';
+import { useMaskFormat } from './maskFormat';
+import { useTextInput } from './textInput';
 
 export function createRendererComposition<Presentation>(
   usePresentation: (
@@ -49,20 +50,10 @@ export function createRendererComposition<Presentation>(
 
     const childLabelForIndex = useArrayItemLabel(input.control);
 
-    const filteredChildErrors = computed<ErrorObject[]>(() =>
-      appliedOptions.value?.enableFilterErrorsBeforeTouch ? [] : input.control.value.childErrors,
-    );
-    const jsonforms = inject<JsonFormsSubStates>('jsonforms');
-    const translations = getArrayTranslations(
-      jsonforms?.i18n?.translate ?? defaultJsonFormsI18nState.translate,
-      arrayDefaultTranslations,
-      input.control.value.i18nKeyPrefix,
-      input.control.value.label,
-    );
+    const translations = useArrayTranslations(input.control);
     const overwrittenControl = computed(() => ({
       ...input.control.value,
-      childErrors: filteredChildErrors.value,
-      translations,
+      translations: translations.value,
     }));
 
     return {
@@ -139,36 +130,7 @@ export function createRendererComposition<Presentation>(
       flush();
     };
 
-    const filteredErrors = computed(() => {
-      if (touched.value || !appliedOptions.value.enableFilterErrorsBeforeTouch) {
-        return input.control.value.errors;
-      }
-
-      const errors = input.control.value.errors;
-      if (!errors) {
-        return '';
-      }
-
-      const keywords = appliedOptions.value.filterErrorKeywordsBeforeTouch;
-      if (!Array.isArray(keywords) || keywords.length === 0) {
-        return '';
-      }
-
-      const normalizedKeywords = keywords
-        .filter((keyword) => typeof keyword === 'string')
-        .map((keyword) => keyword.toLowerCase());
-      if (normalizedKeywords.length === 0) {
-        return '';
-      }
-
-      return errors
-        .split('\n')
-        .filter((message) => {
-          const normalizedMessage = message.toLowerCase();
-          return !normalizedKeywords.some((keyword) => normalizedMessage.includes(keyword));
-        })
-        .join('\n');
-    });
+    const filteredErrors = useControlErrorFiltering(input.control, touched);
 
     const persistentHint = computed(
       () =>
@@ -224,6 +186,26 @@ export function createRendererComposition<Presentation>(
     };
   };
 
+  const useTextControl = (
+    input: ReturnType<typeof useJsonFormsControl>,
+    clearValue: string | undefined,
+    { mask = false, nativeComposition = false } = {},
+  ) => {
+    const binding = useControl(input, (value) => value || clearValue, 300);
+    const { control, appliedOptions, flushTextChange, onChange, pendingTextValue } = binding;
+    const maskFormat = mask ? useMaskFormat(appliedOptions, control) : undefined;
+    const text = useTextInput(
+      control,
+      appliedOptions,
+      flushTextChange,
+      onChange,
+      maskFormat,
+      pendingTextValue,
+      nativeComposition,
+    );
+    return { ...binding, text, maskFormat };
+  };
+
   const useLayout = <
     T extends { config: any; uischema: UISchemaElement },
     I extends { layout: ComputedRef<T> },
@@ -252,5 +234,5 @@ export function createRendererComposition<Presentation>(
     };
   };
 
-  return { useArrayControl, useControl, useLayout, useLabel };
+  return { useArrayControl, useControl, useTextControl, useLayout, useLabel };
 }

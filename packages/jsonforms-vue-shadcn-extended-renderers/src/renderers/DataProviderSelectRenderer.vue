@@ -5,17 +5,27 @@
     :styles="styles"
     :applied-options="appliedOptions"
   >
+    <Input
+      v-if="inspectable"
+      :id="`${control.id}-input`"
+      :model-value="selectedText"
+      :aria-label="control.label"
+      :autofocus="appliedOptions.focus"
+      :aria-invalid="!!(providerError || control.errors)"
+      readonly
+    />
     <ClearableField
+      v-else
       select
       :show="clearable && control.data !== undefined && control.data !== ''"
-      :disabled="!control.enabled || control.readonly || dataProvider.loading"
-      @clear="onChange(clearValue)"
+      :disabled="disabled"
+      @clear="choose(undefined)"
     >
       <Select
+        v-bind="nativeProps"
         :model-value="control.data"
-        :disabled="!control.enabled || control.readonly || dataProvider.loading"
-        v-bind="shadcnProps('SelectRoot')"
-        @update:model-value="onChange"
+        :disabled="disabled"
+        @update:model-value="choose"
         @focus="handleFocus"
         @blur="handleBlur"
       >
@@ -53,9 +63,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@jsonforms-vue-shadcn-ui/select';
+import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import {
   DataProviderKey,
-  useDataProviderOptions,
+  useDataProviderSelect,
   type DataProvider,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { computed, inject } from 'vue';
@@ -63,6 +74,10 @@ import { computed, inject } from 'vue';
 const props = defineProps(rendererProps<ControlElement>());
 const dataProvider = inject<DataProvider | null>(DataProviderKey, null);
 const clearValue = determineClearValue('');
+const widget = useShadcnControl(
+  useJsonFormsControl(props as RendererProps<ControlElement>),
+  (value) => (value === null ? clearValue : value),
+);
 const {
   control,
   appliedOptions,
@@ -70,18 +85,11 @@ const {
   handleBlur,
   handleFocus,
   clearable,
-  onChange,
   shadcnProps,
   styles,
-} = useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>), (value) =>
-  value === null ? clearValue : value,
-);
+} = widget;
 
-const { items, providerError } = useDataProviderOptions(
-  dataProvider,
-  () => control.value.uischema.options,
-);
-const placeholder = computed(() =>
-  dataProvider?.loading ? 'Loading...' : (appliedOptions.value.placeholder ?? 'Select...'),
-);
+const nativeProps = computed(() => shadcnProps('SelectRoot'));
+const { items, providerError, disabled, inspectable, placeholder, selectedText, choose } =
+  useDataProviderSelect(dataProvider, widget, clearValue, nativeProps, 'Select...');
 </script>

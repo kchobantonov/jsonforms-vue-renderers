@@ -101,6 +101,44 @@ async function testPublishedCancel(page, tag, grid) {
   }
 }
 
+async function testReadonlyTransition(page, tag, grid) {
+  const form = await mount(page, tag, {
+    grid,
+    config: { separateReadonlyFromDisabled: true },
+    data: { staff: [data.staff[0]] },
+  });
+  const before = await changes(form);
+  const trigger = button(form, 'Edit Address');
+  const focus = page.locator(':focus');
+  try {
+    await form.evaluate((element) => {
+      element.addEventListener('validity-change', ({ detail }) => {
+        element.validity = Array.isArray(detail) ? detail[0] : detail;
+      });
+    });
+    const dialog = await open(form, 'Address');
+    const city = dialog.getByRole('textbox', { name: 'City', exact: true });
+    await city.fill('Draft before locking');
+    await city.press('Tab');
+    await form.evaluate((element) => (element.readonly = true));
+    await dialog.waitFor({ state: 'detached', timeout: 5000 });
+    await trigger.and(focus).waitFor({ timeout: 5000 });
+    assert.deepEqual(await changes(form), before);
+
+    await open(form, 'Address');
+    assert.equal(await city.inputValue(), data.staff[0].address.city);
+    assert.equal(await city.isEditable(), false);
+    assert.equal(await action(dialog, 'Apply').count(), 0);
+    assert.equal(await form.evaluate((element) => element.validity.pending), false);
+    await action(dialog, 'Cancel').press('Enter');
+    await dialog.waitFor({ state: 'detached' });
+    await trigger.and(focus).waitFor({ timeout: 5000 });
+    assert.deepEqual(await changes(form), before);
+  } finally {
+    await cleanup(form);
+  }
+}
+
 async function testClear(page, tag, grid) {
   const form = await mount(page, tag, { grid });
   const before = await changes(form);
@@ -415,6 +453,59 @@ async function testBackdropAndSchemaChanges(page, tag) {
   }
 }
 
+async function testSharedCellAfterRowMove(page, tag) {
+  const form = await mount(page, tag, { data: { staff: data.staff.slice(0, 2) } });
+  const changeRows = (operation) =>
+    form.evaluate(async (element, operation) => {
+      const {
+        staff: [first, second],
+      } = element.changes.at(-1);
+      const updated = new Promise((done) => {
+        element.addEventListener('change', () => done(element.changes.at(-1).staff), {
+          once: true,
+        });
+      });
+      switch (operation) {
+        case 'share':
+          element.data = { staff: [first, { ...second, address: first.address }] };
+          break;
+        case 'rename':
+          element.data = { staff: [first, { ...second, name: 'Updated elsewhere' }] };
+          break;
+        case 'swap':
+          element.data = { staff: [second, first] };
+          break;
+      }
+      const rows = await updated;
+      if (rows[0].address !== rows[1].address) throw new Error('Fixture must share the address');
+      return rows;
+    }, operation);
+  try {
+    const [first, second] = await changeRows('share');
+    const dialog = await open(form, 'Address');
+    const city = dialog.getByRole('textbox', { name: 'City', exact: true });
+    await city.fill('Draft city');
+    await changeRows('rename');
+    assert.equal(await action(dialog, 'Apply').isEnabled(), true);
+    const swapped = await changeRows('swap');
+    await dialog.getByRole('status').filter({ hasText: 'This value changed.' }).waitFor();
+    assert.equal(await action(dialog, 'Apply').isDisabled(), true);
+    await action(dialog, 'Cancel').click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.deepEqual(swapped, [{ ...second, name: 'Updated elsewhere' }, first]);
+    assert.deepEqual((await changes(form)).at(-1).staff, swapped);
+
+    await button(form, 'Remove Address').first().press('Enter');
+    const confirm = confirmation(form);
+    await confirm.waitFor();
+    const restored = await changeRows('swap');
+    await confirm.waitFor({ state: 'detached' });
+    assert.deepEqual((await changes(form)).at(-1).staff, restored);
+  } finally {
+    await cleanup(form);
+  }
+}
+
 async function testDialogTheme(page, tag) {
   const viewport = page.viewportSize();
   const vuetify = tag === 'jsonforms-vue-vuetify';
@@ -491,15 +582,18 @@ async function testDialogTheme(page, tag) {
 
 export async function testCompositeDialogActions(page, tag) {
   await testPublishedCancel(page, tag, false);
+  await testReadonlyTransition(page, tag, false);
   await testClear(page, tag, false);
   await testRemove(page, tag);
   await testPendingDraft(page, tag);
   await testRestrictions(page, tag);
   await testNestedDraft(page, tag);
   await testBackdropAndSchemaChanges(page, tag);
+  await testSharedCellAfterRowMove(page, tag);
   await testDialogTheme(page, tag);
   if (tag === 'jsonforms-vue-vuetify') {
     await testPublishedCancel(page, tag, true);
+    await testReadonlyTransition(page, tag, true);
     await testClear(page, tag, true);
     await testNestedDraft(page, tag, true);
   }

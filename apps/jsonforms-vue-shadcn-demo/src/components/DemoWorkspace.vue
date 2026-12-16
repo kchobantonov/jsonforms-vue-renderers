@@ -1,63 +1,52 @@
 <template>
-  <Tabs
-    :model-value="activeTab"
-    :dir="rtl ? 'rtl' : 'ltr'"
-    class="demo-tabs"
-    @update:model-value="activeTab = String($event)"
-  >
-    <TabsList class="tabs-list" aria-label="Example workspace">
-      <Tooltip>
-        <TooltipTrigger>
-          <TabsTrigger value="demo">
-            {{ layout === 'demo-and-data' ? 'Demo and Data' : 'Demo' }}
-            <span
-              v-if="errorCount"
-              class="demo-tab-validation"
-              :aria-label="`${errorCount} validation errors`"
-            >
-              <CircleAlertIcon aria-hidden="true" />
-              <span class="demo-tab-validation-badge" aria-hidden="true">{{ errorCount }}</span>
-            </span>
-          </TabsTrigger>
-        </TooltipTrigger>
-        <TooltipContent v-if="errorCount">
-          <div class="demo-validation-tooltip">
-            <strong>Validation Errors</strong>
-            <span v-for="(message, index) in messages" :key="index">{{ message }}</span>
-          </div>
-        </TooltipContent>
-      </Tooltip>
-      <TabsTrigger v-for="tab in tabs" :key="tab.key" :value="tab.key">{{ tab.label }}</TabsTrigger>
-    </TabsList>
-    <TabsContent value="demo">
-      <DemoDataSplitter :show-data="layout === 'demo-and-data'" :rtl="rtl">
-        <slot name="demo" />
-        <template #data><slot name="editor" :tab="{ key: 'data', label: 'Data' }" /></template>
-      </DemoDataSplitter>
-    </TabsContent>
-    <TabsContent
-      v-for="tab in tabs"
-      v-show="activeTab === tab.key"
-      :key="tab.key"
-      :value="tab.key"
-      force-mount
+  <section class="workspace" :data-form-only="formOnly || undefined">
+    <header v-if="showWorkspace" class="workspace-title"><h1>{{ title }}</h1></header>
+    <Tabs
+      :model-value="visibleTab"
+      :dir="rtl ? 'rtl' : 'ltr'"
+      class="demo-tabs"
+      @update:model-value="visibleTab = String($event)"
     >
-      <slot name="editor" :tab="tab" />
-    </TabsContent>
-  </Tabs>
+      <TabsList v-show="showWorkspace" class="tabs-list" aria-label="Example workspace">
+        <DemoWorkspaceTab :show-data="showData" :validation="validation" />
+        <TabsTrigger v-for="tab in tabs" :key="tab.key" :value="tab.key">{{
+          tab.label
+        }}</TabsTrigger>
+      </TabsList>
+      <TabsContent v-show="visibleTab === 'demo'" value="demo" force-mount>
+        <DemoDataSplitter :show-data="showData" :rtl="rtl">
+          <slot name="demo" />
+          <template #data><slot name="editor" :tab="{ key: 'data', label: 'Data' }" /></template>
+        </DemoDataSplitter>
+      </TabsContent>
+      <TabsContent
+        v-for="tab in tabs"
+        v-show="visibleTab === tab.key"
+        :key="tab.key"
+        :value="tab.key"
+        force-mount
+      >
+        <slot name="editor" :tab="tab" />
+      </TabsContent>
+    </Tabs>
+  </section>
 </template>
 
 <script setup lang="ts">
-import type {
-  DemoWorkspaceProps,
-  DemoWorkspaceSlots,
+import {
+  useVisibleDemoTab,
+  type DemoWorkspaceProps,
+  type DemoWorkspaceSlots,
 } from '@chobantonov/jsonforms-vue-demo-common';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@jsonforms-vue-shadcn-ui/tabs';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
-import { CircleAlertIcon } from '@lucide/vue';
+import { computed } from 'vue';
 import DemoDataSplitter from './DemoDataSplitter.vue';
+import DemoWorkspaceTab from './DemoWorkspaceTab.vue';
 
-defineProps<DemoWorkspaceProps>();
+const props = defineProps<DemoWorkspaceProps>();
 defineSlots<DemoWorkspaceSlots>();
 const activeTab = defineModel<string>({ required: true });
+const visibleTab = useVisibleDemoTab(activeTab, () => props.formOnly === true);
+const showWorkspace = computed(() => !props.formOnly);
+const showData = computed(() => showWorkspace.value && props.layout === 'demo-and-data');
 </script>

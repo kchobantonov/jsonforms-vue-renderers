@@ -10,7 +10,7 @@ import {
 } from 'vue';
 
 type PendingEdit = {
-  flush?: () => void;
+  flush?: () => void | Promise<void>;
   cancel: () => void;
   isPending?: () => boolean;
   isBlocked?: () => boolean;
@@ -23,16 +23,22 @@ const pendingEditScope: InjectionKey<{
   remove: (edit: PendingEdit) => void;
 }> = Symbol('pending edit scope');
 
-export function providePendingEditScope({ preserveConflictDialogs = false } = {}) {
+export function providePendingEditScope({
+  preserveConflictDialogs = false,
+  shareWith,
+}: { preserveConflictDialogs?: boolean; shareWith?: object } = {}) {
   const parentScope = inject(pendingEditScope, undefined);
+  const shared = editsFor(shareWith);
   const edits = new Set<PendingEdit>();
   provide(pendingEditScope, {
     add(edit) {
       if (!preserveConflictDialogs || !edit.handlesTargetReplacement) edits.add(edit);
+      shared?.add(edit);
       parentScope?.add(edit);
     },
     remove(edit) {
       edits.delete(edit);
+      shared?.delete(edit);
       parentScope?.remove(edit);
     },
   });
@@ -63,12 +69,14 @@ export function usePendingEdits(form = useJsonForms(true)) {
         edits?.delete(edit);
       });
     },
-    async resolve() {
+    async resolve(onFlushed?: () => void) {
       // A write can change which editors are registered.
       const batch = Array.from(edits ?? []);
-      for (const edit of batch) edit.flush?.();
+      const flushing = batch.map((edit) => edit.flush?.()).filter((result) => result !== undefined);
+      if (flushing.length) await Promise.all(flushing);
       // JSON Forms commits through its reducer synchronously and emits the
       // resulting data and errors through a Vue watcher.
+      onFlushed?.();
       await nextTick();
       return !pending.value;
     },

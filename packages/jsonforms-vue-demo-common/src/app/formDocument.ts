@@ -1,12 +1,16 @@
-import type { JsonFormsUISchemaRegistryEntry, JsonSchema, UISchemaElement } from '@jsonforms/core';
-import type { DemoEditorKind } from './editorValue';
+import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
+import {
+  isUISchemaRegistryMatch,
+  type UISchemaRegistrySource,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { isDemoJsonSchema, isDemoUiSchema, type DemoEditorKind } from './editorValue';
 
 const parts = ['schema', 'uischema', 'uischemas', 'data', 'config', 'i18n'] as const;
 
 interface EmbeddedFormDocument {
   schema?: JsonSchema;
   uischema?: UISchemaElement;
-  uischemas?: JsonFormsUISchemaRegistryEntry[];
+  uischemas?: UISchemaRegistrySource[];
   data?: unknown;
   config?: Record<string, unknown>;
   i18n?: Record<string, unknown>;
@@ -17,22 +21,22 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const hasOwn = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
 
-function isUiSchema(value: unknown): value is Record<string, unknown> {
-  return isObject(value) && typeof value.type === 'string';
-}
-
-function isNamedRegistryEntry(value: unknown) {
+function isImportableRegistryEntry(value: unknown) {
   return (
     isObject(value) &&
-    isUiSchema(value.uischema) &&
-    typeof value.uischema.name === 'string' &&
-    value.tester == null
+    isDemoUiSchema(value.uischema) &&
+    value.tester == null &&
+    (value.match === undefined
+      ? typeof value.uischema.name === 'string'
+      : isUISchemaRegistryMatch(value.match))
   );
 }
 
 function validateRegistry(value: unknown) {
-  if (!Array.isArray(value) || !value.every(isNamedRegistryEntry)) {
-    throw new Error('Imported UI schema entries must have a name and omit executable testers.');
+  if (!Array.isArray(value) || !value.every(isImportableRegistryEntry)) {
+    throw new Error(
+      'Imported UI schema entries must have a name or a valid match and omit executable testers.',
+    );
   }
 }
 
@@ -47,12 +51,13 @@ function validateConfig(value: unknown) {
 
 const validateParts: Partial<Record<DemoEditorKind, (value: unknown) => void>> = {
   schema(value) {
-    if (!isObject(value) && typeof value !== 'boolean') {
+    if (!isDemoJsonSchema(value)) {
       throw new Error('The schema part must be a JSON Schema.');
     }
   },
   uischema(value) {
-    if (!isUiSchema(value)) throw new Error('The uischema part must be a UI schema with a type.');
+    if (!isDemoUiSchema(value))
+      throw new Error('The uischema part must be a UI schema with a type.');
   },
   uischemas: validateRegistry,
   config: validateConfig,

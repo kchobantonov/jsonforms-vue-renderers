@@ -9,21 +9,29 @@
     <div>
       <h3>{{ title }}</h3>
       <slot />
-      <div class="jsonforms-tuple-detail-actions">
-        <button
+      <footer class="jsonforms-tuple-detail-actions jsonforms-detail-dialog-footer">
+        <DetailDialogAction
           v-if="showClear"
-          type="button"
+          kind="clear"
           :disabled="clearDisabled"
-          :title="clearTitle"
-          @click="$emit('clear')"
-        >
-          {{ clearLabel }}
-        </button>
-        <button type="button" @click="$emit('dismiss')">{{ cancelLabel }}</button>
-        <button type="button" :disabled="applyDisabled" @click="$emit('apply')">
-          {{ applyLabel }}
-        </button>
-      </div>
+          :hint="clearTitle"
+          :label="clearLabel"
+          @activate="$emit('clear')"
+        />
+        <DetailDialogAction
+          kind="cancel"
+          :hint="cancelTitle"
+          :label="cancelLabel"
+          @activate="$emit('dismiss')"
+        />
+        <DetailDialogAction
+          kind="apply"
+          :hint="applyTitle"
+          :label="applyLabel"
+          :disabled="applyDisabled"
+          @activate="$emit('apply')"
+        />
+      </footer>
     </div>
   </dialog>
 </template>
@@ -31,16 +39,18 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue';
 import type { TupleDialogProps } from '../util/tupleDialog';
+import DetailDialogAction from './DetailDialogAction.vue';
 
-const props = defineProps<TupleDialogProps>();
+const props = withDefaults(defineProps<TupleDialogProps>(), { cancelTitle: '', applyTitle: '' });
 const emit = defineEmits<{ dismiss: []; afterClose: []; apply: []; clear: [] }>();
 const dialog = ref<HTMLDialogElement>();
 
 watch(
-  () => props.open,
-  (open) => {
-    if (open && dialog.value && !dialog.value.open) dialog.value.showModal();
-    if (!open && dialog.value?.open) dialog.value.close();
+  [() => props.open, dialog],
+  ([open, element]) => {
+    if (!element || element.open === open) return;
+    if (open) element.showModal();
+    else element.close();
   },
   { flush: 'post' },
 );
@@ -52,12 +62,6 @@ function closed() {
 </script>
 
 <style scoped>
-.jsonforms-tuple-detail-actions {
-  display: flex;
-  justify-content: end;
-  gap: 0.5rem;
-  margin-block-start: 0.75rem;
-}
 dialog {
   color: inherit;
   background: var(--surface-card, var(--background, rgb(var(--v-theme-surface, 255, 255, 255))));

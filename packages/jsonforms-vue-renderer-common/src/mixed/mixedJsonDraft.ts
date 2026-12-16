@@ -34,12 +34,14 @@ const pointer = (path: string) =>
 export function useMixedJsonDraft(
   control: ComputedRef<MixedJsonControl>,
   handleChange: (path: string, value: unknown) => void,
+  convertJson?: () => boolean,
 ) {
   const t = useTranslator();
-  const active = computed(() => {
+  const mixed = computed(() => {
     const { uischema, config, schema } = control.value;
     return resolveMixedLayout(uischema, config) === 'code' && isMixedValueSchema(schema);
   });
+  const active = computed(() => mixed.value || convertJson?.() === true);
   const editable = computed(() => {
     const { enabled, readonly, visible } = control.value;
     return active.value && enabled && !readonly && visible;
@@ -55,7 +57,7 @@ export function useMixedJsonDraft(
   }
 
   watch(
-    [() => control.value.path, () => control.value.data, editable],
+    [() => control.value.path, () => control.value.data, editable, mixed],
     ([path, value, enabled], [previousPath]) => {
       if (
         enabled &&
@@ -110,7 +112,7 @@ export function useMixedJsonDraft(
   const section = computed(() => control.value.schema);
   const doc = computed(() => control.value.rootSchema);
   const schema = computed(() =>
-    active.value ? isolateValueSchema(section.value, doc.value) : undefined,
+    mixed.value ? isolateValueSchema(section.value, doc.value) : undefined,
   );
-  return { active, text, message, schema, update };
+  return { active, mixed, text, message, schema, update };
 }

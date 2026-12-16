@@ -1,24 +1,17 @@
-import {
-  createAjv,
-  provideAdditionalErrors,
-  schemaDialect,
-  schemaPresentationRenderers,
-  schemaResourceView,
-  useInferredJsonSchema,
-  withValidatorPolicy,
-  type ActionEvent,
-  type JsonFormsProps,
+import type {
+  ActionEvent,
+  JsonFormsProps,
+  JsonFormsValidityEvent,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import type { JsonFormsI18nState } from '@jsonforms/core';
-import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
-import { computed, defineComponent, h, toRaw, type Component, type Ref } from 'vue';
+import type { JsonFormsChangeEvent } from '@jsonforms/vue';
+import { computed, defineComponent, h, type Component, type Ref } from 'vue';
 import { demoFormElementInputs } from './formElementInputs';
 
 export type DemoMode = 'system' | 'light' | 'dark';
 
 interface DemoFormHostOptions {
   form: Readonly<Ref<JsonFormsProps>>;
-  validatorI18n: () => JsonFormsI18nState | undefined;
+  directForm: Component;
   webComponent: {
     tag: string;
     enabled: Readonly<Ref<boolean>>;
@@ -29,6 +22,7 @@ interface DemoFormHostOptions {
   mode: Readonly<Ref<DemoMode>>;
   rtl: Readonly<Ref<boolean>>;
   onChange: (event: JsonFormsChangeEvent) => void;
+  onValidityChange: (event: JsonFormsValidityEvent) => void;
   onElementAction: (event: ActionEvent) => void | Promise<void>;
 }
 
@@ -42,30 +36,6 @@ export function createDemoFormHost(options: DemoFormHostOptions) {
     name: 'DemoFormHost',
     setup() {
       const i18n = computed(() => form.value.i18n);
-      const dialect = computed(() => schemaDialect(form.value.schema));
-      const validatorI18n = computed(options.validatorI18n);
-      const ajv = computed(() => createAjv(validatorI18n, undefined, dialect.value));
-      const { additionalErrors, wrapMiddleware, withAdditionalErrors } = provideAdditionalErrors(
-        () => form.value.additionalErrors ?? [],
-      );
-      const middleware = wrapMiddleware(withValidatorPolicy(() => form.value.config));
-      const { inferred, formData, recordFormData } = useInferredJsonSchema(
-        () => form.value.schema,
-        () => form.value.data,
-      );
-      const effectiveSchema = computed(() => form.value.schema ?? inferred.value);
-      const schemaView = computed(() => {
-        const source = effectiveSchema.value;
-        return source === undefined ? undefined : schemaResourceView(toRaw(source), ajv.value);
-      });
-      const resourceRenderers = computed(() => {
-        const source = effectiveSchema.value;
-        const view = schemaView.value;
-        const { renderers } = form.value;
-        return source === undefined || !view
-          ? renderers
-          : schemaPresentationRenderers(renderers, source, view);
-      });
 
       function renderElement() {
         const {
@@ -96,6 +66,9 @@ export function createDemoFormHost(options: DemoFormHostOptions) {
             rtl: options.rtl.value,
             onChange: (event: CustomEvent<JsonFormsChangeEvent | [JsonFormsChangeEvent]>) =>
               options.onChange(unwrapDetail(event)),
+            onValidityChange: (
+              event: CustomEvent<JsonFormsValidityEvent | [JsonFormsValidityEvent]>,
+            ) => options.onValidityChange(unwrapDetail(event)),
             onHandleAction: (event: CustomEvent<ActionEvent | [ActionEvent]>) =>
               options.onElementAction(unwrapDetail(event)),
           },
@@ -107,30 +80,14 @@ export function createDemoFormHost(options: DemoFormHostOptions) {
         );
       }
 
-      function renderVueForm() {
-        const unresolved = schemaView.value?.unresolved;
-        if (unresolved?.length) {
-          return h(
-            'div',
-            { role: 'alert' },
-            `Schema references must be supplied by the host: ${unresolved.join(', ')}`,
-          );
-        }
-        return h(JsonForms, {
-          ...form.value,
-          renderers: resourceRenderers.value,
-          data: formData.value,
-          schema: effectiveSchema.value,
-          ajv: ajv.value,
-          additionalErrors: additionalErrors.value,
-          middleware,
-          onChange: (event: JsonFormsChangeEvent) => {
-            recordFormData(event.data);
-            options.onChange(withAdditionalErrors(event));
-          },
-        });
-      }
-      return () => (webComponent.enabled.value ? renderElement() : renderVueForm());
+      return () =>
+        webComponent.enabled.value
+          ? renderElement()
+          : h(options.directForm, {
+              state: form.value,
+              onChange: options.onChange,
+              onValidityChange: options.onValidityChange,
+            });
     },
   });
 }

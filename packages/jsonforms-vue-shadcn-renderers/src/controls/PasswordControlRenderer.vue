@@ -14,13 +14,13 @@
         :placeholder="appliedOptions.placeholder"
         :aria-invalid="!!control.errors"
         :aria-label="appliedOptions.hideLabel ? control.label : undefined"
-        :value="draftText ?? control.data ?? ''"
+        :value="value"
         :segments="segments"
         :clearable="clearable && !control.readonly"
         :action-appearance="actionAppearance"
         v-bind="textInput"
         @change="commitCode"
-        @clear="onChange(clearValue)"
+        @clear="clearText()"
         @focus="handleFocus"
         @blur="handleBlur"
       >
@@ -29,7 +29,7 @@
             :class="styles.control.input"
             :aria-invalid="!!control.errors"
             v-bind="{ ...shadcnProps('Input'), ...input }"
-            @input="onChange(($event.target as HTMLInputElement).value)"
+            @input="commitText(($event.target as HTMLInputElement).value)"
           />
         </template>
       </PasswordField>
@@ -38,9 +38,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import { InputAdornmentFrame, PasswordField } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { passwordBoxCount, useTextInput } from '@chobantonov/jsonforms-vue-renderer-common';
+import { usePasswordInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
@@ -57,6 +56,11 @@ const actionAppearance = {
   buttonProps: { variant: 'ghost', size: 'icon-xs' },
   icons: { clear: XIcon, show: EyeIcon, hide: EyeOffIcon },
 };
+const binding = useShadcnControl(
+  useJsonFormsControl(props as RendererProps<ControlElement>),
+  (value) => value || clearValue,
+  300,
+);
 const {
   control,
   clearable,
@@ -64,26 +68,15 @@ const {
   shadcnProps,
   controlWrapper,
   handleBlur,
-  flushTextChange,
   handleFocus,
-  onChange,
   styles,
-} = useShadcnControl(
-  useJsonFormsControl(props as RendererProps<ControlElement>),
-  (value) => value || clearValue,
-  300,
-);
-const segments = computed(() =>
-  passwordBoxCount(appliedOptions.value.variant, control.value.schema, control.value.data),
-);
-const { draftText, events: textInput } = useTextInput(
-  control,
-  appliedOptions,
-  flushTextChange,
-  onChange,
-);
-function commitCode(value: string) {
-  onChange(value);
-  flushTextChange();
-}
+} = binding;
+const {
+  value,
+  events: textInput,
+  commitText,
+  clearText,
+  segments,
+  commitCode,
+} = usePasswordInput(binding);
 </script>

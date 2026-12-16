@@ -2,6 +2,7 @@
   <IsolatedValueEditor
     :value="node.data"
     :schema="node.control.schema"
+    :segments="segments"
     :root-schema="rootSchema"
     :uischema="props.uischema ?? fallbackUiSchema"
     :readonly="node.control.readonly || !node.control.enabled"
@@ -29,6 +30,10 @@ const props = defineProps<{
 const emit = defineEmits<{ navigate: [segments: string[]] }>();
 const label = computed(() => props.node.label);
 const isArrayItem = computed(() => props.node.isArrayItem);
+const segments = computed(() => [
+  ...(props.node.control.path ? props.node.control.path.split('.') : []),
+  ...props.node.segments,
+]);
 const fallbackUiSchema = computed<ControlElement>(() => ({
   type: 'Control',
   scope: '#',

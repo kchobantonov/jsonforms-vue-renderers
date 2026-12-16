@@ -1,6 +1,11 @@
 import { inject, watch, type InjectionKey, type WatchSource } from 'vue';
 
-export type UIDiagnostic = { code: string; message: string; severity: 'warning' };
+export type UIDiagnostic = {
+  code: string;
+  message: string;
+  severity: 'warning';
+  details?: Record<string, unknown>;
+};
 export const UIDiagnosticKey: InjectionKey<(diagnostic: UIDiagnostic) => void> =
   Symbol('jsonforms-ui-diagnostic');
 

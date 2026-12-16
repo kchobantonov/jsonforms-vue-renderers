@@ -1,28 +1,38 @@
 <template>
-  <section class="jsonforms-antdv-additional-properties">
+  <section tabindex="-1" class="jsonforms-antdv-additional-properties">
+    <Alert
+      v-if="editor.rejectedProperties.length"
+      type="error"
+      show-icon
+      :message="t('additionalProperties.title', 'Additional properties')"
+    >
+      <template #description>
+        <AdditionalPropertyRejections :messages="editor.rejectedProperties" />
+      </template>
+    </Alert>
     <div class="jsonforms-antdv-additional-properties-new-row">
       <div
-        v-if="additionalPropertiesTitle"
+        v-if="sectionTitle"
         class="jsonforms-antdv-additional-properties-title"
         :style="{ color: token.colorText }"
       >
-        {{ additionalPropertiesTitle }}
+        {{ sectionTitle }}
       </div>
       <FormItem
         class="jsonforms-antdv-additional-properties-input"
         :label="t('additionalProperties.namePlaceholder', 'Property name')"
         :colon="false"
         :html-for="`${control.id}-additional-property-name`"
-        :validate-status="newPropertyError ? 'error' : undefined"
-        :help="newPropertyError || undefined"
+        :validate-status="editor.newPropertyError ? 'error' : undefined"
+        :help="editor.newPropertyError || undefined"
       >
         <Input
           :id="`${control.id}-additional-property-name`"
-          v-model:value="newPropertyName"
-          :disabled="!enabled"
-          :status="newPropertyError ? 'error' : undefined"
-          :aria-invalid="newPropertyError ? 'true' : undefined"
-          @press-enter="addProperty"
+          v-model:value="editor.newPropertyName"
+          :disabled="!editor.enabled"
+          :status="editor.newPropertyError ? 'error' : undefined"
+          :aria-invalid="editor.newPropertyError ? 'true' : undefined"
+          @press-enter="editor.addProperty"
         />
       </FormItem>
       <Button
@@ -30,10 +40,10 @@
         type="primary"
         shape="circle"
         class="jsonforms-antdv-additional-properties-add"
-        :disabled="addPropertyDisabled"
+        :disabled="editor.addPropertyDisabled"
         :aria-label="t('additionalProperties.add', 'Add property')"
         title="Add property"
-        @click="addProperty"
+        @click="editor.addProperty"
       >
         <PlusOutlined />
       </Button>
@@ -41,9 +51,10 @@
 
     <div class="jsonforms-antdv-additional-properties-items">
       <div
-        v-for="element in items"
+        v-for="element in editor.items"
         :key="element.name"
-        :ref="(el) => setRow(element.name, el)"
+        :data-empty-name="element.name === '' || undefined"
+        :ref="(el) => editor.setRow(element.name, el)"
         tabindex="-1"
         class="jsonforms-antdv-additional-properties-item-row"
       >
@@ -51,8 +62,9 @@
           <AdditionalPropertyValue
             :item="element"
             :root-schema="control.rootSchema"
+            :name-tooltip="ActionTooltip"
             :enabled="control.enabled"
-            :update-literal-value="updateLiteralValue"
+            :update-literal-value="editor.updateLiteralValue"
           />
         </div>
         <div v-if="control.enabled" class="jsonforms-antdv-additional-properties-actions">
@@ -60,8 +72,8 @@
             html-type="button"
             shape="circle"
             :aria-label="t('additionalProperties.rename', 'Rename property')"
-            :disabled="!canRename(element.name)"
-            @click="openRename(element.name)"
+            :disabled="!editor.canRename(element.name)"
+            @click="editor.openRename(element.name)"
           >
             <EditOutlined />
           </Button>
@@ -70,10 +82,10 @@
             html-type="button"
             shape="circle"
             class="jsonforms-antdv-additional-properties-remove"
-            :disabled="!canDelete(element.name)"
+            :disabled="!editor.canDelete(element.name)"
             :aria-label="t('additionalProperties.delete', 'Remove property')"
             title="Remove property"
-            @click="requestDelete(element.name)"
+            @click="editor.requestDelete(element.name, $event)"
           >
             <DeleteOutlined />
           </Button>
@@ -82,111 +94,64 @@
     </div>
     <CollectionPager
       class="jsonforms-property-pager"
-      :page="page"
-      :page-count="pageCount"
-      :page-size="pageSize"
-      :page-sizes="pageSizes"
-      :total="total"
-      :issues="issues"
-      @issue="revealIssue"
-      @page="goToPage"
-      @size="changePageSize"
+      v-bind="editor.pagerProps"
+      @issue="editor.revealIssue"
+      @page="editor.goToPage"
+      @size="editor.changePageSize"
     />
     <Modal
-      :open="renameOpen"
-      :after-close="restoreRenameFocus"
+      :open="editor.renameOpen"
+      :after-close="editor.restoreRenameFocus"
       :focus-trigger-after-close="false"
       :get-container="false"
       :title="t('additionalProperties.renameTitle', 'Rename property')"
       :ok-text="t('additionalProperties.renameConfirm', 'Rename')"
       :cancel-text="t('confirm.decline', 'Cancel')"
-      :ok-button-props="{ disabled: renameDisabled }"
-      @ok="confirmRename"
-      @cancel="cancelRename"
+      :ok-button-props="{ disabled: editor.renameDisabled }"
+      @ok="editor.confirmRename"
+      @cancel="editor.cancelRename"
     >
       <FormItem
         :label="t('additionalProperties.namePlaceholder', 'Property name')"
         :html-for="`${control.id}-rename-property`"
-        :help="renameError || undefined"
-        :validate-status="renameError ? 'error' : undefined"
+        :help="editor.renameError || undefined"
+        :validate-status="editor.renameError ? 'error' : undefined"
       >
         <Input
           :id="`${control.id}-rename-property`"
-          v-model:value="renameValue"
+          v-model:value="editor.renameValue"
           autofocus
-          @press-enter="confirmRename"
+          @press-enter="editor.confirmRename"
         />
       </FormItem>
     </Modal>
-    <Modal
-      v-if="deleteOpen"
-      :open="true"
-      :get-container="false"
-      :title="t('confirm.delete.title', 'Delete property?')"
-      :ok-text="t('confirm.accept', 'Confirm')"
-      :cancel-text="t('confirm.decline', 'Cancel')"
-      :ok-button-props="{ danger: true }"
-      @ok="confirmDelete"
-      @cancel="cancelDelete"
-    >
-      {{ t('confirm.delete.message', 'Delete the selected property?') }}
-    </Modal>
+    <CollectionRemoveDialog :removal="editor.deleteDialog" />
   </section>
 </template>
 
 <script setup lang="ts">
+import ActionTooltip from '../../components/ActionTooltip.vue';
+import CollectionRemoveDialog from '../../components/CollectionRemoveDialog.vue';
 import CollectionPager from '../../components/CollectionPager.vue';
-import { useTranslator } from '@jsonforms/vue';
-import { computed, provide } from 'vue';
+import { computed } from 'vue';
 import {
+  AdditionalPropertyRejections,
   AdditionalPropertyValue,
-  useAdditionalProperties,
+  useAdditionalPropertySection,
+  type AdditionalPropertySectionProps,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons-vue';
-import { Button, Form, Input, Modal, theme } from 'ant-design-vue';
+import { Alert, Button, Form, Input, Modal, theme } from 'ant-design-vue';
 import { IsDynamicPropertyContext } from '../../util';
 
-const props = defineProps<{ input: any }>();
+const props = defineProps<AdditionalPropertySectionProps>();
 const FormItem = Form.Item;
 const { token } = theme.useToken();
 const propertyTitleFontSize = computed(() => `${token.value.fontSize}px`);
-const t = useTranslator();
-provide(IsDynamicPropertyContext, true);
-const control = computed(() => props.input.control.value);
-const additionalPropertiesTitle = computed(() => control.value.schema.additionalProperties?.title);
-const {
-  items,
-  enabled,
-  total,
-  page,
-  pageCount,
-  pageSize,
-  pageSizes,
-  goToPage,
-  changePageSize,
-  issues,
-  revealIssue,
-  setRow,
-  restoreRenameFocus,
-  newPropertyName,
-  newPropertyError,
-  addPropertyDisabled,
-  addProperty,
-  renameValue,
-  renameOpen,
-  renameError,
-  renameDisabled,
-  canRename,
-  openRename,
-  cancelRename,
-  confirmRename,
-  deleteOpen,
-  canDelete,
-  requestDelete,
-  cancelDelete,
-  confirmDelete,
-  updateLiteralValue,
-} = useAdditionalProperties(control, (path, data) => props.input.handleChange(path, data));
+const { control, editor, sectionTitle, t } = useAdditionalPropertySection(
+  props,
+  IsDynamicPropertyContext,
+);
 </script>
 
 <style scoped>
@@ -258,5 +223,16 @@ const {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+.jsonforms-antdv-additional-properties-item-row[data-empty-name] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+[data-empty-name] > .jsonforms-antdv-additional-properties-actions {
+  order: -1;
+  align-self: flex-end;
 }
 </style>

@@ -132,7 +132,7 @@ import {
   UploadIcon,
 } from '@lucide/vue';
 import ShadcnVueLogo from '../assets/ShadcnVueLogo.vue';
-import WebComponentLogo from '../assets/WebComponentLogo.vue';
+import { WebComponentLogo } from '@chobantonov/jsonforms-vue-demo-common';
 import DemoThemeMode from './DemoThemeMode.vue';
 
 defineProps<{ dark: boolean; hasExample: boolean }>();

@@ -1,42 +1,39 @@
 <template>
   <ControlWrapper
-    v-bind="{ ...controlWrapper, errors: colorError || controlWrapper.errors }"
+    v-bind="{ ...controlWrapper, errors: colorInput.error || controlWrapper.errors }"
     :styles="styles"
     :applied-options="appliedOptions"
   >
     <InputAdornmentFrame
       family="antdv"
-      :options="textEntry ? appliedOptions : undefined"
-      :invalid="!!colorError || !!control.errors"
+      :options="colorInput.textEntry ? appliedOptions : undefined"
+      :invalid="!!colorInput.error || !!control.errors"
     >
       <div class="jsonforms-color-field">
         <SharedColorPicker
           :label="control.label"
-          :id="textEntry ? undefined : `${control.id}-input`"
-          :color="color"
-          :format="format"
-          :disabled="!editable"
-          :clearable="clearable && !!textValue"
-          :error="colorError"
-          @change="changeColor"
-          @clear="clear"
+          :id="colorInput.textEntry ? undefined : `${control.id}-input`"
+          v-bind="colorInput.picker"
+          :clearable="clearable && !!colorInput.text"
+          @change="colorInput.changeColor"
+          @clear="colorInput.clear"
           @focus="handleFocus"
           @blur="handleBlur"
         />
         <Input
-          v-if="textEntry"
+          v-if="colorInput.textEntry"
           :id="`${control.id}-input`"
           class="jsonforms-color-text"
-          :value="textValue"
-          :disabled="!control.enabled"
+          :value="colorInput.text"
+          :disabled="colorInput.inputDisabled"
           :readonly="control.readonly"
-          :placeholder="placeholder"
+          :placeholder="colorInput.placeholder"
           v-bind="antdvProps('Input')"
-          :status="colorError || control.errors ? 'error' : undefined"
+          :status="colorInput.error || control.errors ? 'error' : undefined"
           :class="styles.control.input"
           :required="control.required"
-          :allow-clear="clearable && editable"
-          @update:value="changeText($event ?? '')"
+          :allow-clear="clearable && colorInput.editable"
+          @update:value="colorInput.changeText($event ?? '')"
           @focus="handleFocus"
           @blur="flushAndBlur"
         />
@@ -46,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+import { reactive } from 'vue';
 import {
   InputAdornmentFrame,
   SharedColorPicker,
@@ -73,21 +71,9 @@ const {
   handleFocus,
   handleBlur,
 } = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
-const {
-  changeColor,
-  changeText,
-  clear,
-  color,
-  editable,
-  error: colorError,
-  flush,
-  format,
-  placeholder,
-  text: textValue,
-  textEntry,
-} = useColorInput(control, appliedOptions, onChange, clearValue);
+const colorInput = reactive(useColorInput(control, appliedOptions, onChange, clearValue));
 function flushAndBlur() {
-  flush();
+  colorInput.flush();
   handleBlur();
 }
 </script>

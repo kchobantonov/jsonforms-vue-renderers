@@ -6,8 +6,7 @@ import {
   UPDATE_DATA,
   update,
   type CoreActions,
-  type ControlElement,
-  type JsonSchema7,
+  type JsonFormsUISchemaRegistryEntry,
   type UISchemaElement,
   type mapStateToArrayControlProps,
 } from '@jsonforms/core';
@@ -26,6 +25,7 @@ import {
   type ComputedRef,
 } from 'vue';
 import { collectionPageIssues } from './collectionPages';
+import { rowsAfterItemEdits, type ArrayItemEdit } from './arrayItemEdits';
 import { usePendingEdits } from '../interaction/pendingEdits';
 
 type ArrayControl = ReturnType<typeof mapStateToArrayControlProps>;
@@ -73,6 +73,22 @@ function detailOptions(value: unknown): RowDetailOptions | undefined {
   if (value.presentation === 'dialog' || value.presentation === 'panel') {
     return value as RowDetailOptions;
   }
+}
+
+export function findTableRowDetail(
+  { schema, rootSchema, uischema }: Pick<ArrayControl, 'schema' | 'rootSchema' | 'uischema'>,
+  rowPath: string,
+  registry: JsonFormsUISchemaRegistryEntry[],
+) {
+  return findUISchema(
+    registry,
+    schema,
+    uischema.scope,
+    rowPath,
+    'VerticalLayout',
+    { ...uischema, options: { detail: detailOptions(uischema.options?.rowDetail)?.detail } },
+    rootSchema,
+  );
 }
 
 function locateDetailRow(selection: RowSelection, rows: unknown[]): number | undefined {
@@ -137,6 +153,9 @@ export interface RowDetailState {
   draft: Ref<DetailDraft | undefined>;
   stale: ComputedRef<boolean>;
   text(key: string, message: string, params?: Record<string, unknown>): string;
+  dispatchRowEdit(action: CoreActions): void;
+  isScopedRowUpdate(previous: unknown[], current: unknown[], index: number): boolean;
+  trackRow(index: number): (() => number | undefined) | undefined;
   registerTrigger(element: HTMLElement, index: () => number | undefined): () => void;
   select(index: number, reveal?: boolean, trigger?: HTMLElement): Promise<void>;
   mutate(index: number, action: (index: number) => void): Promise<void>;
@@ -169,24 +188,10 @@ export function useRowDetails(control: Ref<ArrayControl>): RowDetailState {
   const rowPath = computed(
     () => dialog.value?.path ?? composePaths(arrayPath.value, String(selectedIndex.value)),
   );
-  const layout = computed(() => {
-    const { schema, rootSchema, uischema } = control.value;
-    return findUISchema(
-      form.uischemas ?? [],
-      schema,
-      uischema.scope,
-      rowPath.value,
-      'VerticalLayout',
-      { ...uischema, options: { detail: options.value?.detail } } as ControlElement,
-      rootSchema,
-    );
-  });
-  const readonly = computed(
-    () =>
-      !control.value.enabled ||
-      control.value.readonly ||
-      (control.value.schema as JsonSchema7).readOnly === true,
+  const layout = computed(() =>
+    findTableRowDetail(control.value, rowPath.value, form.uischemas ?? []),
   );
+  const readonly = computed(() => !control.value.enabled || control.value.readonly === true);
   const dialogOptions = computed<DetailDialogOptions>(() => ({
     ...control.value.config?.jsonformsExtended?.dialog,
     ...options.value?.dialog,
@@ -213,19 +218,32 @@ export function useRowDetails(control: Ref<ArrayControl>): RowDetailState {
   }
 
   let editing: number | undefined;
-  const scopedEdits = new WeakMap<unknown[], unknown[]>();
+  const scopedEdits = new WeakMap<unknown[], ArrayItemEdit>();
+
+  function isScopedRowUpdate(previous: unknown[], current: unknown[], index: number) {
+    return rowsAfterItemEdits(previous, current, index, scopedEdits) === current;
+  }
 
   function indexAfterEdits(target: RowSelection) {
     const current = rows.value;
-    for (let next = scopedEdits.get(target.rows); next; next = scopedEdits.get(next)) {
-      if (next === current) return target.index;
+    const version = rowsAfterItemEdits(target.rows, current, target.index, scopedEdits);
+    if (version === current) return target.index;
+    const source = version[target.index];
+    if (source && typeof source === 'object') {
+      return locateDetailRow({ ...target, rows: version, source }, current);
     }
-    return locateDetailRow(target, current);
+  }
+
+  function trackRow(index: number) {
+    if (!isRowIndex(index, rows.value.length)) return;
+    const scope = arrayPath.value;
+    const target = remember(index);
+    return () => (scope === arrayPath.value ? indexAfterEdits(target) : undefined);
   }
 
   // Only scoped writes from this table's descendants can replace a row in
   // place during a flush. A host replacement must still prove its identity.
-  provide('dispatch', (action: CoreActions) => {
+  function dispatchRowEdit(action: CoreActions) {
     const before = rows.value;
     const prefix = arrayPath.value ? arrayPath.value + '.' : '';
     const path = action.type === UPDATE_DATA ? action.path : '';
@@ -239,9 +257,10 @@ export function useRowDetails(control: Ref<ArrayControl>): RowDetailState {
     }
     const after = rows.value;
     if (index !== undefined && before !== after && before.length === after.length) {
-      scopedEdits.set(before, after);
+      scopedEdits.set(before, { rows: after, index });
     }
-  });
+  }
+  provide('dispatch', dispatchRowEdit);
 
   watch(
     rows,
@@ -323,7 +342,9 @@ export function useRowDetails(control: Ref<ArrayControl>): RowDetailState {
       return;
     const scope = arrayPath.value;
     const targets = indices.map(remember);
-    if (!(await pending.resolve()) || readonly.value || scope !== arrayPath.value) return;
+    if (!(await pending.resolve())) return;
+    await nextTick();
+    if (pending.pending.value || readonly.value || scope !== arrayPath.value) return;
     const resolved = targets.map(indexAfterEdits);
     if (resolved.every((index): index is number => index !== undefined)) action(resolved);
   }
@@ -377,7 +398,7 @@ export function useRowDetails(control: Ref<ArrayControl>): RowDetailState {
     if (index === undefined) return;
     const value = editor.value();
     if (!isEqual(active.snapshot, value)) {
-      dispatch(update(composePaths(arrayPath.value, String(index)), () => cloneDeep(value)));
+      dispatchRowEdit(update(composePaths(arrayPath.value, String(index)), () => cloneDeep(value)));
     }
     finishDialog(true, index);
   }
@@ -399,6 +420,9 @@ export function useRowDetails(control: Ref<ArrayControl>): RowDetailState {
     draft,
     stale,
     text,
+    dispatchRowEdit,
+    isScopedRowUpdate,
+    trackRow,
     registerTrigger,
     select,
     mutate,

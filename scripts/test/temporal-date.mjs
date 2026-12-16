@@ -4,6 +4,62 @@ import { mountTemplateForm } from './template-composition.mjs';
 
 const originalText = behavior.find(({ id }) => id === 'native-input-original-text');
 
+export async function testTemporalSaveFormats(page, tag) {
+  const data = {
+    date: '2026-10-21',
+    time: '09:30:00Z',
+    timestamp: '2026-10-21T09:30:00Z',
+    month: '2026-10',
+  };
+  const schema = {
+    type: 'object',
+    properties: {
+      date: { type: 'string', format: 'date' },
+      time: { type: 'string', format: 'time' },
+      timestamp: { type: 'string', format: 'date-time' },
+      month: { type: 'string' },
+    },
+  };
+  const control = (key, options) => ({ type: 'Control', scope: `#/properties/${key}`, options });
+  const month = control('month', {
+    format: 'date',
+    dateFormat: 'YYYY-MM',
+    dateSaveFormat: 'YYYY-MM',
+    placeholder: 'Billing month',
+  });
+  const uischema = {
+    type: 'VerticalLayout',
+    elements: [
+      control('date', { dateSaveFormat: 'YYYY-MM' }),
+      control('time', { timeSaveFormat: 'HH:mm' }),
+      control('timestamp', { dateTimeSaveFormat: 'YYYY-MM-DDTHH:mm:ss' }),
+      month,
+    ],
+  };
+  const form = await mountTemplateForm(page, tag, { schema, uischema, data });
+  try {
+    const field = form.getByPlaceholder('Billing month');
+    await field.waitFor();
+    await page.waitForFunction(
+      (tag) => [...document.querySelectorAll(tag)].at(-1)?.diagnostics.length === 3,
+      tag,
+      { timeout: 3000 },
+    );
+    const warnings = await form.evaluate((el) => el.diagnostics);
+    assert.deepEqual(warnings, Array(3).fill('temporal.saveFormatInvalid'));
+    assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
+
+    if (tag.endsWith('-antdv')) await field.click();
+    await field.fill('2026-11', { timeout: 3000 });
+    await field.press('Tab');
+    assert.deepEqual(await form.evaluate((el) => el.latestData), { ...data, month: '2026-11' });
+    assert.deepEqual(await form.evaluate((el) => el.diagnostics), warnings);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 async function testVariableWidthMonths(page, tag) {
   const form = await mountTemplateForm(page, tag, {
     schema: { type: 'string', format: 'date' },
@@ -138,8 +194,7 @@ function calendarDate(form, tag, date) {
 }
 
 async function openCalendar(form, field, tag) {
-  if (tag.endsWith('shadcn')) await form.getByRole('button', { name: 'Choose date' }).click();
-  else if (tag.endsWith('vuetify')) await form.locator('.v-field__prepend-inner .v-icon').click();
+  if (!tag.endsWith('antdv')) await form.getByRole('button', { name: 'Choose date' }).click();
   else await field.click();
 }
 
@@ -149,6 +204,98 @@ async function isDateDisabled(locator) {
     (await locator.isDisabled()) ||
     locator.evaluate((cell) => cell.classList.contains('ant-picker-cell-disabled'))
   );
+}
+
+export async function testLiteralDateBounds(page, tag) {
+  await testEncodedTemporalReference(page, tag);
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'string', format: 'date' },
+        limitEnd: { type: 'string', format: 'date' },
+      },
+      definitions: {
+        'booking minimum/~': { format: 'date', formatMinimum: { $data: '1/limit' } },
+      },
+      patternProperties: {
+        '^booking\\.date$': {
+          allOf: [
+            { type: 'string', format: 'date' },
+            { $ref: '#/definitions/booking%20minimum~1~0' },
+            { format: 'date', formatMaximum: { $data: '/limitEnd' } },
+          ],
+        },
+      },
+      additionalProperties: true,
+    },
+    uischema: { type: 'Control', scope: '#', options: { restrict: true } },
+    data: { limit: '2026-10-20', limitEnd: '2026-10-23', 'booking.date': '2026-10-21' },
+  });
+  try {
+    const row = form.locator('[class$="-additional-properties-item-row"]').filter({
+      has: page.getByRole('textbox', { name: 'booking.date', exact: true }),
+    });
+    const field = row.getByRole('textbox', { name: 'booking.date', exact: true });
+    await field.waitFor({ timeout: 5000 });
+    await openCalendar(row, field, tag);
+    const day = (suffix) => calendarDate(form, tag, '2026-10-' + suffix);
+    assert.equal(await isDateDisabled(day('19')), true);
+    assert.equal(await isDateDisabled(day('23')), false);
+    assert.equal(await isDateDisabled(day('24')), true);
+    await form.evaluate((el) => {
+      el.data = { ...el.data, limit: '2026-10-22', limitEnd: '2026-10-22' };
+    });
+    assert.equal(await isDateDisabled(day('21')), true);
+    assert.equal(await isDateDisabled(day('23')), true);
+    await day('22').click();
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+      limit: '2026-10-22',
+      limitEnd: '2026-10-22',
+      'booking.date': '2026-10-22',
+    });
+    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testEncodedTemporalReference(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { from: { type: 'string', format: 'date' } },
+      definitions: {
+        'date bound/~': { type: 'string', format: 'date', formatMinimum: { $data: '2/from' } },
+      },
+      patternProperties: {
+        '^booking\\.period$': {
+          type: 'object',
+          properties: { end: { $ref: '#/definitions/date%20bound~1~0' } },
+        },
+      },
+    },
+    uischema: { type: 'Control', scope: '#', options: { restrict: true } },
+    data: { from: '2026-10-20', 'booking.period': { end: '2026-10-21' } },
+  });
+  const endInput = page.getByRole('textbox', { name: 'End', exact: true });
+  const row = form.locator('[class$="-additional-properties-item-row"]').filter({ has: endInput });
+  const field = row.getByRole('textbox', { name: 'End', exact: true });
+  try {
+    await field.waitFor({ timeout: 5000 });
+    await openCalendar(row, field, tag);
+    assert.equal(await isDateDisabled(calendarDate(form, tag, '2026-10-19')), true);
+    await form.evaluate((el) => (el.data = { ...el.data, from: '2026-10-23' }));
+    assert.equal(await isDateDisabled(calendarDate(form, tag, '2026-10-22')), true);
+    await calendarDate(form, tag, '2026-10-23').click();
+    const result = await form.evaluate((el) => ({
+      end: el.latestData['booking.period'].end,
+      errors: el.latestErrors,
+    }));
+    assert.deepEqual(result, { end: '2026-10-23', errors: [] });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
 }
 
 async function testDateDraft(form, field) {
@@ -224,6 +371,7 @@ async function testDateComposition(page, form, field) {
 }
 
 export async function testTemporalDate(page, tag) {
+  await testLiteralDateBounds(page, tag);
   await testComposedTemporalDate(page, tag);
   await testVariableWidthMonths(page, tag);
   const { form, field } = await mountDate(page, tag, true);
@@ -255,6 +403,7 @@ export async function testTemporalDate(page, tag) {
   );
 
   await testDateCell(page, tag);
+  await testVuetifyStagedDateCell(page, tag);
   if (tag.endsWith('antdv')) {
     await testAntdvStagedDate(page, tag, false);
     await testAntdvStagedDate(page, tag, true);
@@ -352,6 +501,88 @@ async function testAntdvStagedDate(page, tag, table) {
   await form.evaluate((el) => el.remove());
 }
 
+export async function testVuetifyStagedDateCell(page, tag) {
+  if (!tag.endsWith('vuetify')) return;
+  await checkVuetifyMovingDateBounds(page, tag, false);
+  await checkVuetifyMovingDateBounds(page, tag, true);
+}
+
+async function checkVuetifyMovingDateBounds(page, tag, table) {
+  const { form, field } = await mountDate(page, tag, true, table, false, undefined, true);
+  const trigger = field
+    .first()
+    .locator(
+      'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " v-input ")][1]',
+    )
+    .getByRole('button', { name: 'Choose date', exact: true });
+  const apply = form.getByRole('button', { name: 'Apply date', exact: true });
+  const rangeFeedback = form.getByText('Select a date within the allowed range.', { exact: true });
+  const stored = () =>
+    form.evaluate((el, table) => {
+      const data = el.dateChange.data;
+      return table ? data[0].to : data.booking.to;
+    }, table);
+  const setLowerBound = (from) =>
+    form.evaluate(
+      (el, { from, table }) => {
+        el.data = table ? [el.data[0], { from }] : { booking: { ...el.data.booking, from } };
+      },
+      { from, table },
+    );
+  const setAllowedDates = (allowDraft) =>
+    form.evaluate(
+      (el, { allowDraft, table }) => {
+        const ui = JSON.parse(JSON.stringify(el.uischema));
+        const options = table ? ui.options.cells.to : ui.elements[0].options;
+        options.vuetify = {
+          'v-date-picker': {
+            allowedDates: allowDraft
+              ? (date) => date instanceof Date && date.getDate() === 22
+              : ['2026-10-21', '2026-10-23'],
+          },
+        };
+        el.uischema = ui;
+      },
+      { allowDraft, table },
+    );
+  try {
+    if (table) {
+      await form.evaluate((el) => {
+        const schema = JSON.parse(JSON.stringify(el.schema));
+        schema.items.properties.to.formatMinimum = { $data: '/1/from' };
+        el.schema = schema;
+        el.data = [...el.data, { from: '2026-10-20' }];
+      });
+    }
+    await trigger.click();
+    await calendarDate(form, tag, '2026-10-22').click();
+    await apply.waitFor({ timeout: 5000 });
+    assert.equal(await stored(), '2026-10-21');
+    await form.getByRole('button', { name: 'Discard date', exact: true }).click();
+    await form.locator('.v-overlay__content:visible').waitFor({ state: 'hidden' });
+    assert.equal(await stored(), '2026-10-21');
+
+    await trigger.press('ArrowDown');
+    await calendarDate(form, tag, '2026-10-22').click();
+    await setLowerBound('2026-10-23');
+    await rangeFeedback.waitFor({ timeout: 5000 });
+    assert.equal(await apply.isDisabled(), true);
+    assert.equal(await stored(), '2026-10-21');
+    await setLowerBound('2026-10-20');
+    await rangeFeedback.waitFor({ state: 'hidden', timeout: 5000 });
+    await setAllowedDates(false);
+    await rangeFeedback.waitFor({ timeout: 5000 });
+    assert.equal(await apply.isDisabled(), true);
+    assert.equal(await stored(), '2026-10-21');
+    await setAllowedDates(true);
+    await rangeFeedback.waitFor({ state: 'hidden', timeout: 5000 });
+    await apply.click();
+    assert.equal(await stored(), '2026-10-22');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 async function testVuetifyAllowedDates(page, tag, view) {
   const { form, field } = await mountDate(page, tag, view === 'month', false, false, [view]);
   await form.evaluate((el, activeView) => {
@@ -398,7 +629,7 @@ async function testDateCell(page, tag) {
     // A grid can also render the sibling date column. Activate only the target cell.
     await field
       .locator('xpath=ancestor::*[@role="gridcell"][1]')
-      .locator('.v-field__prepend-inner .v-icon')
+      .getByRole('button', { name: 'Choose date', exact: true })
       .click();
   } else await field.click();
   const day = (suffix) => calendarDate(form, tag, `2026-10-${suffix}`);

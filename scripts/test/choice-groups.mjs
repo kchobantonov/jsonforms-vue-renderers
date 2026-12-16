@@ -15,6 +15,13 @@ export async function testChoiceGroups(page, tag) {
         options,
       });
       const radio = { type: 'string', enum: ['Radio first', 'Radio second'] };
+      const radioChoice = {
+        type: 'string',
+        oneOf: [
+          { const: 'live', title: 'Published' },
+          { const: 'draft', title: 'Draft' },
+        ],
+      };
       const teams = {
         type: 'array',
         uniqueItems: true,
@@ -29,13 +36,14 @@ export async function testChoiceGroups(page, tag) {
       };
       form.schema = {
         type: 'object',
-        properties: { radio, channels, alerts, bonded, teams },
+        properties: { radio, radioChoice, channels, alerts, bonded, teams },
       };
       form.uischema = {
         type: 'VerticalLayout',
         elements: [
           control('radio', 'Scoped radio', { format: 'radio' }),
           control('radio', 'Horizontal radio', { format: 'radio', vertical: false }),
+          control('radioChoice', 'Publication', { format: 'radio' }),
           control('channels', 'Horizontal channels', { vertical: false }),
           control('channels', 'Vertical channels', { vertical: true }),
           control('alerts', 'Multiple alerts', { variant: 'multi-select' }),
@@ -50,6 +58,8 @@ export async function testChoiceGroups(page, tag) {
         jsonformsExtended: { radio: { vertical: true } },
       };
       form.data = {
+        radio: 'Radio first',
+        radioChoice: 'live',
         channels: ['Email'],
         alerts: ['Email'],
         bonded: ['Dover', 'Felixstowe'],
@@ -89,11 +99,11 @@ export async function testChoiceGroups(page, tag) {
   assert.ok(await object.isChecked());
   assert.equal(await number.isChecked(), false);
   await object.click();
-  await assertArray(form, 'teams', [imported, '1']);
+  await assertChoiceValue(form, 'teams', [imported, '1']);
   await number.click();
-  await assertArray(form, 'teams', [imported, '1', 1]);
+  await assertChoiceValue(form, 'teams', [imported, '1', 1]);
   await teams.getByRole('checkbox', { name: 'False choice' }).click();
-  await assertArray(form, 'teams', [imported, '1', 1, false]);
+  await assertChoiceValue(form, 'teams', [imported, '1', 1, false]);
 
   const offices = form.getByRole('group', { name: 'Bounded offices' });
   await assertOrientation(offices, 'horizontal', 'Dover', 'Felixstowe');
@@ -102,7 +112,7 @@ export async function testChoiceGroups(page, tag) {
   const tilbury = offices.getByRole('checkbox', { name: 'Tilbury' });
   assert.ok(await dover.isDisabled(), 'minimum disables removing an existing choice');
   await hull.click();
-  await assertArray(form, 'bonded', ['Dover', 'Felixstowe', 'Hull']);
+  await assertChoiceValue(form, 'bonded', ['Dover', 'Felixstowe', 'Hull']);
   assert.ok(await tilbury.isDisabled(), 'maximum disables adding a new choice');
 
   await form.evaluate((el) => {
@@ -114,7 +124,7 @@ export async function testChoiceGroups(page, tag) {
     await tilbury.elementHandle(),
   );
   await tilbury.press('Space');
-  await assertArray(form, 'bonded', ['Dover', 'Felixstowe', 'Hull', 'Tilbury']);
+  await assertChoiceValue(form, 'bonded', ['Dover', 'Felixstowe', 'Hull', 'Tilbury']);
 
   await form.evaluate((el) => {
     el.readonly = true;
@@ -128,7 +138,44 @@ export async function testChoiceGroups(page, tag) {
         ).length === 0,
       await form.elementHandle(),
     );
+  await inspectReadonlyRadioChoices(form, horizontalRadio);
   await form.evaluate((el) => el.remove());
+}
+
+async function inspectReadonlyRadioChoices(form, enumGroup) {
+  await form.evaluate((el) => {
+    el.config = { ...el.config, separateReadonlyFromDisabled: true };
+  });
+  const oneOfGroup = form.getByRole('radiogroup', { name: 'Publication' });
+  for (const [group, label, alternative] of [
+    [enumGroup, 'Radio first', 'Radio second'],
+    [oneOfGroup, 'Published', 'Draft'],
+  ]) {
+    const selected = group.getByRole('radio', { name: label, exact: true });
+    const other = group.getByRole('radio', { name: alternative, exact: true });
+    assert.equal(await group.getAttribute('aria-readonly'), 'true');
+    assert.ok(await selected.isEnabled());
+    assert.ok(await other.isEnabled());
+    await selected.focus();
+    assert.ok(await selected.evaluate((el) => el.getRootNode().activeElement === el));
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
+      await selected.press(key);
+      assert.ok(await selected.isChecked());
+    }
+    await other.click({ timeout: 5000 });
+    assert.equal(await other.isChecked(), false);
+    await selected.focus();
+    await selected.press('Space');
+    assert.ok(await selected.isChecked());
+  }
+  await assertChoiceValue(form, 'radio', 'Radio first');
+  await assertChoiceValue(form, 'radioChoice', 'live');
+  await form
+    .getByRole('button', { name: 'Clear value', exact: true })
+    .waitFor({ state: 'detached' });
+  await form.evaluate((el) => (el.readonly = false));
+  await oneOfGroup.getByRole('radio', { name: 'Draft', exact: true }).click();
+  await assertChoiceValue(form, 'radioChoice', 'draft');
 }
 
 async function assertOrientation(group, orientation, first, second) {
@@ -153,7 +200,7 @@ async function assertOrientation(group, orientation, first, second) {
   }
 }
 
-async function assertArray(form, field, expected) {
+async function assertChoiceValue(form, field, expected) {
   try {
     await form
       .page()

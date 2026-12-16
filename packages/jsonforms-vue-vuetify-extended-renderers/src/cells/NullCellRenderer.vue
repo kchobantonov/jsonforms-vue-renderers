@@ -2,9 +2,7 @@
   <CellContent :errors="cell.errors">
     <PrimitiveField
       kind="null"
-      :value="cell.data"
-      :path="cell.path"
-      :disabled="!cell.enabled || cell.readonly"
+      v-bind="primitiveFieldState(cell)"
       :clearable="clearable"
       :input-props="inputProps"
       @change="onChange"
@@ -13,6 +11,7 @@
 </template>
 
 <script setup lang="ts">
+import { primitiveFieldState } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
 import PrimitiveField from '../components/PrimitiveField.vue';

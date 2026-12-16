@@ -68,11 +68,11 @@
 </template>
 
 <script setup lang="ts">
-import { resolveData, update, type JsonSchema, type UISchemaElement } from '@jsonforms/core';
+import { update, type JsonSchema, type UISchemaElement } from '@jsonforms/core';
 import { useDispatch, useJsonForms, useTranslator } from '@jsonforms/vue';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import {
   canEmptyCompositeValue,
   canUnsetCompositeProperty,
@@ -87,6 +87,8 @@ import DetailDialogAction from './DetailDialogAction.vue';
 import MixedTypeConfirmation from './MixedTypeConfirmation.vue';
 import TupleDetailDraft from './TupleDetailDraft.vue';
 import type { RowDetailButtons } from './rowDetailButtons';
+import { captureCompositeTarget, isCompositeTargetCurrent } from '../util/compositeTarget';
+import { AuthoredCellSchema } from '../util/authoredCellSchema';
 
 type DiscardAction = 'clear' | 'remove';
 
@@ -104,11 +106,11 @@ const props = defineProps<{
 const emit = defineEmits<{ dismiss: [] }>();
 const t = useTranslator();
 const parent = useJsonForms();
+const authoredCell = inject(AuthoredCellSchema, undefined);
 const dispatch = useDispatch();
-const targetPath = props.path;
-const source = resolveData(parent.core?.data, targetPath);
+const target = captureCompositeTarget(parent.core?.data, props.path);
+const { path: targetPath } = target;
 const rootSchema = parent.core?.schema;
-const snapshot = cloneDeep(source);
 const schemaSnapshot = cloneDeep(props.schema);
 const draft = ref<InstanceType<typeof TupleDetailDraft>>();
 const confirmationId = useId();
@@ -121,25 +123,20 @@ const geometry = computed<DetailDialogOptions>(() => ({
   ...(props.options?.dialog as DetailDialogOptions | undefined),
 }));
 const stale = computed(() => {
-  const value = resolveData(parent.core?.data, targetPath);
+  const { schema, data } = parent.core ?? {};
   return (
-    targetPath !== props.path ||
-    !isEqual(rootSchema, parent.core?.schema) ||
+    !isEqual(rootSchema, schema) ||
     !isEqual(schemaSnapshot, props.schema) ||
-    !Object.is(source, value) ||
-    !isEqual(snapshot, value)
+    !isCompositeTargetCurrent(target, data, props.path)
   );
 });
 const options = computed(() => ({ ...parent.config, ...props.options }));
 const value = computed(() => draft.value?.value());
 const root = computed(() => parent.core?.schema ?? {});
+const readonly = computed(() => props.readonly || parent.readonly === true);
+const targetEditable = computed(() => !readonly.value && !stale.value);
 const canMutate = computed(
-  () =>
-    !props.readonly &&
-    !parent.readonly &&
-    !stale.value &&
-    !applying.value &&
-    !options.value.disableRemove,
+  () => targetEditable.value && !applying.value && !options.value.disableRemove,
 );
 const showClear = computed(() => !props.rowBoundLabel && options.value.showEmptyButton === true);
 const canClear = computed(() => canMutate.value && permitsEmpty(value.value));
@@ -191,12 +188,14 @@ function canDiscard(action: DiscardAction) {
 }
 
 function permitsEmpty(previous: unknown) {
+  const cell = authoredCell?.();
   return canEmptyCompositeValue(
     previous,
     props.schema,
     root.value,
     parent.core?.ajv,
     options.value.restrict !== false,
+    cell?.path === targetPath ? cell.schema : undefined,
   );
 }
 
@@ -213,7 +212,7 @@ function replace(action: DiscardAction, previous: unknown) {
 
 function discard(action: DiscardAction) {
   if (!canDiscard(action) || confirmation.value) return;
-  draft.value?.cancel();
+  draft.value?.cancelPending();
   const previous = cloneDeep(value.value);
   if (
     needsDestructiveConfirmation(
@@ -244,23 +243,24 @@ function close() {
   emit('dismiss');
   void nextTick(() => props.trigger?.focus());
 }
+watch(readonly, close);
+
 async function apply() {
   const editor = draft.value;
-  const canApply = () =>
-    alive && !props.readonly && !parent.readonly && !stale.value && !confirmation.value;
+  const canApply = () => alive && targetEditable.value && !confirmation.value;
   if (!editor || applying.value || !canApply()) return;
   applying.value = true;
   try {
-    if (!(await editor.resolve()) || !canApply() || !editor.canCommit()) return;
-    const next = editor.value();
-    if (!isEqual(snapshot, next)) dispatch(update(targetPath, () => cloneDeep(next)));
+    const result = await editor.settle();
+    if (!canApply() || result.kind === 'blocked') return;
+    if (result.kind === 'changed') dispatch(update(targetPath, () => cloneDeep(result.value)));
     close();
   } finally {
     applying.value = false;
   }
 }
 usePendingEdits(parent).register({
-  isBlocked: () => alive,
+  isBlocked: () => alive && !readonly.value,
   cancel: close,
   handlesTargetReplacement: true,
 });

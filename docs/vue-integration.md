@@ -102,6 +102,19 @@ as whole values. Assigning `undefined` to a property or removing its attribute
 restores the default. Plain objects and arrays are copied per instance, and
 functions and service instances keep their identity.
 
+All three web components accept `mode="light"`, `mode="dark"`, and
+`mode="system"`. System mode follows the document that contains the element,
+including after the element moves to another document. The host's CSS
+`color-scheme` follows the resolved theme. The legacy `dark`
+property still overrides the selected mode. A bare `dark` attribute enables dark
+mode, and `dark="false"` forces light mode. Use
+`rtl` as a bare attribute or set the property to `true` to enable right-to-left
+layout. Set `rtl` to `false` for left-to-right layout. Removing the attribute
+restores the tag’s default.
+
+Pass `uischemas` and `additionalErrors` as array properties or JSON array
+attributes. Invalid JSON and non-array values are treated as empty arrays.
+
 ## Observe form validity
 
 Listen for `validity-change` to gate submission on schema errors, additional
@@ -114,10 +127,37 @@ data edit. `NoValidation` reports `current: false` and `valid: false`.
 Direct Vue hosts using `ResolvedJsonForms` receive the object through
 `@validity-change`. Keep listening to `change` for committed data.
 
+When `enableFilterErrorsBeforeTouch` is on, inline controls suppress the
+keywords in `filterErrorKeywordsBeforeTouch` until blur. An omitted or empty
+list suppresses all inline error text until blur. Rebinding a control to a
+different path resets touch state. Schema errors and additional errors still
+contribute to validity and collection summaries.
+
 Ordinary text and multiline fields support `separateReadonlyFromDisabled`
 in all three families. They stay focusable when readonly and reject queued
-edits if permissions change before the edit commits. Separate readonly
-presentation is unsupported as a family-wide capability.
+edits if permissions change before the edit commits. Text and numeric table
+cells likewise stay focusable for inspection and reject edits, including
+keyboard stepping in numeric cells. Ant Design Vue and shadcn-vue render
+read-only dropdown and autocomplete values in a focusable text input, including
+in tables. Vuetify uses its native read-only choice fields. Multi-select fields
+likewise stay focusable and show all stored selections in order, including
+duplicates and imported values outside the available choices. Read-only chip
+fields expose a focusable token list with validation messages. The field
+discards uncommitted entry text when it becomes read-only. Read-only color
+fields keep their literal stored value available for inspection. Picker-only
+colors display it alongside the swatch, and an open picker closes when editing
+permission is revoked. Date, time, and date-time fields stay focusable and
+prevent both typed and picker edits. Read-only file controls expose focusable
+filenames and keep the stored attachments if editing permission is revoked
+during a file read. Cron and duration pickers close without applying their
+draft when editing permission is revoked and return focus to the read-only
+text field. Read-only code editors stay focusable for navigation and selection.
+Vuetify discards queued code edits when editing permission is revoked.
+Read-only sliders keep their current value and range available on the focusable
+thumb. Checkboxes, radio groups, switches, and null controls stay focusable
+while read-only and reject activation. Checkbox groups keep imported values
+and their validation feedback visible. Separate readonly presentation is
+unsupported as a family-wide capability.
 
 A Button action or script flushes registered text edits before reading the form.
 An unresolved numeric draft keeps the action from running until the value is
@@ -156,6 +196,12 @@ property to an absolute URL when the root schema needs a base URI for relative
 references. The **Nested schema resources** demo shows editing and validating a
 finite recursive branch.
 
+The renderer supports lexical `$ref` resolution. Dynamically scoped
+`$dynamicRef` and `$recursiveRef` produce an alert in the demos and web
+components and preserve the host data. A scoped reference inside a
+`contentSchema` disables schema assistance for the embedded JSON editor while
+leaving its source editable.
+
 ## Script permissions and form actions
 
 A rule authored as a serialized `condition.validate` function expression
@@ -171,6 +217,21 @@ declared. A blocked script disables its button and emits
 `script.evaluationDisabled`. Set `options.fullWidth: true` to fill the
 button's layout cell.
 
+Button colors use the renderer family's native variants and theme where available.
+Native Button options may change its appearance or disable it. The renderer
+ignores options that would make the command navigate, submit an enclosing form,
+or change its element type.
+An icon-only Button gets its accessible name and title from the action or element
+name. Vuetify accepts its native icon identifiers and displays authored glyphs
+such as `◐` as text.
+
+Handle a Button command by assigning `callback` synchronously on the
+`handle-action` payload. Web Component listeners receive that payload as
+`event.detail[0]`. The form awaits the callback, which may return a promise.
+The built-in host reports a command without a callback as
+`action.unhandled` once per action name until a callback is supplied. This
+diagnostic is separate from form validation.
+
 The same opt-in applies to `dynamicDefaults` entries that use the `dynamic`
 function provider. Date, time, and browser query defaults remain available
 without script permission. For direct `<JsonForms>` hosts using the shared
@@ -182,8 +243,15 @@ argument when needed.
 
 The Vue validator registers providers per Ajv instance. `date`, `time`, and
 `datetime` accept an ISO duration offset, `op: "subtract"` or `"substract"`,
-and a Day.js `format`. Date and time providers, including `dateUnit`, capture
-their clock value when Ajv compiles the schema. `searchParams` reads the current
-browser URL when validation initializes a missing field. It checks the query
-before the hash query and preserves explicitly empty parameters. A missing
-parameter leaves the field absent. Existing values survive URL changes.
+and a Day.js `format`. Date and time providers, including `dateUnit`, read the
+clock when validation initializes a missing value, unless an explicit date was
+supplied. `searchParams` reads the current browser URL at the same point. It
+checks the query before the hash query and preserves explicitly empty parameters.
+A missing parameter leaves the field absent. Existing values survive URL changes.
+
+Computed defaults run before property counts, required keys, and property value
+constraints on the same object schema. The first validation result therefore
+describes the initialized object, including any constraint a default fails.
+
+String transformations run in authored order. The same validation pass checks
+the normalized property against its `const` or `enum` constraint.

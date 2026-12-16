@@ -20,26 +20,25 @@ const getRequestedLocale = (params: Record<string, unknown>): string | undefined
 
 export const changeLang = (event: DemoActionEvent) => {
   const nextLocale = getRequestedLocale(event.params);
-  if (!nextLocale) {
-    return;
-  }
+  if (!nextLocale) return;
 
-  const appStore = isObjectRecord(event.context.appStore) ? event.context.appStore : undefined;
-  const jsonforms = appStore && isObjectRecord(appStore.jsonforms) ? appStore.jsonforms : undefined;
-  const localeStore = jsonforms && isObjectRecord(jsonforms.locale) ? jsonforms.locale : undefined;
-
-  if (localeStore && 'value' in localeStore) {
-    (localeStore as { value: unknown }).value = nextLocale;
-    return;
-  }
-
-  if (jsonforms) {
-    jsonforms.locale = nextLocale;
-    return;
-  }
-
-  const rootNode = event.$el.getRootNode();
-  if (rootNode instanceof ShadowRoot && rootNode.host instanceof HTMLElement) {
-    rootNode.host.setAttribute('locale', nextLocale);
+  const { setDemoLocale, appStore } = event.context;
+  if (typeof setDemoLocale === 'function') {
+    setDemoLocale(nextLocale);
+  } else if (!setLegacyLocale(appStore, nextLocale)) {
+    const root = event.$el.getRootNode();
+    if (root instanceof ShadowRoot && root.host instanceof HTMLElement) {
+      root.host.setAttribute('locale', nextLocale);
+    }
   }
 };
+
+function setLegacyLocale(store: unknown, locale: string) {
+  const appStore = isObjectRecord(store) ? store : undefined;
+  const jsonforms = appStore && isObjectRecord(appStore.jsonforms) ? appStore.jsonforms : undefined;
+  if (!jsonforms) return false;
+  const current = jsonforms.locale;
+  if (isObjectRecord(current) && 'value' in current) current.value = locale;
+  else jsonforms.locale = locale;
+  return true;
+}

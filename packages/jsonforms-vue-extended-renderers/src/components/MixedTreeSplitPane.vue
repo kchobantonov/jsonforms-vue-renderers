@@ -6,6 +6,7 @@
       role="separator"
       tabindex="0"
       :aria-label="t('mixed.resize', 'Resize tree pane')"
+      :aria-controls="treePaneId"
       aria-orientation="vertical"
       :aria-valuemin="minimum"
       :aria-valuemax="maximum"
@@ -25,7 +26,7 @@
 import { useTranslator } from '@jsonforms/vue';
 import { ref, useTemplateRef } from 'vue';
 
-const props = defineProps<{ initialWidth: number }>();
+const props = defineProps<{ initialWidth: number; treePaneId?: string }>();
 const minimum = 15;
 const maximum = 70;
 const width = ref(props.initialWidth);

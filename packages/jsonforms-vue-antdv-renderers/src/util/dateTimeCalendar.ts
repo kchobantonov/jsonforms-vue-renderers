@@ -2,6 +2,9 @@ import {
   clockCalendarBounds,
   datePickerView,
   isClockSelectionAllowed,
+  parseTemporalText,
+  retainDateTimeOccurrence,
+  usePendingEdits,
   type ClockPickerBounds,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { VueNode } from 'ant-design-vue/es/_util/type';
@@ -16,15 +19,37 @@ export function useDateTimeCalendar(
   displayFormat: Readonly<Ref<string>>,
   value: Readonly<Ref<Dayjs | null | undefined>>,
   clockBounds: Readonly<Ref<ClockPickerBounds>>,
+  editable: Readonly<Ref<boolean>>,
   onImmediateSelection: (value: Dayjs) => void,
 ) {
   const view = computed(() => datePickerView(options.value.views, displayFormat.value));
   const date = ref<string>();
   const clock = shallowRef<Dayjs>();
   const translate = useTranslator(true);
-  const blocked = computed(() => {
-    const selection = dateForClock(clock.value ?? value.value ?? null);
-    return !!selection && !selectedDateTimeAllowed(selection);
+  const draftClock = computed(() => clock.value ?? value.value ?? null);
+  const selection = computed(() => dateForClock(draftClock.value));
+  const nonexistentDraft = computed(() => {
+    const current = draftClock.value;
+    return !!date.value && !!current && isNonexistentTime(date.value, current);
+  });
+  const blocked = computed(
+    () =>
+      nonexistentDraft.value || (!!selection.value && !selectedDateTimeAllowed(selection.value)),
+  );
+  const pending = computed(
+    () =>
+      editable.value &&
+      options.value.showActions !== true &&
+      !!selection.value &&
+      selection.value.valueOf() !== value.value?.valueOf(),
+  );
+  usePendingEdits().register({
+    cancel: reset,
+    isPending: () => pending.value,
+    isBlocked: () => pending.value && blocked.value,
+    flush() {
+      if (pending.value && !blocked.value && selection.value) onImmediateSelection(selection.value);
+    },
   });
   const message = computed(() => {
     if (!blocked.value) return undefined;
@@ -33,7 +58,7 @@ export function useDateTimeCalendar(
   });
   watch(value, reset);
 
-  const dialog = useClockPickerDialog(options, blocked, () => {
+  const dialog = useClockPickerDialog(options, editable, blocked, () => {
     void nextTick(reset);
   });
 
@@ -54,17 +79,19 @@ export function useDateTimeCalendar(
   }
 
   function dateForClock(next: Dayjs | null) {
-    if (!next || !date.value) return next;
+    if (!next) return next;
+    if (!date.value) return retainDateTimeOccurrence(next, value.value);
     const [year, month, day] = date.value.split('-').map(Number);
-    return next
+    const selected = next
       .date(1)
       .year(year)
       .month(month - 1)
       .date(day);
+    return retainDateTimeOccurrence(selected, value.value);
   }
 
   function resolveSelection(next: unknown) {
-    if (!date.value || !next || typeof next === 'string') return next;
+    if (!next || typeof next === 'string') return next;
     return dateForClock(next as Dayjs);
   }
 
@@ -73,7 +100,27 @@ export function useDateTimeCalendar(
       clockBounds.value,
       candidate.format('HH:mm:ss'),
       candidate.format('YYYY-MM-DD'),
+      candidate,
     );
+  }
+
+  function isNonexistentTime(day: string, candidate: Dayjs) {
+    return !parseTemporalText(`${day}T${candidate.format('HH:mm:ss')}`, 'YYYY-MM-DD[T]HH:mm:ss');
+  }
+
+  function preserveSkippedClock(next: Dayjs) {
+    const current = draftClock.value;
+    if (view.value !== 'day' || !current) return false;
+    const day = next.format('YYYY-MM-DD');
+    if (day === (date.value ?? current.format('YYYY-MM-DD'))) return false;
+    if (!isNonexistentTime(day, current)) {
+      date.value = undefined;
+      return false;
+    }
+    // The native picker may have normalized the previous clock time to an hour later.
+    date.value = day;
+    clock.value = current;
+    return true;
   }
 
   function reset() {
@@ -82,11 +129,13 @@ export function useDateTimeCalendar(
   }
 
   function select(value: Dayjs) {
+    if (!editable.value || preserveSkippedClock(value)) return;
     clock.value = value;
     if (options.value.showActions !== true) onImmediateSelection(value);
   }
 
   function selectPeriod(selected: string) {
+    if (!editable.value) return;
     date.value = selected;
     const current = clock.value ?? value.value;
     if (current && options.value.showActions !== true) onImmediateSelection(current);
@@ -101,6 +150,7 @@ export function useDateTimeCalendar(
 
   return {
     date,
+    nonexistentDraft,
     renderPanel,
     dateForClock,
     resolveSelection,

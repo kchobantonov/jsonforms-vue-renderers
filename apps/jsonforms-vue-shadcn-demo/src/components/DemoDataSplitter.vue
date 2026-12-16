@@ -5,16 +5,20 @@
     :direction="compact ? 'vertical' : 'horizontal'"
     :dir="rtl ? 'rtl' : 'ltr'"
   >
-    <ResizablePanel
+    <SplitterPanel
+      ref="mainPane"
+      data-slot="resizable-panel"
       class="demo-splitter-main"
       :class="{ 'panel demo-panel': !showData }"
-      :default-size="showData ? 75 : 100"
+      :default-size="showData ? mainSize : 100"
       :min-size="20"
+      @resize="rememberSize"
     >
       <slot />
-    </ResizablePanel>
+    </SplitterPanel>
     <ResizableHandle
-      v-if="showData && !compact"
+      v-show="showData && !compact"
+      :disabled="!showData || compact"
       class="demo-splitter-handle"
       aria-label="Resize form and data panels"
     />
@@ -26,10 +30,28 @@
 
 <script setup lang="ts">
 import { useDemoMediaQuery } from '@chobantonov/jsonforms-vue-demo-common';
+import { SplitterPanel } from 'reka-ui';
+import { nextTick, useTemplateRef, watch } from 'vue';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './ui/resizable';
 
-defineProps<{ rtl: boolean; showData: boolean }>();
+const props = defineProps<{ rtl: boolean; showData: boolean }>();
 const compact = useDemoMediaQuery('(max-width: 700px)');
+const mainPane = useTemplateRef<InstanceType<typeof SplitterPanel>>('mainPane');
+let mainSize = 75;
+
+function rememberSize(size: number) {
+  if (props.showData && size < 100) mainSize = size;
+}
+
+watch(
+  () => props.showData,
+  async (showData) => {
+    if (!showData) return;
+    const size = mainSize;
+    await nextTick();
+    if (props.showData) mainPane.value?.resize(size);
+  },
+);
 </script>
 
 <style scoped>

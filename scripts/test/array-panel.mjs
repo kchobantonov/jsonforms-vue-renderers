@@ -50,13 +50,14 @@ const body = (form) => form.locator('[data-array-panel-body]').first();
 const cleanup = (form) => form.evaluate((el) => el.remove());
 
 async function press(form, expanded) {
-  await toggle(form).first().press('Enter');
+  const button = toggle(form).first();
+  await button.press('Enter');
   await body(form).waitFor({ state: expanded ? 'visible' : 'hidden' });
-  assert.equal(await toggle(form).first().getAttribute('aria-expanded'), String(expanded));
-  assert.equal(
-    await toggle(form).first().getAttribute('aria-controls'),
-    await body(form).getAttribute('id'),
-  );
+  assert.equal(await button.getAttribute('aria-expanded'), String(expanded));
+  assert.equal(await button.getAttribute('aria-controls'), await body(form).getAttribute('id'));
+  const label = await button.getAttribute('aria-label');
+  assert.match(label, expanded ? /^Collapse .+/ : /^Expand .+/);
+  assert.equal(await button.getAttribute('title'), label);
 }
 
 async function hideItemAvatars(form) {
@@ -268,6 +269,92 @@ async function testListResize(page, tag) {
   await cleanup(form);
 }
 
+async function testListOverflow(page, tag) {
+  const longName = 'Northwind Construction and Industrial Supply '.repeat(12).trim();
+  const sponsors = Array.from({ length: 16 }, (_, index) => ({
+    ...data.sponsors[0],
+    name: `Sponsor ${index + 1}`,
+  }));
+  const form = await mount(page, tag, 'sponsors', {
+    options: { pagination: { pageSize: 16 } },
+    data: { sponsors: sponsors.slice(0, 1) },
+  });
+  const navigation = form.locator('.v-virtual-scroll, [class$="-list-with-detail-list"]');
+  const first = form.locator('[data-array-item="0"]');
+  const divider = form.getByRole('separator', { name: 'Resize list and details' });
+  try {
+    await form.evaluate((element) => {
+      element.style.display = 'block';
+      element.style.width = '840px';
+    });
+    await first.waitFor();
+    const shortHeight = await navigation.evaluate((element) => element.clientHeight);
+    assert.ok(shortHeight > 0 && shortHeight < 120, `${tag} keeps a short list compact`);
+    await form.evaluate(
+      (element, sponsors) => (element.data = { ...element.data, sponsors }),
+      sponsors,
+    );
+    await first.click();
+    const editor = form.getByRole('textbox', { name: 'Name', exact: true });
+    await editor.fill(longName);
+    await editor.press('Tab');
+
+    const label = first.getByText(longName, { exact: true });
+    await label.waitFor();
+    const initialWidth = await assertBoundedListLabel(label, navigation, tag);
+    const row = first.locator(
+      'xpath=ancestor::*[@role="listitem" or contains(concat(" ", normalize-space(@class), " "), " v-list-item ")][1]',
+    );
+    const remove = await row.getByRole('button', { name: /^(remove|delete)/i }).boundingBox();
+    const pane = await navigation.boundingBox();
+    assert.ok(
+      remove.x + remove.width <= pane.x + pane.width + 1,
+      `${tag} keeps the Remove button in view`,
+    );
+    await divider.press('ArrowRight');
+    assert.ok((await assertBoundedListLabel(label, navigation, tag)) > initialWidth);
+
+    await navigation.hover();
+    await page.mouse.wheel(0, 800);
+    const handle = await navigation.elementHandle();
+    try {
+      await page.waitForFunction((element) => element.scrollTop > 0, handle);
+    } finally {
+      await handle.dispose();
+    }
+    assert.equal(await editor.inputValue(), longName);
+  } finally {
+    await cleanup(form);
+  }
+}
+
+async function assertBoundedListLabel(label, navigation, tag) {
+  const text = await label.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      width: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      overflow: style.textOverflow,
+      wrap: style.whiteSpace,
+    };
+  });
+  const pane = await navigation.evaluate((element) => ({
+    width: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    height: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+  }));
+  assert.ok(
+    text.width > 0 && text.scrollWidth > text.width,
+    `${tag} truncates the long label: ${JSON.stringify({ text, pane })}`,
+  );
+  assert.equal(text.overflow, 'ellipsis');
+  assert.equal(text.wrap, 'nowrap');
+  assert.ok(pane.scrollWidth <= pane.width + 1, `${tag} keeps long labels from widening the list`);
+  assert.ok(pane.scrollHeight > pane.height && pane.height <= 400, `${tag} bounds the list height`);
+  return text.width;
+}
+
 async function testGrid(page, tag) {
   const form = await mount(page, tag, 'tickets', { options: { collapsed: true } });
   await toggle(form).waitFor();
@@ -376,6 +463,93 @@ async function testPaginatedItems(page, tag, list) {
       ),
       'Edited second entry',
     );
+  } finally {
+    await cleanup(form);
+  }
+}
+
+export async function testCollectionRemoval(page, tag) {
+  await testRemovalWithDraft(page, tag, 'sessions', 'title', 'always');
+  await testRemovalWithDraft(page, tag, 'announcements', 'text', 'always');
+  await testRemovalWithDraft(page, tag, 'sponsors', 'name', 'never');
+}
+
+async function testRemovalWithDraft(page, tag, collection, property, confirmation) {
+  const second = data[collection][1];
+  const table = collection === 'sessions';
+  const form = await mount(page, tag, collection, {
+    options: { collapsed: true, collapsible: false, confirmation: { delete: confirmation } },
+  });
+  const survivingItem = form.locator(
+    table ? '[data-array-table-row="1"]' : '[data-array-item="1"]',
+  );
+  const itemEditor = form
+    .getByRole('textbox', {
+      name: property === 'name' ? 'Name' : 'Text',
+      exact: true,
+      includeHidden: true,
+    })
+    .filter({ visible: true });
+  const editor = table ? survivingItem.locator('input').first() : itemEditor;
+  const remove = table
+    ? form
+        .locator('[data-array-table-row="0"]')
+        .getByRole('button', { name: /^(Remove item|Delete)/ })
+    : form.getByRole('button', { name: /^(remove|delete)/i }).first();
+  const dialog = form.getByRole('dialog', { name: 'Delete row?' });
+  async function queueEditAndRemove(value, action) {
+    const handle = await editor.elementHandle();
+    try {
+      await action.evaluate(
+        (button, { input, value }) => {
+          input.value = value;
+          input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+          button.click();
+        },
+        { input: handle, value },
+      );
+    } finally {
+      await handle.dispose();
+    }
+  }
+  try {
+    if (!table) await survivingItem.click();
+    assert.equal(await editor.inputValue(), second[property]);
+    if (confirmation === 'always') {
+      await remove.click();
+      await dialog.waitFor({ timeout: 3000 });
+    } else {
+      await form.evaluate(
+        (el, { collection, property }) => {
+          let replaced = false;
+          el.addEventListener('change', () => {
+            if (
+              !replaced &&
+              el.panelData[collection][1]?.[property] === 'Edit before replacement'
+            ) {
+              const replacement = JSON.parse(JSON.stringify(el.panelData));
+              replacement[collection][1][property] = 'Host replacement';
+              replaced = true;
+              el.data = replacement;
+            }
+            if (el.panelData[collection].length === 1) el.removalReachedReplacement = true;
+          });
+        },
+        { collection, property },
+      );
+      await queueEditAndRemove('Edit before replacement', remove);
+      await survivingItem.getByText('Host replacement', { exact: true }).waitFor();
+      assert.equal(await form.evaluate((el) => el.removalReachedReplacement), undefined);
+      await survivingItem.click();
+    }
+    const action =
+      confirmation === 'always' ? dialog.getByRole('button', { name: 'Confirm' }) : remove;
+    await queueEditAndRemove('Queued edit', action);
+    await survivingItem.waitFor({ state: 'detached', timeout: 3000 });
+    assert.deepEqual(await form.evaluate((el, key) => el.panelData[key], collection), [
+      { ...second, [property]: 'Queued edit' },
+    ]);
+    if (!table) assert.equal(await editor.inputValue(), 'Queued edit');
   } finally {
     await cleanup(form);
   }
@@ -507,10 +681,12 @@ export async function testArrayPanel(page, tag) {
   await testExpandable(page, tag);
   await testList(page, tag);
   await testListResize(page, tag);
+  await testListOverflow(page, tag);
   await testPaginatedItems(page, tag, false);
   await testPaginatedItems(page, tag, true);
   await testArrayItemLabels(page, tag);
   await testReplacedItems(page, tag, false);
   await testReplacedItems(page, tag, true);
+  await testCollectionRemoval(page, tag);
   if (tag === 'jsonforms-vue-vuetify') await testGrid(page, tag);
 }

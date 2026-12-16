@@ -1,4 +1,6 @@
+import { useVuetifyControlFeedback } from '../util/controlFeedback';
 import ClearableField from '../components/ClearableField.vue';
+import { provideTemporalPicker, TemporalPickerMenu } from '../components/TemporalPickerMenu';
 import {
   datePickerView,
   explicitClockViews,
@@ -7,7 +9,7 @@ import {
   useClockPickerBounds,
   type ClockPickerBounds,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { DateTimeControlRenderer, parseDateTime } from '@jsonforms/vue-vuetify';
+import { DateTimeControlRenderer, parseDateTime, useIcons } from '@jsonforms/vue-vuetify';
 import { useTranslator } from '@jsonforms/vue';
 import {
   computed,
@@ -23,7 +25,12 @@ import {
 } from 'vue';
 import { VConfirmEdit, VTab } from 'vuetify/components';
 import ClockViewPicker from '../components/ClockViewPicker.vue';
-import { clockViewsKey } from '../util/clockViews';
+import {
+  clockCanFinishKey,
+  clockDraftKey,
+  clockViewsKey,
+  provideClockDraftPending,
+} from '../util/clockViews';
 import { serializeDateTimePickerSelection, vuetifyClockWindow } from '../util/clockPicker';
 import {
   temporalInputModel,
@@ -32,14 +39,14 @@ import {
 } from '../util/temporalInput';
 import CalendarViewPicker from '../components/CalendarViewPicker.vue';
 import { calendarViewKey } from '../util/calendarView';
+import { useCalendarAvailability } from '../util/allowedCalendarDates';
 
 import {
-  allowsDateTimeSelection,
   dateTimePickerDay,
+  dateTimeSelectionGuard,
   useDateTimePickerDraft,
   type DateTimeSelection,
 } from '../util/dateTimePickerDraft';
-import { clockCanFinishKey } from '../util/clockViews';
 
 type Selection = DateTimeSelection;
 type CalendarWindow = { min?: string; max?: string };
@@ -54,10 +61,10 @@ type DateTimeBinding = {
   calendarWindow: CalendarWindow;
 };
 type Confirmation = {
-  bounds: Readonly<Ref<ClockPickerBounds>>;
+  allows: (selection: Selection) => boolean;
   actions: Readonly<Ref<boolean>>;
   draft: Ref<Readonly<Ref<Selection>> | undefined>;
-  immediateBlocked: Readonly<Ref<boolean>>;
+  immediateRangeFeedback: Readonly<Ref<boolean>>;
 };
 
 const confirmationKey: InjectionKey<Confirmation> = Symbol('date-time confirmation');
@@ -67,11 +74,12 @@ const confirmationKey: InjectionKey<Confirmation> = Symbol('date-time confirmati
 const ConfirmDateTime = defineComponent({
   inheritAttrs: false,
   setup(_, { attrs, slots }) {
-    const { bounds, actions, draft, immediateBlocked } = inject(confirmationKey)!;
+    const { allows, actions, draft, immediateRangeFeedback } = inject(confirmationKey)!;
+    const { pending: clockDraftPending } = inject(clockDraftKey)!;
     const translate = useTranslator();
     const blocked = computed(() => {
       const selection = draft.value?.value;
-      return actions.value && !!selection && !allowsDateTimeSelection(bounds.value, selection);
+      return actions.value && !!selection && !allows(selection);
     });
     const message = computed(() =>
       translate.value('dateTime.outOfRange', 'Select a date and time within the allowed range.'),
@@ -81,14 +89,14 @@ const ConfirmDateTime = defineComponent({
         VConfirmEdit,
         {
           ...attrs,
-          disabled: blocked.value ? ['save'] : undefined,
+          disabled: blocked.value || clockDraftPending.value ? ['save'] : undefined,
         },
         {
           default: (scope: { model: Ref<Selection> }) => {
             draft.value = scope.model;
             return [
               slots.default?.(scope),
-              blocked.value || immediateBlocked.value
+              blocked.value || immediateRangeFeedback.value
                 ? h('p', { class: 'px-4 pb-2 text-error', role: 'status' }, message.value)
                 : null,
             ];
@@ -103,7 +111,13 @@ const DateTimeTab = defineComponent({
   inheritAttrs: false,
   setup(_, { attrs, slots }) {
     const value = getCurrentInstance()?.vnode.key;
-    return () => h(VTab, { ...attrs, value }, slots);
+    const translate = useTranslator();
+    const label = computed(() =>
+      value === 'date'
+        ? translate.value('dateTime.dateTab', 'Date')
+        : translate.value('dateTime.timeTab', 'Time'),
+    );
+    return () => h(VTab, { 'aria-label': label.value, ...attrs, value }, slots);
   },
 });
 
@@ -114,13 +128,26 @@ const renderer: Component = {
   components: {
     ...DateTimeControlRenderer.components,
     VTextField: ClearableField,
+    VMenu: TemporalPickerMenu,
     VConfirmEdit: ConfirmDateTime,
     VTab: DateTimeTab,
+    // Vuetify moves tab focus between sibling elements.
+    VSpacer: () => null,
     VTimePicker: ClockViewPicker,
     VDatePicker: CalendarViewPicker,
   },
   setup(...args: Parameters<typeof setup>) {
-    const binding = setup(...args) as Extract<ReturnType<typeof setup>, { control: unknown }>;
+    const native = setup(...args) as Extract<ReturnType<typeof setup>, { control: unknown }>;
+    const binding = { ...native, ...useVuetifyControlFeedback(native) };
+    const icons = useIcons();
+    provideTemporalPicker(
+      () => {
+        const icon = binding.appliedOptions.value.pickerIcon;
+        return typeof icon === 'string' ? icon : icons.current.value.calendarClock;
+      },
+      'dateTime.choose',
+      'Choose date and time',
+    );
     const calendarView = computed(() =>
       datePickerView(binding.appliedOptions.value.views, binding.dateTimeFormat.value),
     );
@@ -136,8 +163,19 @@ const renderer: Component = {
       'date-time',
       pickerUsesSeconds,
     );
+    const calendarWindow = computed(() =>
+      intersectDatePickerBounds(
+        clockCalendarBounds(clockBounds.value),
+        binding.vuetifyProps('v-date-picker'),
+      ),
+    );
+    const allowsDate = useCalendarAvailability(
+      calendarWindow,
+      () => binding.vuetifyProps('v-date-picker').allowedDates,
+    );
     const draft = shallowRef<Readonly<Ref<Selection>>>();
     const actions = computed(() => binding.appliedOptions.value.showActions === true);
+    provideClockDraftPending(actions);
     const temporal = useVuetifyTemporalInput(
       binding,
       'date-time',
@@ -149,8 +187,9 @@ const renderer: Component = {
         ? binding.appliedOptions.value.dateTimeSaveFormat
         : 'YYYY-MM-DDTHH:mm:ssZ',
     );
+    const data = computed(() => binding.control.value.data);
     const parsed = computed(() =>
-      parseDateTime(binding.control.value.data, [
+      parseDateTime(data.value, [
         saveFormat.value,
         binding.dateTimeFormat.value,
         'YYYY-MM-DDTHH:mm:ss.SSSZ',
@@ -159,6 +198,12 @@ const renderer: Component = {
         'YYYY-MM-DDTHH:mm:ss',
       ]),
     );
+    const allowsSelection = dateTimeSelectionGuard(
+      clockBounds,
+      allowsDate,
+      () => binding.vuetifyProps('v-time-picker'),
+      () => parsed.value,
+    );
     const committed = computed<Selection>(() => ({
       date: parsed.value?.toDate() ?? null,
       time: parsed.value?.format(clockFormat.value) ?? null,
@@ -166,15 +211,18 @@ const renderer: Component = {
     const editable = computed(
       () => binding.control.value.enabled && !binding.control.value.readonly,
     );
+    const canSaveSelection = (selection: Selection) => editable.value && allowsSelection(selection);
+    const retainedPrecision = computed(() =>
+      calendarView.value !== 'day' && !pickerUsesSeconds.value ? parsed.value : null,
+    );
     function savePickerSelection(selection: Selection) {
-      if (!editable.value || !allowsDateTimeSelection(clockBounds.value, selection)) return;
-      const precision =
-        calendarView.value !== 'day' && !pickerUsesSeconds.value ? parsed.value : null;
+      if (!canSaveSelection(selection)) return;
       const serialized = serializeDateTimePickerSelection(
         selection,
         clockFormat.value,
         saveFormat.value,
-        precision,
+        retainedPrecision.value,
+        parsed.value,
       );
       if (serialized && serialized !== binding.control.value.data) {
         temporal.discardTemporalDraft();
@@ -183,7 +231,7 @@ const renderer: Component = {
     }
     const immediate = useDateTimePickerDraft({
       committed,
-      bounds: clockBounds,
+      allows: allowsSelection,
       active: computed(() => binding.showMenu.value && !actions.value && editable.value),
       path: () => binding.control.value.path,
       commit: savePickerSelection,
@@ -196,10 +244,10 @@ const renderer: Component = {
     );
     provide(clockCanFinishKey, immediate.eligible);
     provide(confirmationKey, {
-      bounds: clockBounds,
+      allows: canSaveSelection,
       actions,
       draft,
-      immediateBlocked: immediate.blocked,
+      immediateRangeFeedback: immediate.showRangeFeedback,
     });
     return {
       ...binding,
@@ -212,12 +260,7 @@ const renderer: Component = {
       clockBounds,
       calendarView,
       pickerUsesSeconds,
-      calendarWindow: computed(() =>
-        intersectDatePickerBounds(
-          clockCalendarBounds(clockBounds.value),
-          binding.vuetifyProps('v-date-picker'),
-        ),
-      ),
+      calendarWindow,
       clockWindow: computed(() => {
         const selection = actions.value ? draft.value?.value : immediate.draft.value;
         return vuetifyClockWindow(

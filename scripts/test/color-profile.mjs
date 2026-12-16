@@ -87,6 +87,8 @@ export async function testColorProfile(page, tag) {
   await channels.fill('rgba(12,34,56,.5)');
   await channels.press('Enter');
   await expectStored('printSpot', '#0c223880');
+  await inspectReadonlyColor(form, picker, field('accentColor'));
+  await form.locator('button[id$="/printSpot-input"]').click();
   await picker.getByRole('button', { name: 'Clear color' }).click();
   await expectStored('printSpot', undefined);
   await picker.getByRole('button', { name: 'Close' }).click();
@@ -103,7 +105,11 @@ export async function testColorProfile(page, tag) {
   assert.equal(await form.locator('button[id$="/printSpot-input"]').isDisabled(), true);
   assert.equal(await field('accentColor').isEditable(), false);
   await form.evaluate((el) => el.remove());
+  await testColorTable(page, tag, false);
+  if (tag.endsWith('vuetify')) await testColorTable(page, tag, true);
+}
 
+async function testColorTable(page, tag, agGrid) {
   const table = await mountTemplateForm(page, tag, {
     schema: {
       type: 'object',
@@ -112,7 +118,10 @@ export async function testColorProfile(page, tag) {
           type: 'array',
           items: {
             type: 'object',
-            properties: { shade: { type: 'string', format: 'color' } },
+            properties: {
+              shade: { type: 'string', format: 'color' },
+              spot: { type: 'string', format: 'color' },
+            },
           },
         },
       },
@@ -120,11 +129,18 @@ export async function testColorProfile(page, tag) {
     uischema: {
       type: 'Control',
       scope: '#/properties/rows',
-      options: { table: true, cells: { shade: { colorSaveFormat: 'hsb' } } },
+      options: {
+        ...(agGrid ? { variant: 'ag-grid' } : { table: true }),
+        cells: {
+          shade: { colorSaveFormat: 'hsb', placeholder: 'Table shade' },
+          spot: { colorTextEntry: false },
+        },
+      },
     },
-    data: { rows: [{ shade: '#fff' }] },
+    data: { rows: [{ shade: '#fff', spot: '#090' }] },
+    config: { separateReadonlyFromDisabled: true },
   });
-  const cell = table.locator('[data-array-table-row]').first().getByRole('textbox');
+  const cell = table.getByPlaceholder('Table shade', { exact: true });
   await cell.fill('rgb(255,0,0)');
   await cell.press('Tab');
   await page.waitForFunction(
@@ -133,5 +149,36 @@ export async function testColorProfile(page, tag) {
       'hsb(0, 100%, 100%)',
     tag,
   );
+  await table.evaluate((el) => (el.readonly = true));
+  assert.equal(await cell.isEnabled(), true);
+  assert.equal(await cell.isEditable(), false);
+  const swatch = table.locator('.jsonforms-color-inspection');
+  await swatch.focus();
+  assert.equal((await swatch.textContent()).trim(), '#090');
+  assert.ok(await swatch.evaluate((el) => el.getRootNode().activeElement === el));
   await table.evaluate((el) => el.remove());
+}
+
+async function inspectReadonlyColor(form, picker, text) {
+  const before = await form.evaluate((el) => el.latestData);
+  await form.evaluate((el) => {
+    el.config = { ...el.config, separateReadonlyFromDisabled: true };
+    el.readonly = true;
+  });
+  await picker.waitFor({ state: 'hidden', timeout: 5000 });
+  const swatch = form.getByRole('group', { name: 'Print spot color', exact: true });
+  await swatch.and(form.page().locator(':focus')).waitFor({ timeout: 5000 });
+  assert.equal((await swatch.textContent()).trim(), before.printSpot);
+  await swatch.press('Enter');
+  assert.equal(await picker.isVisible(), false);
+  assert.equal(await text.isEnabled(), true);
+  assert.equal(await text.isEditable(), false);
+  await text.press('Backspace');
+  await text.press('x');
+  assert.equal(await text.inputValue(), before.accentColor);
+  assert.deepEqual(await form.evaluate((el) => el.latestData), before);
+  await form.evaluate((el) => {
+    el.readonly = false;
+    el.config = { ...el.config, separateReadonlyFromDisabled: false };
+  });
 }

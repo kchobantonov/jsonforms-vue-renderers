@@ -3,12 +3,11 @@ import {
   SharedSlotRenderer as SlotRenderer,
   unsupportedTemplateLayoutEntry,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { presentationRenderers } from '@chobantonov/jsonforms-vue-extended-renderers';
-export {
-  SpacerRenderer,
-  ImageViewRenderer,
-  SeparatorRenderer,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { createPresentationRenderers } from '@chobantonov/jsonforms-vue-extended-renderers';
+export { MarkupLabelRenderer, SpacerRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
+import ImageViewRenderer from './ImageViewRenderer.vue';
+import SeparatorRenderer from './SeparatorRenderer.vue';
+export { ImageViewRenderer, SeparatorRenderer };
 import type { JsonFormsRendererRegistryEntry } from '@jsonforms/core';
 import { entry as buttonRendererEntry } from './ButtonRenderer.entry';
 import ButtonRenderer from './ButtonRenderer.vue';
@@ -33,8 +32,6 @@ import NullControlRenderer from './NullControlRenderer.vue';
 import { entry as slotRendererEntry } from './SlotRenderer.entry';
 import { entry as splitLayoutRendererEntry } from './SplitLayoutRenderer.entry';
 import SplitLayoutRenderer from './SplitLayoutRenderer.vue';
-import { entry as templateLabelRendererEntry } from './TemplateLabelRenderer.entry';
-import TemplateLabelRenderer from './TemplateLabelRenderer.vue';
 import { entry as templateLayoutRendererEntry } from './TemplateLayoutRenderer.entry';
 import TemplateLayoutRenderer from './TemplateLayoutRenderer.vue';
 import { entry as templateRendererEntry } from './TemplateRenderer.entry';
@@ -54,14 +51,13 @@ export {
   NullControlRenderer,
   SlotRenderer,
   SplitLayoutRenderer,
-  TemplateLabelRenderer,
   TemplateLayoutRenderer,
   TemplateRenderer,
   VueTemplateLayoutRenderer,
 };
 
 export const advancedShadcnRenderers: JsonFormsRendererRegistryEntry[] = [
-  ...presentationRenderers,
+  ...createPresentationRenderers(SeparatorRenderer, ImageViewRenderer),
   buttonRendererEntry,
   colorRendererEntry,
   cronRendererEntry,
@@ -73,7 +69,6 @@ export const advancedShadcnRenderers: JsonFormsRendererRegistryEntry[] = [
   monacoRendererEntry,
   nullControlRendererEntry,
   splitLayoutRendererEntry,
-  templateLabelRendererEntry,
   vueTemplateLayoutRendererEntry,
   templateLayoutRendererEntry,
   unsupportedTemplateLayoutEntry,

@@ -2,7 +2,7 @@ import { UPDATE_DATA, type CoreActions } from '@jsonforms/core';
 import { useDispatch, useJsonForms } from '@jsonforms/vue';
 import { watch } from 'vue';
 import {
-  mixedTreeArrayTargets,
+  mixedTreeArrayTargetEntries,
   providePendingEditScope,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
@@ -16,21 +16,27 @@ export function useArrayCellEditScope(getRowPath: () => string | undefined) {
   watch(
     () => {
       const path = getRowPath();
-      const targets = path ? mixedTreeArrayTargets(form.core?.data, path.split('.')) : [];
-      return { path, targets };
+      const segments = path?.split('.') ?? [];
+      const targets = mixedTreeArrayTargetEntries(form.core?.data, segments);
+      return { path, segments, targets };
     },
     (current, previous) => {
       if (current.path !== previous.path) {
         cancel();
         return;
       }
-      // A cell write updates its slot in place. A write to an ancestor can
-      // still replace a nested table's rows.
+      // A descendant write can recreate enclosing rows. Other row changes
+      // during that dispatch, including middleware replacements, end the draft.
       const write = cellWrites.get(form);
-      if (write !== undefined && !current.path?.startsWith(`${write}.`)) return;
       if (
         current.targets.length !== previous.targets.length ||
-        current.targets.some((target, index) => !Object.is(target, previous.targets[index]))
+        current.targets.some(({ depth, identity }, index) => {
+          const before = previous.targets[index];
+          if (depth !== before.depth) return true;
+          if (Object.is(identity, before.identity)) return false;
+          const rowPath = current.segments.slice(0, depth).join('.');
+          return !write?.startsWith(`${rowPath}.`);
+        })
       ) {
         cancel();
       }

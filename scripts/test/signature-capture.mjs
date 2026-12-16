@@ -66,7 +66,27 @@ async function testSignatureTheme(page, form, field) {
   });
   assert.equal(await saved.getAttribute('src'), savedValue);
   await button(field, 'Remove saved signature').click();
-  await button(field, 'Tap to sign').waitFor();
+  await button(field, 'Tap to sign').and(page.locator(':focus')).waitFor();
+}
+
+async function testCancelKeepsHostFocus(page, field) {
+  await button(field, 'Sign again').press('Enter');
+  const cancel = button(field, 'Cancel');
+  await cancel.and(page.locator(':focus')).waitFor();
+  await cancel.evaluate((element) => {
+    const target = document.createElement('button');
+    target.textContent = 'Continue in host';
+    document.body.append(target);
+    element.click();
+    target.focus();
+  });
+  const target = page.getByRole('button', { name: 'Continue in host', exact: true });
+  try {
+    await button(field, 'Sign again').waitFor();
+    assert.equal(await target.evaluate((element) => element === document.activeElement), true);
+  } finally {
+    await target.evaluate((element) => element.remove());
+  }
 }
 
 async function testUnavailablePreviews(form, field, key, original) {
@@ -186,7 +206,7 @@ export async function testSignatureCapture(page, tag) {
     schema,
     uischema,
     data,
-    config,
+    config: { ...config, separateReadonlyFromDisabled: true },
     mode: 'light',
   });
   const key = vector('session').scope.split('/').at(-1);
@@ -229,12 +249,15 @@ export async function testSignatureCapture(page, tag) {
     await saved.locator('canvas').evaluate((element) => element.toDataURL()),
     originalCanvas,
   );
-  await button(saved, 'Clear drawing').click();
+  await button(saved, 'Clear drawing').press('Enter');
   assert.ok(await accept.isDisabled());
-  await button(saved, 'Cancel').press('Escape');
+  await button(saved, 'Cancel').and(page.locator(':focus')).waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
   await start.waitFor();
   assert.equal(await stored(), data[key]);
   assert.ok(await start.evaluate((element) => element.getRootNode().activeElement === element));
+  await testCancelKeepsHostFocus(page, saved);
+  assert.equal(await stored(), data[key]);
 
   await start.click();
   await draw(page, saved);
@@ -303,14 +326,24 @@ export async function testSignatureCapture(page, tag) {
   });
   await preview(saved).waitFor();
   await finishPendingExport(form);
+  await saved.and(page.locator(':focus')).waitFor();
+  assert.equal(await saved.getAttribute('tabindex'), '0');
+  assert.equal(
+    await saved.getAttribute('aria-describedby'),
+    await preview(saved).getAttribute('id'),
+  );
   assert.equal(await start.count(), 0);
   assert.equal(await accept.count(), 0);
   assert.equal(await stored(), data[key]);
   await testUnavailablePreviews(form, saved, key, data);
   await form.evaluate((element) => {
-    element.config = {};
+    element.config = { separateReadonlyFromDisabled: true };
   });
-  await saved.getByText('Signature preview unavailable.').waitFor();
+  const unavailable = saved
+    .getByRole('status')
+    .filter({ hasText: 'Signature preview unavailable.' });
+  await unavailable.waitFor();
+  assert.equal(await saved.getAttribute('aria-describedby'), await unavailable.getAttribute('id'));
   assert.equal(await preview(saved).count(), 0);
   assert.equal(await stored(), data[key]);
 
@@ -338,13 +371,16 @@ export async function testSignatureCapture(page, tag) {
     config,
     readonly: true,
   });
-  const reloadedPreview = preview(field(reloaded, key));
+  const reloadedField = field(reloaded, key);
+  const reloadedPreview = preview(reloadedField);
   await reloadedPreview.evaluate((image) => image.decode());
   assert.equal(await reloadedPreview.getAttribute('src'), captured);
+  assert.equal(await reloadedField.getAttribute('tabindex'), '-1');
   await reloaded.evaluate((element) => element.remove());
 
   const selection = vector('session');
   const alternate = await mountTemplateForm(page, tag, {
+    config,
     data: {},
     schema: {
       type: 'object',
@@ -372,6 +408,19 @@ export async function testSignatureCapture(page, tag) {
       .evaluate((canvas) => getComputedStyle(canvas).backgroundColor),
     'rgba(0, 0, 0, 0)',
   );
+  await button(alternate, 'Cancel').press('Escape');
+  await button(alternate, 'Tap to sign').waitFor();
+  const payload = data[key].split(',')[1];
+  await alternate.locator('input[type="file"]').setInputFiles({
+    name: 'signature.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(payload, 'base64'),
+  });
+  const uploaded = preview(alternate);
+  await uploaded.waitFor({ timeout: 5000 });
+  await uploaded.evaluate((image) => image.decode());
+  assert.equal(await uploaded.getAttribute('src'), data[key]);
+  assert.equal(await alternate.evaluate((element) => element.latestData.signature), data[key]);
   await alternate.evaluate((element) => element.remove());
   await testSignatureFlushAndRebind(page, tag);
   await page.setViewportSize(viewport);

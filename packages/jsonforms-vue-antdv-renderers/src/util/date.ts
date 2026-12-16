@@ -1,26 +1,24 @@
+import { parseTemporalText } from '@chobantonov/jsonforms-vue-renderer-common';
 import dayjs, { type Dayjs } from 'dayjs';
-import customParseFormat from 'dayjs/plugin/customParseFormat';
-import localeData from 'dayjs/plugin/localeData';
-import localizedFormat from 'dayjs/plugin/localizedFormat';
 
-dayjs.extend(customParseFormat);
-dayjs.extend(localeData);
-dayjs.extend(localizedFormat);
+export { expandLocaleFormat } from '@chobantonov/jsonforms-vue-renderer-common';
 
-export const expandLocaleFormat = (format: string): string =>
-  format.replace(/\b(LT|LTS|L{1,4})\b/g, (match) => dayjs.localeData().longDateFormat(match));
+function parseWithOffsets(value: unknown, formats: string | string[]) {
+  for (const format of [formats].flat()) {
+    const parsed = parseTemporalText(value, format);
+    if (parsed) return dayjs(parsed.toDate());
+  }
+}
 
 export const parseDateTime = (value: unknown, formats: string | string[]): Dayjs | undefined => {
-  if (value === undefined || value === null || value === '') {
+  if (value == null || value === '') {
     return undefined;
   }
   if (dayjs.isDayjs(value)) {
     return value.isValid() ? value : undefined;
   }
-  const parsed = dayjs(value as any, formats, true);
-  if (parsed.isValid()) {
-    return parsed;
-  }
-  const fallback = dayjs(value as any);
+  const strict = dayjs(value as any, formats, true);
+  if (strict.isValid()) return strict;
+  const fallback = parseWithOffsets(value, formats) ?? dayjs(value as any);
   return fallback.isValid() ? fallback : undefined;
 };

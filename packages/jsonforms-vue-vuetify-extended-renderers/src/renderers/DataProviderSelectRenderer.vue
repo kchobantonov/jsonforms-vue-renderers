@@ -8,25 +8,26 @@
   >
     <v-select
       v-disabled-icon-focus
+      v-bind="nativeProps"
       :id="control.id + '-input'"
       :class="styles.control.input"
-      :disabled="!control.enabled || control.readonly || dataProvider.loading"
+      :disabled="disabled"
+      :readonly="control.readonly || nativeProps.readonly === true"
       :autofocus="appliedOptions.focus"
-      :placeholder="dataProvider.loading ? 'Loading...' : appliedOptions.placeholder"
+      :placeholder="placeholder"
       :label="computedLabel"
       :hint="control.description"
       :persistent-hint="persistentHint()"
       :required="control.required"
       :error-messages="providerError || control.errors"
-      :clearable="control.enabled && !control.readonly && (appliedOptions.clearable ?? true)"
+      :clearable="clearable && !disabled && !control.readonly && nativeProps.readonly !== true"
       :model-value="control.data"
       :error="dataProvider.error !== undefined"
       :loading="dataProvider.loading"
       :items="items"
       item-title="label"
       item-value="value"
-      v-bind="vuetifyProps('v-select')"
-      @update:model-value="onChange"
+      @update:model-value="choose"
       @focus="handleFocus"
       @blur="handleBlur"
     />
@@ -34,21 +35,17 @@
 </template>
 
 <script lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, type RendererProps, useJsonFormsControl } from '@jsonforms/vue';
-import {
-  ControlWrapper,
-  determineClearValue,
-  useVuetifyControl,
-  DisabledIconFocus,
-} from '@jsonforms/vue-vuetify';
+import { ControlWrapper, determineClearValue, DisabledIconFocus } from '@jsonforms/vue-vuetify';
 
-import { defineComponent, inject } from 'vue';
+import { computed, defineComponent, inject } from 'vue';
 import { VSelect } from 'vuetify/components';
 import { DataProviderKey as LegacyDataProviderKey } from '../core';
 import {
   DataProviderKey,
-  useDataProviderOptions,
+  useDataProviderSelect,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 
 const controlRenderer = defineComponent({
@@ -66,12 +63,15 @@ const controlRenderer = defineComponent({
   setup(props: RendererProps<ControlElement>) {
     const dataProvider = inject(DataProviderKey, null) ?? inject(LegacyDataProviderKey, null);
     const clearValue = determineClearValue('');
-    const control = useJsonFormsControl(props);
-    const widget = useVuetifyControl(control, (value) => (value == null ? clearValue : value));
+    const widget = useVuetifyControl(useJsonFormsControl(props), (value) =>
+      value == null ? clearValue : value,
+    );
+    const nativeProps = computed(() => widget.vuetifyProps('v-select'));
 
     return {
       ...widget,
-      ...useDataProviderOptions(dataProvider, () => control.control.value.uischema.options),
+      ...useDataProviderSelect(dataProvider, widget, clearValue, nativeProps),
+      nativeProps,
       dataProvider,
     };
   },

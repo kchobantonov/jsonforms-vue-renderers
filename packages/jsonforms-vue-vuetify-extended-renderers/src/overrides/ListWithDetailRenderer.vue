@@ -57,14 +57,12 @@
             <span class="text-title-large">{{ control.translations.noSelection }}</span>
           </VSheet>
           <VSheet v-else :class="style.itemContent">
-            <DispatchRenderer
+            <ListItemDetail
+              :control="control"
               :schema="itemEditorSchema"
-              :uischema="detail"
-              :path="composePaths(control.path, String(selectedIndex))"
-              :enabled="control.enabled"
-              :readonly="control.readonly"
-              :renderers="control.renderers"
-              :cells="control.cells"
+              :layout="detail"
+              :index="selectedIndex"
+              :validation-summary="SectionValidationSummary"
             />
           </VSheet>
         </template>
@@ -81,13 +79,14 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import VSplitPanePair from '../components/VSplitPanePair.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import CollectionPager from '../components/CollectionPager.vue';
 import {
-  ExtendedDispatchRenderer as DispatchRenderer,
+  ListItemDetail,
   ArrayPanelBody,
   ListDetailPanes,
 } from '@chobantonov/jsonforms-vue-extended-renderers';

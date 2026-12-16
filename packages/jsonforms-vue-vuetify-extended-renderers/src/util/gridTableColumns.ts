@@ -1,6 +1,8 @@
 import { getEncodedFileNames } from '@chobantonov/jsonforms-vue-extended-renderers';
-import type { JsonSchema } from '@jsonforms/core';
+import { authoredReferenceSchema } from '@chobantonov/jsonforms-vue-renderer-common';
+import { Resolve, type JsonSchema, type StatePropsOfArrayControl } from '@jsonforms/core';
 import type { ColDef, ColGroupDef, SuppressKeyboardEventParams } from 'ag-grid-community';
+import { resolveTableCellUiSchema } from '../overrides/ArrayTableRenderer';
 
 type GridLeaf = ColDef & { scope?: string };
 export type GridColumn = GridLeaf | ColGroupDef;
@@ -33,6 +35,21 @@ export function isFormColumn(
   return Object.prototype.hasOwnProperty.call(schema.properties ?? {}, field);
 }
 
+export function gridCellBinding(
+  control: Pick<StatePropsOfArrayControl, 'schema' | 'rootSchema' | 'uischema'>,
+  field: string,
+  scope?: string,
+) {
+  const rowBound = scope === '#' || field === '';
+  const ui = resolveTableCellUiSchema(control, field, rowBound);
+  const schema = rowBound
+    ? control.schema
+    : (Resolve.schema(control.schema, ui.scope, control.rootSchema) ??
+      control.schema.properties?.[field] ??
+      control.schema);
+  return { rowBound, ui, schema, authoredSchema: authoredReferenceSchema(control.schema, ui) };
+}
+
 export function withDragColumn(columns: GridColumn[]): GridColumn[] {
   if (!columns.length || gridLeaves(columns).some((column) => column.rowDrag)) return columns;
   return [
@@ -49,14 +66,20 @@ export function withDragColumn(columns: GridColumn[]): GridColumn[] {
   ];
 }
 
-export function fileColumnOptions(defaultColumn?: ColDef): ColDef {
+export function fileColumnOptions(isFile: boolean, defaultColumn?: ColDef): ColDef {
+  if (!isFile) return {};
+  const { filter, filterValueGetter, getQuickFilterText, comparator } = defaultColumn ?? {};
   return {
-    filter: defaultColumn?.filter ?? 'agTextColumnFilter',
+    filter: filter ?? 'agTextColumnFilter',
     filterValueGetter:
-      defaultColumn?.filterValueGetter ??
+      filterValueGetter ??
       (({ column, getValue }) => getEncodedFileNames(getValue(column.getColId()))),
+    getQuickFilterText:
+      getQuickFilterText ??
+      (({ api, column, node }) =>
+        getEncodedFileNames(api.getCellValue({ rowNode: node, colKey: column }))),
     comparator:
-      defaultColumn?.comparator ??
+      comparator ??
       ((left, right) => getEncodedFileNames(left).localeCompare(getEncodedFileNames(right))),
   };
 }

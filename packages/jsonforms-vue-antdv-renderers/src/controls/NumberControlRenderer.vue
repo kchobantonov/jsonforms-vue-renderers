@@ -3,6 +3,7 @@
     :is="wrapper"
     v-bind="wrapperProps"
     :errors="errors"
+    :error-id="cellErrorId"
     :class="$attrs.class"
     :style="$attrs.style"
   >
@@ -11,8 +12,6 @@
         <InputNumber
           :id="inputId(control)"
           :class="controlBinding?.styles.control.input"
-          :disabled="!control.enabled"
-          :readonly="control.readonly"
           :autofocus="appliedOptions.focus"
           :placeholder="appliedOptions.placeholder"
           :aria-label="appliedOptions.hideLabel ? controlBinding?.control.value.label : undefined"
@@ -21,6 +20,11 @@
           :data-step-diagnostic="step.invalid ? 'invalid-step' : undefined"
           :status="errors ? 'error' : undefined"
           v-bind="antdvProps('InputNumber')"
+          :aria-describedby="
+            storedValue.describedBy(antdvProps('InputNumber')['aria-describedby'], cellErrorId)
+          "
+          :disabled="isReadonlyInputDisabled(control)"
+          :readonly="control.readonly"
           string-mode
           :precision="undefined"
           :value="text"
@@ -31,7 +35,24 @@
           @step="stepBy"
           @focus="handleFocus"
           @blur="handleBlur"
-        />
+        >
+          <template v-if="storedValue.display.value !== undefined" #addonBefore>
+            <Tooltip :title="storedValue.display.value" :trigger="['hover', 'focus']">
+              <Button
+                type="text"
+                size="small"
+                html-type="button"
+                :aria-label="storedValue.label.value"
+                :aria-describedby="storedValue.id"
+              >
+                <template #icon><InfoCircleOutlined aria-hidden="true" /></template>
+              </Button>
+            </Tooltip>
+          </template>
+        </InputNumber>
+        <span v-if="storedValue.display.value !== undefined" :id="storedValue.id" hidden>
+          {{ storedValue.label.value }} {{ storedValue.display.value }}
+        </span>
         <Button
           v-if="editable && clearable && control.data != null"
           class="jsonforms-antdv-number-clear"
@@ -51,17 +72,15 @@
 
 <script setup lang="ts">
 import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useNumericInput } from '@chobantonov/jsonforms-vue-renderer-common';
-import { CloseCircleFilled } from '@ant-design/icons-vue';
-import { type ControlElement } from '@jsonforms/core';
 import {
-  rendererProps,
-  useJsonFormsCell,
-  useJsonFormsControl,
-  useTranslator,
-  type RendererProps,
-} from '@jsonforms/vue';
-import { Button, InputNumber } from 'ant-design-vue';
+  isReadonlyInputDisabled,
+  useControlOrCell,
+  useNumberControlInput,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import { CloseCircleFilled, InfoCircleOutlined } from '@ant-design/icons-vue';
+import { type ControlElement } from '@jsonforms/core';
+import { rendererProps, useTranslator } from '@jsonforms/vue';
+import { Button, InputNumber, Tooltip } from 'ant-design-vue';
 import CellContent from '../cells/CellContent.vue';
 import { useAntdvCell } from '../cells/common';
 import { computed, ref } from 'vue';
@@ -72,11 +91,7 @@ import { inputId } from './common';
 defineOptions({ inheritAttrs: false });
 const t = useTranslator();
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
-const renderer = props as RendererProps<ControlElement>;
-const controlBinding = props.asCell ? undefined : useAntdvControl(useJsonFormsControl(renderer));
-const cellBinding = props.asCell ? useAntdvCell(useJsonFormsCell(renderer)) : undefined;
-const binding = (cellBinding ?? controlBinding)!;
-const control = (cellBinding?.cell ?? controlBinding?.control)!;
+const { binding, controlBinding, control } = useControlOrCell(props, useAntdvControl, useAntdvCell);
 const wrapper = props.asCell ? CellContent : ControlWrapper;
 const wrapperProps = computed(() =>
   controlBinding
@@ -89,17 +104,23 @@ const wrapperProps = computed(() =>
 );
 const { clearable, appliedOptions, antdvProps, onChange, handleFocus, handleBlur } = binding;
 const field = ref<HTMLDivElement>();
-const integer = computed(() => control.value.schema.type === 'integer');
 const {
   text,
-  error,
+  errors,
+  cellErrorId,
   editable,
   step,
   change,
   stepBy: moveStep,
   clear,
-} = useNumericInput(control, appliedOptions, integer, onChange, determineClearValue(0));
-const errors = computed(() => error.value || control.value.errors);
+  storedValue,
+} = useNumberControlInput(
+  control,
+  appliedOptions,
+  onChange,
+  determineClearValue(0),
+  () => props.asCell,
+);
 const formatInput = (_value: unknown, info: { userTyping: boolean; input: string }) =>
   info.userTyping ? info.input : text.value;
 const stepBy = (_value: unknown, info: { type: 'up' | 'down' }) =>

@@ -8,6 +8,8 @@ const collectionMessagesBg = {
   'collection.next': 'Следваща страница',
   'collection.page': 'Страница ${current} от ${pages}',
   'collection.errorPage': 'Страница ${page} — грешки: ${count}',
+  'collection.addedHidden': 'Новият елемент е скрит от текущия филтър.',
+  'collection.clearFilters': 'Изчистване на филтрите',
 };
 
 export const createTranslator = (

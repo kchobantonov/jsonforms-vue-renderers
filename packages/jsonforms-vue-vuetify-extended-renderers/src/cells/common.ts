@@ -1,4 +1,6 @@
 import type { ControlElement, DispatchPropsOfControl } from '@jsonforms/core';
+import { useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
+import { determineClearValue } from '@jsonforms/vue-vuetify';
 import {
   applyControlValueOptions,
   useChoiceOptions,
@@ -8,6 +10,20 @@ import {
 import get from 'lodash/get';
 import isPlainObject from 'lodash/isPlainObject';
 import { computed, ref, type ComputedRef } from 'vue';
+import { useVuetifyTemporalCellInput } from '../util/temporalInput';
+
+export function useVuetifyTemporalCell(
+  props: RendererProps<ControlElement>,
+  mode: Parameters<typeof useVuetifyTemporalCellInput>[1],
+) {
+  const date = mode === 'date';
+  const clearValue = date ? determineClearValue('') : '';
+  const binding = useVuetifyExtendedCell(
+    useJsonFormsCell(props),
+    date ? undefined : (value) => value || '',
+  );
+  return { ...binding, ...useVuetifyTemporalCellInput(binding, mode, clearValue) };
+}
 
 export const inputId = (cell: { id?: string }) => (cell.id ? `${cell.id}-input` : undefined);
 export const isInputDisabled = (cell: { enabled: boolean; readonly: boolean }) =>
@@ -41,11 +57,10 @@ export const useVuetifyExtendedCell = <
   debounceWait?: number,
 ) => {
   const appliedOptions = useControlAppliedOptions({ control: input.cell });
-  const clearable = computed(() =>
-    appliedOptions.value.clearable !== undefined
-      ? appliedOptions.value.clearable && input.cell.value.enabled && !input.cell.value.readonly
-      : input.cell.value.enabled && !input.cell.value.readonly,
-  );
+  const clearable = computed(() => {
+    const configured = appliedOptions.value.clearable;
+    return !isInputDisabled(input.cell.value) && (configured === undefined || Boolean(configured));
+  });
   const vuetifyProps = (path: string) => {
     const props = get(appliedOptions.value?.vuetify, path);
     return props && isPlainObject(props) ? props : {};

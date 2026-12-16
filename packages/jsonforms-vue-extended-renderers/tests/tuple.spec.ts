@@ -2,7 +2,9 @@ import type { JsonSchema } from '@jsonforms/core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   fillTuplePrefix,
+  prepareTupleAppend,
   tupleDefinition,
+  tupleEditorSchema,
   tupleEmptyValue,
   tupleInitialValue,
   tupleTester,
@@ -86,4 +88,43 @@ it('initializes temporal values from the schema while preserving explicit defaul
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('initializes singleton type declarations and follows references for tail defaults', () => {
+  const root: JsonSchema = {
+    definitions: {
+      anyValue: {},
+      ambiguous: { type: ['integer', 'null'] },
+      empty: { type: ['null'], default: null },
+    },
+  };
+  const prefix: JsonSchema[] = [{ type: ['string'] }, { type: ['integer'] }];
+  expect(prepareTupleAppend([], prefix, { $ref: '#/definitions/anyValue' }, root)).toEqual({
+    kind: 'ready',
+    next: ['', 0, ''],
+  });
+  expect(prepareTupleAppend([], prefix, { $ref: '#/definitions/empty' }, root)).toEqual({
+    kind: 'ready',
+    next: ['', 0, null],
+  });
+  expect(prepareTupleAppend([], prefix, { $ref: '#/definitions/ambiguous' }, root)).toEqual({
+    kind: 'missing-initial-type',
+  });
+  expect(prepareTupleAppend([], [{ $ref: '#/definitions/ambiguous' }], true, root)).toEqual({
+    kind: 'missing-prefix',
+    position: 1,
+  });
+  expect(tupleEmptyValue({ type: ['string'] })).toBe('');
+});
+
+it('projects singleton types into ordinary editors and preserves the authored schema', () => {
+  const object: JsonSchema = { type: ['object'], properties: { code: { type: 'string' } } };
+  expect(tupleEditorSchema(object, 'Item 1')).toEqual({
+    ...object,
+    type: 'object',
+    title: 'Item 1',
+  });
+  expect(object.type).toEqual(['object']);
+  const union: JsonSchema = { type: ['string', 'null'], format: 'date' };
+  expect(tupleEditorSchema(union, 'Item 2')).toEqual({ ...union, title: 'Item 2' });
 });

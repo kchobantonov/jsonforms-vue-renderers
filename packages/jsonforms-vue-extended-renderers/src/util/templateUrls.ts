@@ -6,6 +6,7 @@ import {
   UIDiagnosticKey,
   type UIDiagnostic,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+import { linkRelations } from './linkRelations';
 
 const urlAttributes = [
   'href',
@@ -120,12 +121,8 @@ function secureBlankTarget(element: Element) {
   )
     return;
   const authored = element.getAttribute('rel');
-  const rel = new Set((authored ?? '').toLowerCase().split(/\s+/).filter(Boolean));
-  rel.delete('opener');
-  rel.add('noopener');
-  rel.add('noreferrer');
-  const value = [...rel].join(' ');
-  if (value !== authored) element.setAttribute('rel', value);
+  const value = linkRelations(authored, true);
+  if (value && value !== authored) element.setAttribute('rel', value);
 }
 
 function allowedAttribute(tag: string, name: string, value: string, policy?: UrlPolicy) {

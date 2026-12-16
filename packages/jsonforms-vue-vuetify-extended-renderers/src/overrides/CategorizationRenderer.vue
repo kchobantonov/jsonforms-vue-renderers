@@ -20,6 +20,7 @@
       >
         <VWindow v-model="active" :direction="direction" v-bind="vuetifyProps('v-window')">
           <VWindowItem v-for="{ category, key } in categories" :key="key" :value="key">
+            <SectionValidationSummary :layout="layout" :element="category.uischema" />
             <DispatchRenderer v-bind="categoryProps(category.uischema)" />
           </VWindowItem>
         </VWindow>
@@ -29,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import type { Layout } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
 import {

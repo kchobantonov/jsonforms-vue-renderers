@@ -210,8 +210,8 @@
   inset-inline: 1rem;
   inset-block-end: 100%;
   padding: 0.375rem 0.625rem;
-  background: var(--detail-surface);
-  color: var(--detail-text);
+  background: var(--detail-surface, Canvas);
+  color: var(--detail-text, CanvasText);
   border: 1px solid currentColor;
   border-radius: 0.375rem;
   text-align: start;

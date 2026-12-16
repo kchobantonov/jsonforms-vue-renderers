@@ -8,7 +8,9 @@ export interface TupleDialogProps {
   clearLabel: string;
   clearTitle: string;
   cancelLabel: string;
+  cancelTitle?: string;
   applyLabel: string;
+  applyTitle?: string;
   applyDisabled: boolean;
 }
 
@@ -21,6 +23,7 @@ export interface TupleActionButtons {
   props: Record<TupleActionKind, Record<string, unknown>>;
   icons?: Record<TupleActionKind, Component>;
   tooltip?: Component;
+  reveal?: Record<string, unknown>;
   confirmation?: {
     cancel: Record<string, unknown>;
     accept: Record<string, unknown>;

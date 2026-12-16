@@ -1,4 +1,5 @@
 import type { Dayjs } from 'dayjs';
+import { intersectDatePickerBounds } from './datePickerBounds';
 
 const clockViews = ['hours', 'minutes', 'seconds'] as const;
 
@@ -31,8 +32,7 @@ export function formatCalendarPeriodDate(
   const format = 'YYYY-MM-DD';
   const start = value.startOf(picker).format(format);
   const end = value.endOf(picker).format(format);
-  const min = bounds.min && bounds.min > start ? bounds.min : start;
-  const max = bounds.max && bounds.max < end ? bounds.max : end;
+  const { min = start, max = end } = intersectDatePickerBounds({ min: start, max: end }, bounds);
   if (min > max) return undefined;
   const date = value.format(format);
   const clamped = date < min ? min : date > max ? max : date;

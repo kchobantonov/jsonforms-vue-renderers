@@ -31,7 +31,17 @@ import {
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
-import { computed, inject, provide, reactive, ref, shallowRef, toRefs } from 'vue';
+import {
+  computed,
+  inject,
+  onScopeDispose,
+  provide,
+  reactive,
+  ref,
+  shallowRef,
+  toRefs,
+  watch,
+} from 'vue';
 import { FormContextKey } from '../core/types';
 import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
 
@@ -47,6 +57,7 @@ const context = inject(FormContextKey, undefined);
 const original = parent.core;
 if (!original) throw new Error('Tuple detail requires a JSON Forms state');
 const core = shallowRef({ ...original, data: cloneDeep(original.data) });
+const draftReadonly = computed(() => props.readonly || parent.readonly === true);
 
 // A registry match at this position has already been applied by the dialog.
 // Keep normal registry lookup available to every descendant.
@@ -57,7 +68,7 @@ const uischemas = computed(() =>
       path === props.path ? -1 : entry.tester(schema, scope, path),
   })),
 );
-const form = reactive({ ...toRefs(parent), core, uischemas });
+const form = reactive({ ...toRefs(parent), core, uischemas, readonly: draftReadonly });
 provide('jsonforms', form);
 provide('dispatch', dispatch);
 
@@ -68,12 +79,19 @@ if (context) {
       ...toRefs(context.value),
       data: computed(() => core.value.data),
       errors: computed(() => core.value.errors),
-      readonly: computed(() => props.readonly),
+      readonly: draftReadonly,
     }),
   );
 }
 
 const pending = usePendingEdits(form);
+watch(
+  draftReadonly,
+  (locked) => {
+    if (locked) pending.cancel();
+  },
+  { flush: 'sync' },
+);
 const value = computed(() => resolveData(core.value.data, props.path));
 const originalValue = cloneDeep(value.value);
 const discard = shallowRef<{ value: unknown; allowed: () => boolean }>();
@@ -87,10 +105,11 @@ const discardBlocked = computed(() => {
     !isEqual(originalValue, value.value)
   );
 });
+let active = true;
 let changed = false;
 
 function dispatch(action: CoreActions) {
-  if (props.readonly || action.type !== UPDATE_DATA) return;
+  if (!active || draftReadonly.value || action.type !== UPDATE_DATA) return;
   const path = action.path;
   if (path !== props.path && !path?.startsWith(props.path + '.')) return;
   core.value = coreReducer(core.value, action);
@@ -103,12 +122,30 @@ function replace(next: unknown, allowed: () => boolean) {
   discard.value = { value: cloneDeep(value.value), allowed };
 }
 
+function cancel() {
+  if (!active) return;
+  active = false;
+  pending.cancel();
+}
+
+async function resolve() {
+  return (await pending.resolve()) && active && !discardBlocked.value;
+}
+
+async function settle() {
+  if (!(await resolve())) return { kind: 'blocked' } as const;
+  const next = value.value;
+  if (!changed || isEqual(originalValue, next)) return { kind: 'unchanged' } as const;
+  return { kind: 'changed', value: next } as const;
+}
+
+onScopeDispose(cancel);
 defineExpose({
-  resolve: pending.resolve,
-  cancel: pending.cancel,
+  resolve,
+  settle,
+  cancel,
+  cancelPending: pending.cancel,
   replace,
-  canCommit: () => !discardBlocked.value,
-  changed: () => changed,
   value: () => value.value,
 });
 </script>

@@ -4,59 +4,42 @@
       v-for="(child, index) in layout"
       :key="index"
       :content="child"
-      :config="config"
+      :presentation-context="presentationContext"
     />
   </div>
-  <img v-else-if="image" :src="image" alt="" loading="lazy" />
-  <MarkupText
-    v-else-if="text"
-    class="jsonforms-card-markup"
-    :text="text"
-    :options="{ ...content.options, typography: false }"
-    :config="config"
-    :interactive="false"
+  <ImageViewRenderer
+    v-else-if="content.type === 'ImageView'"
+    :uischema="content"
+    v-bind="presentationContext"
+    decorative
+  />
+  <MarkupLabelRenderer
+    v-else-if="label"
+    :uischema="label"
+    v-bind="presentationContext"
+    presentation-only
   />
 </template>
 
 <script setup lang="ts">
-import { type UISchemaElement } from '@jsonforms/core';
-import { useTranslator } from '@jsonforms/vue';
+import type { LabelElement, UISchemaElement } from '@jsonforms/core';
+import type { RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
-import MarkupText from './MarkupText';
-import {
-  presentationUrl,
-  presentationWarning,
-  watchUIDiagnostics,
-} from '@chobantonov/jsonforms-vue-renderer-common';
+import ImageViewRenderer from '../renderers/ImageViewRenderer.vue';
+import MarkupLabelRenderer from '../renderers/MarkupLabelRenderer.vue';
 
 const props = defineProps<{
   content: UISchemaElement & {
     elements?: UISchemaElement[];
     text?: string;
-    i18n?: string;
-    src?: string;
   };
-  config?: Record<string, any>;
+  presentationContext: Pick<RendererProps, 'schema' | 'path'>;
 }>();
-const t = useTranslator();
 const layout = computed(() => props.content.elements);
 const horizontal = computed(() => props.content.type === 'HorizontalLayout');
-const text = computed(() => {
-  if (props.content.type !== 'Label') return '';
-  const fallback = props.content.text ?? '';
-  return props.content.i18n ? t.value(`${props.content.i18n}.text`, fallback) : fallback;
-});
-const imageSource = computed(() =>
-  props.content.type === 'ImageView'
-    ? (props.content.src ?? props.content.options?.src)
+const label = computed<LabelElement | undefined>(() =>
+  props.content.type === 'Label'
+    ? { ...props.content, type: 'Label', text: props.content.text ?? '' }
     : undefined,
-);
-const image = computed(() =>
-  presentationUrl(imageSource.value, props.config?.jsonformsExtended?.security?.urlPolicy, 'image'),
-);
-watchUIDiagnostics(() =>
-  imageSource.value && !image.value
-    ? [presentationWarning('image.urlPolicy', 'The card image was blocked by the URL policy.')]
-    : [],
 );
 </script>

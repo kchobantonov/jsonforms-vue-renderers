@@ -8,6 +8,8 @@
   >
     <div class="jsonforms-shadcn-file-actions">
       <Input
+        v-if="!inspectReadonly"
+        v-bind="nativePickerProps"
         :id="`${control.id}-input`"
         ref="input"
         type="file"
@@ -17,17 +19,14 @@
         :disabled="!editable"
         :autofocus="appliedOptions.focus"
         :aria-required="controlBinding?.controlWrapper.value.required"
-        v-bind="shadcnProps('input')"
-        @change="selectFile"
+        @change="selectFromInput"
         @cancel="clear"
         @focus="handleFocus"
         @blur="handleBlur"
       />
-      <span v-if="!multiple && displayName" class="file-display-name" :title="displayName">{{
-        displayName
-      }}</span>
+      <FileDisplayName v-if="!inspectReadonly && !multiple && displayName" :name="displayName" />
       <Button
-        v-if="canClear && clearable && (names.length || reading)"
+        v-if="showClear && clearable"
         type="button"
         variant="outline"
         :aria-label="clearLabel"
@@ -54,17 +53,17 @@
       <progress :value="progress" max="100" aria-label="Attaching file" />
       <span>{{ progress === undefined ? 'Attaching file...' : `${Math.ceil(progress)}%` }}</span>
     </div>
-    <p
+    <Alert
       v-if="feedback && !asCell"
       role="status"
-      :class="`jsonforms-shadcn-file-${feedback.severity}`"
+      :variant="feedback.severity === 'error' ? 'destructive' : 'default'"
+      :class="{ 'jsonforms-shadcn-file-warning': feedback.severity === 'warning' }"
     >
-      {{ feedback.message }}
-    </p>
+      <AlertDescription>{{ feedback.message }}</AlertDescription>
+    </Alert>
     <FileAttachmentList
-      v-if="multiple"
-      :names="names"
-      :removable="canRemove && clearable"
+      v-bind="attachmentList"
+      :removable="clearable && canRemoveAt"
       @remove="removeAndFocus"
     >
       <template #remove="{ label, remove }">
@@ -86,16 +85,14 @@
 import {
   FileAttachmentList,
   FileCellFeedback,
+  FileDisplayName,
   useControlAppliedOptions,
+  useControlOrCell,
+  useControlOrCellWrapper,
   useFileSelection,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
-import {
-  rendererProps,
-  useJsonFormsCell,
-  useJsonFormsControl,
-  type RendererProps,
-} from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import {
   ControlWrapper,
   ShadcnCellContent,
@@ -104,37 +101,39 @@ import {
   useShadcnControl,
 } from '@chobantonov/jsonforms-vue-shadcn-renderers';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
+import { Alert, AlertDescription } from '@jsonforms-vue-shadcn-ui/alert';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { computed, useTemplateRef } from 'vue';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
 const input = useTemplateRef<InstanceType<typeof Input>>('input');
-const renderer = props as RendererProps<ControlElement>;
-const controlBinding = props.asCell ? undefined : useShadcnControl(useJsonFormsControl(renderer));
-const cellBinding = props.asCell ? useShadcnCell(useJsonFormsCell(renderer)) : undefined;
-const control = (cellBinding?.cell ?? controlBinding?.control)!;
-const binding = (cellBinding ?? controlBinding)!;
+const { binding, controlBinding, control } = useControlOrCell(
+  props,
+  useShadcnControl,
+  useShadcnCell,
+);
 const appliedOptions = useControlAppliedOptions({ control });
-const wrapper = props.asCell ? ShadcnCellContent : ControlWrapper;
-const wrapperProps = computed(() =>
-  controlBinding
-    ? {
-        ...controlBinding.controlWrapper.value,
-        styles: controlBinding.styles,
-        appliedOptions: appliedOptions.value,
-        isFocused: controlBinding.isFocused.value,
-      }
-    : {},
+const { wrapper, wrapperProps } = useControlOrCellWrapper(
+  props,
+  { control: ControlWrapper, cell: ShadcnCellContent },
+  controlBinding,
+  appliedOptions,
 );
 const { clearable, handleFocus, handleBlur, shadcnProps } = binding;
+const nativePickerProps = computed(() => shadcnProps('input'));
+const fileControl = computed(() => ({
+  ...control.value,
+  enabled: control.value.enabled && nativePickerProps.value.disabled !== true,
+}));
 const {
-  pick,
+  selectFromInput,
   clear,
-  remove,
-  canClear,
-  canRemove,
-  names,
+  clearAndFocus,
+  removeAndFocus,
+  showClear,
+  canRemoveAt,
+  attachmentList,
   multiple,
   displayName,
   clearLabel,
@@ -142,39 +141,19 @@ const {
   feedback,
   progress,
   editable,
+  inspectReadonly,
   accept,
 } = useFileSelection(
-  control,
+  fileControl,
   appliedOptions,
   (value) => binding.handleChange(control.value.path, value),
   determineClearValue(''),
+  () => (input.value?.$el as HTMLElement | undefined)?.focus(),
+  () => props.schema,
 );
-function selectFile(event: Event) {
-  const target = event.target as HTMLInputElement;
-  pick(Array.from(target.files ?? []));
-  target.value = '';
-}
-function focusPicker() {
-  (input.value?.$el as HTMLElement | undefined)?.focus();
-}
-function clearAndFocus() {
-  focusPicker();
-  clear();
-}
-function removeAndFocus(index: number) {
-  focusPicker();
-  remove(index);
-}
 </script>
 
 <style scoped>
-.file-display-name {
-  display: inline-block;
-  max-inline-size: min(18rem, 100%);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .jsonforms-shadcn-file-actions,
 .jsonforms-shadcn-file-progress {
   display: flex;
@@ -192,8 +171,5 @@ function removeAndFocus(index: number) {
 }
 .jsonforms-shadcn-file-warning {
   color: var(--warning-foreground, currentColor);
-}
-.jsonforms-shadcn-file-error {
-  color: var(--destructive, currentColor);
 }
 </style>

@@ -6,7 +6,65 @@ The Ant Design Vue, shadcn-vue, and Vuetify demos share fixtures, localization, 
 
 Run the relevant `pnpm example:<family>:dev` command after building the libraries. The family names are `antdv`, `shadcn`, and `vuetify`. Run `pnpm pages:preview` to build and serve all three behind the [Pages selector](../apps/jsonforms-vue-pages-shell/README.md).
 
-The catalog combines imported spec fixtures and Vue examples. Look in [the shared catalog](../packages/jsonforms-vue-demo-common/src/examples/index.ts) for cross-family examples and in each demo under [`apps/`](../apps) for its local fixtures.
+Use **Example source** to browse the full catalog, Extended Spec fixtures, or the
+original JSON Forms examples. Search filters the selected source. The full
+catalog also includes Vue-specific examples and any form imported into the demo.
+Look in [the shared catalog](../packages/jsonforms-vue-demo-common/src/examples/index.ts)
+for cross-family examples and under [`apps/`](../apps) for local fixtures.
+
+In **Job Application**, **Toggle Theme** switches the demo to the opposite of
+its active light or dark theme. Switching between direct Vue and Web Component
+mode retains the chosen theme and the current form data.
+
+The **Demo** tab shows the total error count in both host modes. Hover or
+focus its validation indicator to see schema errors and additional errors
+separately. A pending indicator appears while validation or a staged edit
+is outstanding.
+
+In **Table Cells (scalar & composite)**, the Badge number column displays a
+separator. Edit a badge and export the form to see the stored six-digit string.
+
+In **Spec · Additional Errors**, **Submit (rejected)** simulates a server
+response locally. Editing Email or Phone clears only the error for that
+field. In **Reported**, Monaco contributes its own error until the JSON
+is valid.
+
+In **Spec · Pre-touch Error Filtering**, enable **Filter errors before touch**
+in Settings to hide configured field messages until blur. The validation
+count still includes those errors. The **Field override** tab shows a control
+that opts out and keeps its required message visible.
+
+In **Spec · Array Detail Modes**, compare the default table with generated,
+registered, and inline item editors. Editing a registered detail preserves
+fields omitted by its layout. **Spec · Additional Items Pagination** shows a
+tuple that enables paging locally alongside one that inherits the form-wide
+setting to show every item.
+
+In **Spec · Split layout**, compare weighted panes, keyboard resizing, and a
+fixed boundary. In **Three panes**, turn off **Show team pane** to see the
+remaining panes divide the available space.
+
+In **Spec · Button Actions**, switch languages from the **Action** tab and
+try **Submit slowly** to see how a pending action prevents repeated presses.
+The **Script** tab runs a string with permission from **Config**. The
+**TypeScript** tab runs trusted functions directly from the in-memory UI schema.
+
+In **Spec · Validator Profile (Ajv)**, the Data tab and form export include
+values normalized or initialized by Ajv. Change the locale to compare
+validator wording and translated schema messages while keeping the same data.
+
+In **Spec · Destructive-change Confirmation**, deleting a project note or an
+order line prompts for confirmation. Scratch lines use an element-level setting
+that deletes immediately. The other tabs show confirmation for nested items,
+type changes, and branch changes. Vuetify also shows the AG Grid batch deletion.
+
+In **Spec · Object Control**, compare generated fields, an explicit detail,
+and a registered Address layout. **Object validation** shows where the renderer
+reports a missing preference, a rejected property, and a missing cost centre.
+
+In **Spec · Tree Maximum Depth**, each folder opens a nested form. Level five
+has no available child slots. Paste a sixth level into the Data editor to see
+validation report the overflow while preserving the supplied data.
 
 ## Share a demo URL
 
@@ -15,6 +73,9 @@ appear in the main query or after the example hash. The hash query takes
 precedence. For example, `#/examples/spec-signature-capture?use-webcomponent=true`
 opens Signature Capture in Web Component mode. Use `active-tab=uiSchema` to
 open the UI Schema tab.
+
+Switching between the Vue and Web Component previews preserves the running
+form's data and settings, along with unapplied text in the Data editor.
 
 ## Import and export forms
 
@@ -25,6 +86,15 @@ Internationalization tabs switch to the imported example. **Export form**
 downloads the JSON currently in those tabs, including any edits you have
 yet to apply.
 
+**Apply** updates only the current tab's value. Config and Internationalization
+accept JSON objects. Schema accepts a JSON Schema object or boolean, UI Schema
+expects an element with a type, and UI Schemas accepts an array of registry
+entries. If the editor reports an error, the form keeps the last applied value. **Reload**
+restores the example text in the editor. Apply it to update the form.
+
+Importing a file with only `data` infers the form from that value. Exporting
+the result leaves `schema` and `uischema` absent until you supply them.
+
 The file uses `schema`, `uischema`, `uischemas`, `data`, `config`, and `i18n`
 as top-level keys. `i18n` is the on-disk translation dictionary. Web components
 accept that dictionary through their `translations` property. Demo imports
@@ -32,7 +102,17 @@ support embedded parts and named UI schemas. Files with external resources,
 executable UI schema testers, or script evaluation enabled require editing
 before import.
 
+Registry entries can also use the published examples' JSON `match` descriptors.
+For example, a match with `schemaPointer` set to `/title`, `equals` set to
+`Address`, and `rank` set to `10` selects the registered Address layout.
+These matches can be exported and imported with the form.
+
 ## Infer a form from JSON
+
+In **Spec · JSON Editor**, the explicit empty schema allows any JSON type.
+Clear the Schema editor and apply it to infer fields from the current data.
+Restore `{}` and apply it to return to the generic editor. Applying a blank
+Data editor clears the value. Applying `null` stores JSON null.
 
 The **Spec · JSON Inference** demo starts with an empty Data editor and an
 omitted schema. Apply any JSON root value in the Data tab to infer its editor.
@@ -42,6 +122,18 @@ own validation behavior across data replacements.
 When a web-component host sends back a serialized copy of the latest edit,
 inferred fields and their validation stay in place. Sending a different data
 sample refreshes the inferred schema.
-Arrays with `items: true` use the mixed editor for their generated item
-details. Open the item to select a type or inspect its nested values. Inline
-and registered item details keep their authored presentation.
+Clear the UI Schema tab to use the default layout. A generated root object
+with dynamic properties includes the property editor, even when the sample
+is `{}`. Adding a property writes to the Data tab without authoring a schema.
+Keys such as `a.b` and the empty string have separate value editors that
+preserve the original property name.
+Arrays with `items: true` or an item type such as `["boolean", "null"]` use
+the mixed editor for their generated item details. Open an item to select a
+type or inspect its nested values. Inline and registered item details keep
+their authored presentation.
+
+## Edit a JSON Schema document
+
+**Spec · Draft-07 metaschema** uses the official metaschema to validate the
+inventory schema in the Data tab. Expand the tree to edit nested subschemas,
+or apply `false` in the Data tab to author a boolean schema.

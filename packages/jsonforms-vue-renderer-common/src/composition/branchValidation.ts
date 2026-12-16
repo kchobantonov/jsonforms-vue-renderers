@@ -2,6 +2,7 @@ import type { JsonSchema } from '@jsonforms/core';
 import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 import cloneDeep from 'lodash/cloneDeep';
 import isEqual from 'lodash/isEqual';
+import isPlainObject from 'lodash/isPlainObject';
 import { toRaw } from 'vue';
 import { isolateValueSchema } from '../objects/isolatedSchema';
 
@@ -38,15 +39,20 @@ export function fittingBranchIndex(
   data: unknown,
 ) {
   if (!ajv) return -1;
+  // Shared fields alone do not identify a branch that only fits after applying defaults.
+  const onlySharedFields =
+    isPlainObject(data) &&
+    Object.keys(data as object).every((key) =>
+      Object.prototype.hasOwnProperty.call(schema.properties ?? {}, key),
+    );
   return (
     schema.oneOf?.findIndex((candidate) => {
       const validate = branchValidator(ajv, candidate, root);
-      // A probe can apply defaults, but must leave the document untouched.
-      return !!(
-        validate &&
-        (validate(cloneDeep(data)) ||
-          !validate.errors?.some(({ keyword }) => structuralErrors.has(keyword)))
-      );
+      if (!validate) return false;
+      const probe = cloneDeep(data);
+      const valid = validate(probe);
+      if (onlySharedFields && !isEqual(probe, data)) return false;
+      return valid || !validate.errors?.some(({ keyword }) => structuralErrors.has(keyword));
     }) ?? -1
   );
 }

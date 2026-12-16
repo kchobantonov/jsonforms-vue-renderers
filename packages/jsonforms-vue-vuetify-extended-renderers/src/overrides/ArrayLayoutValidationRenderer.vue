@@ -54,14 +54,12 @@
                   </VCol>
                 </VRow>
                 <VExpansionPanelText :class="style.itemContent">
-                  <DispatchRenderer
+                  <ListItemDetail
+                    :control="control"
                     :schema="itemEditorSchema"
-                    :uischema="detail"
-                    :path="composePaths(control.path, String(index))"
-                    :enabled="control.enabled"
-                    :readonly="control.readonly"
-                    :renderers="control.renderers"
-                    :cells="control.cells"
+                    :layout="detail"
+                    :index="index"
+                    :validation-summary="SectionValidationSummary"
                   />
                 </VExpansionPanelText>
               </VExpansionPanel>
@@ -87,14 +85,12 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import CollectionPager from '../components/CollectionPager.vue';
-import {
-  ExtendedDispatchRenderer as DispatchRenderer,
-  ArrayPanelBody,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { ListItemDetail, ArrayPanelBody } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
 import { useNested } from '@jsonforms/vue-vuetify';

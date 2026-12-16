@@ -1,79 +1,104 @@
 // @vitest-environment jsdom
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json';
-import type { JsonFormsSubStates, LabelElement } from '@jsonforms/core';
+import type { ControlElement, JsonFormsSubStates, JsonSchema, LabelElement } from '@jsonforms/core';
 import { mount } from '@vue/test-utils';
 import { expect, it } from 'vitest';
 import { h, reactive, ref } from 'vue';
 import * as evaluator from '@chobantonov/jsonforms-vue-renderer-common';
 import {
+  compositeCellTester,
   labelSummaryText,
   tableColumns,
   useCompositeCellSummary,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
-it('scopes a row-bound detail indicator to whole property names and displayable errors', async () => {
-  const propertyError = (name: string) => ({
-    instancePath: `/rows/1/${name}`,
-    schemaPath: '#/name',
-    keyword: 'host',
-    params: {},
-    message: `Invalid ${name} from the host`,
-  });
-  const form = reactive({
-    core: {
-      errors: [propertyError('note'), propertyError('office/city')],
-      additionalErrors: [] as ReturnType<typeof propertyError>[],
-      validationMode: 'ValidateAndShow',
-    },
-  });
-  const wrapper = mount(
-    {
-      setup() {
-        const result = useCompositeCellSummary(
-          ref({
-            uischema: {
-              type: 'Control',
-              scope: '#',
-              options: {
-                summary: { type: 'Label', text: 'Details' },
-                detail: {
-                  type: 'VerticalLayout',
-                  elements: [
-                    { type: 'Control', scope: '#/properties/name' },
-                    { type: 'Control', scope: '#/properties/office.city' },
-                  ],
+it('prefers a detail dialog for mixed values while preserving closed-choice and Label summary ranks', () => {
+  const ui: ControlElement = { type: 'Control', scope: '#/properties/value' };
+  const mixed: JsonSchema = { type: ['boolean', 'null'] };
+  const closed: JsonSchema = { ...mixed, enum: [false, true, null] };
+  expect(compositeCellTester(ui, mixed, { rootSchema: mixed })).toBe(6);
+  expect(compositeCellTester(ui, closed, { rootSchema: closed })).toBe(1);
+  expect(
+    compositeCellTester({ ...ui, options: { summary: { type: 'Label' } } }, closed, {
+      rootSchema: closed,
+    }),
+  ).toBe(30);
+});
+
+it.each(['inline', 'REGISTERED'])(
+  'scopes a %s row-bound detail indicator to whole property names and displayable errors',
+  async (mode) => {
+    const propertyError = (name: string) => ({
+      instancePath: `/rows/1/${name}`,
+      schemaPath: '#/name',
+      keyword: 'host',
+      params: {},
+      message: `Invalid ${name} from the host`,
+    });
+    const layout = {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Control', scope: '#/properties/name' },
+        { type: 'Control', scope: '#/properties/office.city' },
+      ],
+    };
+    const form = reactive({
+      uischemas: [
+        {
+          tester: (_schema: unknown, scope: string, path: string) =>
+            scope === '#' && path === 'rows.1' ? 10 : -1,
+          uischema: layout,
+        },
+      ],
+      core: {
+        errors: [propertyError('note'), propertyError('office/city')],
+        additionalErrors: [] as ReturnType<typeof propertyError>[],
+        validationMode: 'ValidateAndShow',
+      },
+    });
+    const wrapper = mount(
+      {
+        setup() {
+          const result = useCompositeCellSummary(
+            ref({
+              uischema: {
+                type: 'Control',
+                scope: '#',
+                options: {
+                  summary: { type: 'Label', text: 'Details' },
+                  detail: mode === 'inline' ? layout : mode,
                 },
               },
-            },
-            schema: { type: 'object' },
-            path: 'rows.1',
-            data: { name: 'Name' },
-            enabled: true,
-            readonly: false,
-            errors: '',
-          }),
-        );
-        return () => h('div', result.detailErrors.value);
+              schema: { type: 'object' },
+              path: 'rows.1',
+              data: { name: 'Name' },
+              enabled: true,
+              readonly: false,
+              errors: '',
+            }),
+          );
+          return () => h('div', result.detailErrors.value);
+        },
       },
-    },
-    { global: { provide: { jsonforms: form } } },
-  );
-  try {
-    expect(wrapper.text()).toBe('');
-    form.core.errors = [propertyError('office.city')];
-    await wrapper.vm.$nextTick();
-    expect(wrapper.text()).toBe('Invalid office.city from the host');
-
-    form.core.additionalErrors = [propertyError('name')];
-    for (const mode of ['ValidateAndHide', 'NoValidation']) {
-      form.core.validationMode = mode;
+      { global: { provide: { jsonforms: form } } },
+    );
+    try {
+      expect(wrapper.text()).toBe('');
+      form.core.errors = [propertyError('office.city')];
       await wrapper.vm.$nextTick();
-      expect(wrapper.text()).toBe('Invalid name from the host');
+      expect(wrapper.text()).toBe('Invalid office.city from the host');
+
+      form.core.additionalErrors = [propertyError('name')];
+      for (const mode of ['ValidateAndHide', 'NoValidation']) {
+        form.core.validationMode = mode;
+        await wrapper.vm.$nextTick();
+        expect(wrapper.text()).toBe('Invalid name from the host');
+      }
+    } finally {
+      wrapper.unmount();
     }
-  } finally {
-    wrapper.unmount();
-  }
-});
+  },
+);
 
 it('derives filter text from the published summary-search vector and follows the same access gate', () => {
   const vector = behavior.find(({ id }) => id === 'port-summary-search')!;

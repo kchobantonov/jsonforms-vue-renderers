@@ -9,20 +9,21 @@
       <DialogHeader><DialogTitle>{{ title }}</DialogTitle></DialogHeader>
       <slot />
       <DialogFooter class="jsonforms-tuple-detail-actions">
-        <Button
-          v-if="showClear"
-          type="button"
-          variant="outline"
-          :disabled="clearDisabled"
-          :title="clearTitle"
-          @click="$emit('clear')"
-        >
-          {{ clearLabel }}
-        </Button>
-        <Button type="button" variant="outline" @click="$emit('dismiss')">{{ cancelLabel }}</Button>
-        <Button type="button" :disabled="applyDisabled" @click="$emit('apply')">
-          {{ applyLabel }}
-        </Button>
+        <ActionTooltip v-if="showClear" :label="clearTitle">
+          <Button type="button" variant="outline" :disabled="clearDisabled" @click="$emit('clear')">
+            {{ clearLabel }}
+          </Button>
+        </ActionTooltip>
+        <ActionTooltip :label="cancelTitle">
+          <Button type="button" variant="outline" @click="$emit('dismiss')">{{
+            cancelLabel
+          }}</Button>
+        </ActionTooltip>
+        <ActionTooltip :label="applyTitle">
+          <Button type="button" :disabled="applyDisabled" @click="$emit('apply')">
+            {{ applyLabel }}
+          </Button>
+        </ActionTooltip>
       </DialogFooter>
     </DialogContent>
   </Dialog>
@@ -38,7 +39,8 @@ import {
   DialogTitle,
 } from '@jsonforms-vue-shadcn-ui/dialog';
 import type { TupleDialogProps } from '@chobantonov/jsonforms-vue-extended-renderers';
+import ActionTooltip from '../components/ActionTooltip.vue';
 
-defineProps<TupleDialogProps>();
+withDefaults(defineProps<TupleDialogProps>(), { cancelTitle: '', applyTitle: '' });
 defineEmits<{ dismiss: []; afterClose: []; apply: []; clear: [] }>();
 </script>

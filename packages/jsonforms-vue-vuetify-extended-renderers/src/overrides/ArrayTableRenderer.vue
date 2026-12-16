@@ -11,7 +11,7 @@
       v-bind="{ label: computedLabel, panel, detail, canAdd, vuetifyProps }"
       :buttons="detailButtons"
       :styles="styles.arrayList"
-      :translations="control.translations"
+      :translations="translations"
       :add-icon="icons.current.value.itemAdd"
       @add="addButtonClick"
     />
@@ -80,7 +80,7 @@
           </v-row>
         </v-container>
         <v-container v-if="dataLength === 0" :class="styles.arrayList.noData">
-          {{ control.translations.noDataMessage }}
+          {{ translations.noDataMessage }}
         </v-container>
         <CollectionPager
           v-bind="pagerProps"
@@ -95,6 +95,7 @@
 </template>
 
 <script setup lang="ts">
+import { useVuetifyArrayControl } from '../util/controlFeedback';
 import CollectionPager from '../components/CollectionPager.vue';
 import TableDetailFrame from '../components/TableDetailFrame.vue';
 import { detailButtons } from '../components/rowDetailButtons';
@@ -107,17 +108,19 @@ import {
   RowDetailActions,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
+  arrayTableAdd,
   isControlEditable,
   tableColumns,
   tableColumnTitle,
   useArrayTableRows,
   useArrayRowRemoval,
+  useArrayTranslations,
   useTableColumnWidths,
   type TableColumn,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { composePaths, createDefaultValue, type ControlElement } from '@jsonforms/core';
+import { composePaths, type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl } from '@jsonforms/vue';
-import { useIcons, useVuetifyArrayControl } from '@jsonforms/vue-vuetify';
+import { useIcons } from '@jsonforms/vue-vuetify';
 import { computed, ref, type ComponentPublicInstance } from 'vue';
 import { VCard, VCardText, VContainer, VRow, VTable } from 'vuetify/components';
 import ArrayTableRowActions from './ArrayTableRowActions.vue';
@@ -130,6 +133,7 @@ import {
 const props = defineProps(rendererProps<ControlElement>());
 const input = useVuetifyArrayControl(useJsonFormsArrayControl(props));
 const { control, computedLabel, appliedOptions, styles, vuetifyProps } = input;
+const translations = useArrayTranslations(control);
 const icons = useIcons();
 const tableRoot = ref<ComponentPublicInstance>();
 const hasActions = computed(() => editable.value || !!detail.options.value);
@@ -150,13 +154,6 @@ const editable = computed(() => isControlEditable(control.value));
 const actionsClass = computed(() =>
   appliedOptions.value.showSortButtons ? 'fixed-cell' : 'fixed-cell-small',
 );
-const canAdd = computed(
-  () =>
-    editable.value &&
-    appliedOptions.value.disableAdd !== true &&
-    (!appliedOptions.value.restrict ||
-      dataLength.value < (control.value.arraySchema?.maxItems ?? Infinity)),
-);
 const removal = useArrayRowRemoval(
   control,
   appliedOptions,
@@ -164,6 +161,13 @@ const removal = useArrayRowRemoval(
   (path, indices) => input.removeItems?.(path, indices)(),
   'arrayTable',
   () => tableRoot.value?.$el,
+  () => props.schema,
+);
+const canAdd = computed(
+  () =>
+    editable.value &&
+    appliedOptions.value.disableAdd !== true &&
+    dataLength.value < removal.bounds.value.maxItems,
 );
 const columns = computed(() => {
   const authored = control.value.uischema.options?.columnDefs;
@@ -184,28 +188,21 @@ const cellRenderer = (field: string, scope?: string) =>
   scope === '#' || !field ? DispatchCell : DispatchRenderer;
 const title = (column: TableColumn) => tableColumnTitle(control.value.schema, column);
 
-function addButtonClick() {
-  if (!canAdd.value) return;
-  void addAndReveal(
-    input.addItem(
-      control.value.path,
-      createDefaultValue(control.value.schema, control.value.rootSchema),
-    ),
-  );
-}
+const addButtonClick = arrayTableAdd(input, canAdd, addAndReveal);
 function selectForPanel(index: number) {
   if (detail.isPanel.value) void detail.select(index);
 }
 
 function rowActions(index: number): TableRowAction[] {
   if (!editable.value) return [];
-  const { path, translations } = control.value;
+  const { path } = control.value;
+  const messages = translations.value;
   const { current } = icons;
   const { arrayList } = styles;
   const remove: TableRowAction = {
     key: 'remove',
-    label: translations.removeAriaLabel,
-    tooltip: translations.removeTooltip,
+    label: messages.removeAriaLabel,
+    tooltip: messages.removeTooltip,
     icon: current.value.itemDelete,
     className: arrayList.itemDelete,
     disabled: !removal.canRemove([index]),
@@ -215,8 +212,8 @@ function rowActions(index: number): TableRowAction[] {
   return [
     {
       key: 'up',
-      label: translations.upAriaLabel,
-      tooltip: translations.up,
+      label: messages.upAriaLabel,
+      tooltip: messages.up,
       icon: current.value.itemMoveUp,
       className: arrayList.itemMoveUp,
       disabled: index <= 0,
@@ -226,8 +223,8 @@ function rowActions(index: number): TableRowAction[] {
     },
     {
       key: 'down',
-      label: translations.downAriaLabel,
-      tooltip: translations.down,
+      label: messages.downAriaLabel,
+      tooltip: messages.down,
       icon: current.value.itemMoveDown,
       className: arrayList.itemMoveDown,
       disabled: index >= dataLength.value - 1,

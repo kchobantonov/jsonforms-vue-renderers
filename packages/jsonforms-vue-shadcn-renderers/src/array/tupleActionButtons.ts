@@ -6,7 +6,7 @@ import { detailButtons } from '../components/rowDetailButtons';
 
 const iconButton = { type: 'button', size: 'icon-xs', variant: 'ghost' };
 
-export const tupleActionButtons = {
+export const tupleActionButtons: TupleActionButtons = {
   component: Button,
   props: {
     add: iconButton,
@@ -15,5 +15,6 @@ export const tupleActionButtons = {
   },
   icons: { add: PlusIcon, delete: Trash2Icon, edit: PencilIcon },
   tooltip: ActionTooltip,
+  reveal: { type: 'button', variant: 'ghost', size: 'sm' },
   confirmation: { cancel: detailButtons.cancel, accept: detailButtons.remove },
-} satisfies TupleActionButtons;
+};

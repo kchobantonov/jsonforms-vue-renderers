@@ -15,3 +15,8 @@ versioned packages using the repository's npm configuration.
 
 The packing and consumer scripts use a temporary artifact directory by default.
 Set `JSONFORMS_PACKED_ARTIFACTS` to use a different directory for both steps.
+
+For a focused rerun, use `node scripts/pack-release.mjs` to pack the current
+build outputs, including generated declarations. Run `pnpm test:consumer
+--types-only` to check downstream TypeScript resolution, or `pnpm test:packed
+--tuples-only` to exercise packed tuple editing and dialog focus in Chromium.

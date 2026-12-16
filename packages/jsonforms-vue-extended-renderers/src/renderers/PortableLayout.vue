@@ -83,4 +83,12 @@ watchUIDiagnostics(
 .jsonforms-portable-layout-item > .jsonforms-spacer {
   height: 0;
 }
+
+.jsonforms-portable-layout-item:has(> .jsonforms-spacer) {
+  min-height: 0;
+}
+
+.jsonforms-portable-horizontal-item:has(> .jsonforms-separator[aria-orientation='vertical']) {
+  align-self: stretch;
+}
 </style>

@@ -1,13 +1,17 @@
 <template>
-  <fieldset class="jsonforms-card-fieldset" :aria-describedby="describedBy">
+  <fieldset
+    class="jsonforms-card-fieldset"
+    :aria-describedby="showSelector ? undefined : describedBy"
+  >
     <legend v-if="label">{{ label }}</legend>
     <p v-if="description" :id="descriptionId">{{ description }}</p>
-    <div class="jsonforms-card-choice-row">
+    <div v-if="showSelector" class="jsonforms-card-choice-row">
       <div
         ref="group"
         class="jsonforms-card-group"
         role="radiogroup"
         :aria-label="label"
+        :aria-describedby="describedBy"
         :aria-invalid="invalid"
         :aria-required="required"
       >
@@ -16,7 +20,7 @@
           :key="index"
           :card="card"
           :name="name"
-          :config="config"
+          :presentation-context="presentationContext"
           :appearance="appearance"
           @change="select(index)"
         />
@@ -30,11 +34,13 @@
         @clear="emit('select', null)"
       />
     </div>
+    <slot />
   </fieldset>
 </template>
 
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
+import { ref } from 'vue';
+import type { RendererProps } from '@jsonforms/vue';
 import ChoiceCardOption from './ChoiceCardOption.vue';
 import ChoiceClearButton from './ChoiceClearButton.vue';
 import type { ChoiceCard } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -47,15 +53,16 @@ const props = defineProps<{
   description?: string;
   descriptionId: string;
   describedBy?: string;
-  config?: Record<string, any>;
+  presentationContext: Pick<RendererProps, 'schema' | 'path'>;
   invalid: boolean;
   required: boolean;
   canClear: boolean;
   pending: boolean;
+  showSelector: boolean;
   appearance?: ChoiceCardsAppearance;
 }>();
 const emit = defineEmits<{ select: [index: number | null] }>();
-const group = useTemplateRef('group');
+const group = ref<HTMLDivElement | null>(null);
 
 function select(index: number) {
   // The browser checks the new radio before the renderer accepts the change.

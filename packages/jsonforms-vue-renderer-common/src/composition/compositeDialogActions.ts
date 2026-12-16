@@ -9,10 +9,12 @@ export function canEmptyCompositeValue(
   root: JsonSchema,
   ajv: Ajv | undefined,
   restricted: boolean,
+  authoredSchema?: JsonSchema,
 ) {
   if (!value || typeof value !== 'object' || Object.keys(value).length === 0) return false;
   if (!restricted) return true;
-  const { fragments } = schemaConjunction(schema, root, ajv);
+  const { fragments } = schemaConjunction(authoredSchema ?? schema, root, ajv);
+  if (authoredSchema && !fragments.includes(schema)) fragments.push(schema);
   return Array.isArray(value)
     ? fragments.every((part) => !(part.minItems || containsMinimum(ajv, part)))
     : fragments.every((part) => !(part.minProperties || part.required?.length));

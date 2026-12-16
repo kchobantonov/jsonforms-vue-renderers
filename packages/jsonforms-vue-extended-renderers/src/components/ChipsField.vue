@@ -1,5 +1,11 @@
 <template>
-  <div ref="field" class="jsonforms-chips" tabindex="-1" @focusin="$emit('focus')" @focusout="blur">
+  <div
+    ref="field"
+    class="jsonforms-chips"
+    v-bind="fieldAttributes"
+    @focusin="$emit('focus')"
+    @focusout="blur"
+  >
     <ul v-if="tokens.length" class="jsonforms-chip-list" :aria-label="control.label">
       <li v-for="token in tokens" :key="token.index" class="jsonforms-chip">
         <span :id="token.feedbackId" v-if="token.error" role="status" class="jsonforms-chip-error">
@@ -17,8 +23,9 @@
         />
       </li>
     </ul>
+    <span v-else-if="inspectReadonly">{{ t('arrayChoices.empty', 'No values') }}</span>
 
-    <div class="jsonforms-chip-entry">
+    <div v-if="!inspectReadonly" class="jsonforms-chip-entry">
       <div ref="entry" class="jsonforms-chip-editor">
         <component
           :is="entrySurface"
@@ -54,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import type { JsonSchema } from '@jsonforms/core';
 import { useTranslator } from '@jsonforms/vue';
 import {
   computed,
@@ -67,6 +75,7 @@ import {
   type Component,
 } from 'vue';
 import {
+  isReadonlyInputDisabled,
   useArrayChoiceValidation,
   type ArrayChoiceField,
   displayImported,
@@ -81,6 +90,7 @@ import type { ChipEntryProps } from './chipEntry';
 type Token = { index: number; label: string; error: string; feedbackId?: string };
 const props = defineProps<{
   control: ArrayChoiceField;
+  dispatchSchema?: JsonSchema;
   buttons?: ArrayChoiceButtons;
   entryComponent?: Component;
   describedBy?: string;
@@ -98,8 +108,12 @@ const { values, disabled, canResize, canRemoveAt, canClear, clear } = useArrayCh
   toRef(props, 'control'),
   toRef(props, 'options'),
   (values) => emit('change', values),
+  () => props.dispatchSchema,
 );
 const inputId = computed(() => props.control.id + '-input');
+const inspectReadonly = computed(
+  () => props.control.readonly && !isReadonlyInputDisabled(props.control),
+);
 const { itemSchema, message } = useArrayChoiceValidation(toRef(props, 'control'));
 const finite = computed(() => !!(itemSchema.value?.enum || itemSchema.value?.oneOf));
 const editable = computed(
@@ -144,6 +158,18 @@ const entryAttributes = computed<ChipEntryProps['attributes']>(() => ({
   disabled: !canAdd.value,
   autofocus: props.options.focus,
 }));
+const fieldAttributes = computed(() =>
+  inspectReadonly.value
+    ? {
+        id: inputId.value,
+        tabindex: 0,
+        role: 'group',
+        'aria-label': props.control.label,
+        'aria-invalid': entryAttributes.value['aria-invalid'],
+        'aria-describedby': props.describedBy,
+      }
+    : { tabindex: -1 },
+);
 
 const entryChoices = computed(() =>
   choices.value.map(({ id, value, label }) => ({ id, label, disabled: !accepts(value) })),
@@ -175,7 +201,15 @@ watchPostEffect(() => {
   if (description) editor.setAttribute('aria-describedby', description);
 });
 onMounted(() => {
-  if (props.entryComponent && props.options.focus && canAdd.value) entryElement()?.focus();
+  if (!props.options.focus) return;
+  if (inspectReadonly.value) field.value?.focus();
+  else if (props.entryComponent && canAdd.value) entryElement()?.focus();
+});
+
+watch(inspectReadonly, async (readonly) => {
+  if (!field.value?.matches(':focus-within')) return;
+  await nextTick();
+  (readonly || !canAdd.value ? field.value : entryElement())?.focus();
 });
 
 watch([() => props.control.path, () => props.control.data, disabled], () => {

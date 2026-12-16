@@ -2,6 +2,7 @@ import { createCollapsibleGroupsExample } from './collapsible-groups/index.js';
 import { createHorizontalSizingExample } from './horizontal-sizing/index.js';
 import { createPresentationRenderersExample } from './presentation-renderers/index.js';
 import { getExamples } from '@jsonforms/examples';
+import { mergeDemoExamples } from '../app/useExampleFilter';
 import { createButtonExample } from './button/index.js';
 import { createCombinatorPropertiesExample } from './combinator-properties/index.js';
 import { createColorExample } from './color/index.js';
@@ -16,10 +17,17 @@ import { createMainExample } from './main/index.js';
 import { createMonacoEditorExample } from './monaco-editor/index.js';
 import { createNullControlExample } from './null-control/index.js';
 import { createSplitLayoutExample } from './split-layout/index.js';
+import { createSpecSplitLayout } from './spec/split-layout.js';
 import { createTemplateLayoutExample } from './template-layout/index.js';
 import { createTemplateSlotExample } from './template-slot/index.js';
 import { createTableCellsExample } from './table-cells/index.js';
 import { createSpecAdditionalProperties } from './spec/additional-properties.js';
+import { createSpecAdditionalErrors } from './spec/additional-errors.js';
+import { createSpecAdditionalItemsPagination } from './spec/additional-items-pagination.js';
+import { createSpecArrayDetailModes } from './spec/array-detail-modes.js';
+import { createSpecPreTouchErrors } from './spec/pre-touch-errors.js';
+import { createSpecValidatorProfile } from './spec/validator-profile.js';
+import { createSpecDestructiveConfirmation } from './spec/destructive-confirmation.js';
 import { createSpecMixedControl } from './spec/mixed-control.js';
 import { createSpecCodeEditor } from './spec/code-editor.js';
 import { createSpecFileControl } from './spec/file-control.js';
@@ -30,6 +38,7 @@ import { createTupleDraft2020Example } from './tuple-draft-2020/index.js';
 import { createSpecTupleControl } from './spec/tuple-control.js';
 import { createSpecPropertyPagination } from './spec/property-pagination.js';
 import { createSpecBooleanControls } from './spec/boolean-controls.js';
+import { createSpecButtonActions } from './spec/button-actions.js';
 import { createSpecNullControl } from './spec/null-control.js';
 import { createSpecCronControl } from './spec/cron-control.js';
 import { createSpecInputAdornments } from './spec/input-adornments.js';
@@ -50,6 +59,8 @@ import { createSpecLayoutSizing } from './spec/layout-sizing.js';
 import { createSpecConditionalFields } from './spec/conditional-fields.js';
 import { createSpecCategorization } from './spec/categorization.js';
 import { createSpecJsonInference } from './spec/json-inference.js';
+import { createSpecJsonEditor } from './spec/json-editor.js';
+import { createSpecDraft07Metaschema } from './spec/draft-07-metaschema.js';
 import { createSpecConditionalTemplateSlots } from './spec/conditional-template-slots.js';
 import { createSpecTemplateLayout } from './spec/template-layout.js';
 import { createSpecTemplateSlots } from './spec/template-slots.js';
@@ -57,6 +68,9 @@ import { createSpecPresentation } from './spec/presentation.js';
 import { createSpecChoiceControls } from './spec/choice-controls.js';
 import { createSpecCombinators } from './spec/combinators.js';
 import { createSpecRecursiveTree } from './spec/recursive-tree.js';
+import { createSpecEditorDetails } from './spec/editor-details.js';
+import { createSpecObjectControl } from './spec/object-control.js';
+import { createSpecTreeMaxDepth } from './spec/tree-max-depth.js';
 import { createRecursiveObjectExample } from './spec/recursive-object.js';
 import { createSchemaResourcesExample } from './spec/schema-resources.js';
 import { createSpecTemporalControls } from './spec/temporal-controls.js';
@@ -80,6 +94,9 @@ export const createDemoExamples = (
     createSpecChoiceControls(getLocale),
     createSpecCombinators(getLocale),
     createSpecRecursiveTree(getLocale),
+    createSpecEditorDetails(getLocale),
+    createSpecObjectControl(getLocale),
+    createSpecTreeMaxDepth(getLocale),
     createRecursiveObjectExample(getLocale),
     createSchemaResourcesExample(getLocale),
     createSpecCollectionPagination(getLocale),
@@ -94,12 +111,15 @@ export const createDemoExamples = (
     createSpecConditionalFields(getLocale),
     createSpecCategorization(getLocale),
     createSpecJsonInference(getLocale),
+    createSpecJsonEditor(getLocale),
+    createSpecDraft07Metaschema(getLocale),
     createSpecConditionalTemplateSlots(getLocale),
     createSpecTableSummaries(getLocale),
     createSpecTableColumns(getLocale, variant === 'vuetify'),
     createSpecTableRowDetails(getLocale, variant === 'vuetify'),
     createSpecArrayChoices(getLocale),
     createSpecArrayControls(getLocale, variant === 'vuetify'),
+    createSpecArrayDetailModes(getLocale),
     createSpecFileControl(getLocale),
     createSpecSignatureCapture(getLocale),
     createSpecColorControl(getLocale),
@@ -108,11 +128,13 @@ export const createDemoExamples = (
     createSpecAdditionalProperties(getLocale),
     createSpecPropertyPagination(getLocale),
     createSpecTupleControl(getLocale),
+    createSpecAdditionalItemsPagination(getLocale),
     createTupleDraft2020Example(getLocale),
     createCollapsibleGroupsExample(),
     createHorizontalSizingExample(),
     createPresentationRenderersExample(),
     createButtonExample(getLocale),
+    createSpecButtonActions(getLocale, setLocale),
     createCombinatorPropertiesExample(),
     createColorExample(),
     createDurationExample(),
@@ -120,6 +142,7 @@ export const createDemoExamples = (
     createExtendedControlOptionsExample(),
     createNullControlExample(),
     createSplitLayoutExample(),
+    createSpecSplitLayout(getLocale),
     createTemplateLayoutExample(getLocale),
     createTemplateSlotExample(),
     createTableCellsExample(),
@@ -127,13 +150,17 @@ export const createDemoExamples = (
     createJobExample(getLocale),
     createMainExample(getLocale),
     createSpecCodeEditor(getLocale),
+    createSpecAdditionalErrors(getLocale),
+    createSpecPreTouchErrors(getLocale),
+    createSpecValidatorProfile(getLocale),
+    createSpecDestructiveConfirmation(getLocale, variant === 'vuetify'),
     createMonacoEditorExample(),
     ...getMigratedExamples(),
   ];
 
-  const builtinExamples = getExamples() as DemoExample[];
-  const mergedExamples = [...builtinExamples, ...customExamples];
-  const uniqueByName = new Map(mergedExamples.map((example) => [example.name, example]));
-
-  return Array.from(uniqueByName.values()).sort((a, b) => a.label.localeCompare(b.label));
+  const builtinExamples: DemoExample[] = getExamples().map((example) => ({
+    ...example,
+    source: 'jsonforms',
+  }));
+  return mergeDemoExamples(builtinExamples, customExamples);
 };

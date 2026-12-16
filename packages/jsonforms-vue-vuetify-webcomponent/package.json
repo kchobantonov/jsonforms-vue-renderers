@@ -65,7 +65,6 @@
     "@jsonforms/vue": "catalog:",
     "@jsonforms/vue-vuetify": "catalog:",
     "@mdi/font": "catalog:",
-    "@vueuse/core": "catalog:",
     "ajv": "catalog:",
     "ajv-errors": "catalog:",
     "ajv-i18n": "catalog:",

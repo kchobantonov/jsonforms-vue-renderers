@@ -4,7 +4,12 @@ import type { ControlElement, JsonSchema, TesterContext } from '@jsonforms/core'
 import { describe, expect, it } from 'vitest';
 import { durationCellTester } from '../src/core/types';
 import { createAjv } from '../src/core/validate';
-import { durationCompletions, parseDuration } from '../src/util/duration';
+import {
+  durationCompletions,
+  emptyDurationParts,
+  formatDurationParts,
+  parseDuration,
+} from '../src/util/duration';
 
 const uischema: ControlElement = {
   type: 'Control',
@@ -57,6 +62,11 @@ describe('duration syntax', () => {
   it('only suggests valid suffixes without changing the entered quantity', () => {
     expect(durationCompletions('PT0090')).toEqual(['PT0090M', 'PT0090H', 'PT0090S']);
     expect(durationCompletions('PT1S05')).toEqual([]);
+  });
+
+  it('retains explicitly entered units and writes edited zero in its canonical form', () => {
+    expect(parseDuration('PT00H90M')?.units).toEqual(['hours', 'minutes']);
+    expect(formatDurationParts(emptyDurationParts(), true)).toBe('P0D');
   });
 });
 

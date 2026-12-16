@@ -1,13 +1,13 @@
 import {
   convertDateToString,
   Resolve,
-  extractDefaults,
   isControl,
   type JsonSchema,
   type RankedTester,
   type Translator,
 } from '@jsonforms/core';
 import cloneDeep from 'lodash/cloneDeep';
+import { objectPropertyDefaults } from '../objects/objectPropertyDefaults';
 import { additionalPropertyEditorSchema } from '../objects/additionalPropertySchema';
 
 export type TupleValueSchema = JsonSchema | boolean;
@@ -60,34 +60,57 @@ export function tupleEditorSchema(schema: TupleValueSchema, position: string): J
   // Forbidden imported values remain inspectable. The parent validator owns the
   // forbidden-tail error and the parent exposes corrective removal.
   const actual = typeof schema === 'object' ? schema : {};
-  return additionalPropertyEditorSchema(actual, actual.title ?? position);
+  const type = singleTupleType(actual.type);
+  const editor = type === undefined ? actual : { ...actual, type };
+  return additionalPropertyEditorSchema(editor, actual.title ?? position);
+}
+
+function singleTupleType(type: JsonSchema['type']) {
+  return Array.isArray(type) ? (type.length === 1 ? type[0] : undefined) : type;
 }
 
 export function tupleEmptyValue(schema: TupleValueSchema): unknown {
   if (typeof schema !== 'object') return;
-  if (schema.type === 'string') return '';
-  if (schema.type === 'array') return [];
-  if (schema.type === 'object') return {};
-  if (schema.type === 'null' || (Array.isArray(schema.type) && schema.type.includes('null')))
-    return null;
+  const type = singleTupleType(schema.type);
+  if (type === 'string') return '';
+  if (type === 'array') return [];
+  if (type === 'object') return {};
+  if (type === 'null' || (Array.isArray(schema.type) && schema.type.includes('null'))) return null;
+}
+
+function initialTupleString(format: JsonSchema['format']) {
+  switch (format) {
+    case 'date':
+    case 'time':
+    case 'date-time':
+      return convertDateToString(new Date(), format);
+    default:
+      return '';
+  }
 }
 
 export function tupleInitialValue(schema: TupleValueSchema, root: JsonSchema): unknown {
-  const actual = resolveTupleValue(schema, root);
+  return initialTupleValue(resolveTupleValue(schema, root), root);
+}
+
+function initialTupleValue(actual: TupleValueSchema, root: JsonSchema): unknown {
   if (typeof actual !== 'object') return;
   if (actual.default !== undefined) return cloneDeep(actual.default);
-  const { format } = actual;
-  if (
-    actual.type === 'string' &&
-    (format === 'date' || format === 'time' || format === 'date-time')
-  ) {
-    return convertDateToString(new Date(), format);
+  const type = singleTupleType(actual.type);
+  switch (type) {
+    case 'string':
+      return initialTupleString(actual.format);
+    case 'integer':
+    case 'number':
+      return 0;
+    case 'boolean':
+      return false;
+    case 'object':
+      return objectPropertyDefaults(actual, root);
+    default:
+      // A type choice cannot be inferred for a multi-type gap.
+      return type === undefined ? undefined : tupleEmptyValue(actual);
   }
-  if (actual.type === 'integer' || actual.type === 'number') return 0;
-  if (actual.type === 'boolean') return false;
-  if (actual.type === 'object') return extractDefaults(actual, root) ?? {};
-  // A type choice cannot be inferred for a multi-type gap.
-  return Array.isArray(actual.type) ? undefined : tupleEmptyValue(actual);
 }
 
 export function fillTuplePrefix(
@@ -104,6 +127,25 @@ export function fillTuplePrefix(
     next[position] = value;
   }
   return { next } as const;
+}
+
+export function prepareTupleAppend(
+  data: readonly unknown[],
+  prefix: readonly TupleValueSchema[],
+  tail: TupleValueSchema,
+  root: JsonSchema,
+) {
+  const filled = fillTuplePrefix(data, prefix.length, prefix, root);
+  if (!filled.next) return { kind: 'missing-prefix', position: filled.missing } as const;
+
+  const actual = resolveTupleValue(tail, root);
+  const initial = initialTupleValue(actual, root);
+  const unconstrained =
+    actual === true || (typeof actual === 'object' && !Object.keys(actual).length);
+  if (initial === undefined && !unconstrained) return { kind: 'missing-initial-type' } as const;
+
+  filled.next.push(initial === undefined ? '' : initial);
+  return { kind: 'ready', next: filled.next } as const;
 }
 
 export function tuplePositionLabel(index: number, translate: Translator) {

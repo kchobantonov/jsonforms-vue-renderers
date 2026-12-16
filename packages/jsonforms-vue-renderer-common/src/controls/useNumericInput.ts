@@ -1,4 +1,6 @@
-import type { JsonFormsSubStates, JsonSchema } from '@jsonforms/core';
+import type { JsonFormsSubStates, JsonSchema, Translator } from '@jsonforms/core';
+import { useTranslator } from '@jsonforms/vue';
+import { useScopedCellId } from '../collections/useCellFeedbackDescription';
 import { usePendingEdits } from '../interaction/pendingEdits';
 import { useRetainedMixedTreeValue } from '../mixed/mixedTreeValue';
 import { computed, inject, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
@@ -32,27 +34,81 @@ type NumericControl = {
   path: string;
   data: unknown;
   schema: JsonSchema;
+  errors?: string;
   enabled: boolean;
   readonly?: boolean;
   visible?: boolean;
 };
 
+type NumericOptions = Readonly<Ref<{ restrict?: boolean; step?: unknown }>>;
+
 type Draft = {
   text: string;
-  issue: keyof typeof messages | undefined;
+  issue?: keyof typeof messages;
   limit?: number;
-  written?: unknown;
-  committed: boolean;
+  written?: number;
 };
+
+function draftForInput(
+  text: string,
+  integer: boolean,
+  control: NumericControl,
+  restrict: boolean,
+  clearValue: number | undefined,
+  retainValue: () => boolean,
+): Draft {
+  const parsed = parseNumericInput(text, integer);
+  if (parsed.kind === 'invalid') return { text, issue: parsed.reason };
+  if (parsed.kind === 'empty') {
+    if (retainValue()) return { text, issue: 'incomplete' };
+    return { text: clearValue === undefined ? text : String(clearValue), written: clearValue };
+  }
+  const violation = restrict
+    ? numericBoundViolation(control.schema, parsed.value, control.data)
+    : undefined;
+  return { text, issue: violation?.key, limit: violation?.limit, written: parsed.value };
+}
+
+function numericIssueMessage(issue: keyof typeof messages, limit?: number, translate?: Translator) {
+  const context = limit === undefined ? undefined : { limit };
+  const fallback =
+    limit === undefined ? messages[issue] : messages[issue].replace('{limit}', String(limit));
+  const keyword = validationKeywords[issue];
+  const defaultMessage = keyword
+    ? (translate?.(`error.${keyword}`, fallback, context) ?? fallback)
+    : fallback;
+  return translate?.(`numeric.${issue}`, defaultMessage, context) ?? defaultMessage;
+}
+
+function useNumericStoredValue(control: Readonly<Ref<NumericControl>>) {
+  const translate = useTranslator(true);
+  const id = useScopedCellId('stored-value');
+  const display = computed(() => {
+    const value = control.value.data;
+    if (value == null || typeof value === 'number') return;
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return undefined;
+    }
+  });
+  const label = computed(
+    () => translate?.value('numeric.incompatibleValue', 'Stored value') ?? 'Stored value',
+  );
+  const describedBy = (...ids: unknown[]) =>
+    [...ids, display.value === undefined ? undefined : id].filter(Boolean).join(' ') || undefined;
+  return { id, display, label, describedBy };
+}
 
 export function useNumericInput(
   control: Readonly<Ref<NumericControl>>,
-  options: Readonly<Ref<{ restrict?: boolean; step?: unknown }>>,
+  options: NumericOptions,
   integer: MaybeRefOrGetter<boolean>,
   commit: (value: number | undefined) => void,
   clearValue: number | undefined,
 ) {
   const draft = shallowRef<Draft>();
+  const storedValue = useNumericStoredValue(control);
   const retainValue = useRetainedMixedTreeValue(() => control.value.path);
   const jsonforms = inject<JsonFormsSubStates | undefined>('jsonforms', undefined);
   const step = computed(() =>
@@ -74,7 +130,8 @@ export function useNumericInput(
   watch(
     () => control.value.data,
     (value) => {
-      if (!draft.value?.committed || !Object.is(value, draft.value.written)) {
+      const current = draft.value;
+      if (current && (current.issue || !Object.is(value, current.written))) {
         draft.value = undefined;
       }
     },
@@ -83,25 +140,17 @@ export function useNumericInput(
     if (!canEdit) draft.value = undefined;
   });
 
+  const invalidStoredInteger = computed(
+    () => toValue(integer) && valueNow.value !== undefined && !Number.isInteger(valueNow.value),
+  );
   const error = computed(() => {
-    const invalidInteger =
-      toValue(integer) && valueNow.value !== undefined && !Number.isInteger(valueNow.value);
-    const issue = draft.value ? draft.value.issue : invalidInteger ? 'integer' : undefined;
-    if (!issue) return '';
-    const limit = draft.value?.limit;
-    const context = limit === undefined ? undefined : { limit };
-    const fallback =
-      limit === undefined ? messages[issue] : messages[issue].replace('{limit}', String(limit));
-    const keyword = validationKeywords[issue];
-    const translate = jsonforms?.i18n?.translate;
-    const defaultMessage = keyword
-      ? (translate?.(`error.${keyword}`, fallback, context) ?? fallback)
-      : fallback;
-    return translate?.(`numeric.${issue}`, defaultMessage, context) ?? defaultMessage;
+    const current = draft.value;
+    const issue = current ? current.issue : invalidStoredInteger.value ? 'integer' : undefined;
+    return issue ? numericIssueMessage(issue, current?.limit, jsonforms?.i18n?.translate) : '';
   });
 
   usePendingEdits().register({
-    isBlocked: () => editable.value && !!error.value,
+    isBlocked: () => editable.value && !!draft.value?.issue,
     cancel: () => {
       draft.value = undefined;
     },
@@ -109,29 +158,44 @@ export function useNumericInput(
 
   function change(text: string) {
     if (!editable.value) return;
-    const parsed = parseNumericInput(text, toValue(integer));
-    const violation =
-      parsed.kind === 'value' && options.value.restrict !== false
-        ? numericBoundViolation(control.value.schema, parsed.value, control.value.data)
-        : undefined;
-    const emptyDraft = parsed.kind === 'empty' && retainValue();
-    const issue = emptyDraft
-      ? 'incomplete'
-      : parsed.kind === 'invalid'
-        ? parsed.reason
-        : violation?.key;
-    const written = parsed.kind === 'value' ? parsed.value : emptyDraft ? undefined : clearValue;
-    draft.value = {
-      text: parsed.kind === 'empty' && written !== undefined ? String(written) : text,
-      issue,
-      limit: violation?.limit,
-      written,
-      committed: !issue,
-    };
-    if (!issue && !Object.is(written, control.value.data)) commit(written);
+    const next = draftForInput(
+      text,
+      toValue(integer),
+      control.value,
+      options.value.restrict !== false,
+      clearValue,
+      retainValue,
+    );
+    draft.value = next;
+    if (!next.issue && !Object.is(next.written, control.value.data)) commit(next.written);
   }
 
   const stepBy = (direction: 1 | -1) =>
     change(stepNumericText(valueNow.value ?? 0, step.value.value * direction));
-  return { text, error, editable, valueNow, step, change, stepBy, clear: () => change('') };
+  return {
+    text,
+    error,
+    editable,
+    valueNow,
+    step,
+    change,
+    stepBy,
+    clear: () => change(''),
+    storedValue,
+  };
+}
+
+export function useNumberControlInput(
+  control: Readonly<Ref<NumericControl>>,
+  options: NumericOptions,
+  commit: (value: number | undefined) => void,
+  clearValue: number | undefined,
+  inCell: MaybeRefOrGetter<boolean> = false,
+) {
+  const integer = computed(() => control.value.schema.type === 'integer');
+  const input = useNumericInput(control, options, integer, commit, clearValue);
+  const errors = computed(() => input.error.value || control.value.errors);
+  const id = useScopedCellId('error');
+  const cellErrorId = computed(() => (toValue(inCell) && errors.value ? id : undefined));
+  return { ...input, integer, errors, cellErrorId };
 }

@@ -3,6 +3,7 @@ import { computed, watch, type Ref } from 'vue';
 import type { DemoMode } from './demoFormHost';
 import type { DemoEditorKind } from './editorValue';
 import { demoEditorTabs } from './useDemoEditorModels';
+import type { DemoValidationSummary } from './validation';
 
 export const demoModeOptions: { label: string; value: DemoMode }[] = [
   { label: 'System', value: 'system' },
@@ -29,16 +30,44 @@ export const demoLocaleOptions = () => [
 type EditorTab = { key: DemoEditorKind; label: string };
 
 export interface DemoWorkspaceProps {
+  title: string;
   tabs: EditorTab[];
   layout: string;
   rtl: boolean;
-  errorCount: number;
-  messages: string[];
+  formOnly?: boolean;
+  validation: DemoValidationSummary;
+}
+
+export function useDemoWorkspaceProps(options: {
+  activeTab: Ref<string>;
+  layout: Readonly<Ref<string>>;
+  rtl: Readonly<Ref<boolean>>;
+  formOnly: Readonly<Ref<boolean>>;
+  validation: Readonly<Ref<DemoValidationSummary>>;
+}) {
+  const { activeTab, layout, rtl, formOnly, validation } = options;
+  const tabs = useDemoEditorTabs(layout, activeTab);
+  return computed(() => ({
+    tabs: tabs.value,
+    layout: layout.value,
+    rtl: rtl.value,
+    formOnly: formOnly.value,
+    validation: validation.value,
+  }));
 }
 
 export interface DemoWorkspaceSlots {
   demo(): void;
   editor(props: { tab: EditorTab }): void;
+}
+
+export function useVisibleDemoTab(activeTab: Ref<string>, formOnly: () => boolean) {
+  return computed({
+    get: () => (formOnly() ? 'demo' : activeTab.value),
+    set: (tab: string) => {
+      if (!formOnly()) activeTab.value = tab;
+    },
+  });
 }
 
 export function useDemoEditorTabs(layout: Readonly<Ref<string>>, activeTab: Ref<string>) {

@@ -5,24 +5,37 @@ import ImageViewRenderer from './ImageViewRenderer.vue';
 import SeparatorRenderer from './SeparatorRenderer.vue';
 import HorizontalColumnsRenderer from './HorizontalColumnsRenderer.vue';
 export { SpacerRenderer, ImageViewRenderer, SeparatorRenderer, HorizontalColumnsRenderer };
-export const spacerRendererEntry = {
+type PresentationEntry<Renderer> = Omit<JsonFormsRendererRegistryEntry, 'renderer'> & {
+  renderer: Renderer;
+};
+
+export const spacerRendererEntry: PresentationEntry<typeof SpacerRenderer> = {
   tester: rankWith(1, uiTypeIs('Spacer')),
   renderer: SpacerRenderer,
 };
-export const imageViewRendererEntry = {
+export const imageViewRendererEntry: PresentationEntry<typeof ImageViewRenderer> = {
   tester: rankWith(1, uiTypeIs('ImageView')),
   renderer: ImageViewRenderer,
 };
-export const separatorRendererEntry = {
+export const separatorRendererEntry: PresentationEntry<typeof SeparatorRenderer> = {
   tester: rankWith(1, uiTypeIs('Separator')),
   renderer: SeparatorRenderer,
 };
-export const presentationRenderers: JsonFormsRendererRegistryEntry[] = [
-  spacerRendererEntry,
-  imageViewRendererEntry,
-  { tester: rankWith(1, uiTypeIs('Link')), renderer: LinkRenderer },
-  separatorRendererEntry,
-];
+const linkRendererEntry = { tester: rankWith(1, uiTypeIs('Link')), renderer: LinkRenderer };
+
+export function createPresentationRenderers(
+  separator: JsonFormsRendererRegistryEntry['renderer'] = SeparatorRenderer,
+  imageView: JsonFormsRendererRegistryEntry['renderer'] = ImageViewRenderer,
+): JsonFormsRendererRegistryEntry[] {
+  return [
+    spacerRendererEntry,
+    { ...imageViewRendererEntry, renderer: imageView },
+    linkRendererEntry,
+    { ...separatorRendererEntry, renderer: separator },
+  ];
+}
+
+export const presentationRenderers = createPresentationRenderers();
 
 export { default as PortableLayout } from './PortableLayout.vue';
 export { hasPortableLayoutOptions } from '@chobantonov/jsonforms-vue-renderer-common';

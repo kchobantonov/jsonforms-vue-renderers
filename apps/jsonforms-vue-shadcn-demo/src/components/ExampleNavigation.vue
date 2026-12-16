@@ -1,4 +1,10 @@
 <template>
+  <DemoSettingsSelect
+    v-model="source"
+    class="example-source"
+    label="Example source"
+    :options="exampleSourceOptions"
+  />
   <Input
     v-model="search"
     aria-label="Search examples"
@@ -20,18 +26,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import {
+  exampleSourceOptions,
+  type ExampleLink,
+  type ExampleSourceFilter,
+} from '@chobantonov/jsonforms-vue-demo-common';
+import DemoSettingsSelect from './DemoSettingsSelect.vue';
 
-const props = defineProps<{
-  examples: ReadonlyArray<{ name: string; label: string }>;
-  activeExample: string;
-}>();
+defineProps<{ matches: readonly ExampleLink[]; activeExample: string }>();
 const emit = defineEmits<{ select: [name: string] }>();
 const search = defineModel<string>({ required: true });
-const matches = computed(() => {
-  const term = search.value.trim().toLowerCase();
-  return props.examples.filter((example) => example.label.toLowerCase().includes(term));
-});
+const source = defineModel<ExampleSourceFilter>('source', { required: true });
 </script>
+
+<style scoped>
+.example-source {
+  gap: 0.35rem;
+  padding-block: 0 0.5rem;
+  border: 0;
+}
+</style>

@@ -1,16 +1,17 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <ClearableTextField :show="canClear" restore-focus multiline @clear="clear">
-      <div v-bind="groupAttrs" :aria-describedby="describedBy" :aria-invalid="invalid">
+    <ClearableTextField :show="choice.canClear.value" restore-focus multiline @clear="choice.clear">
+      <div v-bind="choice.groupAttrs.value" :aria-describedby="describedBy" :aria-invalid="invalid">
         <Checkbox
-          v-for="(option, index) in options"
+          v-for="(option, index) in choice.options.value"
           :id="index === 0 ? inputId(control) : undefined"
           :key="index"
           :checked="option.checked"
-          :disabled="option.disabled"
           :aria-label="option.label"
           v-bind="antdvProps('Checkbox')"
-          @update:checked="toggle(option.value, $event)"
+          :disabled="option.disabled || antdvProps('Checkbox').disabled === true"
+          :aria-readonly="choice.inspectReadonly.value || undefined"
+          @update:checked="choice.toggle(option.value, $event)"
           @focus="handleFocus"
           @blur="handleBlur"
         >
@@ -22,8 +23,8 @@
       :buttons="arrayChoiceButtons"
       :id="feedbackId"
       :entries="entries"
-      :removable="canRemoveAt"
-      @remove="removeImported"
+      :removable="choice.canRemoveAt"
+      @remove="choice.removeImported"
     />
   </ControlWrapper>
 </template>
@@ -55,7 +56,6 @@ const {
   onChange,
   styles,
 } = useAntdvControl(useJsonFormsMultiEnumControl(props as RendererProps<ControlElement>));
-const { groupAttrs, options, toggle, canRemoveAt, removeImported, canClear, clear } =
-  useCheckboxChoices(control, appliedOptions, onChange);
+const choice = useCheckboxChoices(control, appliedOptions, onChange, () => props.schema);
 const { id: feedbackId, entries, describedBy, invalid } = useArrayChoiceFeedback(control, true);
 </script>

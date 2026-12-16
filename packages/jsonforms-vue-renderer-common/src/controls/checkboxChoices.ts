@@ -2,35 +2,51 @@ import {
   and,
   hasOption,
   hasType,
+  isControl,
   not,
   optionIs,
   or,
-  schemaMatches,
-  schemaSubPathMatches,
-  uiTypeIs,
+  Resolve,
   type JsonSchema,
+  type Tester,
   type UISchemaElement,
 } from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
 import isEqual from 'lodash/isEqual';
 import { computed, hasInjectionContext, type Ref } from 'vue';
 import { containsTransitionGuard } from '../collections/containsRemoval';
+import { arrayItemConstraints } from '../collections/arrayItemConstraints';
+import { authoredReferenceSchema } from '../objects/schemaConjunction';
 import { resolveChoiceOrientation } from './choiceOptions';
+import { isReadonlyInputDisabled } from './controlOptions';
+import { readonlyActivationListeners } from './readonlyActivation';
 
-const isFiniteChoiceArray = and(
-  uiTypeIs('Control'),
-  schemaMatches(
-    (schema) =>
-      hasType(schema, 'array') && schema.uniqueItems === true && !Array.isArray(schema.items),
-  ),
-  schemaSubPathMatches('items', (schema) =>
-    schema.oneOf
-      ? schema.oneOf.length > 0 &&
-        schema.oneOf.every((branch) => branch && typeof branch === 'object' && 'const' in branch)
-      : hasType(schema, 'string') &&
-        !!schema.enum?.length &&
-        schema.enum.every((value) => typeof value === 'string'),
-  ),
+function isChoiceCollection(schema: JsonSchema | undefined): schema is JsonSchema {
+  return !!schema && hasType(schema, 'array') && !Array.isArray(schema.items);
+}
+
+function arrayChoiceSchemaMatches(
+  requiresUniqueItems: boolean,
+  matchesItems: (schema: JsonSchema) => boolean,
+): Tester {
+  return (ui, schema, context) => {
+    if (!isControl(ui) || !ui.scope) return false;
+    const root = context?.rootSchema ?? schema;
+    const array = Resolve.schema(schema, ui.scope, root);
+    if (!isChoiceCollection(array)) return false;
+    if (requiresUniqueItems && array.uniqueItems !== true) return false;
+    const items = Resolve.schema(array, 'items', root);
+    return !!items && matchesItems(items);
+  };
+}
+
+const isFiniteChoiceArray = arrayChoiceSchemaMatches(true, (schema) =>
+  schema.oneOf
+    ? schema.oneOf.length > 0 &&
+      schema.oneOf.every((branch) => branch && typeof branch === 'object' && 'const' in branch)
+    : hasType(schema, 'string') &&
+      !!schema.enum?.length &&
+      schema.enum.every((value) => typeof value === 'string'),
 );
 
 const hasExplicitArrayTable = or(
@@ -45,10 +61,8 @@ export const isMultiSelectChoiceArray = and(
 );
 
 export const isChipsChoiceArray = and(
-  uiTypeIs('Control'),
   optionIs('variant', 'chips'),
-  schemaMatches((schema) => hasType(schema, 'array') && !Array.isArray(schema.items)),
-  schemaSubPathMatches('items', (schema) =>
+  arrayChoiceSchemaMatches(false, (schema) =>
     schema.oneOf
       ? schema.oneOf.length > 0 && schema.oneOf.every((branch) => typeof branch?.const === 'string')
       : schema.enum
@@ -67,6 +81,7 @@ export type ArrayChoiceTarget = {
   data: unknown;
   enabled: boolean;
   readonly: boolean;
+  config?: { separateReadonlyFromDisabled?: boolean };
   label: string;
   errors: string;
   schema: JsonSchema;
@@ -85,22 +100,36 @@ export function useArrayChoiceModel(
   target: Readonly<Ref<ArrayChoiceTarget>>,
   options: ArrayChoiceOptions,
   onChange: (values: unknown[]) => void,
+  dispatchSchema?: () => JsonSchema | undefined,
 ) {
   const values = computed<unknown[]>(() =>
     Array.isArray(target.value.data) ? target.value.data : [],
   );
   const disabled = computed(() => !target.value.enabled || target.value.readonly);
   const form = hasInjectionContext() ? useJsonForms(true) : undefined;
+  const constraintSchema = computed(() => {
+    const authored = dispatchSchema?.();
+    const { schema, uischema } = target.value;
+    return (authored && authoredReferenceSchema(authored, uischema)) ?? schema;
+  });
+  const bounds = computed(() =>
+    arrayItemConstraints(
+      constraintSchema.value,
+      target.value.rootSchema,
+      form?.core?.ajv,
+      target.value.schema,
+    ),
+  );
   const containsGuard = computed(() =>
     options.value.restrict === false
       ? undefined
-      : containsTransitionGuard(form?.core?.ajv, target.value.schema, target.value.rootSchema),
+      : containsTransitionGuard(form?.core?.ajv, constraintSchema.value, target.value.rootSchema),
   );
 
   function canResize(size: number) {
     if (disabled.value) return false;
     if (options.value.restrict === false) return true;
-    const { minItems = 0, maxItems = Infinity } = target.value.schema;
+    const { minItems, maxItems } = bounds.value;
     const current = values.value.length;
     if (size < current) return size >= minItems;
     if (size > current) return size <= maxItems;
@@ -138,18 +167,24 @@ export function useCheckboxChoices(
   target: Readonly<Ref<ArrayChoiceTarget>>,
   appliedOptions: ArrayChoiceOptions,
   onChange: (values: unknown[]) => void,
+  dispatchSchema?: () => JsonSchema | undefined,
 ) {
   const { values, canResize, canRemoveAt, canClear, clear } = useArrayChoiceModel(
     target,
     appliedOptions,
     onChange,
+    dispatchSchema,
   );
   const orientation = computed(() => resolveChoiceOrientation(target.value.uischema.options));
+  const inspectReadonly = computed(
+    () => target.value.readonly && !isReadonlyInputDisabled(target.value),
+  );
   const groupAttrs = computed(() => ({
     role: 'group',
     'aria-label': target.value.label,
     'aria-invalid': !!target.value.errors,
     'aria-orientation': orientation.value,
+    ...readonlyActivationListeners(inspectReadonly.value),
     style: {
       display: 'flex',
       flexDirection: orientation.value === 'vertical' ? ('column' as const) : ('row' as const),
@@ -165,7 +200,9 @@ export function useCheckboxChoices(
       return {
         ...choice,
         checked,
-        disabled: checked ? !canRemoveAt(index) : !canResize(values.value.length + 1),
+        disabled:
+          !inspectReadonly.value &&
+          (checked ? !canRemoveAt(index) : !canResize(values.value.length + 1)),
       };
     }),
   );
@@ -200,6 +237,7 @@ export function useCheckboxChoices(
 
   return {
     groupAttrs,
+    inspectReadonly,
     options,
     toggle,
     canRemoveImported,
@@ -216,9 +254,10 @@ export function useMultiSelectChoices(
   target: Readonly<Ref<ArrayChoiceTarget>>,
   appliedOptions: ArrayChoiceOptions,
   onChange: (values: unknown[]) => void,
+  dispatchSchema?: () => JsonSchema | undefined,
 ) {
   const { values, disabled, canResize, canRemoveAt, preservesMatches, canClear, clear } =
-    useArrayChoiceModel(target, appliedOptions, onChange);
+    useArrayChoiceModel(target, appliedOptions, onChange, dispatchSchema);
   const choices = computed<SelectItem[]>(() =>
     (target.value.options ?? []).map((choice, index) => ({ ...choice, id: `choice-${index}` })),
   );
@@ -245,6 +284,7 @@ export function useMultiSelectChoices(
     });
   });
   const selected = computed(() => selectedItems.value.map(({ id }) => id));
+  const selectedText = computed(() => selectedItems.value.map(({ label }) => label).join(', '));
   function canRemoveItem(id: string) {
     return canRemoveAt(selected.value.indexOf(id));
   }
@@ -293,6 +333,7 @@ export function useMultiSelectChoices(
   return {
     selectedItems,
     selected,
+    selectedText,
     options,
     disabled,
     canClear,

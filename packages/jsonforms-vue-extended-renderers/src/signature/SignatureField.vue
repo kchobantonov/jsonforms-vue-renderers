@@ -4,7 +4,8 @@
     data-signature-control
     role="group"
     :aria-label="control.label"
-    tabindex="-1"
+    :aria-describedby="inspectable ? previewId : undefined"
+    :tabindex="inspectable ? 0 : -1"
     @keydown.esc="dismiss"
   >
     <div
@@ -32,13 +33,14 @@
       <img
         v-else-if="visiblePreview"
         :key="preview"
+        :id="previewId"
         :src="preview"
         :alt="message('preview')"
         :class="{ 'themed-ink': themedImage === preview }"
         @load="imageLoaded"
         @error="failedImage = preview"
       />
-      <span v-else-if="showPreviewStatus" class="feedback" role="status">
+      <span v-else-if="showPreviewStatus" :id="previewId" class="feedback" role="status">
         {{ message(hasValue ? 'previewError' : 'empty') }}
       </span>
       <slot v-else name="action" v-bind="startAction" />
@@ -84,7 +86,12 @@
 </template>
 
 <script setup lang="ts">
-import { presentationUrl, type UrlPolicy } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  isControlEditable,
+  isReadonlyInputDisabled,
+  presentationUrl,
+  type UrlPolicy,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { useJsonForms, type useJsonFormsControl } from '@jsonforms/vue';
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import {
@@ -99,7 +106,7 @@ import {
 const props = defineProps<{
   control: Pick<
     ReturnType<typeof useJsonFormsControl>['control']['value'],
-    'id' | 'path' | 'label' | 'data' | 'enabled' | 'readonly' | 'errors' | 'config'
+    'id' | 'path' | 'label' | 'data' | 'enabled' | 'readonly' | 'errors' | 'config' | 'visible'
   >;
   clearable: boolean;
   options: Record<string, unknown>;
@@ -168,7 +175,11 @@ const draftActionDisabled = computed(() => !hasInk.value || accepting.value);
 const draftStatus = computed(() =>
   message(accepting.value ? 'saving' : hasInk.value ? 'draftReady' : 'draftEmpty'),
 );
-const editable = computed(() => props.control.enabled && !props.control.readonly);
+const editable = computed(() => props.control.visible && isControlEditable(props.control));
+const inspectable = computed(
+  () => props.control.visible && props.control.readonly && !isReadonlyInputDisabled(props.control),
+);
+const previewId = computed(() => `${props.control.id}-signature-preview`);
 const policy = computed<UrlPolicy | undefined>(
   () => props.control.config?.jsonformsExtended?.security?.urlPolicy,
 );
@@ -206,12 +217,21 @@ function ownsFocus() {
   return root.value?.contains(owner?.activeElement ?? null);
 }
 
+function restoreStartFocus() {
+  const element = root.value;
+  if (!element?.isConnected || session.value) return;
+  const document = element.ownerDocument;
+  const active = document.activeElement;
+  if (!document.hasFocus()) return;
+  if (active === document.body || ownsFocus()) focusAction('start');
+}
+
 function close() {
   const restoreFocus = ownsFocus();
   session.value = undefined;
   accepting.value = false;
   feedback.value = undefined;
-  if (restoreFocus) void nextTick(() => !session.value && focusAction('start'));
+  if (restoreFocus) void nextTick(restoreStartFocus);
 }
 
 function dismiss(event: KeyboardEvent) {
@@ -246,6 +266,7 @@ function canDraw(current = session.value) {
 
 function clear() {
   if (accepting.value || !canDraw()) return;
+  if (ownsFocus()) focusAction('cancel');
   drawing?.clear();
   feedback.value = undefined;
 }
@@ -253,12 +274,12 @@ function clear() {
 async function accept() {
   const current = session.value;
   if (draftActionDisabled.value || !canDraw(current) || !drawing) return;
+  if (ownsFocus()) focusAction('cancel');
   accepting.value = true;
   feedback.value = undefined;
   let image: string;
   try {
     image = await drawing.exportImage();
-    if (!isSignatureImage(image)) throw new Error('Invalid PNG export');
   } catch {
     if (canDraw(current)) feedback.value = 'exportError';
     return;
@@ -274,7 +295,7 @@ function remove() {
   if (!editable.value || !props.clearable || session.value) return;
   const restoreFocus = ownsFocus();
   emit('change', undefined);
-  if (restoreFocus) void nextTick(() => !session.value && focusAction('start'));
+  if (restoreFocus) void nextTick(restoreStartFocus);
 }
 
 function imageLoaded(event: Event) {
@@ -325,7 +346,12 @@ watch(
 watch(
   root,
   (element) => {
-    if (element && editable.value && props.options.focus === true) focusAction('start');
+    if (
+      element?.getClientRects().length &&
+      (editable.value || inspectable.value) &&
+      props.options.focus === true
+    )
+      focusAction('start');
   },
   { flush: 'post' },
 );

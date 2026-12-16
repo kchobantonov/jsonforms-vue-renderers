@@ -1,75 +1,54 @@
 <template>
   <div v-if="button.visible" class="jsonforms-antdv-button-wrapper">
     <Button
-      :type="buttonType"
+      v-bind="appearance"
+      html-type="button"
       :block="button.fullWidth"
-      :danger="danger"
+      :aria-label="iconActionLabel"
+      :title="iconActionLabel"
       :loading="loading"
+      :aria-busy="loading || undefined"
       :disabled="!button.enabled || loading"
       @click="click"
     >
-      <span v-if="button.icon" class="jsonforms-antdv-button-icon">{{ button.icon }}</span>
-      {{ loading ? `${button.label ?? 'Running'}...` : button.label }}
+      <template v-if="button.icon && !loading" #icon>
+        <span aria-hidden="true">{{ button.icon }}</span>
+      </template>
+      {{ loading && !iconActionLabel ? `${button.label ?? 'Running'}...` : button.label }}
     </Button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { usePendingEdits } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  toButtonSemanticColor,
+  useButtonAction,
+  type ButtonSemanticColor,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { Button } from 'ant-design-vue';
-import { computed, ref } from 'vue';
-import { useFormContext, useJsonFormsButton } from '../util';
-import { type ActionEvent, type ButtonElement } from './types';
+import { computed } from 'vue';
+import { useFormContext } from '../util';
+import type { ButtonElement } from './types';
 
 const props = defineProps(rendererProps<ButtonElement>());
-const { button, runScript } = useJsonFormsButton(props as RendererProps<ButtonElement>);
-const context = useFormContext();
-const loading = ref(false);
-const { resolve: resolvePendingEdits } = usePendingEdits();
-const buttonType = computed(() => {
-  const color = button.value.color;
-  if (color === 'primary' || color === 'success') return 'primary';
-  if (color === 'alternative') return 'dashed';
-  return 'default';
-});
-const danger = computed(() => button.value.color === 'error');
-
-const click = async (event: MouseEvent) => {
-  if (loading.value || !button.value.enabled || !context) return;
-  const element = event.currentTarget as Element;
-  loading.value = true;
-  try {
-    if (!(await resolvePendingEdits()) || !button.value.enabled || !button.value.visible) return;
-    if (button.value.action !== undefined) {
-      await context.value.fireActionEvent?.(
-        button.value.action,
-        button.value.params,
-        element,
-        button.value.uischema,
-      );
-    } else if (button.value.script) {
-      const actionEvent: ActionEvent = {
-        action: '',
-        context: context.value,
-        params: button.value.params ? { ...button.value.params } : {},
-        $el: element,
-        element: button.value.uischema,
-      };
-      await runScript(actionEvent);
-    }
-  } finally {
-    loading.value = false;
-  }
-};
+const { button, iconActionLabel, loading, click } = useButtonAction(
+  props as RendererProps<ButtonElement>,
+  useFormContext(),
+);
+const colors = {
+  primary: { type: 'primary' },
+  secondary: { type: 'default' },
+  alternative: { type: 'dashed' },
+  success: { type: 'primary' },
+  warning: { type: 'default', danger: true },
+  error: { type: 'primary', danger: true },
+} as const satisfies Record<ButtonSemanticColor, { type: string; danger?: boolean }>;
+const appearance = computed(() => colors[toButtonSemanticColor(button.value.color) ?? 'secondary']);
 </script>
 
 <style scoped>
 .jsonforms-antdv-button-wrapper {
   margin-block: 0.25rem;
-}
-
-.jsonforms-antdv-button-icon {
-  margin-inline-end: 0.35rem;
 }
 </style>

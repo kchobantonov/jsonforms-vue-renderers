@@ -19,18 +19,30 @@ const data = {
   },
 };
 
-async function testTreeRemoval(page, tag, recursive) {
-  const children = { type: 'array', items: item, allOf: [{ $ref: '#/$defs/minimum' }] };
-  const root = {
-    type: recursive ? 'object' : ['object', 'null'],
-    properties: { name: { type: 'string' }, children },
-  };
+async function testTreeRemoval(page, tag, mode) {
+  const recursive = mode === 'recursive';
+  const scoped = mode === 'scoped';
+  const children = recursive
+    ? { type: 'array', items: item, allOf: [{ $ref: '#/$defs/minimum' }] }
+    : { $ref: '#/$defs/children', ...minimum };
+  const root = scoped
+    ? { $ref: '#/$defs/collection', ...minimum }
+    : {
+        type: recursive ? 'object' : ['object', 'null'],
+        properties: { name: { type: 'string' }, children },
+      };
+  const initial = scoped ? { root: data.root.children } : data;
   const form = await mountTemplateForm(page, tag, {
     schema: {
       $schema: 'https://json-schema.org/draft/2020-12/schema',
-      $defs: { primary, minimum },
+      $defs: {
+        primary,
+        minimum,
+        children: { type: 'array', items: item },
+        collection: { type: ['array', 'null'], items: item },
+      },
       type: 'object',
-      properties: { root },
+      properties: { root, unrelated: { const: { $data: '/target' } } },
     },
     uischema: {
       type: 'Control',
@@ -40,7 +52,7 @@ async function testTreeRemoval(page, tag, recursive) {
         : {},
     },
     config: { restrict: true, jsonformsExtended: { confirmation: { default: 'always' } } },
-    data,
+    data: initial,
   });
   const family = tag.split('-').at(-1);
   const tree = form.locator(
@@ -62,10 +74,14 @@ async function testTreeRemoval(page, tag, recursive) {
     form.evaluate((element, restrict) => {
       element.config = { ...element.config, restrict };
     }, restrict);
-  const currentChildren = () => form.evaluate((el) => el.latestData.root.children);
+  const currentChildren = () =>
+    form.evaluate(
+      (el, scoped) => (scoped ? el.latestData.root : el.latestData.root.children),
+      scoped,
+    );
   const matchingChildren = data.root.children.slice(0, 2);
-  async function confirmRemoval() {
-    await dialog.getByRole('button', { name: 'Confirm' }).click();
+  async function settleRemoval(confirm = true) {
+    if (confirm) await dialog.getByRole('button', { name: 'Confirm' }).click();
     await dialog.waitFor({ state: 'hidden' });
   }
 
@@ -77,7 +93,7 @@ async function testTreeRemoval(page, tag, recursive) {
     assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
 
     await remove(2).click();
-    await confirmRemoval();
+    await settleRemoval();
     await row(2).waitFor({ state: 'hidden' });
     assert.deepEqual(await currentChildren(), matchingChildren);
 
@@ -86,18 +102,20 @@ async function testTreeRemoval(page, tag, recursive) {
     await dialog.waitFor();
     await setRestriction(true);
     await remove(0).waitFor({ state: 'hidden' });
-    await confirmRemoval();
+    await settleRemoval(recursive);
     assert.deepEqual(await currentChildren(), matchingChildren);
 
     await setRestriction(false);
     await remove(0).click();
-    await confirmRemoval();
+    await settleRemoval();
     assert.deepEqual(await currentChildren(), [data.root.children[1]]);
     assert.ok(
-      await form.evaluate((el) =>
-        el.latestErrors.some(
-          (error) => error.keyword === 'contains' && error.instancePath === '/root/children',
-        ),
+      await form.evaluate(
+        (el, path) =>
+          el.latestErrors.some(
+            (error) => error.keyword === 'contains' && error.instancePath === path,
+          ),
+        scoped ? '/root' : '/root/children',
       ),
     );
   } finally {
@@ -106,6 +124,7 @@ async function testTreeRemoval(page, tag, recursive) {
 }
 
 export async function testTreeContainsRemoval(page, tag) {
-  await testTreeRemoval(page, tag, false);
-  await testTreeRemoval(page, tag, true);
+  await testTreeRemoval(page, tag, 'nested');
+  await testTreeRemoval(page, tag, 'scoped');
+  await testTreeRemoval(page, tag, 'recursive');
 }

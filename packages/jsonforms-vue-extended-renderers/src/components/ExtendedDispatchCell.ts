@@ -4,6 +4,7 @@ import {
   resolveData,
   type ControlElement,
   type CoreActions,
+  type JsonSchema,
 } from '@jsonforms/core';
 import {
   DispatchCell,
@@ -11,12 +12,16 @@ import {
   useJsonForms,
   useJsonFormsDispatchCell,
 } from '@jsonforms/vue';
-import { computed, defineComponent, inject, provide } from 'vue';
+import { computed, defineComponent, inject, provide, type PropType } from 'vue';
 import {
   MixedTreeValueScope,
   retainMixedTreeValueOnUpdate,
+  schemaIsReadonly,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useArrayCellEditScope } from '../util/useArrayCellEditScope';
+import { AuthoredCellSchema } from '../util/authoredCellSchema';
+import { scalarReferenceComposition } from '../util/scalarComposition';
+import { scalarCompositionCellEntry } from './ScalarCompositionCell.entry';
 
 function isArrayItem(data: unknown, path: string) {
   if (!path) return false;
@@ -25,17 +30,24 @@ function isArrayItem(data: unknown, path: string) {
   return /^(0|[1-9]\d*)$/.test(index) && Array.isArray(resolveData(data, segments.join('.')));
 }
 
-/** Preserve the slot when the cell edits an array item directly. */
+/** Resolve cell permissions and preserve slots edited as whole array items. */
 export const ExtendedDispatchCell = defineComponent({
   name: 'ExtendedDispatchCell',
   extends: DispatchCell,
-  props: { ...rendererProps<ControlElement>(), arrayItemPath: String },
+  props: {
+    ...rendererProps<ControlElement>(),
+    arrayItemPath: String,
+    authoredSchema: Object as PropType<JsonSchema>,
+  },
   setup(props) {
     const input = useJsonFormsDispatchCell(props);
     const form = useJsonForms();
     const dispatch = useArrayCellEditScope(() => props.arrayItemPath);
     const inherited = inject(MixedTreeValueScope, undefined);
     const path = computed(() => props.path ?? '');
+    provide(AuthoredCellSchema, () => {
+      if (props.authoredSchema) return { path: path.value, schema: props.authoredSchema };
+    });
     const retainsSlot = computed(() => isArrayItem(form.core?.data, path.value));
     provide(MixedTreeValueScope, () => {
       const schema = form.core?.schema;
@@ -48,23 +60,38 @@ export const ExtendedDispatchCell = defineComponent({
           : action,
       );
     });
-    const readonlySlot = computed(
-      () =>
-        retainsSlot.value &&
-        isInherentlyReadonly(
-          { jsonforms: form },
-          props,
-          props.uischema,
-          props.schema,
-          form.core?.data,
-          input.cell.value.config,
-        ),
-    );
+    const permissionSchema = computed(() => {
+      const { schema, rootSchema } = input.cell.value;
+      const authored = props.authoredSchema ?? schema;
+      return schemaIsReadonly(authored, rootSchema, form.core?.ajv)
+        ? { ...schema, readOnly: true }
+        : schema;
+    });
+    const scalarSchema = computed(() => {
+      const { schema, rootSchema, uischema, config } = input.cell.value;
+      const candidate = scalarReferenceComposition(
+        schema,
+        props.authoredSchema,
+        form.core?.ajv?.opts.ignoreKeywordsWithRef,
+      );
+      return candidate !== schema &&
+        scalarCompositionCellEntry.tester(uischema, candidate, { rootSchema, config }) >= 0
+        ? candidate
+        : schema;
+    });
     return {
       ...input,
       cell: computed(() => ({
         ...input.cell.value,
-        readonly: input.cell.value.readonly || readonlySlot.value,
+        schema: scalarSchema.value,
+        readonly: isInherentlyReadonly(
+          { jsonforms: form },
+          props,
+          props.uischema,
+          permissionSchema.value,
+          form.core?.data,
+          form.config,
+        ),
       })),
     };
   },

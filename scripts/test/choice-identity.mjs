@@ -1,10 +1,101 @@
 import assert from 'node:assert/strict';
+import { mountTemplateForm } from './template-composition.mjs';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 
 import searchSchema from '@chobantonov/jsonforms-extended-spec/examples/choice-controls/schema.json' with { type: 'json' };
 import searchTranslations from '@chobantonov/jsonforms-extended-spec/examples/choice-controls/translations.json' with { type: 'json' };
 
 const { input, expected } = behavior.find(({ id }) => id === 'port-choice-reload');
+
+export async function testReadonlyChoiceInspection(page, tag, table) {
+  const fields = {
+    status: { type: 'string', enum: ['draft', 'published'], readOnly: true },
+    priority: {
+      type: 'string',
+      oneOf: [
+        { const: 'normal', title: 'Normal priority' },
+        { const: 'high', title: 'High priority' },
+      ],
+      readOnly: true,
+    },
+  };
+  const row = { status: 'retired', priority: 'normal' };
+  const options = {
+    status: { placeholder: 'Status choice', clearable: true },
+    priority: { placeholder: 'Priority choice', autocomplete: true, clearable: true },
+  };
+  const itemSchema = { type: 'object', properties: fields };
+  const data = table ? [row] : row;
+  const form = await mountTemplateForm(page, tag, {
+    schema: table ? { type: 'array', items: itemSchema } : itemSchema,
+    data,
+    config: { separateReadonlyFromDisabled: true },
+    uischema: table
+      ? { type: 'Control', scope: '#', options: { table: true, cells: options } }
+      : {
+          type: 'VerticalLayout',
+          elements: Object.entries(options).map(([field, options]) => ({
+            type: 'Control',
+            scope: `#/properties/${field}`,
+            options,
+          })),
+        },
+  });
+  try {
+    for (const [placeholder, label] of [
+      ['Status choice', 'retired'],
+      ['Priority choice', 'Normal priority'],
+    ]) {
+      const input = form.getByPlaceholder(placeholder, { exact: true });
+      await input.waitFor({ timeout: 5000 });
+      assert.equal(await input.isEnabled(), true);
+      assert.equal(await input.isEditable(), false);
+      await input.click();
+      assert.ok(await input.evaluate((element) => element.getRootNode().activeElement === element));
+      for (const key of ['ArrowDown', 'Enter', 'Backspace', 'x']) await input.press(key);
+      assert.equal(await input.inputValue(), label);
+    }
+    assert.equal(await form.getByRole('option').count(), 0);
+    assert.equal(await form.getByRole('button', { name: 'Clear value' }).count(), 0);
+    assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+
+    await form.evaluate((el, table) => {
+      const ui = el.uischema;
+      if (table) {
+        const { options } = ui;
+        const priority = { ...options.cells.priority, readonly: false };
+        el.uischema = { ...ui, options: { ...options, cells: { ...options.cells, priority } } };
+      } else {
+        const [status, priority] = ui.elements;
+        el.uischema = {
+          ...ui,
+          elements: [
+            status,
+            {
+              ...priority,
+              options: { ...priority.options, readonly: false },
+            },
+          ],
+        };
+      }
+    }, table);
+    const editor = form.getByRole('combobox');
+    await editor.fill('High');
+    const option = tag.endsWith('antdv')
+      ? form.locator('.ant-select-item-option').getByText('High priority', { exact: true })
+      : form.getByRole('option', { name: 'High priority' });
+    await option.click({ timeout: 5000 });
+    assert.equal(
+      await form.evaluate(
+        (el, table) => (table ? el.latestData[0] : el.latestData).priority,
+        table,
+      ),
+      'high',
+    );
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
 
 async function mountChoice(page, tag, choices, mode, initial = input.data) {
   await page.evaluate(

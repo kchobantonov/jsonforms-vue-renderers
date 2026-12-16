@@ -306,6 +306,7 @@ it('gates form and host data independently of translation, preserving absent and
   });
   const data = JSON.parse('{"constructor":"Department","name":"Morgan"}');
   const options = {
+    template: true,
     interpolate: true,
     textParams: {
       greeting: '{context.greeting}',
@@ -476,18 +477,18 @@ it('formats the published date-time values as instants and diagnoses invalid tim
   }
 });
 
-it('runs the published numeric and timestamp overload vectors in each locale', () => {
-  const { input } = vector<
-    {
-      locales: string[];
-      timestamp: string;
-      numericCasesKey: 'numericCases';
-      timestampCasesKey: 'timestampCases';
-    },
-    unknown
-  >('cel-numeric-and-timestamp-overloads');
-  for (const locale of input.locales) {
-    for (const test of helpers[input.numericCasesKey]) {
+const { input: formatterCases } = vector<
+  {
+    locales: string[];
+    timestamp: string;
+    numericCasesKey: 'numericCases';
+    timestampCasesKey: 'timestampCases';
+  },
+  unknown
+>('cel-numeric-and-timestamp-overloads');
+it('matches Intl number formatting for the published CEL numeric overloads', () => {
+  for (const locale of formatterCases.locales) {
+    for (const test of helpers[formatterCases.numericCasesKey]) {
       const digits = 'precision' in test ? test.precision : undefined;
       const expected = new Intl.NumberFormat(locale, {
         style: test.format === 'number' ? 'decimal' : (test.format as 'currency' | 'percent'),
@@ -499,8 +500,13 @@ it('runs the published numeric and timestamp overload vectors in each locale', (
       );
       expect(evaluateWith(test.expression, test.scope, locale), test.id).toBe(expected);
     }
-    for (const test of helpers[input.timestampCasesKey]) {
-      const timestamp = new Date(input.timestamp);
+  }
+});
+
+it('matches Intl date formatting for the published CEL timestamp overloads', () => {
+  for (const locale of formatterCases.locales) {
+    for (const test of helpers[formatterCases.timestampCasesKey]) {
+      const timestamp = new Date(formatterCases.timestamp);
       const expected = new Intl.DateTimeFormat(
         locale,
         test.style as Intl.DateTimeFormatOptions,
@@ -508,7 +514,7 @@ it('runs the published numeric and timestamp overload vectors in each locale', (
       const expressions = [
         'value',
         '"2026-10-01T14:30:00+02:00"',
-        `timestamp(${JSON.stringify(input.timestamp)})`,
+        `timestamp(${JSON.stringify(formatterCases.timestamp)})`,
       ];
       for (const expression of expressions) {
         expect(evaluateWith(`${test.function}(${expression})`, { value: timestamp }, locale)).toBe(

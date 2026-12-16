@@ -1,7 +1,7 @@
 <template>
   <DispatchCell
-    v-if="cell.visible && projected"
-    :schema="projected"
+    v-if="cell.visible"
+    :schema="presentation"
     :uischema="cell.uischema"
     :path="cell.path"
     :id="cell.id"
@@ -16,13 +16,22 @@
 import { isInherentlyReadonly, type ControlElement } from '@jsonforms/core';
 import { DispatchCell, rendererProps, useJsonForms, useJsonFormsCell } from '@jsonforms/vue';
 import { computed } from 'vue';
-import { scalarCompositionSchema } from '../util/scalarComposition';
+import { scalarCompositionFallback, scalarCompositionSchema } from '../util/scalarComposition';
 import { provideScalarCompositionFeedback } from '../util/scalarCompositionFeedback';
 
 const props = defineProps(rendererProps<ControlElement>());
 const { cell } = useJsonFormsCell(props);
 const form = useJsonForms();
-const projected = computed(() => scalarCompositionSchema(cell.value.schema, cell.value.rootSchema));
+const projected = computed(() =>
+  scalarCompositionSchema(
+    cell.value.schema,
+    cell.value.rootSchema,
+    form.core?.ajv?.opts.ignoreKeywordsWithRef,
+  ),
+);
+const presentation = computed(
+  () => projected.value ?? scalarCompositionFallback(cell.value.schema),
+);
 const readonly = computed(
   () =>
     cell.value.readonly ||

@@ -16,11 +16,7 @@
         <PlusIcon aria-hidden="true" />
       </Button>
     </header>
-    <CollectionFeedback :control="control" :reveal="collection.revealFirstError">
-      <template #reveal="{ label, reveal }">
-        <Button type="button" variant="ghost" size="sm" @click="reveal">{{ label }}</Button>
-      </template>
-    </CollectionFeedback>
+    <ArrayCollectionFeedback :control="control" :reveal="collection.revealFirstError" />
     <ArrayPanelBody :panel="panel">
       <Accordion
         v-if="collection.dataLength > 0"
@@ -54,14 +50,12 @@
           </div>
           <AccordionContent>
             <div :class="styles.arrayList.itemContent">
-              <DispatchRenderer
+              <ListItemDetail
+                :control="control"
                 :schema="collection.itemEditorSchema"
-                :uischema="collection.foundUISchema"
-                :path="composePaths(control.path, `${index}`)"
-                :enabled="control.enabled"
-                :readonly="control.readonly"
-                :renderers="control.renderers"
-                :cells="control.cells"
+                :layout="collection.foundUISchema"
+                :index="index"
+                :validation-summary="SectionValidationSummary"
               />
             </div>
           </AccordionContent>
@@ -80,16 +74,17 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
+import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
 import CollectionItemActions from '../components/CollectionItemActions.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
 import CollectionPager from '../components/CollectionPager.vue';
 import CollectionItemAvatar from '../components/CollectionItemAvatar.vue';
 import {
-  ExtendedDispatchRenderer as DispatchRenderer,
+  ListItemDetail,
   useArrayItems,
   ArrayPanelBody,
-  CollectionFeedback,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -118,7 +113,13 @@ const active = ref<number[]>(
     ? []
     : [0],
 );
-const model = useArrayItems(input, 'arrayLayout', active, () => collectionRoot.value, panel.expand);
+const model = useArrayItems(
+  { ...input, dispatchSchema: () => props.schema },
+  'arrayLayout',
+  active,
+  () => collectionRoot.value,
+  panel.expand,
+);
 const collection = proxyRefs(model);
 </script>
 

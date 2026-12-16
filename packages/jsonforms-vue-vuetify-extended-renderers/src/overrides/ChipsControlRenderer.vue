@@ -16,6 +16,7 @@
     >
       <template #default="{ messagesId }">
         <ChipsField
+          :dispatch-schema="props.schema"
           :buttons="arrayChoiceButtons"
           :entry-component="ChipEntry"
           :control="control"
@@ -31,10 +32,11 @@
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import { ChipsField } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from '@jsonforms/vue';
-import { ControlWrapper, useVuetifyControl } from '@jsonforms/vue-vuetify';
+import { ControlWrapper } from '@jsonforms/vue-vuetify';
 import { VInput, VLabel } from 'vuetify/components';
 
 import ChipEntry from './ChipEntry.vue';

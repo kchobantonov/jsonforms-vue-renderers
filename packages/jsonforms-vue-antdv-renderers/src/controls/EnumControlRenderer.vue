@@ -1,49 +1,46 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
+  <ControlWrapper
+    v-bind="controlWrapper"
+    :styles="styles"
+    :applied-options="appliedOptions"
+    :error-id="errorId"
+  >
     <InputAdornmentFrame family="antdv" :options="appliedOptions" :invalid="!!control.errors">
-      <ClearableTextField
-        :show="clearable && !isReadonlyDisabled(control) && choice.canClear.value"
-        restore-focus
-        trailing-icon
-        @clear="choice.clear"
-      >
-        <Select
-          :id="inputId(control)"
-          :class="styles.control.input"
-          :disabled="isReadonlyDisabled(control)"
-          :autofocus="appliedOptions.focus"
-          :placeholder="appliedOptions.placeholder"
-          :status="control.errors ? 'error' : undefined"
-          :value="choice.selected.value"
-          :options="choice.indexed.value"
-          :show-search="appliedOptions.autocomplete === true"
-          :filter-option="filterOption"
-          :not-found-content="search.empty.value"
-          style="width: 100%"
-          v-bind="antdvProps('Select')"
-          @update:value="choice.select"
-          @focus="handleFocus"
-          @blur="handleBlur"
-          :allow-clear="false"
-        />
-      </ClearableTextField>
+      <ChoiceField
+        :id="inputId(control)"
+        :target="control"
+        :options="appliedOptions"
+        :native-props="antdvProps('Select')"
+        :clearable="clearable"
+        :input-class="styles.control.input"
+        :invalid="!!control.errors"
+        :error-id="errorId"
+        @change="onChange"
+        @focus="handleFocus"
+        @blur="handleBlur"
+      />
     </InputAdornmentFrame>
   </ControlWrapper>
 </template>
 
 <script setup lang="ts">
-import ClearableTextField from './ClearableTextField.vue';
+import ChoiceField from './ChoiceField.vue';
 import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useChoiceOptions, useChoiceSearch } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
-import { rendererProps, useJsonFormsEnumControl, type RendererProps } from '@jsonforms/vue';
-import { Select } from 'ant-design-vue';
-import { determineClearValue, useAntdvControl } from '../util';
+import {
+  rendererProps,
+  useJsonFormsEnumControl,
+  useJsonFormsOneOfEnumControl,
+  type RendererProps,
+} from '@jsonforms/vue';
+import { useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
-import { inputId, isReadonlyDisabled } from './common';
+import { useId } from 'vue';
+import { inputId } from './common';
 
-const props = defineProps(rendererProps<ControlElement>());
-const clearValue = determineClearValue('');
+const props = defineProps({ ...rendererProps<ControlElement>(), oneOf: Boolean });
+const useChoice = props.oneOf ? useJsonFormsOneOfEnumControl : useJsonFormsEnumControl;
+const errorId = `jsonforms-choice-error-${useId()}`;
 const {
   control,
   appliedOptions,
@@ -54,9 +51,5 @@ const {
   handleFocus,
   onChange,
   styles,
-} = useAntdvControl(useJsonFormsEnumControl(props as RendererProps<ControlElement>));
-const choice = useChoiceOptions(control, onChange, clearValue);
-const search = useChoiceSearch();
-const filterOption = (query: string, option?: { label?: string }) =>
-  search.matches(option?.label, query);
+} = useAntdvControl(useChoice(props as RendererProps<ControlElement>));
 </script>

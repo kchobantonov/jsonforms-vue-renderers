@@ -13,6 +13,7 @@ export function sliderContractTests(
   renderers: JsonFormsRendererRegistryEntry[],
   plugins: Plugin[] = [],
   scientificSteps: 'supported' | 'unsupported' = 'supported',
+  clearButton = true,
 ) {
   beforeEach(() => {
     vi.stubGlobal(
@@ -59,6 +60,20 @@ export function sliderContractTests(
       new MouseEvent('mouseup', { button: 0, bubbles: true, clientX: 5, clientY: 5 }),
     );
   };
+
+  it.each<JsonSchema7>([
+    { type: 'string', minimum: 1, maximum: 9, default: '2' },
+    { type: 'number', minimum: 1, maximum: 9 },
+  ])('uses a regular input when the range tester rejects %j', async (schema) => {
+    const form = mountSlider(schema, schema.type === 'string' ? '2' : 2);
+    try {
+      await flushPromises();
+      expect(form.find('[role="slider"]').exists()).toBe(false);
+      expect(form.get('input').element.value).toBe('2');
+    } finally {
+      form.unmount();
+    }
+  });
 
   it('commits only schema multiples from the native slider keyboard', async () => {
     const form = mountSlider(
@@ -161,8 +176,8 @@ export function sliderContractTests(
     try {
       await flushPromises();
       const thumb = form.get('[role="slider"]');
-      expect(form.get('[data-slider-min]').text()).toBe('0.1');
-      expect(form.get('[data-slider-max]').text()).toBe('4.1');
+      expect(thumb.attributes('aria-valuemin')).toBe('0.1');
+      expect(thumb.attributes('aria-valuemax')).toBe('4.1');
       expect(thumb.attributes('aria-valuetext')).toBe('0.5');
       expect(values(form)).toEqual([0.5]);
       await thumb.trigger('keydown', { key: 'ArrowRight', keyCode: 39 });
@@ -176,7 +191,7 @@ export function sliderContractTests(
     }
   });
 
-  it('names the slider and clears back to an announced provisional state', async () => {
+  it('names the slider and announces the provisional state after clearing or host reset', async () => {
     const form = mountSlider({ ...cases.decimalNavigation, title: 'Quantity' }, '0.2');
     try {
       await flushPromises();
@@ -184,10 +199,13 @@ export function sliderContractTests(
       expect(thumb.attributes('aria-label')).toBe('Quantity');
       expect(thumb.attributes('aria-valuetext')).toContain('"0.2"');
       expect(values(form)).toEqual(['0.2']);
-      await form.get('button').trigger('click');
+      const clear = form.find('button');
+      expect(clear.exists()).toBe(clearButton);
+      if (clearButton) await clear.trigger('click');
+      else await form.setProps({ data: undefined });
       await flushPromises();
       expect(thumb.attributes('aria-valuetext')).toBe('Not set');
-      expect(form.get('[data-slider-value]').text()).toBe('Not set');
+      expect(form.text()).toContain('Not set');
       expect(values(form)).toEqual(['0.2', undefined]);
     } finally {
       form.unmount();

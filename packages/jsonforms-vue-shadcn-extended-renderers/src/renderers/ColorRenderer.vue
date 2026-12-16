@@ -1,46 +1,43 @@
 <template>
   <ControlWrapper
-    v-bind="{ ...controlWrapper, errors: colorError || controlWrapper.errors }"
+    v-bind="{ ...controlWrapper, errors: colorInput.error || controlWrapper.errors }"
     :styles="styles"
     :applied-options="appliedOptions"
   >
     <InputAdornmentFrame
       family="shadcn"
-      :options="textEntry ? appliedOptions : undefined"
-      :invalid="!!colorError || !!control.errors"
+      :options="colorInput.textEntry ? appliedOptions : undefined"
+      :invalid="!!colorInput.error || !!control.errors"
     >
       <div class="jsonforms-color-field">
         <SharedColorPicker
           :label="control.label"
-          :id="textEntry ? undefined : `${control.id}-input`"
-          :color="color"
-          :format="format"
-          :disabled="!editable"
-          :clearable="clearable && !!textValue"
-          :error="colorError"
-          @change="changeColor"
-          @clear="clear"
+          :id="colorInput.textEntry ? undefined : `${control.id}-input`"
+          v-bind="colorInput.picker"
+          :clearable="clearable && !!colorInput.text"
+          @change="colorInput.changeColor"
+          @clear="colorInput.clear"
           @focus="handleFocus"
           @blur="handleBlur"
         />
         <ClearableField
-          v-if="textEntry"
+          v-if="colorInput.textEntry"
           class="jsonforms-color-text"
-          :show="clearable && !!textValue"
-          :disabled="!editable"
-          @clear="clear"
+          :show="clearable && !!colorInput.text"
+          :disabled="!colorInput.editable"
+          @clear="colorInput.clear"
         >
           <Input
             :id="`${control.id}-input`"
-            :model-value="textValue"
-            :disabled="!control.enabled"
+            :model-value="colorInput.text"
+            :disabled="colorInput.inputDisabled"
             :readonly="control.readonly"
-            :placeholder="placeholder"
+            :placeholder="colorInput.placeholder"
             v-bind="shadcnProps('input')"
-            :aria-invalid="!!colorError || !!control.errors"
+            :aria-invalid="!!colorInput.error || !!control.errors"
             :class="styles.control.input"
             :required="control.required"
-            @update:model-value="changeText(String($event))"
+            @update:model-value="colorInput.changeText(String($event))"
             @focus="handleFocus"
             @blur="flushAndBlur"
           />
@@ -51,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import { reactive } from 'vue';
 import {
   InputAdornmentFrame,
   SharedColorPicker,
@@ -79,21 +77,9 @@ const {
   handleFocus,
   handleBlur,
 } = useShadcnControl(useJsonFormsControl(props as RendererProps<ControlElement>));
-const {
-  changeColor,
-  changeText,
-  clear,
-  color,
-  editable,
-  error: colorError,
-  flush,
-  format,
-  placeholder,
-  text: textValue,
-  textEntry,
-} = useColorInput(control, appliedOptions, onChange, clearValue);
+const colorInput = reactive(useColorInput(control, appliedOptions, onChange, clearValue));
 function flushAndBlur() {
-  flush();
+  colorInput.flush();
   handleBlur();
 }
 </script>

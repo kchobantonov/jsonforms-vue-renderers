@@ -1,4 +1,13 @@
 type DestructiveOperation = 'typeChange' | 'delete' | 'branchChange';
+type ConfirmationPolicy = 'always' | 'never' | 'complex';
+
+const confirmationPolicies = new Set<unknown>(['always', 'never', 'complex']);
+
+function fallbackPolicy(operation: DestructiveOperation, catalog: string): ConfirmationPolicy {
+  return operation === 'delete' || (operation === 'typeChange' && catalog === 'mixed')
+    ? 'complex'
+    : 'always';
+}
 
 export interface ConfirmationOptions {
   confirmation?: Partial<Record<DestructiveOperation, unknown>>;
@@ -27,10 +36,11 @@ export function needsDestructiveConfirmation(
     options?.confirmation?.[operation],
     confirmation?.renderers?.[catalog]?.[operation],
     confirmation?.default,
-  ].find((value) => value === 'always' || value === 'never' || value === 'complex');
-  if (policy === 'always' || (policy === undefined && operation === 'branchChange')) return true;
-  if (policy === 'never') return false;
-  return hasNestedContent(complexData);
+  ].find((value): value is ConfirmationPolicy => confirmationPolicies.has(value));
+  const effectivePolicy = policy ?? fallbackPolicy(operation, catalog);
+  return (
+    effectivePolicy === 'always' || (effectivePolicy === 'complex' && hasNestedContent(complexData))
+  );
 }
 
 export function hasNestedContent(data: unknown): boolean {

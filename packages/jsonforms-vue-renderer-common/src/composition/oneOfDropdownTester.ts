@@ -7,16 +7,22 @@ import {
   or,
   rankWith,
 } from '@jsonforms/core';
+import { referencedRootTester } from './referencedRootTester';
+
+export const oneOfBranchControlTester = referencedRootTester(isOneOfControl);
+
 export const oneOfDropdownTester = rankWith(
   5,
-  and(
-    isOneOfControl,
-    not(
-      or(
-        isOneOfEnumControl,
-        optionIs('format', 'cards'),
-        optionIs('format', 'tabs'),
-        optionIs('variant', 'tab'),
+  referencedRootTester(
+    and(
+      isOneOfControl,
+      not(
+        or(
+          isOneOfEnumControl,
+          optionIs('format', 'cards'),
+          optionIs('format', 'tabs'),
+          optionIs('variant', 'tab'),
+        ),
       ),
     ),
   ),

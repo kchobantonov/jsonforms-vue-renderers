@@ -2,7 +2,7 @@ import type { RowDetailButtons } from '@chobantonov/jsonforms-vue-extended-rende
 import { Maximize2Icon, Minimize2Icon, MoveDiagonalIcon, XIcon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 
-export const detailButtons = {
+export const detailButtons: Required<RowDetailButtons> = {
   component: Button,
   trigger: { type: 'button', size: 'sm', variant: 'outline' },
   cancel: { type: 'button', variant: 'outline' },
@@ -15,4 +15,4 @@ export const detailButtons = {
     close: XIcon,
     resize: MoveDiagonalIcon,
   },
-} satisfies RowDetailButtons;
+};

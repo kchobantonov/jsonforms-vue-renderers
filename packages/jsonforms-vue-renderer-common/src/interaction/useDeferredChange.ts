@@ -20,7 +20,7 @@ export function useDeferredChange(
   const queued = shallowRef<Write & { source: unknown; displayedValue: unknown }>();
   const pendingValue = computed(() => queued.value?.displayedValue);
   if (!dispatch || delay === undefined)
-    return { change: dispatch, flush: () => undefined, pendingValue };
+    return { change: dispatch, flush: () => undefined, cancel: () => undefined, pendingValue };
 
   let lastWrite: Write | undefined;
   const editable = (target: Target) =>
@@ -65,6 +65,7 @@ export function useDeferredChange(
 
   return {
     flush,
+    cancel,
     pendingValue,
     change(path: string, value: unknown, displayedValue: unknown = value) {
       const current = target.value;

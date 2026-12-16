@@ -14,7 +14,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import {
-  normalizeInputAdornments,
+  useInputAdornments,
   type InputAdornmentOptions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import InputAdornmentGroup from './InputAdornmentGroup.vue';
@@ -24,8 +24,7 @@ const props = defineProps<{
   options?: InputAdornmentOptions;
   invalid?: boolean;
 }>();
-const start = computed(() => normalizeInputAdornments(props.options?.startAdornment));
-const end = computed(() => normalizeInputAdornments(props.options?.endAdornment));
+const { startAdornments: start, endAdornments: end } = useInputAdornments(() => props.options);
 const hasAdornments = computed(() => !!(start.value.length || end.value.length));
 </script>
 

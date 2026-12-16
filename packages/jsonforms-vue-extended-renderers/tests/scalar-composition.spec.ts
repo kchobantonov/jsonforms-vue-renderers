@@ -2,6 +2,7 @@
 
 import { flushPromises, mount } from '@vue/test-utils';
 import {
+  createTranslator,
   isIntegerControl,
   rankWith,
   uiTypeIs,
@@ -13,13 +14,48 @@ import { expect, it } from 'vitest';
 import { defineComponent, h, markRaw, ref } from 'vue';
 import { createAjv } from '../src/core/validate';
 import { scalarCompositionRendererEntry } from '../src/renderers/ScalarCompositionRenderer.entry';
-import { scalarCompositionSchema } from '../src/util/scalarComposition';
-import { scalarDisplayErrors } from '../src/util/scalarCompositionErrors';
+import { scalarCompositionSchema, scalarReferenceComposition } from '../src/util/scalarComposition';
+import { scalarDisplayErrors, translateScalarError } from '../src/util/scalarCompositionErrors';
 import {
   resolveClockPickerBounds,
   resolveDatePickerBounds,
   usePendingEdits,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+
+it('keeps explicit keyword and message translations ahead of the composition fallback', () => {
+  const stock = 'must match exactly one schema in oneOf';
+  const error = {
+    keyword: 'oneOf',
+    instancePath: '/quantity',
+    schemaPath: '#/properties/quantity/oneOf',
+    params: { passingSchemas: [0, 1] },
+    message: stock,
+  };
+  const context = { path: 'quantity', schema: {} };
+  const summary = {
+    'composition.multipleMatches': 'Composition fallback.',
+  };
+  const withCatalog = (messages: Record<string, string>) =>
+    createTranslator((key) => messages[key]);
+
+  expect(translateScalarError(error, withCatalog(summary), undefined, context)).toBe(
+    'Composition fallback.',
+  );
+  expect(
+    translateScalarError(error, withCatalog({ ...summary, [stock]: '' }), undefined, context),
+  ).toBe('');
+  expect(
+    translateScalarError(
+      error,
+      withCatalog({ ...summary, 'error.oneOf': stock }),
+      undefined,
+      context,
+    ),
+  ).toBe(stock);
+  expect(translateScalarError(error, withCatalog({}), undefined, context)).toBe(
+    'Value matches more than one permitted alternative.',
+  );
+});
 
 it('keeps only enclosing bounds for alternatives and retains a referenced allOf minimum', () => {
   const root: JsonSchema = {
@@ -75,6 +111,90 @@ it('preserves conjunctive presentation annotations and skips alternative annotat
   });
 });
 
+it('combines applicable reference siblings and omits ignored siblings from the numeric grid', () => {
+  const root: JsonSchema = {
+    definitions: { base: { type: 'integer', minimum: 0, multipleOf: 2 } },
+    allOf: [{ $ref: '#/definitions/base', multipleOf: 3, maximum: 19 }],
+  };
+  expect(scalarCompositionSchema(root, root)).toMatchObject({
+    type: 'integer',
+    minimum: 0,
+    maximum: 19,
+    multipleOf: 6,
+  });
+  const legacy = scalarCompositionSchema(root, root, true);
+  expect(legacy).toMatchObject({ type: 'integer', minimum: 0, multipleOf: 2 });
+  expect(legacy?.maximum).toBeUndefined();
+});
+
+it('delegates to the ordinary branch renderer if the host ignores the only scalar type', async () => {
+  const schema: JsonSchema = {
+    definitions: { maximum: { maximum: 9 } },
+    allOf: [{ $ref: '#/definitions/maximum', type: 'integer' }],
+  };
+  const ajv = createAjv();
+  ajv.opts.ignoreKeywordsWithRef = true;
+  const view = mount(JsonForms, {
+    props: {
+      data: 6,
+      schema,
+      ajv: markRaw(ajv),
+      uischema: { type: 'Control', scope: '#' } as ControlElement,
+      renderers: markRaw([
+        scalarCompositionRendererEntry,
+        {
+          tester: rankWith(1, uiTypeIs('Control')),
+          renderer: defineComponent(() => () => h('output', 'Ordinary branch editor')),
+        },
+      ]),
+    },
+  });
+  try {
+    await flushPromises();
+    expect(view.get('output').text()).toBe('Ordinary branch editor');
+  } finally {
+    view.unmount();
+  }
+});
+
+it('preserves scalar conjuncts from both the reference target and the enclosing schema', () => {
+  const resolved: JsonSchema = {
+    type: 'integer',
+    default: 6,
+    allOf: [{ minimum: 2, multipleOf: 2 }],
+  };
+  const authored: JsonSchema = {
+    $ref: '#/definitions/quantity',
+    definitions: { quantity: resolved },
+    allOf: [{ maximum: 19, multipleOf: 3 }],
+  };
+  const source = scalarReferenceComposition(resolved, authored);
+  expect(scalarCompositionSchema(source, authored)).toEqual({
+    type: 'integer',
+    default: 6,
+    minimum: 2,
+    maximum: 19,
+    multipleOf: 6,
+  });
+  expect(scalarReferenceComposition(resolved, authored, true)).toBe(resolved);
+});
+
+it('combines direct reference bounds and keeps specialized finite choices', () => {
+  const target: JsonSchema = { type: 'integer', minimum: 0, maximum: 30, multipleOf: 2 };
+  const authored: JsonSchema = { $ref: '#/definitions/quantity', maximum: 19, multipleOf: 3 };
+  const root: JsonSchema = { definitions: { quantity: target } };
+  expect(scalarCompositionSchema(scalarReferenceComposition(target, authored), root)).toEqual({
+    type: 'integer',
+    minimum: 0,
+    maximum: 19,
+    multipleOf: 6,
+  });
+  const choice: JsonSchema = { type: 'integer', enum: [6, 12, 18] };
+  expect(
+    scalarCompositionSchema(scalarReferenceComposition(choice, authored), root),
+  ).toBeUndefined();
+});
+
 it.each([
   { anyOf: [{ type: 'number' }, { type: 'string' }] },
   { allOf: [{ type: 'boolean' }, { type: 'integer' }] },
@@ -82,6 +202,7 @@ it.each([
   { type: 'string', oneOf: [{ const: 'a' }, { const: 'b' }] },
   { type: 'integer', allOf: [{ $ref: 'https://example.com/missing' }] },
   { type: 'integer', allOf: [{ $ref: '#/definitions/recursive' }] },
+  { type: 'integer', allOf: [{ $ref: '#/definitions/recursive', maximum: 12 }] },
   { type: 'integer', allOf: [{ $ref: '#/definitions/absent' }] },
 ] satisfies JsonSchema[])('keeps specialized or unresolved composition %j', (schema) => {
   expect(
@@ -297,7 +418,13 @@ it('shares pending edits and projects feedback while keeping the original value 
       schema,
       uischema: { type: 'VerticalLayout', elements: [uischema] },
       data: { contact: { count: 15 } },
-      i18n: { locale: 'en', translateError: (error) => error.keyword },
+      i18n: {
+        locale: 'en',
+        translateError: (error) => error.keyword,
+        translate: createTranslator((key) =>
+          key === 'composition.noMatch' ? 'Ignored fallback.' : undefined,
+        ),
+      },
       renderers: markRaw([
         scalarCompositionRendererEntry,
         { tester: rankWith(2, uiTypeIs('VerticalLayout')), renderer: Layout },
@@ -325,6 +452,10 @@ it('shares pending edits and projects feedback while keeping the original value 
       'minimum',
       'minimum',
     ]);
+    const customI18n = view.props('i18n');
+    await view.setProps({ i18n: { locale: 'en', translate: customI18n?.translate } });
+    expect(input.attributes('aria-description')).toContain('Ignored fallback.');
+    await view.setProps({ i18n: customI18n });
     await view.setProps({ validationMode: 'ValidateAndHide' });
     expect(input.attributes('aria-description')).toBe('');
     await view.setProps({

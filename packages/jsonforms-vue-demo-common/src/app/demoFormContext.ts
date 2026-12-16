@@ -16,10 +16,17 @@ export function provideDemoFormContext(options: {
   readonly: Ref<boolean>;
   validationMode: Ref<ValidationMode>;
   mode: Ref<DemoMode>;
+  dark: Readonly<Ref<boolean>>;
   setData: (value: unknown) => void;
   onAction: (event: ActionEvent) => void | Promise<void>;
 }) {
   const { form, locale, readonly, validationMode, mode } = options;
+  const setDemoLocale = (value: string) => {
+    locale.value = value;
+  };
+  const toggleDemoMode = () => {
+    mode.value = options.dark.value ? 'light' : 'dark';
+  };
   const appStore = reactive({
     jsonforms: {
       locale,
@@ -48,6 +55,8 @@ export function provideDemoFormContext(options: {
       return options.errors.value;
     },
     appStore,
+    setDemoLocale,
+    toggleDemoMode,
     async fireActionEvent(action, params, el, element) {
       const event: ActionEvent = {
         action,
@@ -63,6 +72,8 @@ export function provideDemoFormContext(options: {
   provide(FormContextKey, context);
   return async (event: ActionEvent) => {
     event.context.appStore = appStore;
+    event.context.setDemoLocale = setDemoLocale;
+    event.context.toggleDemoMode = toggleDemoMode;
     await options.onAction(event);
   };
 }

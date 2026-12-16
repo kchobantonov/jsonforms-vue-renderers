@@ -1,9 +1,7 @@
 <template>
-  <div v-if="error" data-template-diagnostic="template.renderFailed">
-    <slot name="error" :message="error">
-      <p role="alert">
-        {{ t('TemplateLayoutRenderer.template_error_title', 'Template Error') }}: {{ error }}
-      </p>
+  <div v-if="failure" :data-template-diagnostic="failure.code">
+    <slot name="error" :title="failureTitle" :message="failure.message">
+      <p role="alert">{{ failureTitle }}: {{ failure.message }}</p>
     </slot>
   </div>
   <div v-if="layout.visible" ref="root" style="display: contents" />
@@ -30,6 +28,7 @@ import isEqual from 'lodash/isEqual';
 import { computed, inject, markRaw, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import {
   getTemplateContextValue,
+  RactiveEngineLoadError,
   RactiveTemplateController,
   toNamedElementMap,
   type TemplateSlotPlaceholder,
@@ -51,7 +50,15 @@ const discardBlockedUrls = useTemplateUrlPolicy(
   root,
   () => props.layout.config?.jsonformsExtended?.security?.urlPolicy,
 );
-const error = ref('');
+const failure = shallowRef<{
+  code: 'template.engineLoadFailed' | 'template.renderFailed';
+  message: string;
+}>();
+const failureTitle = computed(() =>
+  failure.value?.code === 'template.engineLoadFailed'
+    ? t.value('template.engineLoadFailed', 'The Ractive template engine could not load.')
+    : t.value('TemplateLayoutRenderer.template_error_title', 'Template Error'),
+);
 const slots = shallowRef<(TemplateSlotPlaceholder & { key: number })[]>([]);
 const keys = new WeakMap<HTMLElement, number>();
 let nextKey = 0;
@@ -81,7 +88,7 @@ watch(
     onCleanup(() => {
       current = false;
     });
-    error.value = '';
+    failure.value = undefined;
     if (!container || source === undefined) {
       await controller.destroy();
       return;
@@ -101,9 +108,15 @@ watch(
         true,
         names.value,
       );
-    } catch (failure) {
+    } catch (error) {
       if (!current) return;
-      error.value = failure instanceof Error ? failure.message : String(failure);
+      failure.value = {
+        code:
+          error instanceof RactiveEngineLoadError
+            ? 'template.engineLoadFailed'
+            : 'template.renderFailed',
+        message: error instanceof Error ? error.message : String(error),
+      };
       await controller.destroy();
     }
   },
@@ -131,8 +144,8 @@ watch(
 watch(activeElements, (value) => controller.updateData('elements', value), { deep: true });
 watch(t, () => controller.updateData('translate', translate));
 watchUIDiagnostics(() =>
-  props.layout.visible && error.value
-    ? [presentationWarning('template.renderFailed', error.value)]
+  props.layout.visible && failure.value
+    ? [presentationWarning(failure.value.code, `${failureTitle.value} ${failure.value.message}`)]
     : [],
 );
 onBeforeUnmount(() => {

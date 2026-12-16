@@ -10,8 +10,6 @@
       :id="control.id + '-input'"
       :class="styles.control.input"
       :label="computedLabel"
-      :disabled="!control.enabled"
-      :readonly="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
       :hint="control.description"
@@ -28,6 +26,8 @@
       multiple
       chips
       v-bind="selectProps"
+      :disabled="isReadonlyInputDisabled(control)"
+      :readonly="control.readonly"
       :clearable="clearable"
       :can-clear="model.canClear.value"
       :clear-action="model.clear"
@@ -46,14 +46,16 @@
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import { ArrayChoiceFeedback } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
+  isReadonlyInputDisabled,
   useArrayChoiceFeedback,
   useMultiSelectChoices,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsMultiEnumControl, type RendererProps } from '@jsonforms/vue';
-import { ControlWrapper, useVuetifyControl } from '@jsonforms/vue-vuetify';
+import { ControlWrapper } from '@jsonforms/vue-vuetify';
 import { computed } from 'vue';
 import { VAutocomplete, VChip, VSelect } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
@@ -75,7 +77,7 @@ const {
   onChange,
 } = useVuetifyControl(useJsonFormsMultiEnumControl(props as RendererProps<ControlElement>));
 const { id: feedbackId, entries, describedBy, invalid } = useArrayChoiceFeedback(control);
-const model = useMultiSelectChoices(control, appliedOptions, onChange);
+const model = useMultiSelectChoices(control, appliedOptions, onChange, () => props.schema);
 const items = computed(() =>
   model.options.value.map(({ value, label, disabled }) => ({
     value,

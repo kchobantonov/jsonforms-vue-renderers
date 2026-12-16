@@ -15,6 +15,7 @@ export interface RecursiveTreeViewProps {
 
 export interface RecursiveTreeWidgets {
   tree?: Component;
+  removeDialog?: Component;
   button: Component;
   buttonProps: Record<'action' | 'link' | 'danger' | 'submit', Record<string, unknown>>;
   input: Component;

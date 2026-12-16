@@ -76,6 +76,38 @@ async function editNestedResource(page, tag, useAnchor) {
   }
 }
 
+async function testScopedReferenceDiagnostic(page, tag) {
+  const schema = {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    $defs: { label: { $dynamicAnchor: 'label', type: 'string' } },
+    properties: { node: { $dynamicRef: '#label', title: 'Node' } },
+  };
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    uischema,
+    validationMode: 'NoValidation',
+    data: { node: 'preserved' },
+  });
+  try {
+    const alert = form.getByRole('alert').filter({ hasText: '$dynamicRef: #label' });
+    await alert.waitFor();
+    assert.equal(await form.getByRole('textbox').count(), 0);
+    assert.equal(await form.evaluate((el) => el.latestData), undefined);
+    await form.evaluate((el) => {
+      el.schema = {
+        ...el.schema,
+        properties: { node: { $ref: '#/$defs/label' } },
+        $defs: { label: { type: 'string', title: 'Node' } },
+      };
+    });
+    await alert.waitFor({ state: 'detached' });
+    assert.equal(await form.getByRole('textbox', { name: 'Node' }).inputValue(), 'preserved');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 export async function testSchemaResources(page, tag) {
   const requests = [];
   const target = /^https:\/\/example\.test\//;
@@ -86,6 +118,7 @@ export async function testSchemaResources(page, tag) {
   await page.route(target, record);
   try {
     for (const useAnchor of [false, true]) await editNestedResource(page, tag, useAnchor);
+    await testScopedReferenceDiagnostic(page, tag);
     const missing = 'https://example.test/host-only.json';
     const form = await mountTemplateForm(page, tag, {
       schema: { type: 'object', properties: { node: { $ref: missing } } },
@@ -95,6 +128,11 @@ export async function testSchemaResources(page, tag) {
     try {
       const diagnostic = form.getByRole('alert').filter({ hasText: missing });
       await diagnostic.waitFor();
+      if (tag === 'jsonforms-vue-antdv') {
+        assert.ok(
+          await diagnostic.evaluate((alert) => alert.classList.contains('ant-alert-error')),
+        );
+      }
       assert.equal(await form.evaluate((el) => el.latestData), undefined);
       await form.evaluate((el) => {
         el.schema = { type: 'object', properties: { node: { type: 'string', title: 'Node' } } };

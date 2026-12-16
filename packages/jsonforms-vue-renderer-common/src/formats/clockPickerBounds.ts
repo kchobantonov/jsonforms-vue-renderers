@@ -1,9 +1,10 @@
 import type { JsonSchema } from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { temporalLimits } from './temporalLimits';
-import { parseTemporalText } from './temporalDraft';
+import { isPickerDateAllowed } from './datePickerBounds';
+import { parseTemporalText, retainDateTimeOccurrence } from './temporalFormats';
 
 const day = 86_400_000;
 const clockPattern = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(\.\d+)?)?$/;
@@ -24,39 +25,50 @@ export type ClockPickerBounds = {
   mode: ClockPickerMode;
 };
 type ClockControl = { schema: JsonSchema; path: string };
+type ClockInstant = { wholeSecond: number; hasFraction: boolean };
 
-function clockValue(value: string): number | undefined {
+function clockValue(value: string): ClockInstant | undefined {
   const match = clockPattern.exec(value);
   if (!match) return;
   const [, hours, minutes, seconds, fraction] = match;
-  return (
-    (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds ?? 0)) * 1000 +
-    Number(fraction ?? 0) * 1000
-  );
+  return {
+    wholeSecond: (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds ?? 0)) * 1000,
+    // The picker only offers whole seconds or minutes. Avoid rounding a fraction onto either adjacent second.
+    hasFraction: /[1-9]/.test(fraction ?? ''),
+  };
 }
 
 function dateTimeValue(value: string) {
   const date = value.slice(0, 10);
   const clock = value.slice(11).replace(offsetPattern, '');
-  const milliseconds = clockValue(clock);
-  if (
-    !parseTemporalText(date, 'YYYY-MM-DD') ||
-    !/[Tt ]/.test(value[10] ?? '') ||
-    milliseconds === undefined
-  )
-    return undefined;
-  // Parse the instant at a whole second and apply the fraction separately.
-  // A sub-millisecond bound can still exclude a whole picker second.
+  const clockInstant = clockValue(clock);
+  if (!clockInstant || !/[Tt ]/.test(value[10] ?? '')) return;
   const offset = offsetPattern.exec(value)?.[0] ?? '';
   const plain = clock.slice(0, 5) + (clock.length > 5 ? clock.slice(5, 8) : ':00');
-  const parsed = Date.parse(`${date}T${plain}${offset}`);
-  return Number.isFinite(parsed) ? parsed + (milliseconds % 1000) : undefined;
+  const wholeSecond = dateTimeSecond(date, plain, offset);
+  if (wholeSecond !== undefined) return { wholeSecond, hasFraction: clockInstant.hasFraction };
 }
 
-function roundBoundary(value: number, step: number, side: 'min' | 'max', exclusive: boolean) {
-  const unit = value / step;
-  if (side === 'min') return (exclusive ? Math.floor(unit) + 1 : Math.ceil(unit)) * step;
-  return (exclusive ? Math.ceil(unit) - 1 : Math.floor(unit)) * step;
+function dateTimeSecond(date: string, clock: string, offset: string) {
+  if (!offset) {
+    // Strict parsing rejects wall times skipped by the local clock.
+    return parseTemporalText(`${date}T${clock}`, 'YYYY-MM-DD[T]HH:mm:ss')?.valueOf();
+  }
+  if (!parseTemporalText(date, 'YYYY-MM-DD')) return;
+  const instant = Date.parse(`${date}T${clock}${offset}`);
+  if (Number.isFinite(instant)) return instant;
+}
+
+function roundBoundary(
+  { wholeSecond, hasFraction }: ClockInstant,
+  step: number,
+  side: 'min' | 'max',
+  exclusive: boolean,
+) {
+  const floor = Math.floor(wholeSecond / step) * step;
+  const onStep = floor === wholeSecond && !hasFraction;
+  if (side === 'min') return !onStep || exclusive ? floor + step : floor;
+  return onStep && exclusive ? floor - step : floor;
 }
 
 function tighterEdge(side: 'min' | 'max', edge: number, current = edge) {
@@ -95,35 +107,54 @@ export function clockCalendarBounds(bounds: ClockPickerBounds) {
   };
 }
 
-export function clockPickerWindow(bounds: ClockPickerBounds, date?: string) {
-  const format = bounds.seconds ? 'HH:mm:ss' : 'HH:mm';
-  if (bounds.mode === 'time') {
-    const toClock = (edge: number | undefined) =>
-      edge === undefined || bounds.empty
-        ? undefined
-        : new Date(edge).toISOString().slice(11, bounds.seconds ? 19 : 16);
-    return { min: toClock(bounds.min), max: toClock(bounds.max), empty: bounds.empty };
-  }
+function wallClockWindow({ min, max, seconds, empty }: ClockPickerBounds) {
+  const toClock = (edge: number | undefined) =>
+    edge === undefined || empty
+      ? undefined
+      : new Date(edge).toISOString().slice(11, seconds ? 19 : 16);
+  return { min: toClock(min), max: toClock(max), empty };
+}
+
+export function clockPickerWindow(
+  bounds: ClockPickerBounds,
+  date?: string,
+): { min?: string; max?: string; empty: boolean } {
+  if (bounds.mode === 'time') return wallClockWindow(bounds);
+  if (!date || bounds.empty) return { empty: bounds.empty };
   const calendar = clockCalendarBounds(bounds);
-  if (!date) return { empty: bounds.empty };
+  const format = bounds.seconds ? 'HH:mm:ss' : 'HH:mm';
   return {
     min: date === calendar.min ? dayjs(bounds.min).format(format) : undefined,
     max: date === calendar.max ? dayjs(bounds.max).format(format) : undefined,
-    empty:
-      bounds.empty ||
-      !!(calendar.min && date < calendar.min) ||
-      !!(calendar.max && date > calendar.max),
+    empty: !isPickerDateAllowed(date, calendar),
   };
 }
 
-export function isClockSelectionAllowed(bounds: ClockPickerBounds, time: string, date?: string) {
-  const value = bounds.mode === 'time' ? clockValue(time) : dateTimeValue(`${date}T${time}`);
+export function isClockSelectionAllowed(
+  bounds: ClockPickerBounds,
+  time: string,
+  date?: string,
+  current?: Dayjs | null,
+) {
+  if (bounds.empty) return false;
+  const value =
+    bounds.mode === 'time' ? clockValue(time) : dateTimeSelectionValue(`${date}T${time}`, current);
+  if (!value) return false;
+  const { wholeSecond, hasFraction } = value;
+  const maximum = bounds.max ?? Infinity;
   return (
-    !bounds.empty &&
-    value !== undefined &&
-    value >= (bounds.min ?? -Infinity) &&
-    value <= (bounds.max ?? Infinity)
+    wholeSecond >= (bounds.min ?? -Infinity) &&
+    (wholeSecond < maximum || (wholeSecond === maximum && !hasFraction))
   );
+}
+
+function dateTimeSelectionValue(text: string, current?: Dayjs | null) {
+  const value = dateTimeValue(text);
+  if (!value || !current) return value;
+  return {
+    ...value,
+    wholeSecond: retainDateTimeOccurrence(dayjs(value.wholeSecond), current).valueOf(),
+  };
 }
 
 export function useClockPickerBounds(

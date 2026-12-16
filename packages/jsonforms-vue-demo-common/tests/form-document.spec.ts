@@ -6,7 +6,13 @@ describe('embedded editor form files', () => {
     const parts = {
       schema: { type: 'object' },
       uischema: { type: 'VerticalLayout', elements: [] },
-      uischemas: [{ uischema: { type: 'VerticalLayout', name: 'details', elements: [] } }],
+      uischemas: [
+        { uischema: { type: 'VerticalLayout', name: 'details', elements: [] } },
+        {
+          match: { rank: 10, schemaPointer: '/title', equals: 'Address' },
+          uischema: { type: 'Control', scope: '#/properties/postcode' },
+        },
+      ],
       config: { showUnfocusedDescription: false },
       data: null,
       i18n: { en: { title: 'Example' } },
@@ -28,6 +34,11 @@ describe('embedded editor form files', () => {
     ).toThrow('testers');
     expect(() =>
       parseEmbeddedFormDocument(
+        '{"uischemas":[{"uischema":{"type":"Control"},"match":{"rank":10},"tester":"() => 1"}]}',
+      ),
+    ).toThrow('testers');
+    expect(() =>
+      parseEmbeddedFormDocument(
         '{"config":{"jsonformsExtended":{"security":{"allowScriptEvaluation":true}}}}',
       ),
     ).toThrow('script evaluation');
@@ -38,6 +49,10 @@ describe('embedded editor form files', () => {
     ['{"uischema":{"type":0}}', 'UI schema with a type'],
     ['{"uischemas":[{"uischema":{"type":"Control"}}]}', 'must have a name'],
     ['{"uischemas":[null]}', 'must have a name'],
+    [
+      '{"uischemas":[{"uischema":{"type":"Control","name":"details"},"match":{"rank":10,"schemaPointer":"/title~2"}}]}',
+      'valid match',
+    ],
     ['{"config":[]}', 'config part must be an object'],
     ['{"i18n":null}', 'i18n part must be an object'],
     ['{"model":{"data":{}}}', 'at least one embedded form part'],

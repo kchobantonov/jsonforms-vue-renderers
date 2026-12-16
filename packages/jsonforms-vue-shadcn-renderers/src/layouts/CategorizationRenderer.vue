@@ -28,6 +28,7 @@
       :value="entry.key"
       v-bind="input.shadcnProps('TabsContent[' + entry.originalIndex + ']')"
     >
+      <SectionValidationSummary :layout="input.layout.value" :element="entry.category.uischema" />
       <DispatchRenderer
         v-bind="dispatchProps(input.layout, entry.category.uischema, entry.originalIndex)"
         :key="entry.key"
@@ -37,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ContainerValidationIndicator,

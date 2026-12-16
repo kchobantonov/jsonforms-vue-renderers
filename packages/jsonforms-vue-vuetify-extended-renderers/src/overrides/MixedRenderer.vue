@@ -60,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import { useVuetifyControl } from '../util/controlFeedback';
 import {
   ExtendedDispatchRenderer as DispatchRenderer,
   MixedConfirmationDialogs,
@@ -67,7 +68,7 @@ import {
 import { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { IsDynamicPropertyContext, useVuetifyControl } from '@jsonforms/vue-vuetify';
+import { IsDynamicPropertyContext } from '@jsonforms/vue-vuetify';
 import { computed, provide, reactive, useTemplateRef } from 'vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import MixedConfirmationDialog from './MixedConfirmationDialog.vue';
@@ -77,7 +78,7 @@ import MixedTreePanel from './MixedTreePanel.vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const {
-  control,
+  control: boundControl,
   appliedOptions,
   clearable,
   computedLabel,
@@ -90,7 +91,7 @@ const mixedRoot = useTemplateRef<HTMLElement>('mixedRoot');
 provide(IsDynamicPropertyContext, true);
 
 const model = useMixedControl({
-  control,
+  control: boundControl,
   appliedOptions,
   computedLabel,
   handleChange,
@@ -100,6 +101,7 @@ const model = useMixedControl({
   restrict: () => appliedOptions.value.restrict !== false,
 });
 const mixed = reactive(model);
+const { control } = model;
 const fieldLabel = computed(() => (mixed.selectorAccessibility.label ? computedLabel.value : ''));
 
 const selectorProps = computed(() => ({
