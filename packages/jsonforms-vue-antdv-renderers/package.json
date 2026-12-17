@@ -1,6 +1,6 @@
 {
   "name": "@chobantonov/jsonforms-vue-antdv-renderers",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Ant Design Vue renderers for JSON Forms with Vue 3",
   "author": "Krasimir Chobantonov",
   "homepage": "https://github.com/kchobantonov/jsonforms-vue-renderers/tree/master/packages/jsonforms-vue-antdv-renderers#readme",

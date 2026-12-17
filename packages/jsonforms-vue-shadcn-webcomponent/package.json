@@ -1,6 +1,6 @@
 {
   "name": "@chobantonov/jsonforms-vue-shadcn-webcomponent",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "shadcn-vue-based JSON Forms Vue web component",
   "author": "Krasimir Chobantonov",
   "license": "MIT",
