@@ -22,6 +22,37 @@ async function revealFolderPath(page, add) {
   await add.nth(4).waitFor();
 }
 
+async function assertVuetifyFolderWidths(page, add) {
+  const viewport = page.viewportSize();
+  const folders = page.locator('[data-array-item="0"]');
+
+  for (const width of [1920, 390]) {
+    await page.setViewportSize({ width, height: viewport.height });
+    for (let level = 0; level < 4; level++) {
+      const { left, right } = await add.nth(level).evaluate((button) => {
+        const { left, right } = button.closest('.v-toolbar').getBoundingClientRect();
+        return { left, right };
+      });
+      const panel = await folders.nth(level).evaluate((heading) => {
+        const { left, right } = heading.closest('.v-expansion-panel').getBoundingClientRect();
+        return { left, right };
+      });
+      assert.ok(
+        Math.abs(panel.left - left) <= 1 && Math.abs(panel.right - right) <= 1,
+        `Level ${level + 1} accordion should align with its toolbar at ${width}px`,
+      );
+    }
+    const deepestToolbar = await add
+      .nth(4)
+      .evaluate((button) => button.closest('.v-toolbar').getBoundingClientRect().width);
+    assert.ok(
+      deepestToolbar >= width / 2,
+      `The deepest toolbar is ${deepestToolbar}px at ${width}px`,
+    );
+  }
+  await page.setViewportSize(viewport);
+}
+
 export async function testTreeMaxDepthDemo(page, origin, tag, webcomponent) {
   await page.goto(
     `${origin}#/examples/spec-tree-max-depth?drawer=false&use-webcomponent=${webcomponent}`,
@@ -35,6 +66,7 @@ export async function testTreeMaxDepthDemo(page, origin, tag, webcomponent) {
   assert.equal(await add.count(), 5);
   assert.equal(await add.nth(3).isEnabled(), true);
   assert.equal(await add.nth(4).isDisabled(), true);
+  if (tag.endsWith('-vuetify')) await assertVuetifyFolderWidths(page, add);
   const removeCount = await remove.count();
 
   const overflow = structuredClone(data);

@@ -28,7 +28,7 @@
   </VCard>
   <template v-else-if="showCollapse">
     <VExpansionPanels :model-value="expanded" multiple @update:model-value="group.toggle()">
-      <VExpansionPanel value="group">
+      <VExpansionPanel value="group" class="border" :elevation="0">
         <VExpansionPanelTitle :aria-label="groupLabel">
           {{ groupHeading }}
           <GroupIndicators :layout="layout" :has-data="group.hasData.value" />
@@ -100,8 +100,8 @@ const expanded = computed(() => (group.collapsed.value ? [] : ['group']));
 const bare = computed(() => !!appliedOptions.value.bare);
 const cardProps = computed(() => ({
   flat: bare.value,
-  border: bare.value ? 0 : undefined,
-  elevation: bare.value ? undefined : 2,
+  border: bare.value ? 0 : true,
+  elevation: bare.value ? undefined : 0,
   ...vuetifyProps('v-card'),
 }));
 const groupClasses = computed(() => [

@@ -8,9 +8,10 @@ import groupConfig from '@chobantonov/jsonforms-extended-spec/examples/group-lay
 import interpolationData from '@chobantonov/jsonforms-extended-spec/examples/label-interpolation/data.json' with { type: 'json' };
 import { branchLengthMessage } from './branch-feedback.mjs';
 import { assertCenteredRtlDialog, assertEmptyPropertyActions } from './additional-properties.mjs';
-import { activateClear } from './clear-button.mjs';
+import { activateClear, waitForClearVisibility } from './clear-button.mjs';
 import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
 import { assertRequiredField } from './conditional-fields.mjs';
+import { assertDialogActionHint } from './composite-dialog-actions.mjs';
 import { chooseHour, clearPickerField } from './cron.mjs';
 import { selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
 import { replaceJson } from './mixed-json.mjs';
@@ -474,6 +475,8 @@ export async function testTableDetailExample(page, url, tag, webcomponent) {
   assert.ok(bounds.x >= 11 && bounds.x + bounds.width <= 379);
   assert.ok(bounds.y >= 11 && bounds.y + bounds.height <= 589);
   assert.equal(await city.inputValue(), 'Retained draft');
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).hover();
+  await assertDialogActionHint(dialog, tag, 'Apply changes');
   await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await dialog.waitFor({ state: 'hidden' });
@@ -886,6 +889,7 @@ export async function testFileExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?webcomponent=${webcomponent}#/examples/spec-file-control?drawer=false&use-webcomponent=${webcomponent}`,
   );
+  await page.getByRole('tab', { name: 'Multiple files', exact: true }).click();
   const attachments = page.getByRole('list', { name: 'Attachments', exact: true }).first();
   await attachments.getByText('agreement.txt', { exact: true }).waitFor({ timeout: 5000 });
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
@@ -898,6 +902,56 @@ export async function testFileExample(page, url, tag, webcomponent) {
       buffer: Buffer.from('notes'),
     });
   await attachments.getByText('notes.txt', { exact: true }).waitFor({ timeout: 5000 });
+  if (tag.endsWith('-vuetify')) await checkVuetifyFileCells(page);
+}
+
+async function checkVuetifyFileCells(page) {
+  await page.getByRole('tab', { name: 'Table cells', exact: true }).click();
+  for (const tab of ['Table', 'AG Grid']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click();
+    const row =
+      tab === 'Table'
+        ? page.locator('table [data-array-table-row="0"]')
+        : page.locator('.ag-center-cols-container [row-index="0"]');
+    const multiple = row
+      .locator('.v-field')
+      .filter({ has: page.locator('input[type="file"][multiple]') })
+      .filter({ hasText: 'agreement.txt', visible: true })
+      .last();
+    const single = row
+      .locator('.v-field')
+      .filter({ has: page.locator('input[type="file"]:not([multiple])') })
+      .filter({ hasText: 'agreement.txt', visible: true })
+      .last();
+    await page.mouse.move(1, 1);
+    await checkVuetifyFileClear(single, 'Clear value');
+    await page.getByRole('tab', { name: tab, exact: true }).focus();
+    const names = multiple.getByRole('list');
+    const remove = names.getByRole('button', { name: 'Remove agreement.txt', exact: true });
+    await remove.waitFor();
+    const [list, field] = await Promise.all([names.boundingBox(), multiple.boundingBox()]);
+    assert.ok(list.x >= field.x && list.x + list.width <= field.x + field.width + 1);
+    assert.ok(list.y >= field.y && list.y + list.height <= field.y + field.height + 1);
+    const clear = await checkVuetifyFileClear(multiple, 'Clear all attachments');
+    if (tab === 'AG Grid') {
+      await clear.press('Enter');
+      await names.waitFor({ state: 'hidden' });
+    }
+  }
+}
+
+async function checkVuetifyFileClear(field, label) {
+  const page = field.page();
+  const button = field
+    .locator('.v-field__clearable')
+    .getByRole('button', { name: label, exact: true });
+  await waitForClearVisibility(page, button, false);
+  await field.hover();
+  await waitForClearVisibility(page, button, true);
+  await field.locator('input[type="file"]').focus();
+  await page.mouse.move(1, 1);
+  await waitForClearVisibility(page, button, true);
+  return button;
 }
 
 export async function testSliderExample(page, url, tag, webcomponent) {
@@ -973,6 +1027,19 @@ export async function testColorExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?webcomponent=${webcomponent}#/examples/spec-color-control?drawer=false&use-webcomponent=${webcomponent}`,
   );
+  if (tag.endsWith('-vuetify')) {
+    const brand = page.getByRole('textbox', { name: 'Brand primary', exact: true });
+    const swatch = page
+      .locator('.v-field')
+      .filter({ has: brand })
+      .locator('.v-field__prepend-inner')
+      .getByRole('button', { name: 'Choose color for Brand primary', exact: true });
+    await swatch.press('Enter');
+    const picker = page.getByRole('dialog', { name: 'Choose a color', exact: true });
+    await picker.locator('.v-color-picker').waitFor();
+    await picker.getByRole('button', { name: 'Close', exact: true }).click();
+    await swatch.and(page.locator(':focus')).waitFor({ timeout: 5000 });
+  }
   await page.getByRole('tab', { name: 'Picker options', exact: true }).click();
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   const trigger = page.getByRole('button', { name: 'Choose color for Print spot color' });
@@ -1090,6 +1157,18 @@ export async function testChoiceCardsClearingExample(page, url, tag, webcomponen
   assert.ok(await card.isChecked());
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   await card.scrollIntoViewIfNeeded();
+  const images = cardGroup.locator('.jsonforms-card-surface img');
+  await images.first().evaluate((image) => image.decode());
+  await images.last().evaluate((image) => image.decode());
+  assert.deepEqual(
+    await images.evaluateAll((items) => items.map((image) => image.getBoundingClientRect().width)),
+    [96, 96],
+  );
+  const cardWidths = await cardGroup
+    .locator('.jsonforms-card-surface')
+    .evaluateAll((cards) => cards.map((surface) => surface.getBoundingClientRect().width));
+  assert.ok(cardWidths[0] <= 256);
+  assert.equal(cardWidths[0], cardWidths[1]);
   await card.focus();
   const action = await clearCard.boundingBox();
   assert.ok(action && action.x >= 0 && action.x + action.width <= page.viewportSize().width);
@@ -1103,6 +1182,29 @@ export async function testCategorizationExample(page, url, tag, webcomponent) {
   await page.goto(
     `${url}?fixture=categorization&webcomponent=${webcomponent}#/examples/spec-categorization?drawer=false&use-webcomponent=${webcomponent}`,
   );
+  if (tag.endsWith('-vuetify')) {
+    const tooltip = page.getByRole('tooltip').filter({ hasText: 'Use at least 3 characters.' });
+    const tabs = page.getByRole('tab', { name: /^Tabs/ });
+    const stepper = page.getByRole('tab', { name: /^Stepper/ });
+    await page.keyboard.press('Tab');
+    await tabs.focus();
+    await tooltip.getByText('2 errors in this section', { exact: true }).waitFor();
+    await tabs.press('Escape');
+    await tooltip.waitFor({ state: 'hidden' });
+    await stepper.locator('[data-container-validation]').hover();
+    await tooltip.getByText('2 errors in this section', { exact: true }).waitFor();
+    assert.equal(await tabs.getAttribute('aria-selected'), 'true');
+    await stepper.press('Enter');
+    const contactStep = page.getByRole('button', { name: /Contact/ }).filter({
+      has: page.locator('[data-container-validation]'),
+    });
+    await contactStep.locator('[data-container-validation]').hover();
+    await tooltip.getByText('1 error in this section', { exact: true }).waitFor();
+    assert.equal(
+      await page.getByRole('button', { name: /^(Show|Hide) error details$/ }).count(),
+      0,
+    );
+  }
   await page.getByRole('tab', { name: /^Accordion/ }).press('Enter');
   const planning = page.getByRole('button', { name: /^Planning/ });
   const contact = page.getByRole('button', { name: /^Contact/ });
@@ -1111,6 +1213,18 @@ export async function testCategorizationExample(page, url, tag, webcomponent) {
   assert.equal(await city.inputValue(), 'Manchester');
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   assert.equal(await planning.getAttribute('aria-expanded'), 'true');
+  if (tag.endsWith('-vuetify')) {
+    const indicator = contact.locator('[data-container-validation]');
+    await indicator.hover();
+    await page
+      .getByRole('tooltip')
+      .filter({ hasText: 'Use at least 3 characters.' })
+      .getByText('1 error in this section', { exact: true })
+      .waitFor();
+    await indicator.click();
+    assert.equal(await contact.getAttribute('aria-expanded'), 'false');
+    assert.equal(await planning.getAttribute('aria-expanded'), 'true');
+  }
   await planning.press('Enter');
   await city.waitFor({ state: 'hidden' });
   assert.equal(await planning.getAttribute('aria-expanded'), 'false');

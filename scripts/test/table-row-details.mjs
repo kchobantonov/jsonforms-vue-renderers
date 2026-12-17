@@ -1,9 +1,11 @@
+import { selectTableRow, tableRowDelete } from './table-row-removal.mjs';
 import assert from 'node:assert/strict';
 import config from '@chobantonov/jsonforms-extended-spec/examples/table-row-details/config.json' with { type: 'json' };
 import data from '@chobantonov/jsonforms-extended-spec/examples/table-row-details/data.json' with { type: 'json' };
 import schema from '@chobantonov/jsonforms-extended-spec/examples/table-row-details/schema.json' with { type: 'json' };
 import fixture from '@chobantonov/jsonforms-extended-spec/examples/table-row-details/uischema.json' with { type: 'json' };
 import { mountTemplateForm } from './template-composition.mjs';
+import { assertDialogActionHint } from './composite-dialog-actions.mjs';
 
 async function mount(page, tag, name, options = {}, readonly = false) {
   const ui = fixture.elements.find(({ label }) => label === name).elements[0];
@@ -48,16 +50,12 @@ const nativeButtons = {
 };
 const nativeDialogAction = (modal, tag, name) =>
   modal.getByRole('button', { name, exact: true }).and(modal.locator(nativeButtons[tag]));
-const removeRow = (form) =>
-  rows(form)
-    .first()
-    .getByRole('button', { name: /^(Remove item|Delete)/ });
-
 async function testObjectRowRemoval(page, tag) {
   const form = await mount(page, tag, 'Side panel');
   await button(form, 1).click();
   await pane(form, 1).waitFor();
-  const action = removeRow(form);
+  const action = tableRowDelete(form, rows(form).first(), tag);
+  await selectTableRow(rows(form).first(), tag);
   const prompt = form.getByRole('dialog', { name: 'Delete row?' });
   const current = () => form.evaluate((el) => el.rowChanges.at(-1).applicants);
 
@@ -78,6 +76,7 @@ async function testObjectRowRemoval(page, tag) {
   await prompt.waitFor({ state: 'hidden' });
   assert.deepEqual(await current(), [replacement, ...data.applicants.slice(1)]);
 
+  await selectTableRow(rows(form).first(), tag);
   await action.click();
   await prompt.getByRole('button', { name: 'Confirm' }).click();
   await prompt.waitFor({ state: 'hidden' });
@@ -100,7 +99,8 @@ async function testScalarRowRemoval(page, tag) {
     },
     data: { values: [0, 2] },
   });
-  const action = removeRow(form);
+  const action = tableRowDelete(form, rows(form).first(), tag);
+  await selectTableRow(rows(form).first(), tag);
   const prompt = form.getByRole('dialog', { name: 'Delete row?' });
   await action.click();
   await prompt.getByRole('button', { name: 'Cancel' }).click();
@@ -116,9 +116,78 @@ async function testScalarRowRemoval(page, tag) {
   await action.click();
   await rows(form).nth(1).waitFor({ state: 'detached' });
   assert.deepEqual(await form.evaluate((el) => el.latestData.values), [2]);
+  await selectTableRow(rows(form).first(), tag);
   assert.ok(await action.isDisabled());
   assert.equal(await prompt.count(), 0);
   await remove(form);
+}
+
+async function testVuetifyBulkRowRemoval(page, tag) {
+  const form = await mount(page, tag, 'Side panel', {
+    pagination: { pageSize: 2 },
+    confirmation: { delete: 'always' },
+  });
+  const bulk = form.getByRole('button', { name: 'Delete selected rows', exact: true });
+  const selectPage = form.getByRole('checkbox', { name: 'Select all rows on this page' });
+  const checkbox = (index) =>
+    form.getByRole('checkbox', { name: `Select row ${index}`, exact: true });
+  const prompt = form.getByRole('dialog', { name: 'Delete selected rows?' });
+  const current = () => form.evaluate((el) => el.rowChanges.at(-1).applicants);
+  try {
+    await button(form, 1).press('Enter');
+    await pane(form, 1).waitFor();
+    assert.equal(
+      await rows(form)
+        .getByRole('button', { name: /^(Remove item|Delete)/i })
+        .count(),
+      0,
+    );
+    assert.ok(await bulk.isDisabled());
+    assert.equal(await checkbox(1).isChecked(), false);
+    await checkbox(2).press('Space');
+    assert.ok(await pane(form, 1).isVisible());
+    assert.ok(await selectPage.evaluate((input) => input.indeterminate));
+    await selectPage.press('Space');
+    assert.ok(await checkbox(1).isChecked());
+    assert.ok(await checkbox(2).isChecked());
+    await selectPage.press('Space');
+    await checkbox(2).press('Space');
+
+    await form.getByRole('button', { name: 'Next page', exact: true }).press('Enter');
+    await checkbox(3).press('Space');
+    await bulk.press('Enter');
+    await prompt.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+    await prompt.waitFor({ state: 'hidden' });
+    await waitForFocus(bulk);
+    assert.deepEqual(await current(), data.applicants);
+
+    await bulk.press('Enter');
+    await prompt.getByRole('button', { name: 'Confirm', exact: true }).press('Enter');
+    await prompt.waitFor({ state: 'hidden' });
+    assert.deepEqual(
+      await current(),
+      data.applicants.filter((_, index) => index !== 1 && index !== 2),
+    );
+    assert.ok(await bulk.isDisabled());
+
+    await form.evaluate((el) => {
+      el.uischema = {
+        ...el.uischema,
+        options: { ...el.uischema.options, confirmation: { delete: 'never' } },
+      };
+    });
+    await selectPage.press('Space');
+    await bulk.press('Enter');
+    await page.waitForFunction(
+      ({ tag, remaining }) =>
+        [...document.querySelectorAll(tag)].at(-1).rowChanges.at(-1).applicants.length ===
+        remaining,
+      { tag, remaining: data.applicants.length - 4 },
+    );
+    assert.equal(await prompt.count(), 0);
+  } finally {
+    await remove(form);
+  }
 }
 
 const swapFirstRows = (form, replace = false) =>
@@ -149,16 +218,28 @@ async function expectChange(page, tag, index, expected) {
   );
 }
 
+async function testExperienceValidationHint(form, tag) {
+  await rows(form).first().getByRole('button', { name: 'Edit Experience', exact: true }).click();
+  const modal = form.getByRole('dialog', { name: 'Edit Experience', exact: true });
+  const years = modal.getByRole('textbox', { name: 'Years', exact: true }).first();
+  const message = 'Enter a complete number.';
+  const indicator = modal.getByRole('button', {
+    name: `Validation error: ${message}`,
+    exact: true,
+  });
+  await years.fill('not a number');
+  await indicator.hover();
+  await assertDialogActionHint(modal, tag, message);
+  await years.fill('2');
+  await indicator.waitFor({ state: 'hidden' });
+  await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await modal.waitFor({ state: 'hidden' });
+}
+
 async function testDialog(page, tag) {
   const form = await mount(page, tag, 'Dialog');
-  const contactColumn = fixture.elements[0].elements[0].options.columnDefs.findIndex(
-    ({ field }) => field === 'contact',
-  );
-  const contact = rows(form)
-    .first()
-    .locator('td')
-    .nth(contactColumn)
-    .getByRole('button', { name: 'Edit Contact', exact: true });
+  if (tag.endsWith('-vuetify')) await testExperienceValidationHint(form, tag);
+  const contact = rows(form).first().getByRole('button', { name: 'Edit Contact', exact: true });
   await contact.click();
   const cell = form.getByRole('dialog');
   await cell.waitFor();
@@ -311,10 +392,7 @@ async function testCellDialogGeometry(page, tag, grid = false) {
     const trigger = (
       grid
         ? form.locator('.ag-center-cols-container [row-index="0"] [col-id="contact"]')
-        : rows(form)
-            .first()
-            .locator('td')
-            .nth(options.columnDefs.findIndex(({ field }) => field === 'contact'))
+        : rows(form).first()
     ).getByRole('button', { name: 'Edit Contact', exact: true });
     const modal = form.getByRole('dialog');
     const resize = nativeDialogAction(modal, tag, 'Resize details dialog');
@@ -436,10 +514,108 @@ async function testCellDialogGeometry(page, tag, grid = false) {
   }
 }
 
+async function testLongDialogLabels(page, tag) {
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 540 });
+  const form = await mount(page, tag, 'Dialog');
+  const title = 'LongTranslatedDetailHeading'.repeat(5);
+  const applyLabel = 'Apply updated application details'.repeat(4);
+  const cancelLabel = 'Discard changes to this application'.repeat(4);
+  try {
+    await form.evaluate(
+      (host, { title, applyLabel, cancelLabel }) => {
+        host.translations = {
+          en: {
+            'collection.rowDetails': title,
+            'composite.apply': applyLabel,
+            'composite.cancel': cancelLabel,
+          },
+        };
+        host.locale = 'en';
+      },
+      { title, applyLabel, cancelLabel },
+    );
+    const trigger = button(form, 1);
+    await trigger.press('Enter');
+    const modal = form.getByRole('dialog', { name: title, exact: true });
+    await waitForFocus(modal);
+    assert.equal(await modal.getByRole('heading').getAttribute('title'), title);
+    const maximize = nativeDialogAction(modal, tag, 'Maximize');
+    const close = nativeDialogAction(modal, tag, 'Close');
+    const apply = nativeDialogAction(modal, tag, applyLabel);
+    const cancel = nativeDialogAction(modal, tag, cancelLabel);
+    const box = await modal.boundingBox();
+    for (const [name, action] of [
+      ['Maximize', maximize],
+      ['Close', close],
+      ['Apply', apply],
+      ['Cancel', cancel],
+    ]) {
+      const bounds = await action.boundingBox();
+      assert.ok(
+        bounds.x >= box.x && bounds.x + bounds.width <= box.x + box.width,
+        `${tag} keeps ${name} inside the dialog`,
+      );
+    }
+    for (const action of [apply, cancel]) {
+      const bounds = await action.locator('.jsonforms-detail-action-label').evaluate((label) => ({
+        button: label.closest('button').getBoundingClientRect().toJSON(),
+        text: label.getBoundingClientRect().toJSON(),
+        display: getComputedStyle(label).display,
+      }));
+      assert.ok(
+        bounds.text.left >= bounds.button.left && bounds.text.right <= bounds.button.right,
+        `${tag} contains the visible label within its button: ${JSON.stringify(bounds)}`,
+      );
+    }
+    await maximize.click();
+    await nativeDialogAction(modal, tag, 'Restore').click();
+    await notes(modal).fill('Discarded from the narrow dialog');
+    await cancel.click();
+    await waitForFocus(trigger);
+    await trigger.press('Enter');
+    await waitForFocus(modal);
+    assert.equal(await notes(modal).inputValue(), data.applicants[0].notes);
+    await notes(modal).fill('Saved from the narrow dialog');
+    await apply.click();
+    await expectChange(page, tag, 0, 'Saved from the narrow dialog');
+    await waitForFocus(trigger);
+  } finally {
+    await remove(form);
+    await page.setViewportSize(viewport);
+  }
+}
+
+async function testVuetifyRowEditTooltip(page, tag) {
+  const form = await mount(page, tag, 'Dialog');
+  const label = 'Редактиране на ред 1';
+  try {
+    await form.evaluate((host) => {
+      host.translations = {
+        bg: { 'collection.editRowDetails': 'Редактиране на ред {index}' },
+      };
+      host.locale = 'bg';
+    });
+    const edit = form.getByRole('button', { name: label, exact: true });
+    await edit.locator('.mdi-pencil').waitFor({ timeout: 5000 });
+    const tooltip = form.locator('.v-tooltip .v-overlay__content').filter({ hasText: label });
+    await edit.hover();
+    await tooltip.waitFor({ timeout: 5000 });
+    await page.mouse.move(0, 0);
+    await tooltip.waitFor({ state: 'hidden', timeout: 5000 });
+    await edit.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await waitForFocus(edit);
+    await tooltip.waitFor({ timeout: 5000 });
+  } finally {
+    await remove(form);
+  }
+}
+
 async function testPanel(page, tag) {
   const form = await mount(page, tag, 'Side panel');
   await form.getByText('Select an item to view details', { exact: true }).waitFor();
-  await rows(form).first().locator('input').first().click();
+  await rows(form).first().getByRole('textbox').first().click();
   await pane(form, 1).waitFor();
   assert.equal(await rows(form).first().getAttribute('aria-current'), 'true');
   const divider = form.getByRole('separator', { name: 'Resize table and details' });
@@ -465,7 +641,7 @@ async function testPanel(page, tag) {
     .click();
   await pane(form, 1).waitFor({ state: 'hidden' });
   assert.equal(await rows(form).first().getAttribute('aria-current'), null);
-  await rows(form).nth(1).locator('input').first().click();
+  await rows(form).nth(1).getByRole('textbox').first().click();
   await pane(form, 2).waitFor({ state: 'hidden' });
   await form.getByRole('button', { name: 'Show details' }).click();
   await pane(form, 2).waitFor();
@@ -574,9 +750,10 @@ async function testLiveTablePermissions(page, tag) {
   const add = form.getByRole('button', { name: /^Add to .* button$/ });
   const firstRow = rows(form).first();
   const move = firstRow.getByRole('button', { name: 'Move item down', exact: true });
-  const deletion = removeRow(form);
+  const deletion = tableRowDelete(form, firstRow, tag);
   try {
     await move.waitFor();
+    await selectTableRow(firstRow, tag);
     assert.ok(await move.isEnabled());
     assert.ok(await deletion.isEnabled());
     await form.evaluate((element) => (element.readonly = true));
@@ -594,6 +771,7 @@ async function testLiveTablePermissions(page, tag) {
 
     await form.evaluate((element) => (element.readonly = false));
     await move.waitFor();
+    await selectTableRow(firstRow, tag);
     assert.ok(await move.isEnabled());
     assert.ok(await deletion.isEnabled());
     assert.ok(await add.isEnabled());
@@ -717,6 +895,41 @@ export async function testGridDetailToggle(page, tag) {
     await button(form, 1).press('Enter');
     await pane(form, 1).waitFor();
     await currentRow.first().waitFor();
+    if (tag.endsWith('-vuetify')) {
+      await form.evaluate((el) => {
+        el.translations = {
+          bg: {
+            'collection.hideDetails': 'Скрий подробностите',
+            'collection.showDetails': 'Покажи подробностите',
+          },
+        };
+        el.locale = 'bg';
+      });
+      const hide = form.getByRole('button', { name: 'Скрий подробностите', exact: true });
+      await hide.locator('.mdi-eye-off').waitFor({ timeout: 5000 });
+      assert.equal(await hide.getAttribute('aria-expanded'), 'true');
+      await hide.hover();
+      await form
+        .locator('.v-tooltip .v-overlay__content')
+        .filter({ hasText: 'Скрий подробностите' })
+        .waitFor({ timeout: 5000 });
+      await hide.press('Enter');
+      await pane(form, 1).waitFor({ state: 'hidden' });
+      await currentRow.first().waitFor({ state: 'detached' });
+      const show = form.getByRole('button', { name: 'Покажи подробностите', exact: true });
+      await show.locator('.mdi-eye').waitFor();
+      assert.equal(await show.getAttribute('aria-expanded'), 'false');
+      await waitForFocus(show);
+      await show.hover();
+      await form
+        .locator('.v-tooltip .v-overlay__content')
+        .filter({ hasText: 'Покажи подробностите' })
+        .waitFor({ timeout: 5000 });
+      await show.press('Enter');
+      await pane(form, 1).waitFor();
+      await currentRow.first().waitFor();
+      await button(form, 1).locator('.mdi-pencil').waitFor({ timeout: 5000 });
+    }
     await form.evaluate((el) => {
       const options = { ...el.uischema.options };
       delete options.rowDetail;
@@ -825,6 +1038,7 @@ export async function testEqualGridRows(page, tag) {
 
 export async function testTableRowDetails(page, tag) {
   await testDialog(page, tag);
+  await testLongDialogLabels(page, tag);
   await testCellDialogGeometry(page, tag);
   await testRowDetailIdentity(page, tag);
   await testPanel(page, tag);
@@ -834,6 +1048,8 @@ export async function testTableRowDetails(page, tag) {
   await testObjectRowRemoval(page, tag);
   await testScalarRowRemoval(page, tag);
   if (tag === 'jsonforms-vue-vuetify') {
+    await testVuetifyBulkRowRemoval(page, tag);
+    await testVuetifyRowEditTooltip(page, tag);
     await testGrid(page, tag);
     await testGridDetailToggle(page, tag);
     await testCellDialogGeometry(page, tag, true);

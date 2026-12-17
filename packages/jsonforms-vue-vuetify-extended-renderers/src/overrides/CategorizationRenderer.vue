@@ -9,7 +9,11 @@
         <VTabs v-model="active" :direction="direction" v-bind="vuetifyProps('v-tabs')">
           <VTab v-for="{ category, key } in categories" :key="key" :value="key">
             {{ category.label }}
-            <ContainerValidationIndicator :element="category.uischema" :path="layout.path" />
+            <CategoryValidationIndicator
+              :element="category.uischema"
+              :path="layout.path"
+              :schema="layout.schema"
+            />
           </VTab>
         </VTabs>
       </component>
@@ -20,7 +24,6 @@
       >
         <VWindow v-model="active" :direction="direction" v-bind="vuetifyProps('v-window')">
           <VWindowItem v-for="{ category, key } in categories" :key="key" :value="key">
-            <SectionValidationSummary :layout="layout" :element="category.uischema" />
             <DispatchRenderer v-bind="categoryProps(category.uischema)" />
           </VWindowItem>
         </VWindow>
@@ -30,13 +33,10 @@
 </template>
 
 <script setup lang="ts">
-import SectionValidationSummary from '../components/SectionValidationSummary.vue';
+import CategoryValidationIndicator from '../components/CategoryValidationIndicator.vue';
 import type { Layout } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
-import {
-  ExtendedDispatchRenderer as DispatchRenderer,
-  ContainerValidationIndicator,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { ExtendedDispatchRenderer as DispatchRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { VCol, VContainer, VRow, VTab, VTabs, VWindow, VWindowItem } from 'vuetify/components';
 import { useVuetifyCategories } from './useVuetifyCategories';
 

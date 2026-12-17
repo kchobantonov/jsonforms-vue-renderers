@@ -14,6 +14,7 @@
     <header class="jsonforms-detail-dialog-header">
       <h2
         :id="titleId"
+        :title="title"
         :data-draggable="draggable || undefined"
         :tabindex="draggable ? 0 : undefined"
         :aria-description="draggable ? moveHint : undefined"
@@ -70,13 +71,22 @@
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  useId,
+} from 'vue';
 import {
   useDetailDialogGeometry,
   type DetailDialogOptions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
-import type { RowDetailButtons } from './rowDetailButtons';
+import { detailActionHint, type RowDetailButtons } from './rowDetailButtons';
 
 const props = defineProps<{
   title: string;
@@ -84,6 +94,7 @@ const props = defineProps<{
   buttons?: RowDetailButtons;
 }>();
 const emit = defineEmits<{ dismiss: [] }>();
+provide(detailActionHint, shallowRef());
 const element = ref<HTMLDialogElement>();
 const titleId = useId();
 const geometry = useDetailDialogGeometry(element, () => props.options);

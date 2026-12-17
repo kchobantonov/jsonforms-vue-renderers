@@ -146,6 +146,7 @@ spec leaves the expected behavior unclear.
 - [x] Honor file chooser focus on mount and name the Ant Design Vue button from the field label. The packed `--file-only` check verifies the first focused control and preserves focus on a command when the form's focus setting changes.
 - [x] Expose file chooser hints, committed validation errors, and required status in each family. Packed file checks verify the button's localized description and native input required state with the visual marker hidden.
 - [x] Use library tooltips for compact file warnings in ordinary tables and AG Grid. Packed file checks verify hover, focus, Escape, and keyboard activation while keeping the warning button in focus.
+- [x] Distinguish rejected selections and read failures with severity icons and colors. The packed tests exercise light forms with ordinary tables and dark forms with AG Grid in all three families, and verify that a failed read preserves the saved attachment.
 - [x] Use the native Vuetify color palette and show the saved value in picker-only buttons across all three families. The packed `--color-only` check covers channel selection, clearing, Vuetify palette and opacity edits, rejection of transparent short hex, and editing in ordinary and AG Grid tables. The demo check verifies opening and returning focus in both host modes.
 - [x] Compose the Ant Design Vue color panel from its modal, selector, slider, and actions, with the browser color chooser for selecting a color. The packed `--color-only` check exercises the named format selector, native opacity editing, rejection of transparent short hex, color selection after clearing, and both table modes.
 - [x] Use the shadcn-vue popover, native select, and named slider for the color panel. The packed `--color-only` check now exercises opacity and picker-only edits in every family, including shadcn-vue preserving focus on an outside field when the popover closes.
@@ -1530,6 +1531,13 @@ following day.
       published contact demo verifies movement without losing the draft in
       both Vue host modes. The tested React Ant Design, React shadcn, and Svelte
       shadcn titles were outside the tab order and stayed in place on ArrowRight.
+- [x] Keep the native dialog header actions reachable when a translated title
+      is wider than the dialog. The 390px row-detail check preserves the full
+      accessible title and verifies Maximize, Restore, Close, and focus return
+      in every renderer family.
+- [x] Use the library tooltips for collection detail actions. The composite
+      dialog checks verify keyboard and pointer help, localized Remove
+      guidance, and unclipped tooltip content in a narrow dark dialog.
 - [x] Verify the shared dialog surface, text, and action tooltips after a live
       light-to-dark switch in the standalone elements. Maximizing at 390px
       retains the new colors and the draft. The dark Contact demo passes at

@@ -81,7 +81,16 @@ export async function testColorProfile(page, tag) {
   assert.equal(await field('legacyBadge').inputValue(), '#ed505080');
   await editText('legacyBadge', '#ed5050');
   await expectStored('legacyBadge', '#e55');
-  await form.getByRole('button', { name: 'Choose color for Legacy badge' }).click();
+  const legacyTrigger = form.getByRole('button', { name: 'Choose color for Legacy badge' });
+  if (vuetify) {
+    await form
+      .locator('.v-field')
+      .filter({ has: page.locator('input[id$="/legacyBadge-input"]') })
+      .locator('.v-field__prepend-inner')
+      .getByRole('button', { name: 'Choose color for Legacy badge' })
+      .waitFor({ timeout: 5000 });
+  }
+  await legacyTrigger.click();
   const legacyPicker = form.getByRole('dialog', { name: 'Choose a color' });
   await legacyPicker.getByRole('slider', { name: opacityLabel, exact: true }).press('Home');
   await legacyPicker
@@ -430,6 +439,14 @@ async function testColorTable(page, tag, agGrid) {
   await cell
     .and(table.getByRole('textbox', { name: 'Shade', exact: true }))
     .waitFor({ timeout: 8000 });
+  if (tag.endsWith('-vuetify')) {
+    await table
+      .locator('.v-field')
+      .filter({ has: page.getByPlaceholder('Table shade', { exact: true }) })
+      .locator('.v-field__prepend-inner')
+      .getByRole('button', { name: 'Choose color for Shade', exact: true })
+      .waitFor({ timeout: 5000 });
+  }
   await table
     .getByRole('button', { name: 'Choose color for Print ink', exact: true })
     .waitFor({ timeout: 8000 });

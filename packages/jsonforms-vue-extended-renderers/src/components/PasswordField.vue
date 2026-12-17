@@ -1,6 +1,7 @@
 <template>
   <div ref="field" class="jsonforms-password-field">
-    <div v-if="segments" class="jsonforms-password-code">
+    <slot v-if="segments && $slots.code" name="code" :input="inputProps()" :revealed="revealed" />
+    <div v-else-if="segments" class="jsonforms-password-code">
       <span
         v-for="index in segments"
         :key="index"
@@ -83,7 +84,11 @@ const actions = computed(() => ({
 function clear() {
   if (!actions.value.showClear) return;
   emit('clear');
-  field.value?.querySelector('input')?.focus();
+  inputElement()?.focus();
+}
+
+function inputElement() {
+  return field.value?.querySelector<HTMLInputElement>('input:not([aria-hidden="true"])');
 }
 
 function toggleReveal() {
@@ -106,14 +111,14 @@ watch([() => props.path, () => props.disabled], () => {
 watch(
   () => !!props.segments,
   async () => {
-    const input = field.value?.querySelector('input');
+    const input = inputElement();
     if (!input) return;
     const root = input.getRootNode() as Document | ShadowRoot;
     if (root.activeElement !== input) return;
     const { selectionStart, selectionEnd, selectionDirection } = input;
 
     await nextTick();
-    const replacement = field.value?.querySelector('input');
+    const replacement = inputElement();
     if (!replacement || replacement === input || replacement.disabled) return;
     if (root.activeElement && root.activeElement !== input.ownerDocument.body) return;
     replacement.focus({ preventScroll: true });

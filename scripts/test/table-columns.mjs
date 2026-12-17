@@ -165,7 +165,7 @@ async function testOrdinaryColumns(page, tag) {
   await form.getByRole('button', { name: 'Next page' }).click();
   const row = form.locator('[data-array-table-row="3"]');
   await row.waitFor();
-  const name = row.locator('input').first();
+  const name = row.getByRole('textbox').first();
   await name.fill('Edited using retained columns');
   await name.press('Tab');
   await page.waitForFunction(
@@ -184,7 +184,7 @@ async function testOrdinaryColumns(page, tag) {
   await email.press('ArrowRight');
   await waitWidth(email, 272);
 
-  const numeric = row.locator('td').nth(2).locator('input');
+  const numeric = row.locator('td:not([data-row-selection])').nth(2).locator('input');
   await numeric.fill('-');
   await email.scrollIntoViewIfNeeded();
   const rtl = await email.boundingBox();
@@ -204,7 +204,14 @@ async function testOrdinaryColumns(page, tag) {
   });
   await fields(form).first().waitFor({ state: 'detached' });
   await form.locator('[data-array-table-row]').first().getByRole('button').first().waitFor();
-  assert.equal(await form.locator('[data-array-table-row]').first().locator('td').count(), 1);
+  assert.equal(
+    await form
+      .locator('[data-array-table-row]')
+      .first()
+      .locator('td:not([data-row-selection])')
+      .count(),
+    1,
+  );
   await form.evaluate((el) => el.remove());
 
   const automatic = await mount(page, tag, 'Normal table', { columnDefs: undefined });

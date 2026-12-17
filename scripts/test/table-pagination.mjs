@@ -1,3 +1,4 @@
+import { isVuetifyTable, selectTableRow, tableRowDelete } from './table-row-removal.mjs';
 import {
   assertCollectionPageSize,
   assertCollectionPageSizes,
@@ -69,6 +70,7 @@ async function testTableTranslations(page, tag) {
           'applicants.addTooltip': 'Нов кандидат',
           'applicants.noDataMessage': 'Няма кандидати',
           'applicants.removeAriaLabel': 'Изтрий кандидат',
+          'collection.deleteSelected': 'Изтрий избраните кандидати',
           'applicants.upAriaLabel': 'Премести кандидата нагоре',
         },
       };
@@ -83,7 +85,9 @@ async function testTableTranslations(page, tag) {
 
     await add.press('Enter');
     const row = ordinaryRows(form).first();
-    await row.getByRole('button', { name: 'Изтрий кандидат', exact: true }).waitFor();
+    const deleteLabel = isVuetifyTable(tag) ? 'Изтрий избраните кандидати' : 'Изтрий кандидат';
+    const deleteScope = isVuetifyTable(tag) ? form : row;
+    await deleteScope.getByRole('button', { name: deleteLabel, exact: true }).waitFor();
     assert.ok(
       await row
         .getByRole('button', { name: 'Премести кандидата нагоре', exact: true })
@@ -92,7 +96,7 @@ async function testTableTranslations(page, tag) {
     await translatedEmpty.waitFor({ state: 'hidden' });
     await form.evaluate((element) => (element.locale = 'en'));
     await defaultAdd.waitFor();
-    await row.getByRole('button', { name: 'Delete button', exact: true }).waitFor();
+    await tableRowDelete(form, row, tag).waitFor();
     assert.equal(await ordinaryRows(form).count(), 1);
   } finally {
     await form.evaluate((element) => element.remove());
@@ -151,7 +155,7 @@ export async function testOrdinaryPagination(page, tag) {
   await pager(form).getByText('Page 2 of 2', { exact: true }).waitFor();
   assert.equal(await rows.first().getAttribute('data-array-table-row'), '10');
   assert.equal(await rows.count(), 2);
-  const name = rows.first().locator('input').first();
+  const name = rows.first().getByRole('textbox', { name: 'Name', exact: true });
   assert.equal(await name.inputValue(), 'Applicant 11');
   await name.fill('Edited applicant');
   await name.press('Tab');
@@ -173,10 +177,8 @@ export async function testOrdinaryPagination(page, tag) {
   await pager(form).getByText('Page 3 of 3', { exact: true }).waitFor();
   await form.locator('[data-array-table-row="12"]').waitFor();
   assert.equal(await rows.count(), 3);
-  await rows
-    .last()
-    .getByRole('button', { name: /^(Remove item|Delete)/ })
-    .click();
+  await selectTableRow(rows.last(), tag);
+  await tableRowDelete(form, rows.last(), tag).click();
   await form.locator('[data-array-table-row="12"]').waitFor({ state: 'detached' });
   assert.equal(await rows.count(), 2);
 
@@ -309,6 +311,20 @@ async function testGridColorAndDirection(page, tag) {
 
 export async function testDemoGrid(page, url, tag, webcomponent) {
   await page.goto(`${url}#/examples/spec-ag-grid?drawer=false&use-webcomponent=${webcomponent}`);
+  if (tag.endsWith('-vuetify')) {
+    const nav = pager(page);
+    const size = nav.getByRole('combobox', { name: 'Items per page', exact: true });
+    await size.waitFor();
+    await nav.locator('.v-pagination').getByRole('button', { name: 'Page 3 of 4' }).waitFor();
+    assert.ok((await nav.locator('.v-select').boundingBox()).width <= 112);
+    const edit = page.getByRole('button', { name: 'Edit details for row 1', exact: true });
+    await edit.locator('.mdi-pencil').waitFor();
+    assert.equal((await edit.innerText()).trim(), '');
+    const actions = edit.locator('xpath=ancestor::td[1]');
+    assert.equal(await actions.getByRole('button').count(), 1);
+    const [editBox, cellBox] = await Promise.all([edit.boundingBox(), actions.boundingBox()]);
+    assert.ok(Math.abs(editBox.y + editBox.height / 2 - cellBox.y - cellBox.height / 2) <= 1);
+  }
   await page.getByRole('tab', { name: 'AG Grid: portable', exact: true }).click();
   const grid = page.getByRole('grid').filter({ visible: true });
   await grid.getByRole('columnheader', { name: 'Name', exact: true }).waitFor();
@@ -318,6 +334,7 @@ export async function testDemoGrid(page, url, tag, webcomponent) {
   const nav = pager(detailFrame);
   await nav.getByText(/^Page 1 of /).waitFor();
   const edit = grid.getByRole('button', { name: 'Edit details for row 1', exact: true });
+  if (tag.endsWith('-vuetify')) await edit.locator('.mdi-pencil').waitFor();
   await edit.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Row 1 details', exact: true });
   assert.equal(
@@ -330,6 +347,40 @@ export async function testDemoGrid(page, url, tag, webcomponent) {
   await nav.getByRole('button', { name: 'Next page', exact: true }).click();
   await nav.getByText(/^Page 2 of /).waitFor();
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  if (tag.endsWith('-vuetify')) await verifyVuetifyGridPanelActions(page);
+}
+
+async function verifyVuetifyGridPanelActions(page) {
+  for (const tab of ['Side panel', 'Bottom panel']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click();
+    // The preceding panel can still be visible during Vuetify's tab transition.
+    const grid = page.getByRole('grid').filter({ visible: true }).last();
+    const edit = grid.getByRole('button', { name: 'Edit details for row 1', exact: true });
+    const hide = page.getByRole('button', { name: 'Hide details', exact: true }).last();
+    const show = page.getByRole('button', { name: 'Show details', exact: true }).last();
+    if (tab === 'Side panel') {
+      await hide.locator('.mdi-eye-off').waitFor({ timeout: 5000 });
+      await hide.press('Enter');
+    }
+    await show.locator('.mdi-eye').waitFor({ timeout: 5000 });
+    await edit.locator('.mdi-pencil').waitFor({ timeout: 5000 });
+    await edit.press('Enter');
+    await hide.locator('.mdi-eye-off').waitFor({ timeout: 5000 });
+    await page.getByRole('complementary', { name: 'Row 1 details', exact: true }).last().waitFor();
+    await grid.locator('.ag-row[aria-current="true"]').first().waitFor();
+    if (tab === 'Side panel') {
+      const contact = grid.getByRole('button', { name: 'Remove Contact', exact: true }).first();
+      await contact.press('Enter');
+      const confirmation = page
+        .getByRole('dialog', { name: 'Delete this value?', exact: true })
+        .and(page.locator('.v-dialog'));
+      const cancel = confirmation.getByRole('button', { name: 'Cancel', exact: true });
+      await cancel.and(page.locator(':focus')).waitFor();
+      await cancel.press('Escape');
+      await confirmation.waitFor({ state: 'hidden' });
+      await contact.and(page.locator(':focus')).waitFor();
+    }
+  }
 }
 
 export async function testDemoGridTheme(page, url, tag, webcomponent) {

@@ -36,16 +36,20 @@ export function useArrayRowRemoval(
   const pending = usePendingEdits(form);
   const text = (key: string, fallback: string) =>
     getTranslator()({ jsonforms: form })(key, fallback) ?? fallback;
+  const request = shallowRef<RowRemoval>();
+  const multiple = computed(() => (request.value?.indices.length ?? 0) > 1);
   const confirmation = computed(() => ({
-    title: text('confirm.delete.title', 'Delete row?'),
-    message: text('confirm.delete.message', 'The selected row will be removed.'),
+    title: text('confirm.delete.title', multiple.value ? 'Delete selected rows?' : 'Delete row?'),
+    message: text(
+      'confirm.delete.message',
+      multiple.value ? 'The selected rows will be removed.' : 'The selected row will be removed.',
+    ),
     cancel: text('confirm.decline', 'Cancel'),
     accept: text('confirm.accept', 'Confirm'),
   }));
   let trigger: HTMLElement | undefined;
   let disposed = false;
   onScopeDispose(() => (disposed = true));
-  const request = shallowRef<RowRemoval>();
   const removing = ref(false);
   const rows = computed<unknown[]>(() =>
     Array.isArray(control.value.data) ? control.value.data : [],

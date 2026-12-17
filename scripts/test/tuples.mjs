@@ -1,3 +1,4 @@
+import { selectTableRow, tableRowDelete } from './table-row-removal.mjs';
 import assert from 'node:assert/strict';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import { mountTemplateForm } from './template-composition.mjs';
@@ -33,12 +34,40 @@ function tupleTooltip(root, tag, label) {
 
 export async function testTupleExample(page, url, tag, webcomponent) {
   await page.setViewportSize({ width: 420, height: 880 });
+  const vuetify = tag.endsWith('vuetify');
+  if (vuetify) {
+    await page.addInitScript(() => localStorage.setItem('vuetify-example-theme', 'shrine'));
+  }
   await page.goto(
     `${url}#/examples/spec-tuple-control?drawer=false&use-webcomponent=${webcomponent}`,
   );
   await page.getByText('Missing and trailing values', { exact: true }).click();
   const inspection = page.getByRole('group', { name: 'Inspection record' });
   const add = inspection.getByRole('button', { name: 'Add item', exact: true });
+  if (vuetify) {
+    await page.setViewportSize({ width: 1200, height: 880 });
+    const order = page.getByRole('group', { name: 'Order line', exact: true });
+    const fields = order.locator('.v-field');
+    const expectAlignedFields = async () => {
+      const bounds = await fields.evaluateAll((elements) =>
+        elements.map((element) => {
+          const { top, bottom } = element.getBoundingClientRect();
+          return { top, bottom };
+        }),
+      );
+      assert.equal(bounds.length, 2);
+      assert.deepEqual(bounds[0], bounds[1]);
+    };
+    await expectAlignedFields();
+    await order.getByRole('textbox', { name: 'Product code', exact: true }).fill('SKU-2');
+    await expectAlignedFields();
+    await order.getByRole('button', { name: 'Increase value', exact: true }).click();
+    const quantity = order.getByRole('textbox', { name: 'Quantity', exact: true });
+    assert.equal(await quantity.inputValue(), '1');
+    await expectAlignedFields();
+    await testTupleActionTooltips(page, inspection, add, tag);
+    await page.setViewportSize({ width: 420, height: 880 });
+  }
   await expectTupleIconButton(add, tag, 'Add item');
   await add.hover();
   await tupleTooltip(page, tag, 'Add item').waitFor();
@@ -46,6 +75,39 @@ export async function testTupleExample(page, url, tag, webcomponent) {
   const remove = inspection.getByRole('button', { name: 'Delete Item 4', exact: true });
   await remove.waitFor();
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+async function testTupleActionTooltips(page, inspection, add, tag) {
+  // Reproduce the clipping boundary of an embedded tuple in a scrolling container.
+  await inspection.evaluate((fieldset) => {
+    fieldset.style.position = 'relative';
+    fieldset.style.overflow = 'hidden';
+  });
+  try {
+    for (const [button, label] of [
+      [add, 'Add item'],
+      [inspection.getByRole('button', { name: 'Delete Item 3', exact: true }), 'Delete Item 3'],
+    ]) {
+      await button.hover();
+      const content = tupleTooltip(page, tag, label).locator('.v-overlay__content');
+      const ratio = await content.evaluate(
+        (element) =>
+          new Promise((resolve) => {
+            const observer = new IntersectionObserver(([entry]) => {
+              observer.disconnect();
+              resolve(entry.intersectionRatio);
+            });
+            observer.observe(element);
+          }),
+      );
+      assert.ok(ratio >= 0.99, `Expected the full ${label} tooltip to be visible, got ${ratio}`);
+    }
+  } finally {
+    await inspection.evaluate((fieldset) => {
+      fieldset.style.removeProperty('overflow');
+      fieldset.style.removeProperty('position');
+    });
+  }
 }
 
 export async function testTupleControls(page, tag) {
@@ -290,10 +352,12 @@ export async function testContainsRemoval(page, tag, collection = 'table') {
     const tuple = form.getByRole('group', { name: 'Tuple minimum' });
     const protectedItem = tuple.getByRole('button', { name: 'Delete Item 2' });
     const rowActions = { name: /^(Remove item(?: \d+)?|Delete button)$/i };
+    const row = (index) => form.locator(`[data-array-table-row="${index}"]`);
     const removeRow = (index) =>
       collection === 'table'
-        ? form.locator(`[data-array-table-row="${index}"]`).getByRole('button', rowActions)
+        ? tableRowDelete(form, row(index), tag)
         : form.locator('[data-array-panel-body]').getByRole('button', rowActions).nth(index);
+    if (collection === 'table') await selectTableRow(row(0), tag);
     const protectedRow = removeRow(0);
     const [addTuple, addRow] = await form.getByRole('button', { name: /^Add/ }).all();
     assert.equal(await addTuple.isDisabled(), true);
@@ -301,8 +365,12 @@ export async function testContainsRemoval(page, tag, collection = 'table') {
     assert.equal(await protectedItem.isDisabled(), true);
     assert.equal(await protectedRow.isDisabled(), true);
     await tuple.getByRole('button', { name: 'Delete Item 3' }).click();
+    if (collection === 'table') {
+      await selectTableRow(row(0), tag, false);
+      await selectTableRow(row(1), tag);
+    }
     await removeRow(1).click();
-    await removeRow(1).waitFor({ state: 'hidden' });
+    await (collection === 'table' ? row(1) : removeRow(1)).waitFor({ state: 'hidden' });
     assert.deepEqual(await form.evaluate((el) => el.latestData), {
       tuple: ['fixed', 'match'],
       table: [{ value: 'match' }],
@@ -320,6 +388,7 @@ export async function testContainsRemoval(page, tag, collection = 'table') {
           ?.latestErrors.some(({ keyword }) => keyword === 'contains'),
       tag,
     );
+    if (collection === 'table') await selectTableRow(row(0), tag);
     assert.equal(await protectedItem.isDisabled(), true);
     assert.equal(await protectedRow.isDisabled(), true);
 
@@ -328,7 +397,7 @@ export async function testContainsRemoval(page, tag, collection = 'table') {
     });
     await protectedItem.click();
     await protectedRow.click();
-    await protectedRow.waitFor({ state: 'hidden' });
+    await (collection === 'table' ? row(0) : protectedRow).waitFor({ state: 'hidden' });
     assert.deepEqual(await form.evaluate((el) => el.latestData), { tuple: ['fixed'], table: [] });
   } finally {
     await form.evaluate((el) => el.remove());

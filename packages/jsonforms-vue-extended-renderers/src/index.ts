@@ -120,6 +120,7 @@ export {
 export {
   arrayItemEditorSchema,
   findArrayItemDetail,
+  findSummaryItemDetail,
   isMixedItemArray,
   isUnrestrictedArray,
 } from './util/arrayItemDetail';

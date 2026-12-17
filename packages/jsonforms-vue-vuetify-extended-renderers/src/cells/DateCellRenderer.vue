@@ -11,7 +11,7 @@
           :icon="pickerIcon"
           :disabled="!editable"
           variant="text"
-          size="small"
+          :size="24"
           :aria-label="translate('date.choose', 'Choose date')"
         />
       </template>

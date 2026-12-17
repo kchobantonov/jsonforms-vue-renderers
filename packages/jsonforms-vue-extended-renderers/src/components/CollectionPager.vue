@@ -16,7 +16,7 @@
           </select>
         </label>
       </slot>
-      <template v-if="pageCount > 1">
+      <template v-if="pageCount > 1 || (showNavigationWithSize && showSize)">
         <slot
           name="page-navigation"
           :previous-label="previousLabel"
@@ -67,6 +67,7 @@ import type {
 const props = defineProps<
   CollectionPagerProps & {
     button?: { component: Component; props: Record<string, unknown> };
+    showNavigationWithSize?: boolean;
   }
 >();
 const buttonAttrs = computed(() => props.button?.props ?? { type: 'button' });

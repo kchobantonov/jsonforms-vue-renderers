@@ -4,7 +4,11 @@
       <VStepperItem :value="key" editable>
         <template #icon>{{ index + 1 }}</template>
         {{ category.label }}
-        <ContainerValidationIndicator :element="category.uischema" :path="layout.path" />
+        <CategoryValidationIndicator
+          :element="category.uischema"
+          :path="layout.path"
+          :schema="layout.schema"
+        />
       </VStepperItem>
       <VDivider v-if="index < categories.length - 1" />
     </template>
@@ -12,7 +16,7 @@
 </template>
 
 <script setup lang="ts">
-import { ContainerValidationIndicator } from '@chobantonov/jsonforms-vue-extended-renderers';
+import CategoryValidationIndicator from '../components/CategoryValidationIndicator.vue';
 import { VDivider, VStepperHeader, VStepperItem } from 'vuetify/components';
 import type { useVuetifyCategories } from './useVuetifyCategories';
 

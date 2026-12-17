@@ -14,7 +14,9 @@
       :translations="translations"
       :add-icon="icons.current.value.itemAdd"
       @add="addButtonClick"
-    />
+    >
+      <ArrayTableRowActions v-if="selectionWidth" :actions="bulkActions" />
+    </ArrayTableToolbar>
     <v-card-text v-bind="vuetifyProps('v-card-text')">
       <TableDetailFrame
         :control="control"
@@ -27,19 +29,35 @@
             <v-table
               class="array-container flex"
               :class="{ 'jsonforms-vuetify-fixed-table': columnWidths.fixed.value }"
-              :style="{ '--jsonforms-table-width': columnWidths.tableStyle.value?.width }"
+              :style="{
+                '--jsonforms-table-width': columnWidths.tableStyle.value?.width,
+                '--jsonforms-row-actions-width': actionWidth + 'px',
+              }"
               v-bind="vuetifyProps('v-table')"
             >
               <ArrayTableHeader
                 :columns="columns"
                 :widths="columnWidths"
                 :action-width="actionWidth"
+                :selection-width="selectionWidth"
                 :title="title"
                 :show-required-marker="showRequiredMarker"
                 required-class="text-error"
                 :editable="hasActions"
-                :actions-class="actionsClass"
-              />
+                actions-class="jsonforms-vuetify-row-actions pa-0 text-center"
+              >
+                <template #selection>
+                  <TableSelectionCell
+                    :width="selectionWidth"
+                    header
+                    :label="detail.text('collection.selectPage', 'Select all rows on this page')"
+                    :checked="selection.pageSelected.value"
+                    :indeterminate="selection.pagePartiallySelected.value"
+                    :disabled="!visibleRows.length"
+                    @change="selection.select(visibleRows, $event)"
+                  />
+                </template>
+              </ArrayTableHeader>
               <tbody>
                 <tr
                   v-for="index in visibleRows"
@@ -50,6 +68,16 @@
                   :key="`${control.path}-${control.data.length}-${index}`"
                   :class="styles.arrayList.item"
                 >
+                  <TableSelectionCell
+                    :width="selectionWidth"
+                    :label="
+                      detail.text('collection.selectRow', 'Select row {index}', {
+                        index: index + 1,
+                      })
+                    "
+                    :checked="selection.rows.value.has(index)"
+                    @change="selection.select([index], $event)"
+                  />
                   <td
                     v-for="column in columns"
                     :class="{ 'jsonforms-table-fixed-cell': columnWidths.fixed.value }"
@@ -73,9 +101,15 @@
                       :cells="control.cells"
                     />
                   </td>
-                  <td v-if="hasActions" :class="actionsClass" @click.stop>
-                    <RowDetailActions :buttons="detailButtons" :state="detail" :index="index" />
-                    <ArrayTableRowActions :actions="rowActions(index)" />
+                  <td
+                    v-if="hasActions"
+                    class="jsonforms-vuetify-row-actions pa-0 text-center"
+                    @click.stop
+                  >
+                    <div class="d-inline-flex flex-nowrap align-center ga-1">
+                      <RowDetailActions :buttons="detailButtons" :state="detail" :index="index" />
+                      <ArrayTableRowActions :actions="rowActions(index)" size="small" />
+                    </div>
                   </td>
                 </tr>
               </tbody>
@@ -101,6 +135,7 @@
 import { useVuetifyArrayControl } from '../util/controlFeedback';
 import CollectionPager from '../components/CollectionPager.vue';
 import TableDetailFrame from '../components/TableDetailFrame.vue';
+import TableSelectionCell from '../components/TableSelectionCell.vue';
 import { detailButtons } from '../components/rowDetailButtons';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import ArrayTableToolbar from '../components/ArrayTableToolbar.vue';
@@ -120,7 +155,7 @@ import {
   useArrayTranslations,
   useTableColumnWidths,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { composePaths, type ControlElement } from '@jsonforms/core';
+import { composePaths, type ControlElement, type JsonSchema7 } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl } from '@jsonforms/vue';
 import { useIcons } from '@jsonforms/vue-vuetify';
 import { computed, ref, type ComponentPublicInstance } from 'vue';
@@ -128,6 +163,7 @@ import { VCard, VCardText, VContainer, VRow, VTable } from 'vuetify/components';
 import ArrayTableRowActions from './ArrayTableRowActions.vue';
 import {
   resolveTableCellUiSchema,
+  useTableSelection,
   visibleTableColumns,
   type TableRowAction,
 } from './ArrayTableRenderer';
@@ -138,7 +174,6 @@ const { control, computedLabel, appliedOptions, styles, vuetifyProps } = input;
 const translations = useArrayTranslations(control);
 const icons = useIcons();
 const tableRoot = ref<ComponentPublicInstance>();
-const hasActions = computed(() => editable.value || !!detail.options.value);
 const {
   panel,
   detail,
@@ -153,18 +188,41 @@ const {
 } = useArrayTableRows(control, () => tableRoot.value?.$el);
 const dataLength = computed(() => control.value.data?.length ?? 0);
 const editable = computed(() => isControlEditable(control.value));
-const actionsClass = computed(() =>
-  appliedOptions.value.showSortButtons ? 'fixed-cell' : 'fixed-cell-small',
+const selectionWidth = computed(() =>
+  editable.value &&
+  appliedOptions.value.disableRemove !== true &&
+  (control.value.schema as JsonSchema7).readOnly !== true
+    ? 40
+    : 0,
 );
+const selection = useTableSelection(() => control.value.path, visibleRows, detail.trackRow);
+const showSortButtons = computed(() => editable.value && appliedOptions.value.showSortButtons);
 const removal = useArrayRowRemoval(
   control,
   appliedOptions,
   detail,
-  (path, indices) => input.removeItems?.(path, indices)(),
+  (path, indices) => {
+    input.removeItems?.(path, indices)();
+    selection.reset();
+  },
   'arrayTable',
   () => tableRoot.value?.$el,
   () => props.schema,
 );
+const bulkActions = computed<TableRowAction[]>(() => {
+  const label = detail.text('collection.deleteSelected', 'Delete selected rows');
+  return [
+    {
+      key: 'remove',
+      label,
+      tooltip: label,
+      icon: icons.current.value.itemDelete,
+      className: styles.arrayList.itemDelete,
+      disabled: !removal.canRemove(selection.indices.value),
+      run: (event) => removal.requestRemoval(selection.indices.value, event),
+    },
+  ];
+});
 const canAdd = computed(
   () =>
     editable.value &&
@@ -177,13 +235,12 @@ const columns = computed(() => {
   return Array.isArray(authored) ? resolved : visibleTableColumns(control.value, resolved);
 });
 const actionWidth = computed(
-  () =>
-    (editable.value ? (appliedOptions.value.showSortButtons ? 160 : 72) : 0) +
-    (detail.options.value ? 130 : 0),
+  () => (showSortButtons.value ? 96 : 0) + (detail.options.value ? 64 : 0),
 );
+const hasActions = computed(() => actionWidth.value > 0);
 const columnWidths = useTableColumnWidths(
   () => columns.value,
-  () => actionWidth.value,
+  () => actionWidth.value + selectionWidth.value,
 );
 const resolveUiSchema = (field: string) => resolveTableCellUiSchema(control.value, field);
 const cellRenderer = (field: string, scope?: string) =>
@@ -196,21 +253,11 @@ function selectForPanel(index: number) {
 }
 
 function rowActions(index: number): TableRowAction[] {
-  if (!editable.value) return [];
+  if (!showSortButtons.value) return [];
   const { path } = control.value;
   const messages = translations.value;
   const { current } = icons;
   const { arrayList } = styles;
-  const remove: TableRowAction = {
-    key: 'remove',
-    label: messages.removeAriaLabel,
-    tooltip: messages.removeTooltip,
-    icon: current.value.itemDelete,
-    className: arrayList.itemDelete,
-    disabled: !removal.canRemove([index]),
-    run: (event) => removal.requestRemoval([index], event),
-  };
-  if (!appliedOptions.value.showSortButtons) return [remove];
   return [
     {
       key: 'up',
@@ -234,24 +281,13 @@ function rowActions(index: number): TableRowAction[] {
         void detail.mutate(index, (target) => input.moveDown?.(path, target)());
       },
     },
-    remove,
   ];
 }
 </script>
 
 <style scoped>
-:deep(.fixed-cell) {
-  width: 150px;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  text-align: center;
-}
-
-:deep(.fixed-cell-small) {
-  width: 50px;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  text-align: center;
+:deep(.jsonforms-vuetify-row-actions) {
+  width: var(--jsonforms-row-actions-width);
 }
 
 .array-container {

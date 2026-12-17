@@ -1,5 +1,6 @@
 <template>
   <colgroup v-if="showWidths">
+    <col v-if="selectionWidth" :style="{ width: selectionWidth + 'px' }" />
     <col
       v-for="column in columns"
       :key="column.field"
@@ -9,6 +10,7 @@
   </colgroup>
   <component :is="elements.header" v-if="showHeader">
     <component :is="elements.row">
+      <slot name="selection" />
       <component
         :is="elements.head"
         v-for="column in columns"
@@ -48,6 +50,7 @@ const props = defineProps<{
   columns: TableColumn[];
   widths: ReturnType<typeof useTableColumnWidths>;
   actionWidth: number;
+  selectionWidth?: number;
   title: (column: TableColumn) => string;
   editable: boolean;
   actionsClass: string;
@@ -59,7 +62,9 @@ const props = defineProps<{
 const native = { header: 'thead', row: 'tr', head: 'th' };
 const elements = computed(() => props.components ?? native);
 const showWidths = computed(() => props.widths.fixed.value && props.columns.length > 0);
-const showHeader = computed(() => props.columns.length > 0 || props.editable);
+const showHeader = computed(
+  () => !!props.selectionWidth || props.columns.length > 0 || props.editable,
+);
 const isRequired = (column: TableColumn) =>
   props.showRequiredMarker?.(column) ?? props.requiredFields?.includes(column.field);
 </script>

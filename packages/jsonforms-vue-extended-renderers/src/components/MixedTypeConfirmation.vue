@@ -1,5 +1,18 @@
 <template>
+  <component
+    v-if="surface"
+    :is="surface"
+    open
+    :anchor="surfaceAnchor"
+    :title="title"
+    :message="message"
+    :cancel-label="translate('confirm.decline', 'Cancel')"
+    :confirm-label="translate('confirm.accept', 'Confirm')"
+    @cancel="emit('cancel')"
+    @confirm="emit('confirm')"
+  />
   <dialog
+    v-else
     ref="dialog"
     class="jsonforms-mixed-confirmation"
     :aria-labelledby="`${id}-title`"
@@ -40,6 +53,8 @@ const props = defineProps<{
   operation?: 'branchChange' | 'delete';
   titleText?: string;
   messageText?: string;
+  surface?: Component;
+  surfaceAnchor?: HTMLElement;
   button?: Component;
   cancelProps?: Record<string, unknown>;
   confirmProps?: Record<string, unknown>;

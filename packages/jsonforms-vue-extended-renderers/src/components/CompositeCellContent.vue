@@ -64,7 +64,12 @@
       v-if="confirmation"
       :id="confirmationId"
       operation="delete"
-      @cancel="confirmation = undefined"
+      :surface="confirmationTrigger?.closest('dialog') ? undefined : confirmationSurface"
+      :surface-anchor="confirmationTrigger"
+      :button="confirmationSurface ? detailButtons?.component : undefined"
+      :cancel-props="detailButtons?.cancel"
+      :confirm-props="detailButtons?.remove"
+      @cancel="cancelRemoval"
       @confirm="acceptRemoval"
     />
   </component>
@@ -75,6 +80,7 @@ import { update } from '@jsonforms/core';
 import { useDispatch, useJsonForms } from '@jsonforms/vue';
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   ref,
   shallowRef,
@@ -105,6 +111,7 @@ const props = defineProps<{
   actionProps?: Record<string, unknown>;
   removeActionProps?: Record<string, unknown>;
   detailButtons?: RowDetailButtons;
+  confirmationSurface?: Component;
 }>();
 const removeButtonProps = computed(() => ({
   ...(props.actionProps ?? { type: 'button' }),
@@ -128,6 +135,7 @@ const open = ref(false);
 const trigger = ref<HTMLElement>();
 const confirmationId = useId();
 const confirmation = shallowRef<ReturnType<typeof captureCompositeTarget>>();
+const confirmationTrigger = shallowRef<HTMLElement>();
 let alive = true;
 
 const options = computed(() => ({ ...parent.config, ...props.cell.uischema.options }));
@@ -187,8 +195,9 @@ function removalCurrent(request: NonNullable<typeof confirmation.value>) {
   );
 }
 
-async function requestRemoval() {
+async function requestRemoval(event: MouseEvent) {
   if (!canRemove.value || confirmation.value) return;
+  const button = event.currentTarget as HTMLElement;
   const path = props.cell.path;
   const request = captureCompositeTarget(parent.core?.data, path);
   if (!(await pending.resolve()) || !removalCurrent(request)) return;
@@ -201,10 +210,18 @@ async function requestRemoval() {
       parent.config,
     )
   ) {
+    confirmationTrigger.value = button;
     confirmation.value = request;
   } else {
     dispatch(update(path, () => undefined));
   }
+}
+
+async function cancelRemoval() {
+  const button = confirmationTrigger.value;
+  confirmation.value = undefined;
+  await nextTick();
+  button?.focus({ preventScroll: true });
 }
 
 function acceptRemoval() {

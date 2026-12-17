@@ -63,8 +63,8 @@ One-time codes use character boxes when `variant: "otp"` is set and the schema
 supplies both length bounds. Partial codes stay strings and validate as entered.
 With `restrict: false`, an overlength code stays visible and editable in the
 password input. Focus and the caret follow the input when boxes disappear and
-return. Vuetify uses the shared code editor here because `VOtpInput` trims pasted
-text and clips edits to the box count before form validation receives them.
+return. Vuetify uses `VOtpInput` for the segmented control. When an overlength
+edit is allowed, the ordinary password input preserves it for schema validation.
 Table cells use a compact masked input.
 
 ## Numbers, adornments, and primitive values

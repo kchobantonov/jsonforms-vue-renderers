@@ -19,6 +19,15 @@
       @focus="handleFocus"
       @blur="blur"
     >
+      <template #code="{ input, revealed }">
+        <PasswordOtpInput
+          :input="input"
+          :length="segments!"
+          :masked="!revealed"
+          :restrict="appliedOptions.restrict"
+          @change="commitCode"
+        />
+      </template>
       <template #default="{ input, actions }">
         <VTextField
           :class="styles.control.input"
@@ -75,6 +84,7 @@ import { ControlWrapper, determineClearValue } from '@jsonforms/vue-vuetify';
 import { computed } from 'vue';
 import { VBtn, VTextField } from 'vuetify/components';
 import TextClearButton from '../components/TextClearButton.vue';
+import PasswordOtpInput from '../components/PasswordOtpInput.vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const binding = useJsonFormsControl(props as RendererProps<ControlElement>);

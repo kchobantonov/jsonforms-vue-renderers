@@ -67,7 +67,7 @@ export const TemporalPickerMenu = defineComponent({
               'aria-label': picker.value.label,
               disabled: props.disabled,
               type: 'button',
-              size: 'small',
+              size: 24,
               variant: 'text',
             }),
         },

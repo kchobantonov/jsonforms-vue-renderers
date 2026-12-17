@@ -149,8 +149,15 @@
 }
 .jsonforms-detail-dialog-header h2 {
   flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   font-size: var(--ant-font-size-lg, 1.125rem);
+}
+.jsonforms-detail-dialog-header > button {
+  flex-shrink: 0;
 }
 .jsonforms-detail-dialog-header h2[data-draggable] {
   cursor: move;
@@ -195,6 +202,21 @@
   align-items: center;
   gap: 0.5rem;
 }
+.jsonforms-detail-footer-action,
+.jsonforms-detail-action-button,
+.jsonforms-detail-action-label {
+  max-inline-size: 100%;
+}
+.jsonforms-detail-action-button .v-btn__content {
+  min-inline-size: 0;
+}
+.jsonforms-detail-action-label {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .jsonforms-detail-footer-action[data-detail-action='cancel'] {
   margin-inline-start: auto;
 }
@@ -205,7 +227,6 @@
   );
 }
 .jsonforms-detail-tooltip {
-  display: none;
   position: absolute;
   inset-inline: 1rem;
   inset-block-end: 100%;
@@ -217,16 +238,4 @@
   text-align: start;
   white-space: normal;
   pointer-events: none;
-}
-:focus-visible + .jsonforms-detail-tooltip {
-  --detail-keyboard-hint: block;
-  display: block;
-}
-@media (hover: hover) {
-  .jsonforms-detail-dialog-footer:has(:focus-visible) {
-    --detail-hover-hint: none;
-  }
-  .jsonforms-detail-footer-action:hover .jsonforms-detail-tooltip {
-    display: var(--detail-keyboard-hint, var(--detail-hover-hint, block));
-  }
 }

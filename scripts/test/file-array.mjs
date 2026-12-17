@@ -87,7 +87,7 @@ export async function testReferencedFileArray(page, tag) {
     assert.deepEqual(await stored(), [keep, spare]);
     assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
 
-    await remove('spare.txt').click();
+    await remove('spare.txt').press('Enter');
     await remove('spare.txt').waitFor({ state: 'detached' });
     assert.deepEqual(await stored(), [keep]);
     await form.evaluate((el, value) => (el.data = [value]), spare);
@@ -95,7 +95,7 @@ export async function testReferencedFileArray(page, tag) {
     assert.equal(await remove('spare.txt').count(), 0);
 
     await form.evaluate((el) => (el.config = { restrict: false }));
-    await clear.click();
+    await clear.press('Enter');
     await form.getByText('spare.txt', { exact: true }).waitFor({ state: 'hidden' });
     assert.deepEqual(await stored(), []);
   } finally {

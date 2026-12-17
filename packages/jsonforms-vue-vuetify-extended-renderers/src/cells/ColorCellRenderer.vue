@@ -1,40 +1,32 @@
 <template>
   <CellContent :errors="colorInput.error || cell.errors">
-    <div class="jsonforms-color-field">
-      <ColorPicker
-        :label="colorInput.label"
-        :id="colorInput.textEntry ? undefined : inputId(cell)"
-        v-bind="colorInput.picker"
-        :clearable="clearable && !!colorInput.text"
-        @change="colorInput.changeColor"
-        @clear="colorInput.clear"
-        @focus="handleFocus"
-        @blur="handleBlur"
-      />
-      <VTextField
-        v-if="colorInput.textEntry"
-        :id="inputId(cell)"
-        :aria-label="colorInput.label"
-        :class="'jsonforms-color-text'"
-        :model-value="colorInput.text"
-        :disabled="colorInput.inputDisabled"
-        :readonly="cell.readonly"
-        :placeholder="colorInput.placeholder"
-        :autofocus="colorInput.focusText"
-        v-bind="mergeProps(vuetifyProps('v-text-field'), colorInput.textEvents)"
-        density="compact"
-        hide-details
-        :clearable="clearable && colorInput.editable"
-        @update:model-value="colorInput.changeText($event ?? '')"
-        @focus="handleFocus"
-        @blur="flushAndBlur"
-      />
-    </div>
+    <VTextField
+      v-if="colorInput.textEntry"
+      :id="inputId(cell)"
+      :aria-label="colorInput.label"
+      :model-value="colorInput.text"
+      :disabled="colorInput.inputDisabled"
+      :readonly="cell.readonly"
+      :placeholder="colorInput.placeholder"
+      :autofocus="colorInput.focusText"
+      v-bind="mergeProps(vuetifyProps('v-text-field'), colorInput.textEvents)"
+      density="compact"
+      hide-details
+      :clearable="clearable && colorInput.editable"
+      @update:model-value="colorInput.changeText($event ?? '')"
+      @focus="handleFocus"
+      @blur="flushAndBlur"
+    >
+      <template #prepend-inner>
+        <ColorPicker inline v-bind="pickerProps" v-on="pickerEvents" />
+      </template>
+    </VTextField>
+    <ColorPicker v-else :id="inputId(cell)" v-bind="pickerProps" v-on="pickerEvents" />
   </CellContent>
 </template>
 
 <script setup lang="ts">
-import { mergeProps, reactive } from 'vue';
+import { computed, mergeProps, reactive } from 'vue';
 import { useColorCellInput } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
@@ -49,6 +41,17 @@ const clearValue = determineClearValue('');
 const { cell, appliedOptions, clearable, handleBlur, handleFocus, onChange, vuetifyProps } =
   useVuetifyExtendedCell(useJsonFormsCell(props as RendererProps<ControlElement>));
 const colorInput = reactive(useColorCellInput(cell, appliedOptions, onChange, clearValue));
+const pickerProps = computed(() => ({
+  label: colorInput.label,
+  ...colorInput.picker,
+  clearable: clearable.value && !!colorInput.text,
+}));
+const pickerEvents = {
+  change: colorInput.changeColor,
+  clear: colorInput.clear,
+  focus: handleFocus,
+  blur: handleBlur,
+};
 function flushAndBlur() {
   colorInput.flush();
   handleBlur();

@@ -38,6 +38,7 @@
       <TextClearButton
         v-if="showClear"
         :icon="clearIcon"
+        :compact="compactClear"
         :label="clearLabel"
         v-on="clearFocusEvents(slotProps)"
         @clear="clear"
@@ -80,6 +81,7 @@ const emit = defineEmits<{ 'update:modelValue': [T | null] }>();
 const attrs = useAttrs();
 const slots = useSlots();
 const fieldComponent = computed(() => props.editor ?? VTextField);
+const compactClear = computed(() => !props.editor && !props.group);
 const fieldAttrs = () => ({
   ...attrs,
   clearable: props.group ? undefined : false,

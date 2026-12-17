@@ -1,3 +1,4 @@
+import { selectTableRow, tableRowDelete } from './table-row-removal.mjs';
 import assert from 'node:assert/strict';
 import data from '@chobantonov/jsonforms-extended-spec/examples/destructive-confirmation/data.json' with { type: 'json' };
 import translations from '@chobantonov/jsonforms-extended-spec/examples/destructive-confirmation/translations.json' with { type: 'json' };
@@ -6,14 +7,9 @@ import { oneOfTriggers, selectOneOf } from './oneof-select.mjs';
 
 const text = translations.en;
 
-function tableRow(page, name) {
-  return page
-    .getByText(name, { exact: true })
-    .locator('xpath=ancestor::*[@tabindex="-1"][1]')
-    .locator('[data-array-table-row="0"]');
+function table(page, name) {
+  return page.getByText(name, { exact: true }).locator('xpath=ancestor::*[@tabindex="-1"][1]');
 }
-
-const removeRow = (row) => row.getByRole('button', { name: /^(Remove item|Delete)/i });
 
 async function respond(page, operation, answer) {
   const dialog = page.getByRole('dialog', {
@@ -29,8 +25,10 @@ export async function testDestructiveConfirmationDemo(page, origin, tag, webcomp
   await page.goto(
     `${origin}#/examples/spec-destructive-confirmation?drawer=false&use-webcomponent=${webcomponent}`,
   );
-  const orderLine = tableRow(page, 'Order lines');
-  const orderDelete = removeRow(orderLine);
+  const order = table(page, 'Order lines');
+  const orderLine = order.locator('[data-array-table-row="0"]');
+  const orderDelete = tableRowDelete(order, orderLine, tag);
+  await selectTableRow(orderLine, tag);
   await orderDelete.waitFor();
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
 
@@ -41,13 +39,18 @@ export async function testDestructiveConfirmationDemo(page, origin, tag, webcomp
   await orderDelete.click();
   await respond(page, 'delete', 'confirm.decline');
   await orderDelete.and(page.locator(':focus')).waitFor();
-  assert.equal(await orderLine.locator('input').first().inputValue(), data.lines[0].code);
+  assert.equal(
+    await orderLine.locator('input:not([type="checkbox"])').first().inputValue(),
+    data.lines[0].code,
+  );
 
   await orderDelete.click();
   await respond(page, 'delete', 'confirm.accept');
   await orderLine.waitFor({ state: 'hidden' });
-  const scratchLine = tableRow(page, 'Scratch lines');
-  await removeRow(scratchLine).click();
+  const scratch = table(page, 'Scratch lines');
+  const scratchLine = scratch.locator('[data-array-table-row="0"]');
+  await selectTableRow(scratchLine, tag);
+  await tableRowDelete(scratch, scratchLine, tag).click();
   await scratchLine.waitFor({ state: 'hidden', timeout: 5000 });
   assert.equal(await page.getByRole('dialog').count(), 0);
 

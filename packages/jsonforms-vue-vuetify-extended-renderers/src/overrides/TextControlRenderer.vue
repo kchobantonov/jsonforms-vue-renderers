@@ -7,7 +7,7 @@
       :class="styles.control.input"
       :autofocus="appliedOptions.focus && !editorReplaced"
       :placeholder="appliedOptions.placeholder ?? maskFormat?.placeholder"
-      :label="appliedOptions.hideLabel ? undefined : computedLabel"
+      :label="inTable || appliedOptions.hideLabel ? undefined : computedLabel"
       :aria-labelledby="null"
       :aria-label="accessibleLabel"
       :hint="control.description"
@@ -34,6 +34,7 @@
       <template v-if="showClear" #clear="{ props: actions }">
         <TextClearButton
           :icon="editorProps.clearIcon"
+          :compact="compactClearButton"
           @focus="actions.onFocus"
           @blur="actions.onBlur"
           @clear="clearText"
@@ -113,7 +114,12 @@ const wrapperProps = computed(() =>
 );
 const fieldFeedback = computed(() =>
   inTable.value
-    ? { error: !!control.value.errors, hideDetails: true, density: 'compact' as const }
+    ? {
+        error: !!control.value.errors,
+        hideDetails: true,
+        density: 'compact' as const,
+        variant: 'plain' as const,
+      }
     : appliedOptions.value.hideControlFeedback
       ? { error: !!control.value.errors, hideDetails: true }
       : { error: false, errorMessages: control.value.errors },
@@ -130,6 +136,7 @@ const editor = computed(() => {
   if (appliedOptions.value.multi) return VTextarea;
   return suggestions.value === undefined ? VTextField : VCombobox;
 });
+const compactClearButton = computed(() => inTable.value || editor.value === VTextField);
 const nativeEditor = shallowRef<ComponentPublicInstance>();
 const editorReplaced = shallowRef(false);
 const editorProps = computed(() => {

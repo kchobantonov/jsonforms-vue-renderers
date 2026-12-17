@@ -235,7 +235,12 @@ async function testVariant(page, tag, grid) {
   await remove.press('Enter');
   const confirm = form.getByRole('dialog', { name: 'Delete this value?' });
   await confirm.waitFor();
-  assert.equal(await confirm.evaluate((el) => getComputedStyle(el).borderTopStyle), 'solid');
+  if (tag.endsWith('-vuetify')) {
+    await confirm.and(form.locator('.v-dialog')).waitFor();
+    await button(confirm, 'Cancel').and(form.locator(':focus')).waitFor();
+  } else {
+    assert.equal(await confirm.evaluate((el) => getComputedStyle(el).borderTopStyle), 'solid');
+  }
   await page.keyboard.press('Escape');
   await confirm.waitFor({ state: 'hidden' });
   assert.equal(await form.evaluate((el) => el.changes.length), count);
@@ -253,6 +258,7 @@ async function testVariant(page, tag, grid) {
   const updatedCell = row(0).locator('[data-composite-cell]').filter({ hasText: 'Oakland' });
   await button(updatedCell, 'Remove Contact').click();
   await confirm.waitFor();
+  await button(confirm, 'Cancel').and(form.locator(':focus')).waitFor();
   await page.keyboard.press('Tab');
   const accept = button(confirm, 'Confirm');
   assert.equal(await accept.evaluate((el) => el.getRootNode().activeElement === el), true);

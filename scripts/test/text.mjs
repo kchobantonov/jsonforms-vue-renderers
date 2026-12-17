@@ -363,6 +363,32 @@ async function checkTableEditorNames(form, glyphCell, amountCell, amountRole) {
   await amountName('Количество').waitFor({ timeout: 8000 });
 }
 
+async function checkVuetifyCellClearLayout(tag, label, cells) {
+  if (!tag.endsWith('vuetify')) return;
+  for (const cell of cells) {
+    const field = cell.locator('.v-field--variant-plain');
+    const input = field.locator('input');
+    const button = field.getByRole('button', { name: label, exact: true });
+    const icon = button.locator('.mdi-close-circle');
+    await input.focus();
+    const [inputCenter, buttonBox, iconBox] = await Promise.all([
+      input.evaluate((input) => {
+        const { y, height } = input.getBoundingClientRect();
+        const { paddingTop, paddingBottom } = getComputedStyle(input);
+        return y + (height + parseFloat(paddingTop) - parseFloat(paddingBottom)) / 2;
+      }),
+      button.boundingBox(),
+      icon.boundingBox(),
+    ]);
+    assert.ok(buttonBox.width >= iconBox.width && buttonBox.height >= iconBox.height);
+    const iconCenter = iconBox.y + iconBox.height / 2;
+    assert.ok(
+      Math.abs(inputCenter - iconCenter) <= 2,
+      `Clear icon center offset: ${iconCenter - inputCenter}px`,
+    );
+  }
+}
+
 export async function testTableTextClear(page, tag, grid = false) {
   const label = 'Изчистване на стойността';
   const rows = [
@@ -425,7 +451,9 @@ export async function testTableTextClear(page, tag, grid = false) {
     ? form.locator('.ag-center-cols-container [row-index="0"]')
     : form.locator('[data-array-table-row="0"]');
   const column = (key, index) =>
-    grid ? row.locator(`[col-id="${key}"]`) : row.locator('td').nth(index);
+    grid
+      ? row.locator(`[col-id="${key}"]`)
+      : row.locator('td:not([data-row-selection])').nth(index);
   const glyphCell = column('glyph', 1);
   const glyph = glyphCell.getByRole('textbox');
   const amountCell = column('amount', 3);
@@ -441,6 +469,7 @@ export async function testTableTextClear(page, tag, grid = false) {
     }));
   try {
     await checkTableEditorNames(form, glyphCell, amountCell, amountRole);
+    await checkVuetifyCellClearLayout(tag, label, [glyphCell, amountCell]);
     assert.equal(await glyph.inputValue(), rows[sourceIndex].glyph);
     assert.equal(
       await column('locked', 2).getByRole('button', { name: label, exact: true }).count(),

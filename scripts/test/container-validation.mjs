@@ -67,7 +67,12 @@ async function checkStepper(page, tag) {
   await count.first().waitFor();
   assert.equal(await count.count(), 2);
   assert.equal(await count.first().textContent(), '1');
-  assert.equal(await count.first().getAttribute('title'), '1 грешка в този раздел');
+  if (tag === 'jsonforms-vue-vuetify') {
+    await count.first().hover();
+    await page.getByRole('tooltip').getByText('1 грешка в този раздел', { exact: true }).waitFor();
+  } else {
+    assert.equal(await count.first().getAttribute('title'), '1 грешка в този раздел');
+  }
   await marker(form, 'Разделът съдържа данни').waitFor();
 
   await form.evaluate((el) => {
@@ -240,6 +245,22 @@ async function checkSectionDisclosure(page, tag) {
   });
   const open = form.getByRole('button', { name: 'Show error details', exact: true });
   const summary = form.getByRole('region', { name: '1 error in this section' });
+  if (tag === 'jsonforms-vue-vuetify') {
+    const contactTab = form.getByRole('tab', { name: /^Contact/ });
+    const otherTab = form.getByRole('tab', { name: /^Other/ });
+    const tooltip = page.getByRole('tooltip');
+    await contactTab.locator('[data-container-validation]').hover();
+    await tooltip.getByText('Contact address: Review the contact address.').waitFor();
+    await otherTab.locator('[data-container-validation]').hover();
+    await tooltip.getByRole('listitem').getByText('Other:', { exact: true }).waitFor();
+    assert.equal(await contactTab.getAttribute('aria-selected'), 'true');
+    assert.equal(await open.count(), 1);
+    await open.press('Enter');
+    await summary.getByText('Contact address: Review the contact address.').waitFor();
+    assert.equal(await form.getByRole('textbox', { name: 'Contact address' }).count(), 0);
+    await unmount(form);
+    return;
+  }
   await open.first().press('Enter');
   await summary.getByText('Contact address: Review the contact address.').waitFor();
   assert.equal(await summary.getAttribute('aria-label'), '1 error in this section');

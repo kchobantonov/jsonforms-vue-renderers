@@ -6,7 +6,7 @@
     :class="style.root"
     v-bind="vuetifyProps('v-card')"
   >
-    <VCardTitle :class="style.title" v-bind="vuetifyProps('v-card-title')">
+    <VCardTitle class="px-2 px-sm-4" :class="style.title" v-bind="vuetifyProps('v-card-title')">
       <VToolbar flat :class="style.toolbar" v-bind="vuetifyProps('v-toolbar')">
         <VToolbarTitle :class="style.label">{{ computedLabel }}</VToolbarTitle>
         <VSpacer />
@@ -23,50 +23,46 @@
         </slot>
       </VToolbar>
     </VCardTitle>
-    <VCardText v-bind="vuetifyProps('v-card-text')">
+    <VCardText class="px-2 px-sm-4" v-bind="vuetifyProps('v-card-text')">
       <ArrayCollectionFeedback :control="control" :reveal="collection.revealFirstError" />
       <ArrayPanelBody :panel="panel">
-        <VContainer :class="style.container">
-          <VRow class="justify-center">
-            <VExpansionPanels accordion v-model="expanded" v-bind="panelsProps">
-              <VExpansionPanel
-                v-for="index in visibleIndices"
-                :value="index"
-                :key="index"
-                :class="style.item"
-              >
-                <VRow no-gutters align="center">
-                  <VCol>
-                    <VExpansionPanelTitle :class="[style.itemHeader, 'py-0']">
-                      <NativeCollectionItemHeading
-                        :index="index"
-                        :element="detail"
-                        :path="composePaths(control.path, String(index))"
-                        :label="childLabelForIndex(index)"
-                        :label-class="style.itemLabel"
-                        :hide-avatar="appliedOptions.hideAvatar"
-                        active
-                      />
-                    </VExpansionPanelTitle>
-                  </VCol>
-                  <VCol cols="auto">
-                    <ArrayTableRowActions :actions="itemActions(index)" />
-                  </VCol>
-                </VRow>
-                <VExpansionPanelText :class="style.itemContent">
-                  <ListItemDetail
-                    :control="control"
-                    :schema="itemEditorSchema"
-                    :layout="detail"
+        <VContainer fluid class="pa-0" :class="style.container">
+          <VExpansionPanels accordion v-model="expanded" v-bind="panelsProps">
+            <VExpansionPanel
+              v-for="index in visibleIndices"
+              :value="index"
+              :key="index"
+              :class="style.item"
+            >
+              <div class="array-item-header">
+                <VExpansionPanelTitle :class="[style.itemHeader, 'array-item-title', 'py-0']">
+                  <NativeCollectionItemHeading
                     :index="index"
-                    :validation-summary="SectionValidationSummary"
+                    :element="detail"
+                    :path="composePaths(control.path, String(index))"
+                    :label="childLabelForIndex(index)"
+                    :label-class="style.itemLabel"
+                    :hide-avatar="appliedOptions.hideAvatar"
+                    active
                   />
-                </VExpansionPanelText>
-              </VExpansionPanel>
-            </VExpansionPanels>
-          </VRow>
+                </VExpansionPanelTitle>
+                <div class="array-item-actions d-flex align-center">
+                  <ArrayTableRowActions :actions="itemActions(index)" />
+                </div>
+              </div>
+              <VExpansionPanelText class="array-item-content" :class="style.itemContent">
+                <ListItemDetail
+                  :control="control"
+                  :schema="itemEditorSchema"
+                  :layout="detail"
+                  :index="index"
+                  :validation-summary="SectionValidationSummary"
+                />
+              </VExpansionPanelText>
+            </VExpansionPanel>
+          </VExpansionPanels>
         </VContainer>
-        <VContainer v-if="length === 0" :class="style.noData">{{
+        <VContainer v-if="length === 0" fluid class="px-0" :class="style.noData">{{
           control.translations.noDataMessage
         }}</VContainer>
         <CollectionPager
@@ -100,13 +96,11 @@ import {
   VCardActions,
   VCardText,
   VCardTitle,
-  VCol,
   VContainer,
   VExpansionPanel,
   VExpansionPanels,
   VExpansionPanelText,
   VExpansionPanelTitle,
-  VRow,
   VSpacer,
   VToolbar,
   VToolbarTitle,
@@ -166,6 +160,35 @@ const addSlotProps = computed(() => ({
 }));
 </script>
 <style scoped>
+.array-item-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+/* Let the native title and its overlay span the header while actions remain sibling buttons. */
+.array-item-title {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.array-item-title :deep(.v-expansion-panel-title__icon) {
+  grid-column: 3;
+}
+
+.array-item-actions {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  z-index: 1;
+}
+
+/* Each nested array shares the panel's content width with a small inset. */
+.array-item-content > :deep(.v-expansion-panel-text__wrapper) {
+  padding-inline: 8px;
+}
+
 :deep(.v-toolbar__content) {
   padding-inline-start: 0;
 }

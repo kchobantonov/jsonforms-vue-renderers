@@ -21,7 +21,9 @@
         @keydown.enter.prevent="editor.addProperty"
       />
       <VBtn
-        icon="mdi-plus"
+        :icon="icons.current.value.itemAdd"
+        variant="text"
+        color="primary"
         :aria-label="t('additionalProperties.add', 'Add property')"
         :disabled="editor.addPropertyDisabled"
         @click="editor.addProperty"
@@ -53,7 +55,7 @@
           @click="editor.openRename(item.name)"
         />
         <VBtn
-          icon="mdi-delete-outline"
+          :icon="icons.current.value.itemDelete"
           size="small"
           variant="text"
           color="error"
@@ -107,6 +109,7 @@
 import ActionTooltip from '../components/ActionTooltip.vue';
 import CollectionRemoveDialog from '../components/CollectionRemoveDialog.vue';
 import CollectionPager from '../components/CollectionPager.vue';
+import { useIcons } from '../icons';
 import {
   AdditionalPropertyRejections,
   AdditionalPropertyValue,
@@ -127,6 +130,7 @@ import {
 } from 'vuetify/components';
 
 const props = defineProps<AdditionalPropertySectionProps>();
+const icons = useIcons();
 const { control, editor, sectionTitle, t } = useAdditionalPropertySection(
   props,
   IsDynamicPropertyContext,

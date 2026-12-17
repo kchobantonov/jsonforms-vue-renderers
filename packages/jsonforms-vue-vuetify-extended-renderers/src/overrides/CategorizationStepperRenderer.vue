@@ -6,7 +6,6 @@
         <CategorizationStepHeaders :state="state" />
         <VStepperWindow>
           <VStepperWindowItem v-for="{ category, key } in categories" :key="key" :value="key">
-            <SectionValidationSummary :layout="layout" :element="category.uischema" />
             <VCard elevation="0"
               ><DispatchRenderer v-bind="categoryProps(category.uischema)"
             /></VCard>
@@ -26,7 +25,6 @@
 </template>
 
 <script setup lang="ts">
-import SectionValidationSummary from '../components/SectionValidationSummary.vue';
 import { ExtendedDispatchRenderer as DispatchRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { Layout } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';

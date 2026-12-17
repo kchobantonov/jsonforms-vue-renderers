@@ -32,7 +32,7 @@
             :disabled="!grid.removal.canRemoveSelected.value"
             @click="grid.requestRowRemoval"
           >
-            <v-icon class="notranslate">{{ icons.current.value.itemDelete }}</v-icon>
+            <v-icon :icon="icons.current.value.itemDelete" />
           </v-btn>
         </template>
         {{ control.translations.removeTooltip }}

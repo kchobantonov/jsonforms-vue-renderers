@@ -6,6 +6,7 @@ import {
   FullscreenOutlined,
 } from '@ant-design/icons-vue';
 import { Button } from 'ant-design-vue';
+import DetailActionHint from './DetailActionHint.vue';
 
 export const detailButtons: RowDetailButtons & Required<Pick<RowDetailButtons, 'remove'>> = {
   component: Button,
@@ -13,6 +14,7 @@ export const detailButtons: RowDetailButtons & Required<Pick<RowDetailButtons, '
   cancel: { htmlType: 'button' },
   apply: { htmlType: 'button', type: 'primary' },
   remove: { htmlType: 'button', danger: true },
+  hint: DetailActionHint,
   header: {
     props: { htmlType: 'button', type: 'text', shape: 'circle', size: 'small' },
     maximize: FullscreenOutlined,

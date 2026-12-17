@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import detailData from '@chobantonov/jsonforms-extended-spec/examples/array-detail-modes/data.json' with { type: 'json' };
 import shipmentData from '@chobantonov/jsonforms-extended-spec/examples/additional-items-pagination/data.json' with { type: 'json' };
+import { changeCollectionPageSize } from './collection-pager.mjs';
 import { downloadDemoForm } from './form-document.mjs';
 
 const demoQuery = (webcomponent) => `?drawer=false&use-webcomponent=${webcomponent}`;
@@ -87,6 +88,22 @@ async function testAdditionalItemsPagination(page, origin, tag, webcomponent) {
     await shipment.getByRole('textbox', { name: 'Shipment reference' }).inputValue(),
     shipmentData.manifest[0],
   );
+
+  if (tag.endsWith('-vuetify')) {
+    const size = pager.getByRole('combobox', { name: 'Items per page', exact: true });
+    await changeCollectionPageSize(page, size, 50);
+    await pageIndicator(1, 1).waitFor();
+    for (const direction of ['First', 'Previous', 'Next', 'Last']) {
+      const button = pager.getByRole('button', { name: new RegExp(`^${direction} page$`, 'i') });
+      assert.equal(await button.isDisabled(), true);
+    }
+    await changeCollectionPageSize(page, size, 5);
+    await pageIndicator(1, 2).waitFor();
+    assert.equal(
+      await pager.getByRole('button', { name: 'Next page', exact: true }).isEnabled(),
+      true,
+    );
+  }
 
   await page.getByRole('tab', { name: 'Unpaginated items', exact: true }).click();
   const unpaginated = page

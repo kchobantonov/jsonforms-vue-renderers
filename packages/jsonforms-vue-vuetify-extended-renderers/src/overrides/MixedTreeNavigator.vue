@@ -85,7 +85,7 @@
         v-if="item.canDelete"
         class="jsonforms-vuetify-mixed-row-action"
         :aria-label="t('mixed.delete', 'Delete')"
-        icon="mdi-delete-outline"
+        :icon="icons.current.value.itemDelete"
         color="error"
         variant="text"
         size="x-small"
@@ -106,10 +106,12 @@ import {
 import { useTranslator } from '@jsonforms/vue';
 import { computed, nextTick } from 'vue';
 import { VBtn, VTextField, VTooltip, VTreeview } from 'vuetify/components';
+import { useIcons } from '../icons';
 import { focusTreeParentInShadow } from '../util/focusTreeParentInShadow';
 
 const props = defineProps<{ tree: ReturnType<typeof useMixedTree> }>();
 const t = useTranslator();
+const icons = useIcons();
 const {
   activeNodeId,
   deleteNode,

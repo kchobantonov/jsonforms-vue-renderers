@@ -13,6 +13,8 @@ import isPlainObject from 'lodash/isPlainObject';
 import { computed, mergeProps, ref, type ComputedRef } from 'vue';
 import { useVuetifyTemporalCellInput } from '../util/temporalInput';
 
+const fieldComponents = ['v-text-field', 'v-textarea', 'v-combobox', 'v-autocomplete', 'v-select'];
+
 export function useVuetifyTemporalCell(
   props: RendererProps<ControlElement>,
   mode: Parameters<typeof useVuetifyTemporalCellInput>[1],
@@ -88,7 +90,8 @@ export const useVuetifyExtendedCell = <
   });
   const vuetifyProps = (path: string) => {
     const props = get(appliedOptions.value?.vuetify, path);
-    return props && isPlainObject(props) ? props : {};
+    const native = isPlainObject(props) ? props : {};
+    return fieldComponents.includes(path) ? { variant: 'plain', ...native } : native;
   };
   const isFocused = ref(false);
   const {

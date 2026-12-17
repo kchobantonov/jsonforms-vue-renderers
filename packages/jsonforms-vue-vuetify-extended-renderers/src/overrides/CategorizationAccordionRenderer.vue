@@ -11,7 +11,11 @@
     <VExpansionPanel v-for="{ category, key } in entries" :key="key" :value="key">
       <VExpansionPanelTitle :id="`${id}-title-${key}`" :aria-controls="`${id}-body-${key}`">
         {{ category.label }}
-        <ContainerValidationIndicator :element="category.uischema" :path="layout.path" />
+        <CategoryValidationIndicator
+          :element="category.uischema"
+          :path="layout.path"
+          :schema="layout.schema"
+        />
       </VExpansionPanelTitle>
       <VExpansionPanelText
         :id="`${id}-body-${key}`"
@@ -19,7 +23,6 @@
         :aria-labelledby="`${id}-title-${key}`"
         eager
       >
-        <SectionValidationSummary :layout="layout" :element="category.uischema" />
         <DispatchRenderer
           :schema="layout.schema"
           :uischema="category.uischema"
@@ -35,11 +38,8 @@
 </template>
 
 <script setup lang="ts">
-import SectionValidationSummary from '../components/SectionValidationSummary.vue';
-import {
-  ExtendedDispatchRenderer as DispatchRenderer,
-  ContainerValidationIndicator,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
+import CategoryValidationIndicator from '../components/CategoryValidationIndicator.vue';
+import { ExtendedDispatchRenderer as DispatchRenderer } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { Layout } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';

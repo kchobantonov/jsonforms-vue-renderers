@@ -6,7 +6,7 @@
         icon
         variant="text"
         elevation="0"
-        small
+        :size="size"
         :aria-label="action.label"
         :class="action.className"
         :disabled="action.disabled"
@@ -23,5 +23,5 @@
 import { VBtn, VIcon, VTooltip } from 'vuetify/components';
 import type { TableRowAction } from './ArrayTableRenderer';
 
-defineProps<{ actions: TableRowAction[] }>();
+defineProps<{ actions: TableRowAction[]; size?: InstanceType<typeof VBtn>['$props']['size'] }>();
 </script>

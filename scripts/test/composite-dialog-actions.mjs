@@ -53,6 +53,11 @@ const nativeButtons = {
   'jsonforms-vue-shadcn': 'button[data-slot="button"]',
   'jsonforms-vue-vuetify': 'button.v-btn',
 };
+const detailHintSelectors = {
+  'jsonforms-vue-antdv': '.ant-tooltip-inner',
+  'jsonforms-vue-shadcn': '[data-slot="tooltip-content"]',
+  'jsonforms-vue-vuetify': '.v-tooltip .v-overlay__content',
+};
 const destructiveButtons = {
   'jsonforms-vue-antdv': '.ant-btn-dangerous',
   'jsonforms-vue-shadcn': '.jsonforms-shadcn-button-danger',
@@ -61,6 +66,54 @@ const destructiveButtons = {
 const confirmation = (form) => form.getByRole('dialog', { name: 'Delete this value?' });
 const changes = (form) => form.evaluate((element) => element.changes);
 const cleanup = (form) => form.evaluate((element) => element.remove());
+
+async function assertHintInsideDialog(dialog, hint) {
+  const handle = await hint.elementHandle();
+  try {
+    await dialog.page().waitForFunction(
+      (element) => {
+        const frame = element.closest('dialog')?.getBoundingClientRect();
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return (
+          frame &&
+          left >= frame.left - 1 &&
+          right <= frame.right + 1 &&
+          top >= frame.top - 1 &&
+          bottom <= frame.bottom + 1
+        );
+      },
+      handle,
+      { timeout: 3000 },
+    );
+  } catch (error) {
+    const bounds = await hint.evaluate((element) => ({
+      hint: element.getBoundingClientRect().toJSON(),
+      dialog: element.closest('dialog')?.getBoundingClientRect().toJSON(),
+    }));
+    throw new Error(`Dialog tooltip outside the dialog: ${JSON.stringify(bounds)}`, {
+      cause: error,
+    });
+  } finally {
+    await handle.dispose();
+  }
+}
+
+export async function assertDialogActionHint(dialog, tag, message) {
+  const hint = dialog.locator(detailHintSelectors[tag]).filter({ hasText: message });
+  await hint.waitFor({ timeout: 5000 });
+  await assertHintInsideDialog(dialog, hint);
+  const { background, foreground, scheme } = await hint.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      background: style.backgroundColor,
+      foreground: style.color,
+      scheme: style.colorScheme,
+    };
+  });
+  assert.notEqual(background, 'rgba(0, 0, 0, 0)');
+  assert.notEqual(background, foreground);
+  return scheme;
+}
 
 async function open(form, label) {
   await button(form, `Edit ${label}`).first().press('Enter');
@@ -149,19 +202,22 @@ async function testClear(page, tag, grid) {
   await cancel.hover();
   await clear.press('Shift+Tab');
   await page.keyboard.press('Tab');
-  const tooltip = dialog.locator('[data-detail-action="clear"] .jsonforms-detail-tooltip');
-  await tooltip.waitFor();
-  assert.equal(await tooltip.textContent(), 'Clear contents, keeping the object or array.');
+  const hints = dialog.locator(detailHintSelectors[tag]);
+  const tooltip = hints.filter({ hasText: 'Clear contents, keeping the object or array.' });
+  await tooltip.waitFor({ timeout: 5000 });
+  await assertHintInsideDialog(dialog, tooltip);
+  assert.match(await tooltip.textContent(), /Clear contents, keeping the object or array\./);
   assert.equal(
     await clear.getAttribute('aria-description'),
     'Clear contents, keeping the object or array.',
   );
   await page.keyboard.press('Tab');
-  await tooltip.waitFor({ state: 'hidden' });
+  await tooltip.waitFor({ state: 'hidden', timeout: 5000 });
   await cancel.blur();
   await clear.hover();
   await tooltip.waitFor();
-  assert.equal(await dialog.locator('.jsonforms-detail-tooltip:visible').count(), 1);
+  await hints.filter({ hasText: 'Discard changes' }).waitFor({ state: 'hidden', timeout: 5000 });
+  assert.equal(await hints.filter({ visible: true }).count(), 1);
   await clear.click();
   const confirm = confirmation(form);
   await confirm.waitFor();
@@ -195,7 +251,12 @@ async function testRemove(page, tag) {
   const form = await mount(page, tag, {
     data: { staff: [data.staff[0]] },
     config: { showEmptyButton: true, showRemoveButton: true },
-    translations: { en: { 'address.unset': 'Unset address' } },
+    translations: {
+      en: {
+        'address.unset': 'Unset address',
+        'composite.removeTooltip': 'Remove the saved address.',
+      },
+    },
     uischema: {
       ...control,
       options: {
@@ -214,6 +275,9 @@ async function testRemove(page, tag) {
     dialog.locator(nativeButtons[tag] + destructiveButtons[tag]),
   );
   assert.equal(await unset.getAttribute('data-destructive'), '');
+  assert.equal(await unset.getAttribute('aria-description'), 'Remove the saved address.');
+  await unset.hover();
+  await assertDialogActionHint(dialog, tag, 'Remove the saved address.');
   await unset.click();
   const confirm = confirmation(form);
   await button(confirm, 'Cancel').click();
@@ -534,12 +598,9 @@ async function testDialogTheme(page, tag) {
     const palette = () =>
       dialog.evaluate((element) => {
         const css = getComputedStyle(element);
-        const tooltip = getComputedStyle(element.querySelector('.jsonforms-detail-tooltip'));
         return {
           background: css.backgroundColor,
           foreground: css.color,
-          tooltipBackground: tooltip.backgroundColor,
-          tooltipForeground: tooltip.color,
         };
       });
     const light = await palette();
@@ -563,8 +624,6 @@ async function testDialogTheme(page, tag) {
       await element.dispose();
     }
     const dark = await palette();
-    assert.equal(dark.background, dark.tooltipBackground);
-    assert.equal(dark.foreground, dark.tooltipForeground);
     if (vuetify)
       assert.deepEqual(
         [dark.background, dark.foreground],
@@ -572,6 +631,10 @@ async function testDialogTheme(page, tag) {
       );
     await button(dialog, 'Maximize').click();
     assert.deepEqual(await palette(), dark);
+    const apply = action(dialog, 'Apply');
+    await apply.hover();
+    const hintScheme = await assertDialogActionHint(dialog, tag, 'Apply changes');
+    assert.equal(hintScheme, 'dark');
     assert.equal(await street.inputValue(), 'Keep this draft across mode changes');
     await action(dialog, 'Cancel').click();
     await dialog.waitFor({ state: 'detached' });

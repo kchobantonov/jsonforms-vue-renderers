@@ -169,7 +169,7 @@ const pickerButton = computed(() => ({
   icon: pickerIcon.value,
   disabled: pickerDisabled.value,
   variant: 'text' as const,
-  size: 'small',
+  size: 24,
   'aria-label': translate('dateTime.choose', 'Choose date and time'),
 }));
 const showActions = computed(() => appliedOptions.value.showActions === true);

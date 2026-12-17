@@ -15,7 +15,7 @@
           :icon="pickerIcon"
           :disabled="!editable"
           variant="text"
-          size="small"
+          :size="24"
           :aria-label="t('time.choose', 'Choose time')"
         />
       </template>

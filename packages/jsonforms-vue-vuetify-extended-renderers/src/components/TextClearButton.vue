@@ -1,24 +1,26 @@
 <template>
   <VBtn
-    :icon="icon ?? '$clear'"
+    icon
     variant="text"
-    density="compact"
-    :size="compact ? 'x-small' : 'small'"
+    rounded="circle"
+    :size="compact ? 24 : 28"
     type="button"
     data-jsonforms-text-clear
     :aria-label="label ?? t('control.clearValue', 'Clear value')"
     @keydown.enter.space.stop
     @mousedown.prevent.stop
     @click.stop="clear"
-  />
+  >
+    <VIcon :icon="icon ?? '$clear'" :size="20" />
+  </VBtn>
 </template>
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
-import { VBtn } from 'vuetify/components';
+import { VBtn, VIcon } from 'vuetify/components';
 
 defineProps<{
-  icon?: InstanceType<typeof VBtn>['$props']['icon'];
+  icon?: InstanceType<typeof VIcon>['$props']['icon'];
   compact?: boolean;
   label?: string;
 }>();

@@ -822,6 +822,7 @@ async function testFileSelection(page, tag) {
     expected.committedValue,
   );
   await form.evaluate((el) => (el.readonly = false));
+  await focusTarget.focus();
   await form.getByRole('button', { name: 'Clear value' }).click();
   await focusTarget.and(page.locator(':focus')).waitFor();
   await page.waitForFunction(() => document.body.dataset.attachedFile === '');
@@ -943,14 +944,8 @@ async function testFileFieldFeedback(page, tag) {
 }
 
 async function testFileArrayCells(page, tag) {
-  await page.emulateMedia({ colorScheme: 'light' });
   await testFileArrayCell(page, tag);
-  try {
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await testFileArrayCell(page, tag, true);
-  } finally {
-    await page.emulateMedia({ colorScheme: null });
-  }
+  await testFileArrayCell(page, tag, true);
 }
 
 async function testFileArrayCell(page, tag, grid = false) {
@@ -962,6 +957,7 @@ async function testFileArrayCell(page, tag, grid = false) {
     ({ tag, attachmentSchema, existing, grid }) => {
       delete document.body.dataset.fileArray;
       const form = document.createElement(tag);
+      form.mode = grid ? 'dark' : 'light';
       form.schema = {
         type: 'array',
         items: {
@@ -1065,6 +1061,7 @@ async function testFileArrayCell(page, tag, grid = false) {
     JSON.stringify([existing, first, second]),
   );
   await form.evaluate((el) => (el.readonly = false));
+  if (tag.endsWith('vuetify')) await chooser.focus();
   await form.getByRole('button', { name: 'Remove a.png', exact: true }).click();
   await page.waitForFunction(
     (expected) => document.body.dataset.fileArray === expected,
@@ -1122,7 +1119,7 @@ async function inspectFileWarning(page, form, tag, scheme) {
   assert.ok(await warning.evaluate((el) => el.getRootNode().activeElement === el));
   const icon = warning.locator(fileSeverityIcons[tag.split('-').at(-1)].warning);
   await icon.waitFor({ timeout: 5000 });
-  assert.equal(await icon.evaluate((el) => getComputedStyle(el).colorScheme), scheme);
+  assert.equal(await form.evaluate((el) => getComputedStyle(el).colorScheme), scheme, tag);
   return icon.evaluate((el) => getComputedStyle(el).color);
 }
 

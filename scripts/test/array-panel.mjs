@@ -1,3 +1,4 @@
+import { selectTableRow, tableRowDelete } from './table-row-removal.mjs';
 import assert from 'node:assert/strict';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import schema from '@chobantonov/jsonforms-extended-spec/examples/array-controls/schema.json' with { type: 'json' };
@@ -109,7 +110,7 @@ async function testTable(page, tag) {
   await row.waitFor();
   assert.equal(await toggle(form).getAttribute('aria-expanded'), 'true');
   assert.equal(await row.evaluate((el) => el.getRootNode().activeElement === el), true);
-  const title = row.locator('input').first();
+  const title = row.locator('input:not([type="checkbox"])').first();
   assert.equal(await title.inputValue(), 'Published session 5');
   await title.evaluate((el) => {
     el.dataset.testRetained = 'true';
@@ -539,12 +540,26 @@ async function testPublishedPendingDelete(page, tag) {
   }
 }
 
-async function testRemovalWithDraft(page, tag, collection, property, confirmation) {
-  const second = data[collection][1];
+async function replaceHostDataAfterEdit(form, collection, property) {
+  await form.evaluate(
+    (el, { collection, property }) => {
+      let replaced = false;
+      el.addEventListener('change', () => {
+        if (!replaced && el.panelData[collection][1]?.[property] === 'Edit before replacement') {
+          const replacement = JSON.parse(JSON.stringify(el.panelData));
+          replacement[collection][1][property] = 'Host replacement';
+          replaced = true;
+          el.data = replacement;
+        }
+        if (el.panelData[collection].length === 1) el.removalReachedReplacement = true;
+      });
+    },
+    { collection, property },
+  );
+}
+
+function removalDraftFields(form, tag, collection, property) {
   const table = collection === 'sessions';
-  const form = await mount(page, tag, collection, {
-    options: { collapsed: true, collapsible: false, confirmation: { delete: confirmation } },
-  });
   const survivingItem = form.locator(
     table ? '[data-array-table-row="1"]' : '[data-array-item="1"]',
   );
@@ -555,13 +570,26 @@ async function testRemovalWithDraft(page, tag, collection, property, confirmatio
       includeHidden: true,
     })
     .filter({ visible: true });
-  const editor = table ? survivingItem.locator('input').first() : itemEditor;
+  const editor = table ? survivingItem.locator('input:not([type="checkbox"])').first() : itemEditor;
+  const firstRow = form.locator('[data-array-table-row="0"]');
   const remove = table
-    ? form
-        .locator('[data-array-table-row="0"]')
-        .getByRole('button', { name: /^(Remove item|Delete)/ })
+    ? tableRowDelete(form, firstRow, tag)
     : form.getByRole('button', { name: /^(remove|delete)/i }).first();
   const dialog = form.getByRole('dialog', { name: 'Delete row?' });
+  return { table, survivingItem, editor, firstRow, remove, dialog };
+}
+
+async function testRemovalWithDraft(page, tag, collection, property, confirmation) {
+  const second = data[collection][1];
+  const form = await mount(page, tag, collection, {
+    options: { collapsed: true, collapsible: false, confirmation: { delete: confirmation } },
+  });
+  const { table, survivingItem, editor, firstRow, remove, dialog } = removalDraftFields(
+    form,
+    tag,
+    collection,
+    property,
+  );
   async function queueEditAndRemove(value, action) {
     const handle = await editor.elementHandle();
     try {
@@ -578,34 +606,19 @@ async function testRemovalWithDraft(page, tag, collection, property, confirmatio
     }
   }
   try {
-    if (!table) await survivingItem.click();
+    if (table) await selectTableRow(firstRow, tag);
+    else await survivingItem.click();
     assert.equal(await editor.inputValue(), second[property]);
     if (confirmation === 'always') {
       await remove.click();
       await dialog.waitFor({ timeout: 3000 });
     } else {
-      await form.evaluate(
-        (el, { collection, property }) => {
-          let replaced = false;
-          el.addEventListener('change', () => {
-            if (
-              !replaced &&
-              el.panelData[collection][1]?.[property] === 'Edit before replacement'
-            ) {
-              const replacement = JSON.parse(JSON.stringify(el.panelData));
-              replacement[collection][1][property] = 'Host replacement';
-              replaced = true;
-              el.data = replacement;
-            }
-            if (el.panelData[collection].length === 1) el.removalReachedReplacement = true;
-          });
-        },
-        { collection, property },
-      );
+      await replaceHostDataAfterEdit(form, collection, property);
       await queueEditAndRemove('Edit before replacement', remove);
       await survivingItem.getByText('Host replacement', { exact: true }).waitFor();
       assert.equal(await form.evaluate((el) => el.removalReachedReplacement), undefined);
       await survivingItem.click();
+      if (table) await selectTableRow(firstRow, tag);
     }
     const action =
       confirmation === 'always' ? dialog.getByRole('button', { name: 'Confirm' }) : remove;
@@ -807,7 +820,9 @@ export async function testCollectionToolbars(page, tag) {
     },
   });
   try {
-    const remove = form.getByRole('button', { name: 'Delete button', exact: true }).first();
+    const row = form.locator('[data-array-table-row]').first();
+    const remove = tableRowDelete(form, row, tag);
+    await selectTableRow(row, tag);
     await remove.and(form.locator(':disabled')).waitFor({ timeout: 5000 });
     assert.deepEqual(await form.evaluate((el) => el.panelData.sessions), data.sessions);
     await form.evaluate((el) => {

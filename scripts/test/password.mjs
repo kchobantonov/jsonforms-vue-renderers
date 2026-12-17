@@ -17,6 +17,22 @@ const passwordField = (field) =>
   field.locator('xpath=ancestor::div[contains(@class, "jsonforms-password-field")][1]');
 const clearButton = (field) =>
   passwordField(field).getByRole('button', { name: 'Clear value', exact: true });
+const nativeOtpBoxes = '.v-otp-input [data-otp-index]';
+
+async function replaceOtp(code, text, native) {
+  if (!native) return code.fill(text);
+  await code.press('ControlOrMeta+a');
+  await code.pressSequentially(text);
+}
+
+async function pasteOtp(code, text) {
+  await code.evaluate((input, text) => {
+    input.select();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', text);
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+  }, text);
+}
 
 export async function testPasswordExample(page, url, tag, webcomponent) {
   await page.setViewportSize({ width: 420, height: 880 });
@@ -34,6 +50,20 @@ export async function testPasswordExample(page, url, tag, webcomponent) {
   await clear.press('Enter');
   await clear.waitFor({ state: 'detached' });
   assert.equal(await field.inputValue(), '');
+  if (tag.endsWith('vuetify')) {
+    await page.goto(
+      `${url}#/examples/spec-kitchen-sink?drawer=false&use-webcomponent=${webcomponent}`,
+    );
+    const code = page.locator('.v-otp-input').getByLabel('Verification code', { exact: true });
+    await code.waitFor();
+    const boxes = page.locator(nativeOtpBoxes);
+    assert.equal(await boxes.count(), 6);
+    const field = await passwordField(code).boundingBox();
+    const first = await boxes.first().boundingBox();
+    const last = await boxes.last().boundingBox();
+    assert.ok(first.x >= field.x && last.x + last.width <= field.x + field.width);
+    assert.ok(first.x >= 0 && last.x + last.width <= page.viewportSize().width);
+  }
 }
 
 export async function testPasswordControls(page, tag) {
@@ -142,10 +172,10 @@ export async function testPasswordControls(page, tag) {
   await form.getByText('Verification code', { exact: true }).first().click();
   const code = form.getByLabel('Verification code', { exact: true }).and(form.locator('input'));
   const backup = form.getByLabel('Backup code', { exact: true });
-  const codeField = form.locator('.jsonforms-password-field').filter({
-    has: page.locator('.jsonforms-password-code'),
-  });
-  const codeBoxes = form.locator('.jsonforms-password-segment');
+  const codeField = passwordField(code);
+  const vuetify = tag.endsWith('vuetify');
+  const codeBoxes = codeField.locator(`.jsonforms-password-segment, ${nativeOtpBoxes}`);
+  if (vuetify) assert.equal(await codeField.locator(nativeOtpBoxes).count(), 6);
   assert.equal(await codeBoxes.count(), 6);
   assert.deepEqual(await codeBoxes.allTextContents(), ['•', '•', '•', '•', '', '']);
   assert.equal(await code.getAttribute('type'), 'password');
@@ -157,25 +187,46 @@ export async function testPasswordControls(page, tag) {
     .press('Enter');
   assert.deepEqual(await codeBoxes.allTextContents(), [...data.verificationCode, '', '']);
   await codeField.getByRole('button', { name: 'Hide password', exact: true }).press('Enter');
-  await code.fill('007');
-  await page.waitForFunction(
-    (el) => el.passwordResult?.data.verificationCode === '007',
-    await form.elementHandle(),
-  );
-  assert.equal(await code.getAttribute('aria-invalid'), 'true');
-  await code.press('Home');
+  await replaceOtp(code, '007', vuetify);
+  await page
+    .waitForFunction(
+      (el) => el.passwordResult?.data.verificationCode === '007',
+      await form.elementHandle(),
+      { timeout: 5000 },
+    )
+    .catch(async (error) => {
+      const stored = await form.evaluate((el) => el.passwordResult?.data.verificationCode);
+      throw new Error(`OTP showed ${await code.inputValue()} and committed ${stored}`, {
+        cause: error,
+      });
+    });
+  await code.and(form.locator('[aria-invalid="true"]')).waitFor({ timeout: 5000 });
+  if (vuetify) await codeBoxes.first().click();
+  else await code.press('Home');
   await code.press('ArrowRight');
   assert.equal(await code.evaluate((el) => el.selectionStart), 1);
-  assert.equal(await codeBoxes.nth(1).getAttribute('data-active'), '');
-  await code.fill('001234');
+  if (vuetify) assert.match(await codeBoxes.nth(1).getAttribute('class'), /v-field--focused/);
+  else assert.equal(await codeBoxes.nth(1).getAttribute('data-active'), '');
+  await replaceOtp(code, '001234', vuetify);
   await page.waitForFunction(
     (el) => el.passwordResult?.data.verificationCode === '001234',
     await form.elementHandle(),
   );
+  if (vuetify) {
+    await clearButton(code).press('Enter');
+    assert.ok(await code.evaluate((input) => input.getRootNode().activeElement === input));
+    await pasteOtp(code, ' 0012 ');
+    await page.waitForFunction(
+      (el) => el.passwordResult?.data.verificationCode === ' 0012 ',
+      await form.elementHandle(),
+    );
+    await replaceOtp(code, '001234', vuetify);
+  }
   await form.evaluate((el) => {
     el.config = { ...el.config, restrict: false };
   });
-  await code.fill('0012345');
+  if (vuetify) await pasteOtp(code, '0012345');
+  else await code.fill('0012345');
   await page.waitForFunction(
     (el) => el.passwordResult?.data.verificationCode === '0012345',
     await form.elementHandle(),
@@ -188,7 +239,9 @@ export async function testPasswordControls(page, tag) {
   await codeBoxes.first().waitFor();
   assert.equal(await code.inputValue(), '001234');
   assert.ok(await code.evaluate((input) => input.getRootNode().activeElement === input));
-  assert.equal(await code.evaluate((input) => input.selectionStart), 6);
+  assert.equal(await code.evaluate((input) => input.selectionEnd), 6);
+  if (vuetify) assert.match(await codeBoxes.last().getAttribute('class'), /v-field--focused/);
+  else assert.equal(await code.evaluate((input) => input.selectionStart), 6);
   assert.notEqual(await code.getAttribute('aria-invalid'), 'true');
 
   await form.evaluate((el) => {

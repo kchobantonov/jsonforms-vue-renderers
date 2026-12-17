@@ -31,7 +31,7 @@
         @blur="!open && $emit('blur')"
         :disabled="disabled"
         :icon="displayValue === undefined"
-        size="small"
+        :size="inline ? 24 : 'small'"
         variant="text"
       >
         <VAvatar
@@ -107,7 +107,7 @@ import {
   VTextField,
 } from 'vuetify/components';
 
-const props = defineProps<ColorPickerProps>();
+const props = defineProps<ColorPickerProps & { inline?: boolean }>();
 const emit = defineEmits<ColorPickerEvents>();
 const trigger = ref<InstanceType<typeof VBtn>>();
 const inspection = ref<InstanceType<typeof VSheet>>();

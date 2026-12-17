@@ -1,14 +1,7 @@
 <template>
-  <span
-    v-if="indicator"
-    class="jsonforms-container-validation-indicator"
-    data-container-validation
-    :data-validation-kind="kind ?? 'section'"
-    role="img"
-    :aria-label="label"
-    :title="label"
-    >{{ indicator.count ?? '!' }}</span
-  >
+  <slot v-if="indicator" :label="label" :attributes="attributes" :text="indicator.count ?? '!'">
+    <span v-bind="attributes" :title="label">{{ indicator.count ?? '!' }}</span>
+  </slot>
 </template>
 
 <script setup lang="ts">
@@ -29,5 +22,12 @@ const indicator = computed(() =>
   containerValidation(form.core, props.element, props.path, form.config, props.kind),
 );
 const label = computed(() => sectionValidationText(t.value, indicator.value?.count));
+const attributes = computed(() => ({
+  class: 'jsonforms-container-validation-indicator',
+  'data-container-validation': '',
+  'data-validation-kind': props.kind ?? 'section',
+  role: 'img',
+  'aria-label': label.value,
+}));
 </script>
 <style src="./containerValidation.css"></style>

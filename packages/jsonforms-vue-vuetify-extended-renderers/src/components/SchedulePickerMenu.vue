@@ -13,7 +13,7 @@
         ref="trigger"
         v-bind="props"
         type="button"
-        size="x-small"
+        :size="24"
         variant="text"
         icon="mdi-clock-outline"
         :disabled="disabled"

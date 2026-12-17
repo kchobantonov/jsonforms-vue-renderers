@@ -5,39 +5,36 @@
     :applied-options="appliedOptions"
     :is-focused="isFocused"
   >
-    <div v-if="colorInput.textEntry" class="jsonforms-color-field">
-      <ColorPicker v-if="!inlinePicker" v-bind="pickerProps" v-on="pickerEvents" />
-      <VTextField
-        :id="`${control.id}-input`"
-        :aria-label="accessibleLabel"
-        :aria-labelledby="null"
-        class="jsonforms-color-text"
-        :model-value="colorInput.text"
-        :disabled="colorInput.inputDisabled"
-        :readonly="control.readonly"
-        :placeholder="colorInput.placeholder"
-        v-bind="mergeProps(vuetifyProps('v-text-field'), colorInput.textEvents)"
-        :error-messages="colorInput.error || control.errors"
-        :label="computedLabel"
-        :hint="control.description"
-        :persistent-hint="persistentHint()"
-        :autofocus="colorInput.focusText"
-        :class="styles.control.input"
-        :required="control.required"
-        :clearable="clearable && colorInput.editable"
-        @update:model-value="colorInput.changeText($event ?? '')"
-        @focus="handleFocus"
-        @blur="flushAndBlur"
-      >
-        <template v-if="inlinePicker" #prepend-inner>
-          <InputAdornmentGroup :entries="startAdornments" edge="start" />
-          <ColorPicker v-bind="pickerProps" v-on="pickerEvents" />
-        </template>
-        <template v-if="endAdornments.length" #append-inner>
-          <InputAdornmentGroup :entries="endAdornments" edge="end" />
-        </template>
-      </VTextField>
-    </div>
+    <VTextField
+      v-if="colorInput.textEntry"
+      :id="`${control.id}-input`"
+      :aria-label="accessibleLabel"
+      :aria-labelledby="null"
+      :model-value="colorInput.text"
+      :disabled="colorInput.inputDisabled"
+      :readonly="control.readonly"
+      :placeholder="colorInput.placeholder"
+      v-bind="mergeProps(vuetifyProps('v-text-field'), colorInput.textEvents)"
+      :error-messages="colorInput.error || control.errors"
+      :label="computedLabel"
+      :hint="control.description"
+      :persistent-hint="persistentHint()"
+      :autofocus="colorInput.focusText"
+      :class="styles.control.input"
+      :required="control.required"
+      :clearable="clearable && colorInput.editable"
+      @update:model-value="colorInput.changeText($event ?? '')"
+      @focus="handleFocus"
+      @blur="flushAndBlur"
+    >
+      <template #prepend-inner>
+        <InputAdornmentGroup :entries="startAdornments" edge="start" />
+        <ColorPicker inline v-bind="pickerProps" v-on="pickerEvents" />
+      </template>
+      <template v-if="endAdornments.length" #append-inner>
+        <InputAdornmentGroup :entries="endAdornments" edge="end" />
+      </template>
+    </VTextField>
     <template v-else>
       <VLabel v-if="!appliedOptions.hideLabel" :for="control.id + '-input'" :text="computedLabel" />
       <VInput
@@ -93,10 +90,6 @@ const accessibleLabel = computed(
     control.value.label,
 );
 const { startAdornments, endAdornments } = useInputAdornments(() => appliedOptions.value);
-const inlinePicker = computed(
-  () =>
-    colorInput.textEntry && (startAdornments.value.length > 0 || endAdornments.value.length > 0),
-);
 const pickerProps = computed(() => ({
   label: accessibleLabel.value,
   ...colorInput.picker,
