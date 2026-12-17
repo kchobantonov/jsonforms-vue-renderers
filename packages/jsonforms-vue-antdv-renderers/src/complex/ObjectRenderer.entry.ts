@@ -1,18 +1,21 @@
-import { isObjectControl, rankWith, type JsonFormsRendererRegistryEntry } from '@jsonforms/core';
-import { referencedRootTester } from '@chobantonov/jsonforms-vue-renderer-common';
+import type { JsonFormsRendererRegistryEntry } from '@jsonforms/core';
+import { Button } from 'ant-design-vue';
 import {
-  isConditionalObjectControl,
+  objectControlTester,
   withRecursiveObject,
+  type RecursiveObjectButton,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import NativeObjectRenderer from './ObjectRenderer.vue';
 
-export const ObjectRenderer = withRecursiveObject(NativeObjectRenderer);
+export const recursiveObjectButton: RecursiveObjectButton = {
+  component: Button,
+  props: { htmlType: 'button' },
+};
+export const ObjectRenderer = withRecursiveObject(NativeObjectRenderer, recursiveObjectButton);
 
-const ordinary = rankWith(2, referencedRootTester(isObjectControl));
 export const objectRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: ObjectRenderer,
-  tester: (ui, schema, context) =>
-    isConditionalObjectControl(ui, schema, context) ? 5 : ordinary(ui, schema, context),
+  tester: objectControlTester,
 };
 
 export { objectRendererEntry as entry };

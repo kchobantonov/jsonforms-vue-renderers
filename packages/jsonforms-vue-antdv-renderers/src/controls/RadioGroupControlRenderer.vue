@@ -38,13 +38,7 @@
 
 <script setup lang="ts">
 import ClearableTextField from './ClearableTextField.vue';
-import {
-  isRadioChoiceEditable,
-  radioChoiceProps,
-  resolveChoiceOrientation,
-  useChoiceOptions,
-  useRadioFeedback,
-} from '@chobantonov/jsonforms-vue-renderer-common';
+import { useRadioChoice, useRadioFeedback } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import {
   rendererProps,
@@ -74,13 +68,10 @@ const {
   styles,
 } = useAntdvControl(useChoice(props as RendererProps<ControlElement>));
 const nativeOptions = computed(() => antdvProps('RadioGroup'));
-const native = computed(() => radioChoiceProps(control.value, nativeOptions.value));
-const feedback = useRadioFeedback(controlWrapper, handleFocus, handleBlur);
-const editable = computed(() => isRadioChoiceEditable(native.value));
-const choice = useChoiceOptions(control, (value) => {
-  if (editable.value) onChange(value);
-});
-const orientation = computed(() =>
-  resolveChoiceOrientation(control.value.uischema.options, control.value.config),
+const { native, editable, choice, orientation } = useRadioChoice(
+  control,
+  () => nativeOptions.value,
+  onChange,
 );
+const feedback = useRadioFeedback(controlWrapper, handleFocus, handleBlur);
 </script>

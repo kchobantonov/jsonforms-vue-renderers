@@ -3,6 +3,7 @@ import { useJsonFormsCell, useJsonFormsControl, type RendererProps } from '@json
 import { useAntdvCell } from '../cells/common';
 import { determineClearValue, useAntdvControl } from './composition';
 import { useAntdvDateInput, useAntdvDateTimeInput, useAntdvTimeInput } from './temporalInput';
+import { useTableCellLabel } from '@chobantonov/jsonforms-vue-renderer-common';
 
 const pickers = {
   date: useAntdvDateInput,
@@ -35,6 +36,7 @@ export function useAntdvTemporalCell<M extends Mode>(
   const clearValue = determineClearValue('');
   const binding = useAntdvCell(useJsonFormsCell(props), (value) => value || clearValue);
   const native = () => binding.antdvProps(mode === 'time' ? 'TimePicker' : 'DatePicker');
+  const tableCellLabel = useTableCellLabel();
   const input = pickers[mode](
     binding.cell,
     binding.appliedOptions,
@@ -42,5 +44,17 @@ export function useAntdvTemporalCell<M extends Mode>(
     clearValue,
     binding.onChange,
   ) as ReturnType<(typeof pickers)[M]>;
-  return { ...binding, ...input };
+  const inputRender: typeof input.inputRender = (attributes, render) =>
+    input.inputRender(
+      {
+        ...attributes,
+        'aria-label':
+          native()['aria-label'] ??
+          tableCellLabel() ??
+          attributes['aria-label'] ??
+          binding.cell.value.schema.title,
+      },
+      render,
+    );
+  return { ...binding, ...input, inputRender };
 }

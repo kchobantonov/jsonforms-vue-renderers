@@ -7,16 +7,23 @@ import additionalErrorsData from '@chobantonov/jsonforms-extended-spec/examples/
 import groupConfig from '@chobantonov/jsonforms-extended-spec/examples/group-layout/config.json' with { type: 'json' };
 import interpolationData from '@chobantonov/jsonforms-extended-spec/examples/label-interpolation/data.json' with { type: 'json' };
 import { branchLengthMessage } from './branch-feedback.mjs';
-import { assertEmptyPropertyActions } from './additional-properties.mjs';
+import { assertCenteredRtlDialog, assertEmptyPropertyActions } from './additional-properties.mjs';
 import { activateClear } from './clear-button.mjs';
 import { collectBrowserLineHits, mergeLineHits } from './browser-coverage.mjs';
+import { assertRequiredField } from './conditional-fields.mjs';
 import { chooseHour, clearPickerField } from './cron.mjs';
 import { selectOneOf, waitForOneOfLabel } from './oneof-select.mjs';
 import { replaceJson } from './mixed-json.mjs';
 import { mixedTreeRows } from './mixed-tree.mjs';
 import { startMixedTreeRenameComposition } from './mixed-tree-rename.mjs';
 import { finishComposition } from './text.mjs';
-import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
+import {
+  checkReadOnlySetting,
+  expectDrawerClosed,
+  restoreDemoWorkspace,
+  selectDemoSetting,
+  setDemoLocale,
+} from './demo-drawers.mjs';
 import {
   downloadDemoForm,
   importDemoForm,
@@ -27,12 +34,15 @@ import {
   testSchemaEditorDrafts,
 } from './form-document.mjs';
 import { testEmbeddedJsonCompletions } from './monaco-diagnostics.mjs';
+import { testDemoMonacoExternalSelection } from './monaco-focus.mjs';
 import { waitForMonacoSurface } from './monaco-themes.mjs';
 import { testObjectControlDemo } from './object-control-demo.mjs';
 import { testTreeMaxDepthDemo } from './tree-max-depth-demo.mjs';
 import { testJsonEditorDemo } from './json-editor-demo.mjs';
 import { testDraft07MetaschemaDemo } from './draft-07-metaschema-demo.mjs';
 import { testSpecSplitLayoutDemo } from './spec-split-layout-demo.mjs';
+import { expectRequiredSignatureFeedback } from './signature-capture.mjs';
+import { testValidatorProfileDemo } from './validator-profile-demo.mjs';
 
 const types = {
   '.html': 'text/html',
@@ -43,11 +53,12 @@ const types = {
   '.ttf': 'font/ttf',
 };
 
-function serveDemo(root) {
+function serveDemo(root, base) {
   const server = createServer((request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
-    const file = resolve(root, pathname === '/' ? 'index.html' : '.' + pathname);
-    if (!file.startsWith(root + sep)) {
+    const asset = pathname.slice(base.length);
+    const file = resolve(root, asset || 'index.html');
+    if (!pathname.startsWith(base) || !file.startsWith(root + sep)) {
       response.writeHead(404).end();
       return;
     }
@@ -71,19 +82,26 @@ export async function testExampleSources(page, url, tag, webcomponent) {
   const chooseSource = (label) =>
     tag.endsWith('-shadcn') ? source.selectOption({ label }) : selectOneOf(page, source, label);
 
-  await chooseSource('Spec examples');
+  assert.equal(await navigation.getByText('Main', { exact: true }).count(), 0);
   await search.fill('  NUMERIC CONTROLS ');
-  await navigation.getByText('Spec · Numeric Controls', { exact: true }).waitFor();
+  await navigation.getByText(/^Spec: Numeric controls\b/i).waitFor();
+  await search.fill('kitchen sink');
+  const catalogExample = navigation.getByText(/^Spec: Kitchen sink\b/);
+  await catalogExample.click();
+  await page.waitForURL((url) => url.hash.startsWith('#/examples/spec-kitchen-sink'));
+  const applicant = page.getByRole('textbox', { name: /First name/ });
+  await applicant.fill('Catalog test');
+  await applicant.press('Tab');
+  await search.fill('  NUMERIC CONTROLS ');
   await chooseSource('JSON Forms originals');
   await page.getByRole('status').getByText('No examples match your search.').waitFor();
+  assert.equal(await applicant.inputValue(), 'Catalog test');
   await search.fill('control options');
-  const original = navigation.getByText(/^(JSON Forms: )?Control Options$/);
+  const original = navigation.getByText('JSON Forms: Control Options', { exact: true });
   assert.equal(await navigation.getByText('Extended Control Options', { exact: true }).count(), 0);
   await original.click();
-  const originalPath = tag.endsWith('-vuetify') ? 'jsonforms-control-options' : 'control-options';
-  await page.waitForFunction(
-    (path) => location.hash.startsWith(`#/examples/${path}?`),
-    originalPath,
+  await page.waitForFunction(() =>
+    location.hash.startsWith('#/examples/jsonforms-control-options?'),
   );
   assert.equal(
     await navigation.locator('[aria-current="page"]').innerText(),
@@ -92,6 +110,101 @@ export async function testExampleSources(page, url, tag, webcomponent) {
 
   await chooseSource('All examples');
   await navigation.getByText('Extended Control Options', { exact: true }).waitFor();
+  await testLongExampleLabel(page, search, navigation);
+}
+
+export async function testDemoBrowserLocale(page, origin, tag, webcomponent) {
+  await page.addInitScript(() => {
+    const storageKey = 'test-browser-language';
+    Object.defineProperty(navigator, 'language', {
+      get: () => sessionStorage.getItem(storageKey) ?? 'en',
+    });
+    window.setTestBrowserLanguage = (language) => {
+      sessionStorage.setItem(storageKey, language);
+      window.dispatchEvent(new Event('languagechange'));
+    };
+  });
+  await page.goto(
+    `${origin}?fixture=browser-locale#/examples/spec-job-application?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const english = page.getByRole('textbox', { name: 'First Name', exact: true });
+  const bulgarian = page.getByRole('textbox', { name: 'Първо име', exact: true });
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const drawer = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const select = async (label) => {
+    await settings.click();
+    const locale = drawer.getByLabel('Locale', { exact: true });
+    if (tag.endsWith('-shadcn')) await locale.selectOption({ label });
+    else await selectOneOf(page, locale, label);
+    await drawer.getByRole('button', { name: 'Close settings', exact: true }).click();
+    await drawer.waitFor({ state: 'hidden' });
+  };
+  const changeBrowser = (language) =>
+    page.evaluate((value) => window.setTestBrowserLanguage(value), language);
+  await select('English (en)');
+  const originalName = await english.inputValue();
+  await english.fill('Grace');
+  await english.press('Tab');
+  await select('Browser language');
+  await changeBrowser('bg-BG');
+  await bulgarian.waitFor();
+  assert.equal(await bulgarian.inputValue(), 'Grace');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+
+  await page.reload();
+  await bulgarian.waitFor();
+  await changeBrowser('en');
+  await english.waitFor();
+  await select('English (en)');
+  await changeBrowser('bg-BG');
+  assert.equal(await english.inputValue(), originalName);
+  await changeBrowser('en');
+}
+
+async function testLongExampleLabel(page, search, navigation) {
+  const filename = `${'AnnualInvoiceReconciliation'.repeat(6)}.form.json`;
+  await importDemoForm(page, filename, { data: { message: 'Imported example' } });
+  const title = page.getByRole('heading', { level: 1, name: filename, exact: true });
+  await title.waitFor();
+  await search.fill(filename);
+  await expectWrappedLabel(navigation.getByText(filename, { exact: true }));
+  await expectWrappedLabel(title);
+
+  const menu = page.getByRole('button', { name: /^(Show|Hide|Toggle) navigation$/ });
+  const initialViewport = page.viewportSize();
+  await menu.click();
+  await page.mouse.move(0, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectWrappedLabel(title);
+  await page.waitForFunction(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await menu.click();
+  const drawer = page.getByRole('dialog', { name: 'Examples', exact: true });
+  const currentExample = drawer.locator('[aria-current="page"]');
+  await expectWrappedLabel(currentExample.getByText(filename, { exact: true }));
+  await currentExample.press('Enter');
+  await expectDrawerClosed(page, drawer, menu);
+  assert.equal(
+    await page.getByRole('textbox', { name: 'Message', exact: true }).inputValue(),
+    'Imported example',
+  );
+  await page.setViewportSize(initialViewport);
+}
+
+async function expectWrappedLabel(label) {
+  await label.waitFor();
+  assert.ok(
+    await label.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const lines = Array.from(range.getClientRects());
+      return (
+        new Set(lines.map(({ top }) => top)).size > 1 &&
+        lines.every(({ left, right }) => left >= bounds.left - 1 && right <= bounds.right + 1)
+      );
+    }),
+    'The full example name wraps inside its container',
+  );
 }
 
 export async function testInferenceExample(page, url, tag, webcomponent) {
@@ -216,11 +329,14 @@ export async function testInferenceExample(page, url, tag, webcomponent) {
   await demo.click();
   const literal = page.locator('[class$="-additional-properties-item-row"]').getByRole('textbox');
   assert.equal(await literal.inputValue(), 'Literal');
-  await literal.fill('Edited literal');
-  await literal.press('Tab');
-  await tab('Data').click();
-  await lines.filter({ hasText: /"a\.b":\s*"Edited\s+literal"/ }).waitFor();
-  await lines.filter({ hasText: /"b":\s*"Nested"/ }).waitFor();
+  const editLiteral = async (value, expectedLine) => {
+    await literal.fill(value);
+    await literal.press('Tab');
+    await tab('Data').click();
+    await lines.filter({ hasText: expectedLine }).waitFor();
+    await lines.filter({ hasText: /"b":\s*"Nested"/ }).waitFor();
+  };
+  await editLiteral('Edited literal', /"a\.b":\s*"Edited\s+literal"/);
 
   await tab('Schema').click();
   await replaceJson(
@@ -239,11 +355,7 @@ export async function testInferenceExample(page, url, tag, webcomponent) {
   );
   await apply('Schema').click();
   await demo.click();
-  await literal.fill('Referenced edit');
-  await literal.press('Tab');
-  await tab('Data').click();
-  await lines.filter({ hasText: /"a\.b":\s*"Referenced\s+edit"/ }).waitFor();
-  await lines.filter({ hasText: /"b":\s*"Nested"/ }).waitFor();
+  await editLiteral('Referenced edit', /"a\.b":\s*"Referenced\s+edit"/);
 }
 
 async function testMonacoExample(page, url, tag, webcomponent) {
@@ -260,7 +372,12 @@ async function testMonacoExample(page, url, tag, webcomponent) {
   const [response] = await Promise.all([
     page.waitForResponse((candidate) => {
       const asset = new URL(candidate.url());
-      return asset.origin === new URL(url).origin && filename.test(asset.pathname);
+      const demo = new URL(url);
+      return (
+        asset.origin === demo.origin &&
+        asset.pathname.startsWith(demo.pathname) &&
+        filename.test(asset.pathname)
+      );
     }),
     page.goto(
       `${url}?fixture=monaco#/examples/monaco-editor?drawer=false&use-webcomponent=${webcomponent}`,
@@ -332,6 +449,14 @@ export async function testTableDetailExample(page, url, tag, webcomponent) {
     `${url}?fixture=details#/examples/spec-table-row-details?drawer=false&use-webcomponent=${webcomponent}`,
   );
   const editContact = page.getByRole('button', { name: 'Edit Contact', exact: true }).first();
+  if (tag.endsWith('-shadcn')) {
+    const actionCells = page.locator('.jsonforms-shadcn-array-actions-column');
+    await actionCells.first().waitFor();
+    const alignments = await actionCells.evaluateAll((cells) =>
+      cells.map((cell) => getComputedStyle(cell).textAlign),
+    );
+    assert.ok(alignments.every((alignment) => alignment === 'center'));
+  }
   await editContact.press('Enter');
   const dialog = page.getByRole('dialog');
   await dialog.and(page.locator(':focus')).waitFor();
@@ -395,6 +520,13 @@ export async function testListLabelExample(page, url, tag, webcomponent) {
   const item = page.locator('[data-array-item="0"]:visible').filter({ hasText: 'Meridian Press' });
   await item.click();
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  if (!tag.endsWith('-vuetify')) {
+    const row = page.getByRole('listitem').filter({ has: item });
+    assert.equal(await row.evaluate((element) => getComputedStyle(element).display), 'flex');
+    if (tag.endsWith('-antdv')) {
+      assert.equal(await row.and(page.locator('.ant-list-item')).count(), 1);
+    }
+  }
 
   const editor = page.getByRole('textbox', { name: 'Name', exact: true }).filter({ visible: true });
   const longName = 'Meridian Press and Independent Publications '.repeat(12).trim();
@@ -471,6 +603,20 @@ export async function testTemplateLanguagesExample(page, url, tag, webcomponent)
   await page.getByRole('tab', { name: 'Language resolution', exact: true }).click();
   await page.getByText('Resolved by config: Grace Hopper', { exact: true }).waitFor();
   await page.locator('[data-template-diagnostic="template.unsupportedLanguage"]').waitFor();
+  if (!tag.endsWith('vuetify')) return;
+
+  for (const example of ['template-layout', 'vue-template-layout']) {
+    await page.goto(`${url}#/examples/${example}?drawer=false&use-webcomponent=${webcomponent}`);
+    const name = (label) => page.getByRole('textbox', { name: label, exact: true });
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await name('Name').fill('Grace Hopper');
+    await name('Name').press('Tab');
+    await page.getByRole('button', { name: 'BG', exact: true }).click();
+    assert.equal(await name('Име').inputValue(), 'Grace Hopper');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    assert.equal(await name('Name').inputValue(), 'Grace Hopper');
+    assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  }
 }
 export async function testBranchFeedbackExample(page, url, tag, webcomponent) {
   await page.goto(
@@ -568,6 +714,44 @@ export async function testAdditionalPropertiesExample(page, url, tag, webcompone
   await assertEmptyPropertyActions(row, tag, 'Delete property');
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   assert.equal(await row.getByRole('textbox').inputValue(), 'unnamed label');
+  if (tag.endsWith('-shadcn')) await testRtlPropertyDialog(page, row);
+}
+
+async function testRtlPropertyDialog(page, row) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await settings.click();
+  const drawer = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await drawer.getByRole('checkbox', { name: 'RTL direction' }).check();
+  assert.ok(Math.abs((await drawer.boundingBox()).x) <= 1);
+  await drawer.getByRole('button', { name: 'Close settings' }).click();
+  await expectDrawerClosed(page, drawer, settings);
+
+  await row.getByRole('button', { name: 'Rename property' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rename property' });
+  const field = dialog.getByRole('textbox', { name: 'Property name' });
+  await field.and(page.locator(':focus')).waitFor();
+  await assertCenteredRtlDialog(dialog);
+  await field.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await row.getByRole('textbox').inputValue(), 'unnamed label');
+
+  const menu = page.getByRole('button', { name: /^(Show|Toggle) navigation$/ });
+  await menu.click();
+  const navigation = page.getByRole('dialog', { name: 'Examples', exact: true });
+  await navigation.waitFor();
+  const navigationBox = await navigation.boundingBox();
+  assert.ok(Math.abs(navigationBox.x + navigationBox.width - page.viewportSize().width) <= 1);
+  await navigation.getByRole('button', { name: 'Close navigation' }).click();
+  await expectDrawerClosed(page, navigation, menu);
+
+  await page.getByRole('tab', { name: 'Config', exact: true }).click();
+  const editor = page.locator('.monaco-editor:visible');
+  await replaceJson(page, editor, '{"restrict":false}');
+  await editor
+    .locator('.view-lines')
+    .getByText(/restrict/)
+    .waitFor();
 }
 
 export async function testRecursiveTreeExample(page, url, tag, webcomponent) {
@@ -623,12 +807,7 @@ async function testRecursiveObjectExample(page, url, tag, webcomponent) {
     `${url}?fixture=recursive-object#/examples/recursive-object?drawer=false&use-webcomponent=${webcomponent}`,
   );
   const fields = page.getByRole('textbox', { name: 'Name', exact: true });
-  await fields.nth(1).waitFor();
-  assert.deepEqual(await fields.evaluateAll((inputs) => inputs.map((input) => input.value)), [
-    'Root',
-    'Leaf',
-  ]);
-  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await expectRecursiveFields(fields, tag, webcomponent);
   await page.getByRole('button', { name: 'Create object', exact: true }).click();
   await fields.nth(2).fill('Created in the demo');
   await fields.nth(2).press('Tab');
@@ -642,12 +821,7 @@ export async function testSchemaResourcesExample(page, url, tag, webcomponent) {
   );
   const fields = page.getByRole('textbox', { name: 'Node label', exact: true });
   const leaf = fields.nth(1);
-  await leaf.waitFor();
-  assert.deepEqual(await fields.evaluateAll((inputs) => inputs.map((input) => input.value)), [
-    'Root',
-    'Leaf',
-  ]);
-  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await expectRecursiveFields(fields, tag, webcomponent);
   await leaf.fill('x');
   await leaf.press('Tab');
   const feedback = page.getByText('must NOT be shorter than 2 characters', { exact: true }).first();
@@ -658,6 +832,15 @@ export async function testSchemaResourcesExample(page, url, tag, webcomponent) {
   assert.equal(await fields.first().inputValue(), 'Root');
   assert.equal(await leaf.inputValue(), 'Renamed');
   await testScopedReferenceInDemo(page, fields);
+}
+
+async function expectRecursiveFields(fields, tag, webcomponent) {
+  await fields.nth(1).waitFor();
+  assert.deepEqual(await fields.evaluateAll((inputs) => inputs.map((input) => input.value)), [
+    'Root',
+    'Leaf',
+  ]);
+  assert.equal(await fields.page().locator(tag).count(), webcomponent ? 1 : 0);
 }
 
 async function testScopedReferenceInDemo(page, fields) {
@@ -689,10 +872,13 @@ async function testScopedReferenceInDemo(page, fields) {
   await setSchema({ $dynamicRef: '#node' });
   const alert = page.getByRole('alert').filter({ hasText: '$dynamicRef: #node' });
   await alert.waitFor();
+  const unavailable = page.getByRole('status', { name: 'Schema not validated', exact: true });
+  await unavailable.waitFor();
   await fields.first().waitFor({ state: 'hidden' });
 
   await setSchema({ $ref: '#/$defs/Node' });
   await alert.waitFor({ state: 'detached' });
+  await unavailable.waitFor({ state: 'detached' });
   assert.equal(await fields.nth(1).inputValue(), 'Renamed');
 }
 
@@ -729,6 +915,10 @@ export async function testSliderExample(page, url, tag, webcomponent) {
     );
     assert.equal(await slider.getByRole('button', { name: 'Clear value' }).count(), 0);
     assert.equal(await slider.locator('[data-slider-value]').count(), 0);
+    assert.deepEqual(await slider.locator('.v-slider-track__tick-label').allTextContents(), [
+      '1',
+      '5',
+    ]);
     await label.waitFor({ state: 'hidden' });
     const track = await slider.locator('.v-slider-track').boundingBox();
     assert.ok(track);
@@ -739,6 +929,11 @@ export async function testSliderExample(page, url, tag, webcomponent) {
     await thumb.press('ArrowRight');
     await thumb.hover();
     await label.filter({ hasText: /^4$/ }).waitFor();
+    const thumbBox = await thumb.boundingBox();
+    const labelBox = await label.boundingBox();
+    assert.ok(thumbBox && labelBox);
+    assert.ok(labelBox.y + labelBox.height <= thumbBox.y);
+    assert.ok(Math.abs(labelBox.x + labelBox.width / 2 - (thumbBox.x + thumbBox.width / 2)) < 1);
     await page.mouse.down();
     try {
       // Stop between ticks to exercise dragging while the pointer is off the snapped thumb.
@@ -864,6 +1059,8 @@ export async function testChoiceClearingExample(page, url, tag, webcomponent) {
   );
   const field = page.getByRole('radio', { name: 'Express', exact: true });
   await field.waitFor();
+  const group = page.getByRole('radiogroup', { name: 'Processing speed', exact: true });
+  assert.equal(await group.getAttribute('aria-required'), 'true');
   assert.ok(await field.isChecked());
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   await field.focus();
@@ -871,6 +1068,7 @@ export async function testChoiceClearingExample(page, url, tag, webcomponent) {
   await activateClear(page, clear);
   await field.and(page.locator(':focus')).waitFor();
   assert.equal(await field.isChecked(), false);
+  assert.equal(await group.getAttribute('aria-required'), 'true');
   await clear.waitFor({ state: 'hidden' });
 }
 
@@ -1146,7 +1344,7 @@ export async function testConditionalFieldsExample(page, url, tag, webcomponent)
   const vat = field('vatNumber');
   const nickname = field('nickname');
   await page.getByRole('tab', { name: 'Generated fields', exact: true }).waitFor();
-  await vat.waitFor();
+  await assertRequiredField(vat, true, true);
   assert.equal(await vat.inputValue(), 'VAT123');
   await choose('Personal');
   await nickname.waitFor();
@@ -1361,6 +1559,95 @@ export async function testJobTheme(page, url, tag, webcomponent) {
   await schemaTab.and(page.locator('[aria-selected="true"]')).waitFor();
 }
 
+export async function testPublishedJobActions(page, url, tag, webcomponent) {
+  const shell = tag.endsWith('-vuetify') ? '.v-application' : '.app-shell';
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(
+    `${url}#/examples/spec-job-application?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const form = webcomponent ? page.locator(tag) : page;
+  const toggle = form.getByRole('button', { name: 'Toggle Theme', exact: true });
+  const firstName = form.getByRole('textbox', { name: 'First Name', exact: true });
+  const scheme = (element) => getComputedStyle(element).colorScheme;
+  const app = page.locator(shell).first();
+  await firstName.fill('Grace');
+  await firstName.press('Tab');
+  assert.equal(await firstName.evaluate(scheme), 'dark');
+  assert.equal(await app.evaluate(scheme), 'dark');
+  const language = await page.locator('html').getAttribute('lang');
+
+  await toggle.press('Enter');
+  const input = await firstName.elementHandle();
+  try {
+    await page.waitForFunction(
+      (element) => getComputedStyle(element).colorScheme === 'light',
+      input,
+    );
+    assert.equal(await app.evaluate(scheme), 'dark');
+    await form.getByRole('button', { name: 'Български', exact: true }).click();
+    const localizedName = form.getByRole('textbox', { name: 'Първо име', exact: true });
+    assert.equal(await localizedName.inputValue(), 'Grace');
+    await form.getByText('Кандидатстване за работа', { exact: true }).waitFor();
+    await form.getByText('Информация за адреса', { exact: true }).waitFor();
+    await page.getByRole('tab', { name: 'Schema', exact: true }).waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'), language);
+    await form.getByRole('button', { name: 'English', exact: true }).click();
+    assert.equal(await firstName.inputValue(), 'Grace');
+    await toggle.press('Space');
+    await page.waitForFunction(
+      (element) => getComputedStyle(element).colorScheme === 'dark',
+      input,
+    );
+    assert.equal(await app.evaluate(scheme), 'dark');
+  } finally {
+    await input.dispose();
+  }
+}
+
+export async function testPublishedFontExample(page, url, tag, webcomponent) {
+  await page.goto(
+    `${url}#/examples/spec-web-component-fonts?drawer=false&use-webcomponent=${webcomponent}`,
+  );
+  const inputs = (webcomponent ? page.locator(tag) : page).getByRole('textbox', {
+    name: 'Your name',
+    exact: true,
+  });
+  const first = inputs.first();
+  const remaining = page.locator('[data-font-form="remaining"]').getByRole('textbox');
+  const family = webcomponent ? 'Patrick Hand Shadow Form' : 'Patrick Hand Demo Form';
+  const fontFamily = (element) => getComputedStyle(element).fontFamily;
+  assert.equal(await first.inputValue(), 'Alex Morgan');
+  assert.equal(await remaining.inputValue(), 'Taylor Hayes');
+  assert.equal(await page.locator(tag).count(), webcomponent ? 2 : 0);
+  for (const input of [first, remaining]) {
+    assert.ok((await input.evaluate(fontFamily)).includes(family));
+    assert.deepEqual(
+      await input.evaluate(async (element, family) => {
+        const faces = await document.fonts.load(`16px "${family}"`, element.value);
+        return faces.map((face) => face.status);
+      }, family),
+      ['loaded'],
+    );
+  }
+  const heading = page.getByRole('heading', { name: 'JSON Forms', exact: true }).last();
+  assert.doesNotMatch(await heading.evaluate(fontFamily), /Patrick Hand/);
+  await first.fill('Ada Lovelace');
+  await first.press('Tab');
+  assert.equal(await remaining.inputValue(), 'Taylor Hayes');
+  await page.getByRole('button', { name: 'Remove first form', exact: true }).click();
+  assert.equal(await inputs.count(), 1);
+  assert.equal(await remaining.inputValue(), 'Taylor Hayes');
+  assert.ok((await remaining.evaluate(fontFamily)).includes(family));
+  assert.deepEqual(
+    await page.evaluate(
+      async (family) =>
+        (await document.fonts.load(`16px "${family}"`, 'Taylor Hayes')).map((face) => face.status),
+      family,
+    ),
+    ['loaded'],
+  );
+}
+
 async function selectJobLocale(page, vuetify, label, locale) {
   if (vuetify) {
     await page.getByRole('combobox', { name: label, exact: true }).press('Enter');
@@ -1409,15 +1696,71 @@ async function testDemoNavigation(page, url, tag, webcomponent) {
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   await page.goForward();
   await page.locator('.monaco-editor:visible .view-lines').first().waitFor();
+
+  await page.getByRole('button', { name: /^(Show|Toggle) navigation$/ }).click();
+  const navigation = page.getByRole('navigation', { name: 'Examples', exact: true });
+  await navigation.getByText(/^Spec: Numeric controls\b/i).click();
+  await page.waitForURL((url) => url.hash.startsWith('#/examples/spec-numeric-controls'));
+  assert.equal(
+    new URLSearchParams(new URL(page.url()).hash.split('?')[1]).has('active-tab'),
+    false,
+  );
+  await page.goBack();
+  await page.waitForURL(
+    (url) => url.hash.startsWith(route) && url.hash.includes('active-tab=uiSchemas'),
+  );
+  await page.locator('.monaco-editor:visible .view-lines').first().waitFor();
+  await tab('Demo').click();
+  await weight.waitFor();
+  assert.equal(await weight.inputValue(), '3.6');
+  await testResponsiveDrawerUrl(page);
+  assert.equal(await weight.inputValue(), '3.6');
+}
+
+async function testResponsiveDrawerUrl(page) {
+  const wide = page.viewportSize();
+  const compact = { width: 390, height: 844 };
+  const menu = page.getByRole('button', { name: /^(Show|Hide|Toggle) navigation$/ });
+  const drawer = page.getByRole('dialog', { name: 'Examples', exact: true });
+  const expanded = (value) => menu.and(page.locator(`[aria-expanded="${value}"]`)).waitFor();
+
+  await page.evaluate(() => {
+    const [example, query] = location.hash.split('?');
+    const params = new URLSearchParams(query);
+    params.delete('drawer');
+    location.hash = `${example}${params.size ? `?${params}` : ''}`;
+  });
+  await expanded(true);
+  const defaultUrl = page.url();
+  await page.setViewportSize(compact);
+  await expanded(false);
+  assert.equal(page.url(), defaultUrl);
+
+  await menu.click();
+  await drawer.waitFor();
+  await page.waitForURL(
+    (url) => new URLSearchParams(url.hash.split('?')[1]).get('drawer') === 'true',
+  );
+  const openUrl = page.url();
+  await page.setViewportSize(wide);
+  await expanded(true);
+  await page.setViewportSize(compact);
+  await drawer.waitFor();
+  assert.equal(page.url(), openUrl);
+
+  await page.keyboard.press('Escape');
+  await expectDrawerClosed(page, drawer, menu);
+  assert.equal(page.url(), defaultUrl);
+  await page.setViewportSize(wide);
+  await expanded(true);
 }
 
 async function testDemoSpec13(page, origin, tag, webcomponent) {
   const mode = `?drawer=false&use-webcomponent=${webcomponent}`;
   await page.goto(`${origin}#/examples/spec-signature-capture${mode}`);
-  await page.getByRole('button', { name: 'Tap to sign', exact: true }).waitFor();
-  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   const field = page.getByRole('group', { name: 'New signature', exact: true });
-  const sign = field.getByRole('button', { name: 'Tap to sign', exact: true });
+  const sign = await expectRequiredSignatureFeedback(field, /^Sign to acknowledge the workshop\.$/);
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   const draw = async () => {
     const canvas = field.locator('[data-signature-surface]');
     await canvas.waitFor();
@@ -1456,6 +1799,64 @@ export async function testDemoMonaco(page, origin, tag, webcomponent) {
   await testEmbeddedJsonExample(page, origin, tag, webcomponent);
 }
 
+export async function testDemoEditorPalette(page, origin, _tag, webcomponent) {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => {
+    self.MonacoEnvironment = { globalAPI: true };
+  });
+  await page.goto(
+    `${origin}#/examples/main?drawer=false&use-webcomponent=${webcomponent}&active-tab=data`,
+  );
+  const workspace = page.locator('.monaco-editor:visible:not([data-host-palette-probe] *)');
+  await workspace.waitFor();
+  const uri = await workspace.getAttribute('data-uri');
+  assert.ok(uri);
+  await replaceJson(page, workspace, '{"paletteProbe":');
+  const lines = workspace.locator('.view-lines');
+  await lines.getByText(/paletteProbe/).waitFor();
+  await workspace.evaluate((surface) => {
+    const { editor } = self.monaco;
+    if (!editor.getEditors().some((instance) => instance.getDomNode() === surface)) {
+      throw new Error('The Monaco API must belong to the workspace editor');
+    }
+    editor.defineTheme('host-palette-probe', {
+      base: 'vs',
+      inherit: true,
+      rules: [],
+      colors: { 'editor.background': '#314159' },
+    });
+    const host = document.createElement('div');
+    host.dataset.hostPaletteProbe = '';
+    Object.assign(host.style, {
+      position: 'fixed',
+      left: '-2000px',
+      width: '300px',
+      height: '100px',
+    });
+    document.body.append(host);
+    const sentinel = editor.create(host, { value: 'Host editor', theme: 'host-palette-probe' });
+    self.addEventListener('pagehide', () => sentinel.dispose(), { once: true });
+  });
+  const sentinel = page.locator('[data-host-palette-probe] .monaco-editor-background').first();
+  const background = () =>
+    sentinel.evaluate((element) => getComputedStyle(element).backgroundColor);
+  assert.equal(await background(), 'rgb(49, 65, 89)');
+  await waitForMonacoSurface(workspace, 'rgb(255, 255, 255)');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await waitForMonacoSurface(workspace, 'rgb(30, 30, 30)');
+  assert.equal(await background(), 'rgb(49, 65, 89)');
+  assert.equal(await workspace.getAttribute('data-uri'), uri);
+  await lines.getByText(/paletteProbe/).waitFor();
+  assert.ok(
+    await workspace.locator('textarea.inputarea').evaluate((el) => el === document.activeElement),
+  );
+  await page.getByRole('tab', { name: 'Schema', exact: true }).click();
+  await workspace.nth(1).waitFor({ state: 'hidden' });
+  await waitForMonacoSurface(workspace, 'rgb(30, 30, 30)');
+  assert.notEqual(await workspace.getAttribute('data-uri'), uri);
+  assert.equal(await background(), 'rgb(49, 65, 89)');
+}
+
 export async function testDemoAdditionalErrors(page, origin, tag, webcomponent) {
   await page.goto(
     `${origin}#/examples/spec-additional-errors?drawer=false&use-webcomponent=${webcomponent}`,
@@ -1469,10 +1870,32 @@ export async function testDemoAdditionalErrors(page, origin, tag, webcomponent) 
   await emailError.waitFor();
   await phoneError.waitFor();
   await twoErrors.waitFor();
+  const demoTab = page.getByRole('tab', { name: /^Demo\b/ });
+  const validationTrigger = (status) => (tag.endsWith('-antdv') ? status : demoTab);
+  const tooltip = page.locator('.demo-validation-tooltip:visible');
+  await validationTrigger(twoErrors).hover();
+  await tooltip.getByText(/\/contact\/email.*Server.*already registered/).waitFor();
+  await tooltip.getByText(/\/contact\/phone.*Server.*could not reach/).waitFor();
+  await report.hover();
+  await tooltip.waitFor({ state: 'hidden' });
+  await page.keyboard.press('Tab');
+  const trigger = validationTrigger(twoErrors);
+  await trigger.focus();
+  await trigger.and(page.locator(':focus-visible')).waitFor();
+  await tooltip.getByText(/\/contact\/email.*Server.*already registered/).waitFor();
 
+  await setDemoLocale(page, tag, 'bg', 'Bulgarian (bg)');
+  const localizedEmail = page.getByRole('textbox', { name: 'Имейл', exact: true });
+  const localizedPhone = page.getByText('Не успяхме да се свържем с този номер.', { exact: true });
+  await page.getByRole('button', { name: 'Изпрати (отхвърлено)', exact: true }).waitFor();
+  await page.getByText('Този адрес вече е регистриран.', { exact: true }).waitFor();
+  await localizedPhone.waitFor();
+  assert.equal(await localizedEmail.inputValue(), 'ada@example.com');
+  await localizedEmail.fill('updated@example.com');
+  await localizedEmail.press('Tab');
+  await setDemoLocale(page, tag, 'en', 'English (en)');
   const email = page.getByRole('textbox', { name: 'Email', exact: true });
-  await email.fill('updated@example.com');
-  await email.press('Tab');
+  assert.equal(await email.inputValue(), 'updated@example.com');
   await emailError.waitFor({ state: 'hidden' });
   await phoneError.waitFor();
   const oneError = page.getByRole('status', { name: 'Additional errors: 1', exact: true });
@@ -1485,7 +1908,15 @@ export async function testDemoAdditionalErrors(page, origin, tag, webcomponent) 
   const summary = page.getByRole('textbox', { name: 'Summary', exact: true });
   await summary.fill('x');
   await summary.press('Tab');
-  await page.getByRole('status', { name: 'Schema errors: 1, Additional errors: 2' }).waitFor();
+  const combinedErrors = page.getByRole('status', {
+    name: 'Schema errors: 1, Additional errors: 2',
+  });
+  await combinedErrors.waitFor();
+  await validationTrigger(combinedErrors).hover();
+  await tooltip.getByText('Schema errors', { exact: true }).waitFor();
+  await tooltip.getByText('Additional errors', { exact: true }).waitFor();
+  await tooltip.getByText(/Policy.*Monaco.*Code contains/i).waitFor();
+  await checkValidationModes(page, tag, summary, editorError, combinedErrors);
   await summary.fill('Ready');
   await summary.press('Tab');
   const editor = page.locator('.monaco-editor:visible').filter({
@@ -1507,6 +1938,32 @@ export async function testDemoAdditionalErrors(page, origin, tag, webcomponent) 
   });
   await quietEditor.locator('.squiggly-error, .squiggly-warning').first().waitFor();
   assert.equal(await page.getByRole('status', { name: /Additional errors:/ }).count(), 0);
+}
+
+async function checkValidationModes(page, tag, summary, editorError, combinedErrors) {
+  const schemaError = page.getByText('Write at least five characters.', { exact: true });
+  const select = (value, label) =>
+    selectDemoSetting(page, tag, 'Validation', value, new RegExp(`^${label}$`, 'i'));
+  await schemaError.waitFor();
+  await summary.evaluate((input) => (input.dataset.validationModeProbe = 'original'));
+
+  await select('ValidateAndHide', 'Validate and hide');
+  await schemaError.waitFor({ state: 'hidden' });
+  await combinedErrors.waitFor();
+  await editorError.waitFor();
+
+  await select('NoValidation', 'No validation');
+  await combinedErrors.waitFor({ state: 'hidden' });
+  await page
+    .getByRole('status', { name: 'Additional errors: 2, Schema not validated', exact: true })
+    .waitFor();
+  await editorError.waitFor();
+
+  await select('ValidateAndShow', 'Validate and show');
+  await combinedErrors.waitFor();
+  await schemaError.waitFor();
+  assert.equal(await summary.inputValue(), 'x');
+  assert.equal(await summary.getAttribute('data-validation-mode-probe'), 'original');
 }
 
 export async function testDemoHostSwitch(page, origin, tag, webcomponent) {
@@ -1665,14 +2122,13 @@ async function testShadcnNavigationShell(page, origin) {
   await page.getByRole('button', { name: 'Open Demo' }).click();
   await page.getByRole('button', { name: 'Show form only' }).click();
   await page.getByRole('tablist', { name: 'Example workspace' }).waitFor({ state: 'hidden' });
-  const restore = page.getByRole('button', { name: 'Show full app' });
-  assert.equal(await restore.getAttribute('aria-pressed'), 'true');
-  await restore.click();
+  await restoreDemoWorkspace(page);
   const menu = page.getByRole('button', { name: 'Toggle navigation' });
   await menu.click();
   const search = page.getByRole('searchbox', { name: 'Search examples' });
   await search.fill('no example with this name');
   await page.getByRole('status').getByText('No examples match your search.').waitFor();
+  await page.getByLabel('Example source', { exact: true }).selectOption({ label: 'All examples' });
   await search.fill('Main');
   assert.equal(
     await page
@@ -1714,7 +2170,7 @@ async function testShadcnNavigationShell(page, origin) {
   await page.getByText('More Forms. Less Code.', { exact: true }).waitFor();
 }
 
-async function testWorkspacePanels(page, origin, tag, webcomponent) {
+export async function testWorkspacePanels(page, origin, tag, webcomponent) {
   await page.evaluate(
     (key) => {
       localStorage.setItem(key, JSON.stringify('demo-and-data'));
@@ -1760,19 +2216,37 @@ async function testWorkspacePanels(page, origin, tag, webcomponent) {
   await divider.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Show full app' }).press('Enter');
   await divider.and(page.locator(`[aria-valuenow="${after}"]`)).waitFor();
+
+  await page.setViewportSize({ width: 900, height: 880 });
+  await page.getByRole('button', { name: /^(Show|Toggle) navigation$/ }).click();
+  await divider.waitFor({ state: 'hidden' });
+  await expectStackedWorkspace(page, split);
+  await page.getByRole('button', { name: /^(Hide|Toggle) navigation$/ }).click();
+  await divider.and(page.locator(`[aria-valuenow="${after}"]`)).waitFor();
+  await page.setViewportSize({ width: 1280, height: 880 });
+
   if (tag.endsWith('-antdv')) {
     await testAntdvSplitterDirection(page, divider, split.locator('.demo-splitter-main'), dataPane);
   }
   await page.setViewportSize({ width: 640, height: 880 });
   await divider.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => {
-    const main = document.querySelector('.demo-splitter-main')?.getBoundingClientRect();
-    const data = document.querySelector('.demo-splitter-data')?.getBoundingClientRect();
-    return main && data && data.y >= main.bottom - 1;
-  });
+  await expectStackedWorkspace(page, split);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Read-only', exact: true }).click();
   await page.waitForFunction(() => window.location.hash.includes('read-only=true'));
+}
+
+async function expectStackedWorkspace(page, split) {
+  const frame = await split.elementHandle();
+  try {
+    await page.waitForFunction((element) => {
+      const main = element.querySelector('.demo-splitter-main')?.getBoundingClientRect();
+      const data = element.querySelector('.demo-splitter-data')?.getBoundingClientRect();
+      return main && data && data.y >= main.bottom - 1;
+    }, frame);
+  } finally {
+    await frame.dispose();
+  }
 }
 
 async function testWorkspaceLayoutSwitch(page, tag, split, editor) {
@@ -1816,6 +2290,12 @@ async function testAntdvSplitterDirection(page, divider, formPane, dataPane) {
   await drawer.getByRole('button', { name: 'Close settings', exact: true }).click();
   await drawer.waitFor({ state: 'hidden' });
   assert.ok((await formPane.boundingBox()).x > (await dataPane.boundingBox()).x);
+  assert.equal(
+    await dataPane
+      .locator('.view-lines')
+      .evaluate((element) => getComputedStyle(element).direction),
+    'ltr',
+  );
 
   const before = Number(await divider.getAttribute('aria-valuenow'));
   await divider.press('ArrowLeft');
@@ -1879,6 +2359,7 @@ async function runDemoExamples(page, host, hits) {
   }
 
   if (hits) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+  await run(testExampleSources);
   await run(testDemoNavigation);
   await run(testInferenceExample);
   await run(testJsonEditorDemo);
@@ -1933,6 +2414,11 @@ async function runDemoExamples(page, host, hits) {
     testRegistryEditor,
     testSchemaEditorDrafts,
     testJobTheme,
+    testPublishedJobActions,
+    testPublishedFontExample,
+    testValidatorProfileDemo,
+    testDemoMonacoExternalSelection,
+    testDemoBrowserLocale,
   ]) {
     await run(example);
   }
@@ -1970,12 +2456,12 @@ ${pageText.slice(-1000)}`,
   }
 }
 
-export async function testDemoHosts(browser, hits, focused, families = demoFamilies) {
+export async function testDemoHosts(browser, hits, focused, families = demoFamilies, base = '/') {
   for (const family of families) {
     const tag = `jsonforms-vue-${family}`;
     const root = resolve('apps', `${tag}-demo`, 'dist');
-    const server = await serveDemo(root);
-    const origin = `http://127.0.0.1:${server.address().port}/`;
+    const server = await serveDemo(root, base);
+    const origin = `http://127.0.0.1:${server.address().port}${base}`;
     try {
       for (const webcomponent of [false, true]) {
         await verifyDemoHost(browser, { family, root, origin, tag, webcomponent }, hits, focused);

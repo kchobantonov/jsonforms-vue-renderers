@@ -1,6 +1,6 @@
 import type { JsonSchema } from '@jsonforms/core';
 import type { languages } from 'monaco-editor';
-import { watchEffect, type Ref } from 'vue';
+import { watch, type Ref } from 'vue';
 
 type JsonDefaults = Pick<
   typeof languages.json.jsonDefaults,
@@ -13,22 +13,23 @@ export function useMonacoJsonSchema(
   modelUri: Readonly<Ref<string | undefined>>,
   schema: () => JsonSchema | undefined,
 ) {
-  watchEffect((cleanup) => {
-    const service = defaults();
-    const resource = modelUri.value;
-    const value = schema();
-    if (!service || !resource || value === undefined) return;
+  watch(
+    [defaults, modelUri, schema],
+    ([service, resource, value], _, cleanup) => {
+      if (!service || !resource || value === undefined) return;
 
-    const uri = `${resource}.form-schema.json`;
-    const options = service.diagnosticsOptions;
-    const schemas = [...(options.schemas ?? []), { uri, fileMatch: [resource], schema: value }];
-    service.setDiagnosticsOptions({ ...options, schemas });
-    cleanup(() => {
-      const current = service.diagnosticsOptions;
-      service.setDiagnosticsOptions({
-        ...current,
-        schemas: (current.schemas ?? []).filter((entry) => entry.uri !== uri),
+      const uri = `${resource}.form-schema.json`;
+      const options = service.diagnosticsOptions;
+      const schemas = [...(options.schemas ?? []), { uri, fileMatch: [resource], schema: value }];
+      service.setDiagnosticsOptions({ ...options, schemas });
+      cleanup(() => {
+        const current = service.diagnosticsOptions;
+        service.setDiagnosticsOptions({
+          ...current,
+          schemas: (current.schemas ?? []).filter((entry) => entry.uri !== uri),
+        });
       });
-    });
-  });
+    },
+    { immediate: true },
+  );
 }

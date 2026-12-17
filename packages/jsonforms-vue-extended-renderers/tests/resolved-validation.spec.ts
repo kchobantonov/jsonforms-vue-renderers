@@ -69,6 +69,7 @@ it('publishes combined validity from a direct Vue form as editor state changes',
   });
   const onValidityChange = vi.fn();
   const emit = vi.fn();
+  let readContext!: () => FormContext;
   const wrapper = mount(
     defineComponent(() => {
       const host = useResolvedJsonForms({
@@ -77,12 +78,14 @@ it('publishes combined validity from a direct Vue form as editor state changes',
         createAjv: (i18n, dialect) => createAjv(i18n, undefined, dialect),
         onValidityChange,
       });
+      readContext = () => host.context.value;
       return () =>
         h(JsonForms, { ...host.properties.value, ref: host.formInstance, onChange: host.onChange });
     }),
   );
   try {
     await flushPromises();
+    expect(onValidityChange).toHaveBeenCalledOnce();
     expect(onValidityChange.mock.lastCall?.[0]).toMatchObject({ current: true, valid: true });
     emit.mockClear();
     blocked.value = true;
@@ -97,6 +100,20 @@ it('publishes combined validity from a direct Vue form as editor state changes',
       errors: [{ keyword: 'minLength' }],
       additionalErrors: [],
       valid: false,
+    });
+    onValidityChange.mockClear();
+    state.validationMode = 'ValidateAndHide';
+    await flushPromises();
+    expect(onValidityChange.mock.lastCall?.[0]).toMatchObject({
+      current: true,
+      valid: false,
+      errors: [{ keyword: 'minLength' }],
+    });
+    state.additionalErrors = [{ keyword: 'server', instancePath: '', schemaPath: '', params: {} }];
+    await flushPromises();
+    expect(readContext()).toMatchObject({
+      errors: [{ keyword: 'minLength' }],
+      additionalErrors: [{ keyword: 'server' }],
     });
   } finally {
     wrapper.unmount();

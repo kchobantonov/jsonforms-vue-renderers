@@ -1,8 +1,95 @@
 import assert from 'node:assert/strict';
+import { finishComposition, startComposition } from './text.mjs';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
-import { mountTemplateForm } from './template-composition.mjs';
+import { assertValidFormData, mountTemplateForm } from './template-composition.mjs';
 
 const originalText = behavior.find(({ id }) => id === 'native-input-original-text');
+
+export async function testTemporalFormatApplicability(page, tag) {
+  const formats = ['date', 'date-time', 'time'];
+  const fields = ['a', 'b', 'c'];
+  const quantity = { $ref: '#/definitions/quantity' };
+  const properties = Object.fromEntries(fields.map((key) => [key, quantity]));
+  const conflicts = [
+    ['day', 'date', 'date-time', '2026-10-21'],
+    ['moment', 'date-time', 'time', '2026-10-21T09:30:00Z'],
+    ['clock', 'time', 'color', '09:30:00Z'],
+    ['secret', 'date', 'password', '2026-10-21'],
+  ];
+  const stringData = Object.fromEntries(conflicts.map(([key, , , value]) => [key, value]));
+  const data = { ...stringData, a: 17, b: 18, c: 19, rows: [{ a: 20, b: 21, c: 22 }] };
+  const options = (format, placeholder) => ({ format, placeholder });
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      definitions: { quantity: { type: 'integer' } },
+      properties: {
+        ...properties,
+        ...Object.fromEntries(conflicts.map(([key, format]) => [key, { type: 'string', format }])),
+        rows: { type: 'array', items: { type: 'object', properties } },
+      },
+    },
+    data,
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        ...fields.map((key, index) => ({
+          type: 'Control',
+          scope: `#/properties/${key}`,
+          options: options(formats[index], `Quantity ${key}`),
+        })),
+        ...conflicts.map(([key, , format]) => ({
+          type: 'Control',
+          scope: `#/properties/${key}`,
+          options: {
+            ...options(format, `Format conflict ${key}`),
+            dateFormat: 'YYYY-MM-DD',
+            dateTimeFormat: 'YYYY-MM-DD HH:mm',
+            timeFormat: 'HH:mm',
+          },
+        })),
+        {
+          type: 'Control',
+          scope: '#/properties/rows',
+          options: {
+            table: true,
+            cells: Object.fromEntries(
+              fields.map((key, index) => [key, options(formats[index], `Cell ${key}`)]),
+            ),
+          },
+        },
+      ],
+    },
+  });
+  try {
+    assert.deepEqual(await form.evaluate((el) => el.latestData), data);
+    for (const [index, key] of fields.entries()) {
+      for (const [prefix, current, updated] of [
+        ['Quantity', data[key], 31 + index],
+        ['Cell', data.rows[0][key], 41 + index],
+      ]) {
+        const input = form.getByPlaceholder(`${prefix} ${key}`, { exact: true });
+        assert.equal(await input.inputValue(), String(current));
+        await input.fill(String(updated));
+        await input.press('Tab');
+      }
+    }
+    const conflict = (key) => form.getByPlaceholder(`Format conflict ${key}`, { exact: true });
+    assert.equal(await conflict('day').inputValue(), stringData.day);
+    assert.match(await conflict('moment').inputValue(), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    assert.match(await conflict('clock').inputValue(), /^\d{2}:\d{2}$/);
+    assert.equal(await conflict('secret').getAttribute('type'), 'password');
+    await assertValidFormData(form, {
+      ...stringData,
+      a: 31,
+      b: 32,
+      c: 33,
+      rows: [{ a: 41, b: 42, c: 43 }],
+    });
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
 
 export async function testTemporalSaveFormats(page, tag) {
   const data = {
@@ -159,7 +246,7 @@ async function mountDate(page, tag, restrict, table = false, mask = false, views
           scope: '#',
           options: {
             table: true,
-            ...(tag.endsWith('vuetify')
+            ...(tag.endsWith('vuetify') && table !== 'plain'
               ? { variant: 'ag-grid', agGridOptions: { animateRows: false } }
               : {}),
             cells: { to: form.uischema.elements[0].options },
@@ -194,8 +281,21 @@ function calendarDate(form, tag, date) {
 }
 
 async function openCalendar(form, field, tag) {
-  if (!tag.endsWith('antdv')) await form.getByRole('button', { name: 'Choose date' }).click();
-  else await field.click();
+  if (tag.endsWith('vuetify')) {
+    await vuetifyCalendarTrigger(field).click();
+  } else if (tag.endsWith('antdv')) {
+    await field.click();
+  } else {
+    await form.getByRole('button', { name: 'Choose date' }).click();
+  }
+}
+
+function vuetifyCalendarTrigger(field) {
+  return field
+    .locator(
+      'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " v-input ")][1]',
+    )
+    .getByRole('button', { name: 'Choose date', exact: true });
 }
 
 async function isDateDisabled(locator) {
@@ -249,12 +349,11 @@ export async function testLiteralDateBounds(page, tag) {
     assert.equal(await isDateDisabled(day('21')), true);
     assert.equal(await isDateDisabled(day('23')), true);
     await day('22').click();
-    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+    await assertValidFormData(form, {
       limit: '2026-10-22',
       limitEnd: '2026-10-22',
       'booking.date': '2026-10-22',
     });
-    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
   } finally {
     await form.evaluate((el) => el.remove());
   }
@@ -300,10 +399,7 @@ async function testEncodedTemporalReference(page, tag) {
 
 async function testDateDraft(form, field) {
   const action = form.getByRole('button', { name: 'Read booking date' });
-  await field.fill('2026-02-31');
-  await field.press('Tab');
-  assert.equal(await field.inputValue(), '2026-02-31');
-  assert.equal(await field.getAttribute('aria-invalid'), 'true');
+  await assertInvalidDateDraft(field);
   await form.getByText('Enter a valid date.', { exact: true }).waitFor();
   assert.equal(await form.evaluate((el) => el.dateChange.data.booking.to), '2026-10-22');
   await action.evaluate(async (el) => {
@@ -320,28 +416,8 @@ async function testDateDraft(form, field) {
   );
 }
 
-async function startDateComposition(field) {
-  await field.evaluate((input) => {
-    input.focus();
-    input.dispatchEvent(
-      new CompositionEvent('compositionstart', { bubbles: true, composed: true }),
-    );
-    input.value = '未完成';
-    input.dispatchEvent(
-      new InputEvent('input', { bubbles: true, composed: true, isComposing: true }),
-    );
-  });
-}
-
-function finishDateComposition(field) {
-  return field.evaluate((input) => {
-    input.value = '2026-10-23';
-    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, composed: true }));
-  });
-}
-
 async function testDateComposition(page, form, field) {
-  await startDateComposition(field);
+  await startComposition(field, '未完成');
   const action = form.getByRole('button', { name: 'Read booking date' });
   await action.evaluate(async (el) => {
     el.click();
@@ -352,12 +428,12 @@ async function testDateComposition(page, form, field) {
   assert.equal(await form.evaluate((el) => el.dateChange.data.booking.to), '2026-10-22');
   assert.deepEqual(await form.evaluate((el) => el.dateActions), []);
 
-  await finishDateComposition(field);
+  await finishComposition(field, '2026-10-23');
   await page.waitForFunction(
     (element) => element.dateChange?.data.booking.to === '2026-10-23',
     await form.elementHandle(),
   );
-  await startDateComposition(field);
+  await startComposition(field, '未完成');
   await form.evaluate((element) => {
     element.data = { booking: { from: '2026-10-22', to: '2026-10-22' } };
   });
@@ -365,7 +441,7 @@ async function testDateComposition(page, form, field) {
     (element) => element.dateChange?.data.booking.to === '2026-10-22',
     await form.elementHandle(),
   );
-  await finishDateComposition(field);
+  await finishComposition(field, '2026-10-23');
   assert.equal(await field.inputValue(), '2026-10-22');
   assert.equal(await form.evaluate((el) => el.dateChange.data.booking.to), '2026-10-22');
 }
@@ -505,23 +581,67 @@ export async function testVuetifyStagedDateCell(page, tag) {
   if (!tag.endsWith('vuetify')) return;
   await checkVuetifyMovingDateBounds(page, tag, false);
   await checkVuetifyMovingDateBounds(page, tag, true);
+  await testVuetifyDateModeChange(page, tag);
+}
+
+export async function testVuetifyDateModeChange(page, tag) {
+  if (!tag.endsWith('vuetify')) return;
+  for (const table of [false, 'plain', true]) {
+    await testDateModeChange(page, tag, table);
+  }
+}
+
+async function testDateModeChange(page, tag, table) {
+  const { form, field } = await mountDate(page, tag, true, table, false, undefined, true);
+  const apply = form.getByRole('button', { name: 'Apply date', exact: true });
+  const stored = () => storedBookingDate(form, table);
+  const setMode = (showActions) =>
+    form.evaluate(
+      (el, { table, showActions }) => {
+        const ui = structuredClone(el.uischema);
+        const options = table ? ui.options.cells.to : ui.elements[0].options;
+        options.showActions = showActions;
+        el.uischema = ui;
+      },
+      { table, showActions },
+    );
+  try {
+    await openCalendar(form, field, tag);
+    await calendarDate(form, tag, '2026-10-22').click();
+    await apply.and(form.locator(':enabled')).waitFor();
+    assert.equal(await stored(), '2026-10-21');
+    await setMode(false);
+    await apply.waitFor({ state: 'hidden' });
+    assert.equal(await stored(), '2026-10-21');
+
+    await setMode(true);
+    if (!(await calendarDate(form, tag, '2026-10-22').isVisible())) {
+      await openCalendar(form, field, tag);
+    }
+    await apply.waitFor();
+    assert.equal(await apply.isDisabled(), true, `date ${table || 'field'} reused a draft`);
+    await calendarDate(form, tag, '2026-10-23').click();
+    await apply.click();
+    await apply.waitFor({ state: 'hidden' });
+    assert.equal(await stored(), '2026-10-23');
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+function storedBookingDate(form, table) {
+  return form.evaluate((el, table) => {
+    const data = el.dateChange.data;
+    return table ? data[0].to : data.booking.to;
+  }, table);
 }
 
 async function checkVuetifyMovingDateBounds(page, tag, table) {
   const { form, field } = await mountDate(page, tag, true, table, false, undefined, true);
-  const trigger = field
-    .first()
-    .locator(
-      'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " v-input ")][1]',
-    )
-    .getByRole('button', { name: 'Choose date', exact: true });
+  const trigger = vuetifyCalendarTrigger(field.first());
   const apply = form.getByRole('button', { name: 'Apply date', exact: true });
   const rangeFeedback = form.getByText('Select a date within the allowed range.', { exact: true });
-  const stored = () =>
-    form.evaluate((el, table) => {
-      const data = el.dateChange.data;
-      return table ? data[0].to : data.booking.to;
-    }, table);
+  const stored = () => storedBookingDate(form, table);
   const setLowerBound = (from) =>
     form.evaluate(
       (el, { from, table }) => {
@@ -653,14 +773,18 @@ async function testDateCell(page, tag) {
       await form.elementHandle(),
     );
   }
-  await startDateComposition(field);
+  await startComposition(field, '未完成');
   assert.equal(await field.inputValue(), '未完成');
   assert.equal(await form.evaluate((el) => el.dateChange.data[0].to), '2026-10-23');
-  await finishDateComposition(field);
+  await finishComposition(field, '2026-10-23');
   assert.equal(await field.inputValue(), '2026-10-23');
+  await assertInvalidDateDraft(field);
+  assert.equal(await form.evaluate((el) => el.dateChange.data[0].to), '2026-10-23');
+}
+
+async function assertInvalidDateDraft(field) {
   await field.fill('2026-02-31');
   await field.press('Tab');
   assert.equal(await field.inputValue(), '2026-02-31');
   assert.equal(await field.getAttribute('aria-invalid'), 'true');
-  assert.equal(await form.evaluate((el) => el.dateChange.data[0].to), '2026-10-23');
 }

@@ -23,8 +23,8 @@
                 part="json-forms"
                 :state="state as JsonFormsProps"
                 :vuetify-config="vuetifyConfig"
-                @change="onChange"
-                @validity-change="$emit('validity-change', $event)"
+                @change="emitFormEvent('change', $event)"
+                @validity-change="emitFormEvent('validity-change', $event)"
               ></resolved-json-forms>
 
               <slot-element name="form-footer">
@@ -55,6 +55,7 @@ import {
   jsonObjectValidator,
   normalizeJson,
   useWebComponentChrome,
+  useWebComponentEvents,
   useWebComponentForm,
   useWebComponentPresentation,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
@@ -149,7 +150,8 @@ export default defineComponent({
       type: String,
     },
   },
-  setup(props, { emit }) {
+  setup(props) {
+    const emitFormEvent = useWebComponentEvents();
     const app = getCurrentInstance()?.appContext.app;
     const vuetifyOptions = computed<VuetifyOptions | undefined>(() => {
       const options = normalizeJson(props.vuetifyOptions);
@@ -184,7 +186,7 @@ export default defineComponent({
       renderers,
       cells,
       locale: localeRef,
-      emit,
+      emit: emitFormEvent,
     });
 
     const themeInstance = useTheme();
@@ -193,18 +195,20 @@ export default defineComponent({
       return typeof options === 'object' ? options : undefined;
     });
 
+    const preferredTheme = computed(() => themeOptions.value?.defaultTheme ?? 'system');
     const theme = computed(() => {
       const preferDark = effectiveDark.value;
-      const defaultTheme = themeOptions.value?.defaultTheme;
-      const preferred = preferDark ? 'dark' : 'light';
-      const themes = themeInstance.themes.value;
+      if (preferredTheme.value === 'system') return preferDark ? 'dark' : 'light';
+      const themes = themeInstance.computedThemes.value;
       return getLightDarkTheme(
         preferDark,
-        defaultTheme && defaultTheme !== 'system' ? defaultTheme : preferred,
+        preferredTheme.value,
         (name) => Object.prototype.hasOwnProperty.call(themes, name),
-        (name) => themes[name].dark ?? false,
+        (name) => themes[name].dark,
       );
     });
+
+    watch(theme, (name) => void themeInstance.change(name, false), { immediate: true });
 
     const stylesheetId = computed(
       () => themeOptions.value?.stylesheetId ?? 'vuetify-theme-stylesheet',
@@ -232,10 +236,6 @@ export default defineComponent({
       bundledFonts,
     });
 
-    const onChange = (event: any) => {
-      emit('change', event);
-    };
-
     // ===== Vuetify-specific watchers =====
     watch(rtlEnabled, (rtl) => (appStore.rtl = rtl));
     watch(locale, (value) => (appStore.locale = value));
@@ -257,7 +257,6 @@ export default defineComponent({
         } finally {
           scope.stop();
         }
-        themeInstance.global.name.value = theme.value;
       },
       { deep: true },
     );
@@ -271,7 +270,7 @@ export default defineComponent({
       vuetifyConfig,
       customStyleToUse,
       vuetifyThemeCss,
-      onChange,
+      emitFormEvent,
     };
   },
 });

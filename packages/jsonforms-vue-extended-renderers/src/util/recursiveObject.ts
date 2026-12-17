@@ -27,6 +27,8 @@ type Boundary = {
 
 const objectBoundary: InjectionKey<Boundary> = Symbol('recursive object boundary');
 
+export type RecursiveObjectButton = { component: Component; props: Record<string, unknown> };
+
 function repeatedObject(previous: Boundary | undefined, current: Boundary) {
   const { schema, path, uischema } = current.location();
   let nested = false;
@@ -39,7 +41,10 @@ function repeatedObject(previous: Boundary | undefined, current: Boundary) {
   return nested ? 'nested' : undefined;
 }
 
-export function withRecursiveObject<T extends Component>(renderer: T): T {
+export function withRecursiveObject<T extends Component>(
+  renderer: T,
+  button?: RecursiveObjectButton,
+): T {
   return defineComponent({
     name: 'RecursiveObjectBoundary',
     inheritAttrs: false,
@@ -51,19 +56,18 @@ export function withRecursiveObject<T extends Component>(renderer: T): T {
       provide(objectBoundary, boundary);
       const repetition = computed(() => repeatedObject(parent, boundary));
       const disabled = computed(() => !control.value.enabled || control.value.readonly);
+      const needsCreation = computed(
+        () => repetition.value === 'nested' && control.value.data === undefined,
+      );
 
       function create() {
-        const { visible, path, data, schema, rootSchema } = control.value;
-        if (!visible || disabled.value || data !== undefined || repetition.value !== 'nested')
-          return;
+        const { visible, path, schema, rootSchema } = control.value;
+        if (!visible || disabled.value || !needsCreation.value) return;
         handleChange(path, createDefaultValue(schema, rootSchema));
       }
 
       return () => {
-        if (
-          !repetition.value ||
-          (repetition.value === 'nested' && control.value.data !== undefined)
-        )
+        if (repetition.value !== 'cycle' && !needsCreation.value)
           return h(renderer, { ...attrs, ...props });
         const { visible, label, description, errors } = control.value;
         return visible
@@ -74,6 +78,7 @@ export function withRecursiveObject<T extends Component>(renderer: T): T {
               errors,
               cycle: repetition.value === 'cycle',
               disabled: disabled.value,
+              button,
               onCreate: create,
             })
           : null;

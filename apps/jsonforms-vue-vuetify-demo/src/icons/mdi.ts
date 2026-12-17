@@ -8,6 +8,7 @@ const aliases: ExampleIconAliases = {
   rtl: 'mdi-format-pilcrow-arrow-left',
   palette: 'mdi-palette',
   settings: 'mdi-cog',
+  validationSummary: 'mdi-alert-circle-outline',
   formatText: 'mdi-format-text',
   iconFormWrapperShow: 'mdi-fullscreen-exit',
   iconFormWrapperHide: 'mdi-fullscreen',

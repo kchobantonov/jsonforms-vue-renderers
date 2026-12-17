@@ -8,7 +8,11 @@ import { chromium } from 'playwright';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import { testAntdvShell } from './test/antdv-shell.mjs';
 import { testSpecButtonActionsDemo } from './test/button-actions-demo.mjs';
-import { testRegistryEditor, testSchemaEditorDrafts } from './test/form-document.mjs';
+import {
+  testRegistryEditor,
+  testSchemaEditorDrafts,
+  testWorkspaceSchema,
+} from './test/form-document.mjs';
 import {
   testAdditionalProperties,
   testAdditionalPropertyNameValidation,
@@ -33,7 +37,9 @@ import {
   testListLabelExample,
   testDemoNavigation,
   testExampleSources,
+  testDemoBrowserLocale,
   testDemoMonaco,
+  testDemoEditorPalette,
   testDemoAdditionalErrors,
   testDemoHostSwitch,
   testDemoSpec13,
@@ -41,10 +47,13 @@ import {
   testEditorDetailsExample,
   testSchemaResourcesExample,
   testDemoWorkspace,
+  testWorkspacePanels,
   testShadcnWorkspace,
   testMixedDemo,
   testOneOfExample,
   testJobTheme,
+  testPublishedJobActions,
+  testPublishedFontExample,
   testTemplateLanguagesExample,
   testAdditionalPropertiesExample,
   testInferenceExample,
@@ -68,8 +77,10 @@ import {
 import {
   testLiteralDateBounds,
   testTemporalDate,
+  testTemporalFormatApplicability,
   testTemporalSaveFormats,
   testVuetifyStagedDateCell,
+  testVuetifyDateModeChange,
 } from './test/temporal-date.mjs';
 import { testReadonlyTemporal, testTemporalClearing } from './test/temporal-clearing.mjs';
 import { testTemporalMask } from './test/temporal-mask.mjs';
@@ -97,12 +108,13 @@ import {
 } from './test/presentation.mjs';
 import { testAdapterOperationPolicy } from './test/adapter-operation-policy.mjs';
 import {
+  mountTemplateForm,
   testTemplateComposition,
   testRactiveEngineUnavailable,
   testVueTemplateEngineUnavailable,
 } from './test/template-composition.mjs';
 import { testConditionalTemplate } from './test/conditional-template.mjs';
-import { testConditionalFields } from './test/conditional-fields.mjs';
+import { testConditionalFields, testRequiredMarkers } from './test/conditional-fields.mjs';
 import { testCategorization } from './test/categorization.mjs';
 import { testSchemaInference } from './test/schema-inference.mjs';
 import { testUnrestrictedArray } from './test/unrestricted-array.mjs';
@@ -111,7 +123,12 @@ import { testRuleIsolation } from './test/rule-isolation.mjs';
 import { testValidatorTransforms } from './test/validator-transforms.mjs';
 import { testComputedDefaults } from './test/computed-defaults.mjs';
 import { testGroupCollectionIndicators, testGroupRegions } from './test/group-regions.mjs';
-import { testArrayPanel, testCollectionRemoval } from './test/array-panel.mjs';
+import {
+  testArrayPanel,
+  testCollectionRemoval,
+  testCollectionReorderPermissions,
+  testCollectionToolbars,
+} from './test/array-panel.mjs';
 import { testCollectionItemValidation } from './test/collection-item-validation.mjs';
 import { testCollectionErrorSummary } from './test/collection-error-summary.mjs';
 import {
@@ -130,12 +147,21 @@ import { testCompositeDialogActions } from './test/composite-dialog-actions.mjs'
 import { testComposedTableCells } from './test/composed-table-cells.mjs';
 import { testArrayInitialization } from './test/array-initialization.mjs';
 import { testCompositeEmptyDialect } from './test/composite-empty.mjs';
-import { testTableColumns } from './test/table-columns.mjs';
 import {
+  testGridColumnVariants,
+  testTableColumns,
+  testTableColumnLabels,
+} from './test/table-columns.mjs';
+import {
+  testDemoGrid,
+  testDemoGridTheme,
   testGridAutoPageSize,
   testGridMutationPermissions,
   testGridErrorAfterEdit,
   testGridPagination,
+  testGridTheme,
+  testOrdinaryPagination,
+  testTableErrorAfterEdit,
   testTablePagination,
 } from './test/table-pagination.mjs';
 import { testTableSummaries } from './test/table-summaries.mjs';
@@ -147,24 +173,33 @@ import {
   testEnclosingChoiceDiscriminator,
 } from './test/choice-cards.mjs';
 import {
+  testChoiceCellLabels,
   testChoiceClearing,
   testChoiceClearingTouch,
+  testClearWithReplacedRadioOptions,
   testNativeDropdownPermissions,
   testRadioFeedback,
   testNativeRadioPermissions,
 } from './test/choice-clearing.mjs';
-import { testChoiceGroups } from './test/choice-groups.mjs';
+import { testChoiceGroups, testChoiceRequired } from './test/choice-groups.mjs';
 import { testChoiceIdentity, testChoiceSearch } from './test/choice-identity.mjs';
 import { testMixedSelection } from './test/mixed-selection.mjs';
 import { selectOneOf } from './test/oneof-select.mjs';
 import { testMixedJson } from './test/mixed-json.mjs';
 import { testMonacoWorkerAssets } from './test/monaco-workers.mjs';
 import {
+  testDemoMonacoExternalSelection,
   testMonacoConvertedDraft,
+  testMonacoExternalSelection,
   testMonacoInitialFocus,
   testMonacoPermissions,
 } from './test/monaco-focus.mjs';
-import { testMonacoDiagnostics, testMonacoJsonString } from './test/monaco-diagnostics.mjs';
+import {
+  testMonacoDiagnostics,
+  testMonacoInlineArrayDiagnostics,
+  testMonacoJsonString,
+  testMonacoRowDraftDiagnostics,
+} from './test/monaco-diagnostics.mjs';
 import { testSliderContract } from './test/slider.mjs';
 import { testDataProvider } from './test/data-provider.mjs';
 import { testColorProfile } from './test/color-profile.mjs';
@@ -186,22 +221,37 @@ import {
   testMixedTreeImportedName,
 } from './test/mixed-tree.mjs';
 import { testMixedTreeRenameComposition } from './test/mixed-tree-rename.mjs';
-import { testMixedTreeArrayPositions } from './test/mixed-tree-fixed-types.mjs';
+import {
+  testMixedTreeArrayPositions,
+  testMixedTreeFixedTypes,
+} from './test/mixed-tree-fixed-types.mjs';
 import { testTreeContainsRemoval } from './test/tree-contains.mjs';
 import { testRecursiveTuple } from './test/recursive-tuple.mjs';
 import { testRecursiveRenameComposition } from './test/recursive-rename.mjs';
 import { testScalarCompositionCells } from './test/scalar-cells.mjs';
 import { testRowSlots } from './test/row-slot.mjs';
 import {
+  testCalendarPeriodLocale,
   testDaylightSavingGap,
+  testPickerExplicitOffsets,
+  testPickerLiteralOffsets,
+  testDemoPickerLiteralOffsets,
   testMovingDateTimeBounds,
+  testTimeOffsetBounds,
   testTemporalClock,
+  testShadcnClockHostUpdates,
   testTemporalDateTime,
   testTemporalPickerPeriod,
   testVuetifyClockDrafts,
+  testVuetifyDateTimeModeChange,
+  testVuetifyTimeModeChange,
 } from './test/temporal-clock.mjs';
 import { testPendingAction, testTableTextClear, testTextTable } from './test/text.mjs';
-import { testReadonlyValidity, testVuetifyTextReplacement } from './test/readonly-validity.mjs';
+import {
+  testNativeTextPermissions,
+  testReadonlyValidity,
+  testVuetifyTextReplacement,
+} from './test/readonly-validity.mjs';
 import { testDemoPreTouchErrors, testPreTouchErrors } from './test/pre-touch-errors.mjs';
 import { testOneOfDropdown } from './test/oneof-dropdown.mjs';
 import { testSchemaResources } from './test/schema-resources.mjs';
@@ -212,7 +262,7 @@ import { testUnevaluatedFeedback } from './test/unevaluated-feedback.mjs';
 import { testRecursiveDetailModes } from './test/recursive-detail-modes.mjs';
 import { testBranchFeedback, testRequiredDiscriminator } from './test/branch-feedback.mjs';
 import { testFileGridOperations } from './test/file-grid.mjs';
-import { testReferencedFileArray } from './test/file-array.mjs';
+import { testFileTupleApplicability, testReferencedFileArray } from './test/file-array.mjs';
 import { testScalarComposition } from './test/scalar-composition.mjs';
 import { testMaskPresentationUpdates, testMaskedStrings, testTextClearing } from './test/masks.mjs';
 import { testPasswordControls, testPasswordExample } from './test/password.mjs';
@@ -225,7 +275,10 @@ import { publicPackages } from './release-policy.mjs';
 import { testSignatureCapture } from './test/signature-capture.mjs';
 import { testManualElement } from './test/manual-element.mjs';
 import { testWebComponentFontImports, testWebComponentFonts } from './test/web-component-fonts.mjs';
-import { testWebComponentPresentation } from './test/web-component-presentation.mjs';
+import {
+  testWebComponentDelegatedEvents,
+  testWebComponentPresentation,
+} from './test/web-component-presentation.mjs';
 
 import {
   testContainsRemoval,
@@ -237,7 +290,7 @@ import {
   testTupleComplexDetails,
 } from './test/tuples.mjs';
 
-import { testVuetifyShell } from './test/vuetify-shell.mjs';
+import { testVuetifyShell, testVuetifyWorkspaceSplit } from './test/vuetify-shell.mjs';
 
 const packed = process.argv.includes('--packed');
 const demosOnly = process.argv.includes('--demos');
@@ -276,9 +329,12 @@ const passwordOnly = process.argv.includes('--password-only');
 const inputAdornmentsOnly = process.argv.includes('--input-adornments-only');
 const collectionsOnly = process.argv.includes('--collections-only');
 const conditionalFieldsOnly = process.argv.includes('--conditional-fields-only');
-const mixedFamily = ['antdv', 'shadcn', 'vuetify'].find((family) =>
+const rendererFamilies = ['antdv', 'shadcn', 'vuetify'];
+const mixedFamily = rendererFamilies.find((family) =>
   process.argv.includes(`--${family}-mixed-only`),
 );
+const familyArgument = process.argv.find((argument) => argument.startsWith('--family='));
+const elementFamily = familyArgument?.slice('--family='.length) ?? mixedFamily;
 const mixedSelectorsOnly = process.argv.includes('--mixed-selectors-only');
 const mixedRenameOnly = process.argv.includes('--mixed-rename-only');
 const treeContainsOnly = process.argv.includes('--tree-contains-only');
@@ -291,25 +347,40 @@ const rowSlotsOnly = process.argv.includes('--row-slots-only');
 const focusedRendererSuite = [
   [presentationOnly, testPresentation],
   [process.argv.includes('--monaco-json-string-only'), testMonacoJsonString],
+  [process.argv.includes('--monaco-row-draft-only'), testMonacoRowDraftDiagnostics],
+  [process.argv.includes('--monaco-inline-array-only'), testMonacoInlineArrayDiagnostics],
   [process.argv.includes('--host-presentation-only'), testWebComponentPresentation],
+  [process.argv.includes('--host-delegated-events-only'), testWebComponentDelegatedEvents],
   [process.argv.includes('--pending-actions-only'), testPendingAction],
   [process.argv.includes('--grid-error-navigation-only'), testGridErrorAfterEdit],
+  [process.argv.includes('--table-error-navigation-only'), testTableErrorAfterEdit],
+  [process.argv.includes('--table-pagination-only'), testOrdinaryPagination],
+  [process.argv.includes('--table-row-details-only'), testTableRowDetails],
   [process.argv.includes('--grid-detail-toggle-only'), testGridDetailToggle],
+  [process.argv.includes('--grid-columns-only'), testGridColumnVariants],
+  [process.argv.includes('--table-column-labels-only'), testTableColumnLabels],
+  [process.argv.includes('--required-markers-only'), testRequiredMarkers],
   [process.argv.includes('--grid-pagination-only'), testGridPagination],
+  [process.argv.includes('--grid-theme-only'), testGridTheme],
   [process.argv.includes('--grid-auto-page-size-only'), testGridAutoPageSize],
   [process.argv.includes('--grid-reordering-only'), testGridMutationPermissions],
   [process.argv.includes('--equal-grid-rows-only'), testEqualGridRows],
   [process.argv.includes('--adapter-operations-only'), testAdapterOperationPolicy],
   [process.argv.includes('--choices-only'), testChoices],
+  [process.argv.includes('--choice-cell-labels-only'), testChoiceCellLabels],
+  [process.argv.includes('--choice-required-only'), testChoiceRequired],
   [process.argv.includes('--radio-permissions-only'), testNativeRadioPermissions],
   [process.argv.includes('--radio-feedback-only'), testRadioFeedback],
+  [process.argv.includes('--radio-clear-focus-only'), testClearWithReplacedRadioOptions],
   [process.argv.includes('--dropdown-permissions-only'), testNativeDropdownPermissions],
   [process.argv.includes('--mixed-type-only'), testMixedSelection],
+  [process.argv.includes('--mixed-json-only'), testMixedJson],
   [process.argv.includes('--metaschema-arrays-only'), testMetaschemaArrays],
   [process.argv.includes('--mixed-tree-delete-context-only'), testMixedTreeDeleteContext],
   [process.argv.includes('--mixed-tree-navigation-only'), testMixedTreeDraftNavigation],
+  [process.argv.includes('--mixed-tree-fixed-types-only'), testMixedTreeFixedTypes],
   [process.argv.includes('--mixed-tree-array-positions-only'), testMixedTreeArrayPositions],
-  [process.argv.includes('--mixed-tree-property-names-only'), testMixedTreeImportedName],
+  [process.argv.includes('--mixed-tree-property-names-only'), testMixedTreeNameFeedback],
   [choiceCardsOnly, testChoiceCards],
   [process.argv.includes('--sole-choice-card-branch-only'), testSoleChoiceCardBranch],
   [process.argv.includes('--enclosing-discriminator-only'), testEnclosingChoiceDiscriminator],
@@ -330,12 +401,18 @@ const focusedRendererSuite = [
   [treeContainsOnly, testTreeContainsRemoval],
   [containsOnly, testContains],
   [mixedRenameOnly, testPropertyRenaming],
+  [process.argv.includes('--additional-properties-only'), testAdditionalPropertiesSpec],
   [process.argv.includes('--rejected-properties-only'), testRejectedAdditionalProperties],
   [process.argv.includes('--property-names-only'), testAdditionalPropertyNameValidation],
   [process.argv.includes('--unicode-property-patterns-only'), testUnicodePropertyPatterns],
   [arrayChoicesOnly, testArrayChoices],
   [radioOnly, testChoiceGroups],
   [collectionsOnly, testCollectionPanels],
+  [process.argv.includes('--collection-toolbars-only'), testCollectionToolbars],
+  [
+    process.argv.includes('--collection-reorder-permissions-only'),
+    testCollectionReorderPermissions,
+  ],
   [process.argv.includes('--collection-removal-only'), testCollectionRemoval],
   [process.argv.includes('--collection-summary-only'), testCollectionErrorSummary],
   [conditionalFieldsOnly, testConditionalFields],
@@ -350,21 +427,35 @@ const focusedRendererSuite = [
   [process.argv.includes('--required-discriminator-only'), testRequiredDiscriminator],
   [categorizationOnly, testCategorization],
   [process.argv.includes('--clock-drafts-only'), testVuetifyClockDrafts],
+  [process.argv.includes('--shadcn-clock-host-updates-only'), testShadcnClockHostUpdates],
+  [process.argv.includes('--time-mode-change-only'), testVuetifyTimeModeChange],
+  [process.argv.includes('--date-mode-change-only'), testVuetifyDateModeChange],
+  [process.argv.includes('--date-time-mode-change-only'), testVuetifyDateTimeModeChange],
   [process.argv.includes('--moving-date-time-bounds-only'), testMovingDateTimeBounds],
+  [process.argv.includes('--time-offset-bounds-only'), testTimeOffsetBounds],
   [process.argv.includes('--daylight-saving-gap-only'), testDaylightSavingGap],
+  [process.argv.includes('--picker-explicit-offsets-only'), testPickerExplicitOffsets],
+  [process.argv.includes('--picker-literal-offsets-only'), testPickerLiteralOffsets],
+  [process.argv.includes('--calendar-period-locale-only'), testCalendarPeriodLocale],
   [templatesOnly, testTemplates],
   [process.argv.includes('--markup-label-only'), testLabelInterpolation],
   [temporalOnly, testTemporalPickers],
+  [process.argv.includes('--temporal-mask-only'), testTemporalMask],
+  [process.argv.includes('--temporal-readonly-only'), testReadonlyTemporal],
+  [process.argv.includes('--temporal-format-applicability-only'), testTemporalFormatApplicability],
   [process.argv.includes('--temporal-save-formats-only'), testTemporalSaveFormats],
   [process.argv.includes('--literal-date-bounds-only'), testLiteralDateBounds],
   [process.argv.includes('--staged-date-cell-only'), testVuetifyStagedDateCell],
   [colorOnly, testColorProfile],
   [fileOnly, testFiles],
+  [process.argv.includes('--file-array-cell-only'), testFileArrayCells],
+  [process.argv.includes('--file-tuple-applicability-only'), testFileTupleApplicability],
   [process.argv.includes('--file-grid-only'), testFileGridOperations],
   [cronOnly, testCronControl],
   [durationOnly, testDuration],
   [scalarCompositionOnly, testScalarComposition],
   [readonlyOnly, testReadonlyValidity],
+  [process.argv.includes('--text-permissions-only'), testNativeTextPermissions],
   [process.argv.includes('--pre-touch-errors-only'), testPreTouchErrors],
   [process.argv.includes('--vuetify-text-replacement-only'), testVuetifyTextReplacement],
   [process.argv.includes('--mask-presentation-only'), testMaskPresentationUpdates],
@@ -373,6 +464,7 @@ const focusedRendererSuite = [
   [recursiveTreeOnly, testRecursiveTree],
   [process.argv.includes('--enclosing-tree-constraints-only'), testEnclosingTreeConstraints],
   [process.argv.includes('--recursive-literal-only'), testRecursiveLiteralMembers],
+  [process.argv.includes('--recursive-object-only'), testRecursiveObject],
   [process.argv.includes('--recursive-detail-modes-only'), testRecursiveDetailModes],
   [schemaResourcesOnly, testSchemaResources],
   [defaultsOnly, testComputedDefaults],
@@ -384,6 +476,9 @@ const focusedRendererSuite = [
 ].find(([enabled]) => enabled)?.[1];
 const focusedWebComponentSuite = [
   [monacoOnly, testMonacoSpec],
+  [process.argv.includes('--vuetify-monaco-load-failure-only'), testVuetifyMonacoUnavailable],
+  [process.argv.includes('--monaco-external-selection-only'), testMonacoExternalSelection],
+  [process.argv.includes('--monaco-fullscreen-only'), testMonacoFullscreen],
   [mixedFamily || mixedSelectorsOnly, testMixedSpec],
   [focusedRendererSuite, focusedRendererSuite],
   [tuplesOnly, testTupleSpec],
@@ -393,6 +488,11 @@ const focusedWebComponentSuite = [
 const fontsOnly = process.argv.includes('--fonts-only');
 const measureCoverage = process.argv.includes('--coverage');
 assert.ok(!(packed && measureCoverage), 'Collect browser coverage from workspace builds');
+if (familyArgument) {
+  assert.ok(rendererFamilies.includes(elementFamily), 'Choose --family=antdv, shadcn, or vuetify');
+  assert.ok(!(demosOnly || measureCoverage), '--family selects standalone or packed elements');
+  assert.ok(!mixedFamily || mixedFamily === elementFamily, 'Conflicting renderer families');
+}
 const browserHits = new Map();
 const artifactDirectory = resolve(
   process.env.JSONFORMS_PACKED_ARTIFACTS ?? join(tmpdir(), 'jsonforms-vue-release-packs'),
@@ -415,7 +515,7 @@ async function testTextCells(page, tag) {
   await testTextTable(page, tag);
   await testSuggestionCells(page, tag);
   await testTableTextClear(page, tag);
-  if (tag.endsWith('vuetify')) await testTableTextClear(page, tag, true);
+  await testTableTextClear(page, tag, true);
 }
 
 async function testNumericControl(page, tag) {
@@ -471,6 +571,58 @@ async function testNumericControl(page, tag) {
   await translated.and(page.locator(':focus')).press('Space');
   await page.waitForFunction(() => document.body.dataset.quantity === '{}');
   await input.and(page.locator(':focus')).waitFor();
+  await numeric.evaluate((form) => {
+    form.locale = 'en';
+    form.data = { quantity: 3 };
+    form.config = { separateReadonlyFromDisabled: true };
+    const native = { disabled: false, readonly: false };
+    form.uischema = {
+      ...form.uischema,
+      options: {
+        antdv: { InputNumber: native },
+        shadcn: { NumberInput: native },
+        vuetify: { 'v-text-field': native },
+      },
+    };
+    form.readonly = true;
+  });
+  await input.and(numeric.locator('input[readonly]:enabled')).waitFor({ timeout: 5000 });
+  await input.press('ArrowUp');
+  assert.equal(await clear.count(), 0);
+  assert.equal(await input.inputValue(), '3');
+
+  await numeric.evaluate((form) => {
+    form.readonly = false;
+    const native = { disabled: true };
+    form.uischema = {
+      ...form.uischema,
+      options: {
+        antdv: { InputNumber: native },
+        shadcn: { NumberInput: native },
+        vuetify: { 'v-text-field': native },
+      },
+    };
+  });
+  await input.and(numeric.locator('input:disabled')).waitFor({ timeout: 5000 });
+  assert.equal(await clear.count(), 0);
+  assert.equal(await input.inputValue(), '3');
+  assert.equal(await page.locator('body').getAttribute('data-quantity'), '{"quantity":3}');
+
+  await numeric.evaluate((form) => {
+    const native = { readonly: true };
+    form.uischema = {
+      ...form.uischema,
+      options: {
+        antdv: { InputNumber: native },
+        shadcn: { NumberInput: native },
+        vuetify: { 'v-text-field': native },
+      },
+    };
+  });
+  await input.and(numeric.locator('input[readonly]:enabled')).waitFor({ timeout: 5000 });
+  await input.press('ArrowDown');
+  assert.equal(await clear.count(), 0);
+  assert.equal(await page.locator('body').getAttribute('data-quantity'), '{"quantity":3}');
 }
 
 async function testMixedNumericControl(page, tag) {
@@ -520,7 +672,16 @@ async function testFileSelection(page, tag) {
       const form = document.createElement(tag);
       form.schema = { type: 'object', properties: { attachment: schema } };
       form.data = { attachment: expected.committedValue };
-      form.config = { restrict: false };
+      form.config = { restrict: false, focus: true };
+      form.locale = 'en';
+      form.translations = {
+        en: { 'file.reading': 'Preparing attachment' },
+        bg: {
+          'file.reading': 'Подготовка на прикачения файл',
+          'file.cancel': 'Отказ на прикачването',
+          'error.formatMaximum': 'Най-много {limit} байта',
+        },
+      };
       form.additionalErrors = [
         {
           instancePath: '/attachment',
@@ -543,7 +704,7 @@ async function testFileSelection(page, tag) {
               vuetify: { 'v-file-input': { disabled: false } },
             },
           },
-          { type: 'Button', action: 'readFile', label: 'Read file' },
+          { type: 'Button', action: 'readFile', label: 'Read file', options: { focus: false } },
         ],
       };
       form.addEventListener('change', ({ detail }) => {
@@ -562,7 +723,7 @@ async function testFileSelection(page, tag) {
       });
       document.body.append(form);
       const OriginalReader = window.FileReader;
-      window.FileReader = class extends OriginalReader {
+      const HeldReader = class extends OriginalReader {
         readAsDataURL(file) {
           window.releaseFileRead = () =>
             new Promise((resolve) => {
@@ -572,12 +733,28 @@ async function testFileSelection(page, tag) {
             });
         }
       };
+      window.holdFileRead = () => {
+        delete window.releaseFileRead;
+        window.FileReader = HeldReader;
+      };
+      window.holdFileRead();
     },
     { tag, schema: input.schema, expected },
   );
 
   const form = page.locator(tag).last();
   const chooser = form.locator('input[type="file"]');
+  const antdv = tag.endsWith('antdv');
+  const focusTarget = antdv ? form.getByRole('button', { name: /^Choose file/ }) : chooser;
+  await focusTarget.and(page.locator(':focus')).waitFor({ timeout: 5000 });
+  if (antdv) {
+    assert.equal(await focusTarget.getAttribute('aria-label'), 'Choose file for Attachment');
+  }
+  const command = form.getByRole('button', { name: 'Read file' });
+  await command.focus();
+  await form.evaluate((el) => (el.config = { ...el.config, focus: false }));
+  await form.evaluate((el) => (el.config = { ...el.config, focus: true }));
+  assert.ok(await command.evaluate((el) => el.getRootNode().activeElement === el));
   assert.equal(await chooser.getAttribute('accept'), input.file.mediaType);
   const file = {
     name: input.file.name,
@@ -586,6 +763,19 @@ async function testFileSelection(page, tag) {
   };
   await chooser.setInputFiles(file);
   await page.waitForFunction(() => !!window.releaseFileRead);
+  const reading = tag.endsWith('antdv')
+    ? form.getByText('Preparing attachment', { exact: true })
+    : form.getByRole('progressbar', { name: 'Preparing attachment', exact: true });
+  await reading.waitFor({ timeout: 5000 });
+  await form.evaluate((el) => (el.locale = 'bg'));
+  const localizedReading = tag.endsWith('antdv')
+    ? form.getByText('Подготовка на прикачения файл', { exact: true })
+    : form.getByRole('progressbar', { name: 'Подготовка на прикачения файл', exact: true });
+  await localizedReading.waitFor({ timeout: 5000 });
+  await form
+    .getByRole('button', { name: 'Отказ на прикачването', exact: true })
+    .waitFor({ timeout: 5000 });
+  await form.evaluate((el) => (el.locale = 'en'));
   assert.deepEqual(
     await form.evaluate((el) => ({
       pending: el.latestValidity.pending,
@@ -593,12 +783,32 @@ async function testFileSelection(page, tag) {
     })),
     { pending: true, keywords: ['hostAttachment'] },
   );
-  const command = form.getByRole('button', { name: 'Read file' });
   await command.evaluate(async (el) => {
     el.click();
     await new Promise(requestAnimationFrame);
   });
   assert.equal(await page.locator('body').getAttribute('data-action-file'), null);
+
+  const abort = form.getByRole('button', { name: 'Cancel attachment', exact: true });
+  await abort.focus();
+  await abort.press('Enter');
+  await focusTarget.and(page.locator(':focus')).waitFor({ timeout: 5000 });
+  await abort.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.body.dataset.attachedFile === '');
+  await page.waitForFunction(
+    (tag) => [...document.querySelectorAll(tag)].at(-1)?.latestValidity?.pending === false,
+    tag,
+  );
+  await page.evaluate(() => window.releaseFileRead());
+  assert.equal(await page.locator('body').getAttribute('data-attached-file'), '');
+  await form.evaluate((el, attachment) => (el.data = { attachment }), expected.committedValue);
+  await page.waitForFunction(
+    (value) => document.body.dataset.attachedFile === value,
+    expected.committedValue,
+  );
+  await page.evaluate(() => window.holdFileRead());
+  await chooser.setInputFiles(file);
+  await abort.waitFor({ timeout: 5000 });
 
   await form.evaluate((el) => {
     el.config = { ...el.config, separateReadonlyFromDisabled: true };
@@ -613,9 +823,6 @@ async function testFileSelection(page, tag) {
   );
   await form.evaluate((el) => (el.readonly = false));
   await form.getByRole('button', { name: 'Clear value' }).click();
-  const focusTarget = tag.endsWith('antdv')
-    ? form.getByRole('button', { name: 'Choose file', exact: true })
-    : chooser;
   await focusTarget.and(page.locator(':focus')).waitFor();
   await page.waitForFunction(() => document.body.dataset.attachedFile === '');
   assert.equal(await form.evaluate((el) => el.latestValidity.pending), false);
@@ -629,6 +836,18 @@ async function testFileSelection(page, tag) {
   await page.waitForFunction(
     () => document.body.dataset.attachmentErrors === '["hostAttachment","formatMaximum"]',
   );
+  await form.evaluate((el) => {
+    el.config = { ...el.config, restrict: true };
+  });
+  await chooser.setInputFiles(file);
+  await form.getByText('Choose a file no larger than 3 bytes.', { exact: true }).waitFor();
+  await form.evaluate((el) => (el.locale = 'bg'));
+  await form.getByText('Най-много 3 байта', { exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(
+    await page.locator('body').getAttribute('data-attached-file'),
+    expected.committedValue,
+  );
+  await form.evaluate((el) => (el.locale = 'en'));
   await chooser.dispatchEvent('cancel', { bubbles: true, composed: true });
   await page.waitForFunction(() => document.body.dataset.attachedFile === '');
   await page.waitForFunction(() => document.body.dataset.attachmentErrors === '["hostAttachment"]');
@@ -661,11 +880,77 @@ async function inspectFileNames(form, expected) {
 }
 
 async function testFiles(page, tag) {
+  await testFileFieldFeedback(page, tag);
+  await testFileTupleApplicability(page, tag);
   await testFileSelection(page, tag);
   await testReferencedFileArray(page, tag);
-  await testFileArrayCell(page, tag);
-  if (tag.endsWith('vuetify')) await testFileArrayCell(page, tag, true);
+  await testFileArrayCells(page, tag);
   await testFileGridOperations(page, tag);
+}
+
+async function testFileFieldFeedback(page, tag) {
+  const hint = 'Attach the approved copy.';
+  const error = 'The attached copy is outdated.';
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      required: ['attachment'],
+      properties: {
+        attachment: { title: 'Approved copy', description: hint, type: 'string', format: 'uri' },
+      },
+    },
+    uischema: { type: 'Control', scope: '#/properties/attachment', options: { format: 'file' } },
+    config: { showUnfocusedDescription: true },
+    data: { attachment: 'data:text/plain;base64,YQ==' },
+    translations: { bg: { 'control.required': 'Задължително поле' } },
+  });
+  const button = tag.endsWith('-antdv');
+  const chooser = button
+    ? form.getByRole('button', { name: 'Choose file for Approved copy', exact: true })
+    : form.locator('input[type="file"]');
+  async function description() {
+    return chooser.evaluate((el) => {
+      const ids = el.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
+      return (
+        ids
+          .map((id) => el.getRootNode().getElementById(id)?.textContent?.trim())
+          .filter(Boolean)
+          .join(' ') || el.getAttribute('aria-description')
+      );
+    });
+  }
+  await chooser.waitFor();
+  assert.equal(await description(), button ? `Required field ${hint}` : hint);
+  if (!button) assert.equal(await chooser.getAttribute('aria-required'), 'true');
+  await form.evaluate((el, error) => {
+    el.config = { ...el.config, hideRequiredAsterisk: true };
+    el.locale = 'bg';
+    el.additionalErrors = [
+      {
+        instancePath: '/attachment',
+        schemaPath: '',
+        keyword: 'server',
+        params: {},
+        message: error,
+      },
+    ];
+  }, error);
+  await chooser.and(form.locator('[aria-invalid="true"]')).waitFor({ timeout: 5000 });
+  if (button) assert.equal(await description(), `Задължително поле ${error}`);
+  else assert.ok((await description())?.includes(error));
+  if (!button) assert.equal(await chooser.getAttribute('aria-required'), 'true');
+  await form.evaluate((el) => el.remove());
+}
+
+async function testFileArrayCells(page, tag) {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await testFileArrayCell(page, tag);
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await testFileArrayCell(page, tag, true);
+  } finally {
+    await page.emulateMedia({ colorScheme: null });
+  }
 }
 
 async function testFileArrayCell(page, tag, grid = false) {
@@ -700,6 +985,7 @@ async function testFileArrayCell(page, tag, grid = false) {
         scope: '#',
         options: {
           table: true,
+          columnDefs: [{ field: 'files', headerName: 'Supporting files' }],
           ...(grid
             ? {
                 variant: 'ag-grid',
@@ -735,6 +1021,7 @@ async function testFileArrayCell(page, tag, grid = false) {
   const rowId = grid
     ? await form.evaluate(({ testGrid }) => testGrid.getDisplayedRowAtIndex(0)?.id)
     : undefined;
+  await checkAttachmentPickerName(form, chooser, tag);
   if (grid) assert.ok(rowId, 'The file grid should expose its initial row ID');
   await chooser.setInputFiles([
     { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('a') },
@@ -759,7 +1046,7 @@ async function testFileArrayCell(page, tag, grid = false) {
     mimeType: 'image/png',
     buffer: Buffer.from('extra'),
   });
-  await form.getByRole('button', { name: /Choose no more than 3 attachments/ }).waitFor();
+  const warningColor = await inspectFileWarning(page, form, tag, grid ? 'dark' : 'light');
   assert.equal(
     await page.locator('body').getAttribute('data-file-array'),
     JSON.stringify([existing, first, second]),
@@ -770,6 +1057,9 @@ async function testFileArrayCell(page, tag, grid = false) {
     el.readonly = true;
   });
   await inspectFileNames(form, names);
+  await form
+    .getByRole('list', { name: 'Supporting files', exact: true })
+    .waitFor({ timeout: 8000 });
   assert.equal(
     await page.locator('body').getAttribute('data-file-array'),
     JSON.stringify([existing, first, second]),
@@ -802,7 +1092,75 @@ async function testFileArrayCell(page, tag, grid = false) {
       .count(),
     0,
   );
+  await inspectFileReadError(page, form, chooser, tag, warningColor, existing);
   if (grid) await testFileGridFilters(form);
+}
+
+const fileSeverityIcons = {
+  antdv: { warning: '.anticon-warning', error: '.anticon-close-circle' },
+  shadcn: { warning: '.lucide-triangle-alert', error: '.lucide-circle-alert' },
+  vuetify: { warning: '.mdi-alert-outline', error: '.mdi-alert-circle-outline' },
+};
+
+async function inspectFileWarning(page, form, tag, scheme) {
+  const message = 'Choose no more than 3 attachments.';
+  const warning = form.getByRole('button', { name: /Choose no more than 3 attachments/ });
+  let tooltip = form.getByRole('tooltip');
+  if (tag.endsWith('-shadcn')) tooltip = form.locator('[data-slot="tooltip-content"]');
+  if (tag.endsWith('-vuetify')) tooltip = tooltip.locator('.v-overlay__content');
+  tooltip = tooltip.filter({ hasText: message });
+  await warning.hover();
+  await tooltip.waitFor({ timeout: 5000 });
+  await page.mouse.move(0, 0);
+  await tooltip.waitFor({ state: 'hidden', timeout: 5000 });
+  await warning.focus();
+  await tooltip.waitFor({ timeout: 5000 });
+  await warning.press('Escape');
+  await tooltip.waitFor({ state: 'hidden', timeout: 5000 });
+  await warning.press('Enter');
+  await tooltip.waitFor({ timeout: 5000 });
+  assert.ok(await warning.evaluate((el) => el.getRootNode().activeElement === el));
+  const icon = warning.locator(fileSeverityIcons[tag.split('-').at(-1)].warning);
+  await icon.waitFor({ timeout: 5000 });
+  assert.equal(await icon.evaluate((el) => getComputedStyle(el).colorScheme), scheme);
+  return icon.evaluate((el) => getComputedStyle(el).color);
+}
+
+async function inspectFileReadError(page, form, chooser, tag, warningColor, existing) {
+  await page.evaluate(() => {
+    const Reader = window.FileReader;
+    window.FileReader = class extends Reader {
+      readAsDataURL() {
+        window.FileReader = Reader;
+        queueMicrotask(() => this.dispatchEvent(new ProgressEvent('error')));
+      }
+    };
+  });
+  await chooser.setInputFiles({
+    name: 'unreadable.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('x'),
+  });
+  const error = form.getByRole('button', { name: /Failed to process file/ });
+  const icon = error.locator(fileSeverityIcons[tag.split('-').at(-1)].error);
+  await icon.waitFor({ timeout: 5000 });
+  assert.notEqual(await icon.evaluate((el) => getComputedStyle(el).color), warningColor);
+  assert.equal(
+    await page.locator('body').getAttribute('data-file-array'),
+    JSON.stringify([existing]),
+  );
+}
+
+async function checkAttachmentPickerName(form, chooser, tag) {
+  if (tag.endsWith('antdv')) {
+    await form
+      .getByRole('button', { name: 'Choose files for Supporting files', exact: true })
+      .waitFor({ timeout: 8000 });
+    return;
+  }
+  await chooser
+    .and(form.getByLabel('Supporting files', { exact: true }))
+    .waitFor({ state: 'attached', timeout: 8000 });
 }
 
 async function testFileGridFilters(form) {
@@ -882,10 +1240,14 @@ async function testCollectionPanels(page, tag) {
 }
 
 async function testTemporalPickers(page, tag) {
+  await testTemporalFormatApplicability(page, tag);
   await testTemporalSaveFormats(page, tag);
   await testReadonlyTemporal(page, tag);
   await testTemporalDate(page, tag);
   await testTemporalClock(page, tag);
+  await testTimeOffsetBounds(page, tag);
+  await testPickerExplicitOffsets(page, tag);
+  await testPickerLiteralOffsets(page, tag);
   await testTemporalDateTime(page, tag);
   await testTemporalClearing(page, tag);
   await testTemporalMask(page, tag);
@@ -918,6 +1280,7 @@ async function testPropertyRenaming(page, tag) {
 
 async function testMonacoSpec(page, tag, baseUrl) {
   await testMonacoInitialFocus(page, tag);
+  await testMonacoExternalSelection(page, tag);
   await testMonacoPermissions(page, tag);
   await testMonacoConvertedDraft(page, tag);
   await testMonacoLanguages(page, tag);
@@ -925,6 +1288,7 @@ async function testMonacoSpec(page, tag, baseUrl) {
   await testMonacoSizing(page, tag);
   await testMonacoDiagnostics(page, tag);
   await testMonacoJsonString(page, tag);
+  await testMonacoFullscreen(page, tag);
   await testMonacoWorkerAssets(page, baseUrl);
   if (tag.endsWith('vuetify')) await testVuetifyMonacoGlobalPalette(page, tag);
   console.log(`Verified ${tag} Monaco focus, themes, diagnostics, embedded JSON, and workers`);
@@ -940,6 +1304,22 @@ async function testMixedSpec(page, tag) {
   await testTreeContainsRemoval(page, tag);
   await testUnrestrictedArray(page, tag);
   console.log(`Verified ${tag} mixed selection and structured panels`);
+}
+
+async function testMixedTreeNameFeedback(page, tag) {
+  await testMixedTree(page, tag);
+  await testMixedTreePropertyNames(page, tag);
+  await testMixedTreeImportedName(page, tag);
+  console.log(`Verified ${tag} mixed-tree editing and property-name feedback`);
+}
+
+async function testAdditionalPropertiesSpec(page, tag) {
+  await testAdditionalProperties(page, tag);
+  await testPropertyPatterns(page, tag);
+  await testPropertyPatterns(page, tag, true);
+  await testDeclaredPropertyPatterns(page, tag);
+  await testAdditionalPropertyPagination(page, tag);
+  console.log(`Verified ${tag} additional properties, property patterns, and pagination`);
 }
 
 async function testTupleSpec(page, tag) {
@@ -1136,7 +1516,7 @@ async function testElement(root, tag, browser) {
     await testScalarCompositionCells(page, tag);
     await testRowSlots(page, tag);
     await testTableTextClear(page, tag);
-    if (tag.endsWith('vuetify')) await testTableTextClear(page, tag, true);
+    await testTableTextClear(page, tag, true);
     await testMaskedStrings(page, tag);
     await testTextClearing(page, tag);
     await testPasswordControls(page, tag);
@@ -1170,6 +1550,7 @@ async function testElement(root, tag, browser) {
     await testMixedJson(page, tag);
     await testMonacoThemes(page, tag);
     await testMonacoInitialFocus(page, tag);
+    await testMonacoExternalSelection(page, tag);
     await testMonacoPermissions(page, tag);
     await testMonacoConvertedDraft(page, tag);
     await testMonacoLanguages(page, tag);
@@ -1178,6 +1559,7 @@ async function testElement(root, tag, browser) {
     await testMonacoJsonString(page, tag);
     await testDataProvider(page, tag);
     await testWebComponentPresentation(page, tag);
+    await testWebComponentDelegatedEvents(page, tag);
     await testColorProfile(page, tag);
     await testMonacoFullscreen(page, tag);
     await testMonacoWorkerAssets(page, baseUrl);
@@ -1225,7 +1607,7 @@ async function testWebComponents(browser) {
       .split('/')
       .at(-1)
       .replace(/-webcomponent$/, '');
-    if (mixedFamily && tag !== `jsonforms-vue-${mixedFamily}`) continue;
+    if (elementFamily && tag !== `jsonforms-vue-${elementFamily}`) continue;
     if (!packed) {
       await testElement(join(directory, 'dist'), tag, browser);
       continue;
@@ -1246,11 +1628,22 @@ async function testWebComponents(browser) {
   }
 }
 
+async function testDemoWorkspaceSplit(page, origin, tag, webcomponent) {
+  await page.goto(origin);
+  if (tag.endsWith('-vuetify')) await testVuetifyWorkspaceSplit(page, origin, webcomponent);
+  else await testWorkspacePanels(page, origin, tag, webcomponent);
+}
+
 const demoOnlySuite = [
+  ['--demo-grid-only', testDemoGrid],
+  ['--demo-grid-theme-only', testDemoGridTheme, ['vuetify']],
+  ['--demo-editor-palette-only', testDemoEditorPalette],
   ['--antdv-shell-only', testAntdvShell, ['antdv']],
   ['--vuetify-shell-only', testVuetifyShell, ['vuetify']],
   ['--shadcn-workspace-only', testShadcnWorkspace, ['shadcn']],
   ['--demo-workspace-only', testDemoWorkspace, ['antdv', 'shadcn']],
+  ['--workspace-split-only', testDemoWorkspaceSplit],
+  ['--demo-subpath-only', testDemoMonaco, undefined, '/published/demos/'],
   ['--navigation-only', testDemoNavigation],
   ['--additional-errors-only', testDemoAdditionalErrors],
   ['--demo-host-switch-only', testDemoHostSwitch],
@@ -1264,12 +1657,19 @@ const demoOnlySuite = [
   ['--form-document-only', testWorkspaceFormDocument],
   ['--registry-editor-only', testRegistryEditor],
   ['--schema-editor-only', testSchemaEditorDrafts],
+  ['--vuetify-workspace-schema-only', testWorkspaceSchema, ['vuetify']],
+  ['--workspace-schema-only', testWorkspaceSchema],
   ['--example-sources-only', testExampleSources],
+  ['--demo-browser-locale-only', testDemoBrowserLocale],
+  ['--demo-literal-offsets-only', testDemoPickerLiteralOffsets],
   ['--editor-details-only', testEditorDetailsExample],
   ['--masked-table-demo-only', testMaskedTableExample],
   ['--button-demo-only', testButtonExample],
   ['--spec-button-actions-only', testSpecButtonActionsDemo],
   ['--job-theme-only', testJobTheme],
+  ['--published-job-actions-only', testPublishedJobActions],
+  ['--published-font-example-only', testPublishedFontExample],
+  ['--demo-monaco-external-selection-only', testDemoMonacoExternalSelection],
   ['--split-layout-only', testSplitLayoutExample],
 ].find(([flag]) => process.argv.includes(flag));
 
@@ -1320,8 +1720,8 @@ assert.ok(
 const browser = await chromium.launch();
 try {
   if (demoOnlySuite) {
-    const [, run, families] = demoOnlySuite;
-    await testDemoHosts(browser, measureCoverage ? browserHits : undefined, run, families);
+    const [, run, families, base] = demoOnlySuite;
+    await testDemoHosts(browser, measureCoverage ? browserHits : undefined, run, families, base);
   } else if (mixedDemo) {
     await testDemoHosts(browser, undefined, testMixedDemo, mixedFamily ? [mixedFamily] : undefined);
   } else if (demosOnly || (measureCoverage && (!focusRequested || focusedDemoSuite))) {

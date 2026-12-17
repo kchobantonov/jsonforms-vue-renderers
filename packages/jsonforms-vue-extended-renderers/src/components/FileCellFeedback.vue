@@ -4,20 +4,66 @@
       :label="translate(`file.${severity}`, `${severity}: ${message}`, { message })"
       :message="message"
       :expanded="open"
-      :toggle="() => (open = !open)"
-      :dismiss="() => (open = false)"
+      :toggle="toggle"
+      :dismiss="dismiss"
+      :trigger-events="triggerEvents"
     />
-    <output v-if="open">{{ message }}</output>
+    <output v-if="open && !nativeOverlay">{{ message }}</output>
   </span>
 </template>
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
-defineProps<{ message: string; severity: 'warning' | 'error' }>();
+defineProps<{ message: string; severity: 'warning' | 'error'; nativeOverlay?: boolean }>();
 const translate = useTranslator();
-const open = ref(false);
+const hovered = ref(false);
+const focused = ref(false);
+const activated = ref(false);
+const dismissed = ref(false);
+const open = computed(
+  () => !dismissed.value && (hovered.value || focused.value || activated.value),
+);
+
+function dismiss() {
+  activated.value = false;
+  dismissed.value = true;
+}
+
+function toggle(event?: MouseEvent) {
+  event?.stopPropagation();
+  if (activated.value) dismiss();
+  else {
+    activated.value = true;
+    dismissed.value = false;
+  }
+}
+
+const triggerEvents = {
+  onPointerenter(event: PointerEvent) {
+    if (event.pointerType === 'touch') return;
+    hovered.value = true;
+    dismissed.value = false;
+  },
+  onPointerleave() {
+    hovered.value = false;
+  },
+  onFocus() {
+    focused.value = true;
+    dismissed.value = false;
+  },
+  onBlur() {
+    focused.value = false;
+    activated.value = false;
+  },
+  onClick: toggle,
+  onKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !open.value) return;
+    event.stopPropagation();
+    dismiss();
+  },
+};
 </script>
 
 <style scoped>

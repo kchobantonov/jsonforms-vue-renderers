@@ -21,6 +21,7 @@ export { default as PrimitivePresence } from './PrimitivePresence.vue';
 export {
   primitiveFieldState,
   primitivePresenceProps,
+  useBooleanCellPresentation,
   useBooleanFieldPresentation,
   type PrimitiveFieldProps,
 } from './primitiveField';
@@ -57,3 +58,4 @@ export const containerValidationStyles: string = containerValidationCss;
 export const arrayPanelStyles: string = arrayPanelCss;
 
 export { default as SliderField } from './SliderField.vue';
+export { useTableCellLabel } from '@chobantonov/jsonforms-vue-renderer-common';

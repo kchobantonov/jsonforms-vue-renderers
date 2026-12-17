@@ -126,6 +126,7 @@ export async function testContainerValidation(page, tag) {
   await checkStepper(page, tag);
   await checkTabs(page, tag);
   await checkSectionDisclosure(page, tag);
+  await checkGroupWithoutHeader(page, tag);
   if (tag === 'jsonforms-vue-vuetify') {
     for (const tabs of [false, true]) {
       const form = await mount(page, tag, tabs, true);
@@ -133,6 +134,62 @@ export async function testContainerValidation(page, tag) {
       assert.equal(await marker(form, 'This section contains errors').count(), tabs ? 3 : 4);
       await unmount(form);
     }
+  }
+}
+
+async function checkGroupWithoutHeader(page, tag) {
+  const field = { type: 'Control', scope: '#/properties/name', i18n: 'contactName' };
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { name: { type: 'string', minLength: 4 } } },
+    data: { name: 'x' },
+    config: {
+      jsonformsExtended: { showValidationIndicator: true, showValidationIndicatorCount: true },
+    },
+    translations: { en: { 'contactName.error.custom': 'Enter a longer name.' } },
+    uischema: { type: 'Group', label: false, elements: [field] },
+  });
+  try {
+    const input = form.getByRole('textbox', { name: 'Name', exact: true });
+    const open = form.getByRole('button', { name: 'Show error details' });
+    const indicator = marker(form, '1 error in this section');
+    await input.waitFor();
+    assert.equal(await input.inputValue(), 'x');
+    await input.focus();
+    await input.blur();
+    await form.getByText('Enter a longer name.', { exact: true }).waitFor();
+    const headings = form.locator(
+      '.ant-card-head, .v-card-title, legend, [data-group-region="header"]',
+    );
+    assert.equal(await headings.count(), 0);
+    assert.equal(await open.count(), 0);
+    assert.equal(await indicator.count(), 0);
+
+    await form.evaluate((el) => (el.uischema = { ...el.uischema, label: 'Contact details' }));
+    await indicator.waitFor();
+    await open.press('Enter');
+    await form.getByRole('region', { name: '1 error in this section' }).waitFor();
+
+    const footer = { type: 'Label', slot: 'footer', text: 'Contact footer' };
+    await form.evaluate(
+      (el, elements) => (el.uischema = { type: 'Group', label: false, elements }),
+      [field, footer],
+    );
+    await form.getByText(footer.text, { exact: true }).waitFor();
+    assert.equal(await headings.count(), 0);
+    assert.equal(await open.count(), 0);
+    assert.equal(await indicator.count(), 0);
+
+    const header = { type: 'Label', slot: 'header', text: 'Contact header' };
+    await form.evaluate(
+      (el, header) =>
+        (el.uischema = { ...el.uischema, elements: [...el.uischema.elements, header] }),
+      header,
+    );
+    await form.getByText(header.text, { exact: true }).waitFor();
+    await indicator.waitFor();
+    await open.waitFor();
+  } finally {
+    await unmount(form);
   }
 }
 

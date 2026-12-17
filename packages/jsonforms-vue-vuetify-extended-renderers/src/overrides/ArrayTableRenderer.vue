@@ -35,6 +35,8 @@
                 :widths="columnWidths"
                 :action-width="actionWidth"
                 :title="title"
+                :show-required-marker="showRequiredMarker"
+                required-class="text-error"
                 :editable="hasActions"
                 :actions-class="actionsClass"
               />
@@ -49,19 +51,20 @@
                   :class="styles.arrayList.item"
                 >
                   <td
-                    v-for="{ field: propName, scope } in columns"
+                    v-for="column in columns"
                     :class="{ 'jsonforms-table-fixed-cell': columnWidths.fixed.value }"
                     :key="
                       composePaths(
                         composePaths(control.path, `${columns.length}-${index}`),
-                        propName,
+                        column.field,
                       )
                     "
                   >
                     <component
-                      :is="cellRenderer(propName, scope)"
+                      :is="cellRenderer(column.field, column.scope)"
                       :schema="control.schema"
-                      :uischema="resolveUiSchema(propName)"
+                      :uischema="resolveUiSchema(column.field)"
+                      :table-cell-label="title(column)"
                       :path="composePaths(control.path, `${index}`)"
                       :array-item-path="composePaths(control.path, `${index}`)"
                       :enabled="control.enabled"
@@ -111,12 +114,11 @@ import {
   arrayTableAdd,
   isControlEditable,
   tableColumns,
-  tableColumnTitle,
+  useTableColumnPresentation,
   useArrayTableRows,
   useArrayRowRemoval,
   useArrayTranslations,
   useTableColumnWidths,
-  type TableColumn,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl } from '@jsonforms/vue';
@@ -186,7 +188,7 @@ const columnWidths = useTableColumnWidths(
 const resolveUiSchema = (field: string) => resolveTableCellUiSchema(control.value, field);
 const cellRenderer = (field: string, scope?: string) =>
   scope === '#' || !field ? DispatchCell : DispatchRenderer;
-const title = (column: TableColumn) => tableColumnTitle(control.value.schema, column);
+const { title, showRequiredMarker } = useTableColumnPresentation(control);
 
 const addButtonClick = arrayTableAdd(input, canAdd, addAndReveal);
 function selectForPanel(index: number) {

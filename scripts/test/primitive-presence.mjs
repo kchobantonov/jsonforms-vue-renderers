@@ -191,16 +191,23 @@ async function testCells(page, tag, grid = false) {
   });
   const array = structuredClone(cellFeedback.input.schema);
   Object.assign(array.items.properties, {
-    onCall: { type: 'boolean' },
+    onCall: { type: 'boolean', i18n: 'team.onCall' },
     archived: { type: 'null' },
   });
   const form = await mountTemplateForm(page, tag, {
     schema: { type: 'object', properties: { rows: array } },
     data: { rows },
     config: { separateReadonlyFromDisabled: true },
+    locale: 'en',
+    translations: { bg: { 'team.onCall.label': 'На повикване' } },
     uischema: control('rows', {
       table: true,
       ...(grid ? { variant: 'ag-grid', agGridOptions: { animateRows: false } } : {}),
+      columnDefs: [
+        { field: 'active', headerName: 'Account active' },
+        { field: 'onCall' },
+        { field: 'archived', headerName: 'Archive state' },
+      ],
       cells: { onCall: { toggle: true } },
     }),
   });
@@ -223,6 +230,12 @@ async function testCells(page, tag, grid = false) {
     : row.getByRole('checkbox').nth(1);
   const handle = await form.elementHandle();
   try {
+    await active.and(row.getByRole('checkbox', { name: 'Account active', exact: true })).waitFor();
+    await onCall.and(row.getByRole('switch', { name: 'On Call', exact: true })).waitFor();
+    await archived.and(row.getByRole('checkbox', { name: 'Archive state', exact: true })).waitFor();
+    await form.evaluate((el) => (el.locale = 'bg'));
+    await onCall.and(row.getByRole('switch', { name: 'На повикване', exact: true })).waitFor();
+    await form.evaluate((el) => (el.locale = 'en'));
     await form.evaluate((el) => (el.readonly = true));
     for (const input of [active, onCall, archived]) await attemptReadonlyToggle(input);
     assert.deepEqual(await form.evaluate((el) => el.latestData.rows), rows);
@@ -247,17 +260,15 @@ async function testCells(page, tag, grid = false) {
         element.latestErrors.length === 0,
       { element: handle, index: target },
     );
-    await active.focus();
-    const clear = active
-      .locator('xpath=ancestor::div[contains(@class, "jsonforms-primitive-presence")][1]')
-      .getByRole('button', { name: 'Clear value', exact: true });
-    await waitForClearVisibility(page, clear, true);
-    await activateClear(page, clear);
+    await clearCellValue(page, active, grid);
+    if (grid) await clearCellValue(page, onCall, grid);
     await page.waitForFunction(
-      ({ element, index }) => !Object.hasOwn(element.latestData.rows[index], 'active'),
+      ({ element, index, keys }) =>
+        keys.every((key) => !Object.hasOwn(element.latestData.rows[index], key)),
       {
         element: handle,
         index: target,
+        keys: grid ? ['active', 'onCall'] : ['active'],
       },
     );
     assert.deepEqual(await form.evaluate((el) => el.latestData.rows[0]), rows[0]);
@@ -265,6 +276,21 @@ async function testCells(page, tag, grid = false) {
     await handle?.dispose();
     await form.evaluate((el) => el.remove());
   }
+}
+
+async function clearCellValue(page, input, grid) {
+  await input.focus();
+  const clear = input
+    .locator('xpath=ancestor::div[contains(@class, "jsonforms-primitive-presence")][1]')
+    .getByRole('button', { name: 'Clear value', exact: true });
+  await waitForClearVisibility(page, clear, true);
+  if (grid) {
+    await input.press('Tab');
+    await clear.and(page.locator(':focus')).waitFor({ timeout: 4000 });
+    await clear.press('Shift+Tab');
+    await input.and(page.locator(':focus')).waitFor({ timeout: 4000 });
+  }
+  await activateClear(page, clear);
 }
 
 async function testDynamicBoolean(page, tag) {
@@ -357,14 +383,83 @@ async function testNativePrimitivePermissions(page, tag) {
   }
 }
 
+async function testRequiredCheckboxAllowsFalse(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: { active: { type: 'boolean' } },
+      required: ['active'],
+    },
+    uischema: control('active', {
+      antdv: { Checkbox: { required: true } },
+      shadcn: { CheckboxRoot: { required: true } },
+      vuetify: { 'v-checkbox': { required: true } },
+    }),
+    data: { active: true },
+  });
+  const handle = await form.elementHandle();
+  try {
+    const field = state(form, 'active');
+    const checkbox = field.getByRole('checkbox', { name: 'Active', exact: true });
+    await checkbox.waitFor();
+    assert.equal(await checkbox.getAttribute('aria-required'), 'true');
+    await checkbox.press('Space');
+    await page.waitForFunction(
+      (element) => element.latestData?.active === false && element.latestErrors.length === 0,
+      handle,
+    );
+    assert.equal(await field.locator('input[required], [role="checkbox"][required]').count(), 0);
+  } finally {
+    await handle.dispose();
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testLiteralStringData(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'string' },
+    uischema: { type: 'Control', scope: '#', label: 'Value' },
+    data: 'plain text',
+  });
+  const text = form.getByRole('textbox', { name: 'Value', exact: true });
+  const host = await form.elementHandle();
+  try {
+    assert.equal(await text.inputValue(), 'plain text');
+    for (const source of ['attribute', 'property']) {
+      const value = source === 'attribute' ? 'null' : 'false';
+      await host.evaluate(
+        (element, { source, value }) => {
+          const encoded = JSON.stringify(value);
+          if (source === 'attribute') element.setAttribute('data', encoded);
+          else element.data = encoded;
+        },
+        { source, value },
+      );
+      await page.waitForFunction(({ element, value }) => element.latestData === value, {
+        element: host,
+        value,
+      });
+      assert.equal(await text.inputValue(), value);
+    }
+    await host.evaluate((element) => (element.data = null));
+    await page.waitForFunction((element) => element.latestData === null, host);
+    assert.equal(await text.inputValue(), '');
+  } finally {
+    await host.dispose();
+    await form.evaluate((element) => element.remove());
+  }
+}
+
 export async function testPrimitivePresence(page, tag) {
+  await testLiteralStringData(page, tag);
   await testSwitch(page, tag);
   await testNativePrimitivePermissions(page, tag);
+  await testRequiredCheckboxAllowsFalse(page, tag);
   await testNull(page, tag);
   await testCells(page, tag);
   await testDynamicBoolean(page, tag);
+  await testCells(page, tag, true);
   if (tag.endsWith('vuetify')) {
-    await testCells(page, tag, true);
     await testVuetifyCheckboxLayout(page, tag);
   }
 }

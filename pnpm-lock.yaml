@@ -328,9 +328,6 @@ importers:
       '@chobantonov/jsonforms-vue-shadcn-webcomponent':
         specifier: workspace:*
         version: link:../../packages/jsonforms-vue-shadcn-webcomponent
-      '@internationalized/date':
-        specifier: 'catalog:'
-        version: 3.12.2
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.9.0
@@ -353,6 +350,9 @@ importers:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
     devDependencies:
+      '@chobantonov/jsonforms-vue-shadcn-ui':
+        specifier: workspace:*
+        version: link:../../packages/jsonforms-vue-shadcn-ui
       vite-plugin-node-polyfills:
         specifier: 'catalog:'
         version: 0.28.0(rollup@4.62.2)(vite@8.4.1(@types/node@22.20.0)(sass@1.101.0)(yaml@2.9.1))
@@ -616,6 +616,12 @@ importers:
       '@vue/compiler-dom':
         specifier: 'catalog:'
         version: 3.5.38
+      ag-grid-community:
+        specifier: 'catalog:'
+        version: 34.3.1
+      ag-grid-vue3:
+        specifier: 'catalog:'
+        version: 34.3.1(vue@3.5.38(typescript@5.9.3))
       ajv-formats:
         specifier: 'catalog:'
         version: 3.0.1(ajv@8.20.0)
@@ -700,6 +706,9 @@ importers:
         specifier: 'catalog:'
         version: 1.25.0(vue@3.5.38(typescript@5.9.3))
     devDependencies:
+      '@chobantonov/jsonforms-vue-shadcn-ui':
+        specifier: workspace:*
+        version: link:../jsonforms-vue-shadcn-ui
       '@chobantonov/jsonforms-vue-extended-renderers':
         specifier: workspace:*
         version: link:../jsonforms-vue-extended-renderers
@@ -740,6 +749,9 @@ importers:
         specifier: 'catalog:'
         version: 1.25.0(vue@3.5.38(typescript@5.9.3))
     devDependencies:
+      '@chobantonov/jsonforms-vue-shadcn-ui':
+        specifier: workspace:*
+        version: link:../jsonforms-vue-shadcn-ui
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.9.0
@@ -768,6 +780,21 @@ importers:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
 
+  packages/jsonforms-vue-shadcn-ui:
+    dependencies:
+      '@internationalized/date':
+        specifier: 'catalog:'
+        version: 3.12.2
+      '@lucide/vue':
+        specifier: 'catalog:'
+        version: 1.25.0(vue@3.5.38(typescript@5.9.3))
+      reka-ui:
+        specifier: 'catalog:'
+        version: 2.10.1(vue@3.5.38(typescript@5.9.3))
+      vue:
+        specifier: 'catalog:'
+        version: 3.5.38(typescript@5.9.3)
+
   packages/jsonforms-vue-shadcn-webcomponent:
     dependencies:
       '@chobantonov/jsonforms-vue-extended-renderers':
@@ -779,18 +806,12 @@ importers:
       '@chobantonov/jsonforms-vue-shadcn-renderers':
         specifier: workspace:*
         version: link:../jsonforms-vue-shadcn-renderers
-      '@internationalized/date':
-        specifier: 'catalog:'
-        version: 3.12.2
       '@jsonforms/core':
         specifier: 'catalog:'
         version: 3.9.0
       '@jsonforms/vue':
         specifier: 'catalog:'
         version: 3.9.0(@jsonforms/core@3.9.0)(vue@3.5.38(typescript@5.9.3))
-      '@lucide/vue':
-        specifier: 'catalog:'
-        version: 1.25.0(vue@3.5.38(typescript@5.9.3))
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -804,6 +825,9 @@ importers:
         specifier: 'catalog:'
         version: 3.5.38(typescript@5.9.3)
     devDependencies:
+      '@chobantonov/jsonforms-vue-shadcn-ui':
+        specifier: workspace:*
+        version: link:../jsonforms-vue-shadcn-ui
       '@types/lodash':
         specifier: 'catalog:'
         version: 4.17.24
@@ -853,9 +877,6 @@ importers:
       ag-grid-community:
         specifier: 'catalog:'
         version: 34.3.1
-      ag-grid-vue3:
-        specifier: 'catalog:'
-        version: 34.3.1(vue@3.5.38(typescript@5.9.3))
       ajv:
         specifier: 'catalog:'
         version: 8.20.0

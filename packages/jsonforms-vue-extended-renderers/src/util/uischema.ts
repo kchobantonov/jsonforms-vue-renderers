@@ -5,7 +5,12 @@ import {
   type UISchemaTester,
 } from '@jsonforms/core';
 import type { Ref } from 'vue';
-import { detachedRuleData, guardSerializedRule, serializedRuleScript } from './serializedRule';
+import {
+  detachedRuleData,
+  guardRulePredicate,
+  requireBooleanRuleResult,
+  serializedRuleScript,
+} from './rulePredicate';
 import { createUISchemaMatchTester } from './uischemaMatch';
 
 export const resolveUISchemaValidations = (
@@ -27,10 +32,11 @@ export const resolveUISchemaValidations = (
       typeof transformed.rule.condition.validate === 'string'
     ) {
       const evaluate = serializedRuleScript(transformed.rule.condition.validate);
-      const guarded = guardSerializedRule(
+      const guarded = guardRulePredicate(
         transformed.rule.effect,
-        (context) => evaluate(detachedRuleData(context)),
+        (context) => requireBooleanRuleResult(evaluate(detachedRuleData(context))),
         ({ code, message }) => console.warn(code, message),
+        true,
       );
       const validate: typeof guarded = (context) => guarded({ ...context, config: config.value });
 

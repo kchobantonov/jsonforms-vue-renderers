@@ -156,9 +156,13 @@ it('checks exact calendar and clock values even with an explicit offset', () => 
   expect(parseTemporalText('2026-03-08 02:30 +01:00', format)?.toISOString()).toBe(
     '2026-03-08T01:30:00.000Z',
   );
+  expect(parseTemporalText('2026-03-08 +0007 02:30', 'YYYY-MM-DD ZZ HH:mm')?.toISOString()).toBe(
+    '2026-03-08T02:23:00.000Z',
+  );
   expect(parseTemporalText('2026-02-31 12:30 +05:30', format)).toBeUndefined();
   expect(parseTemporalText('2026-05-11 12:60 +05:30', format)).toBeUndefined();
   expect(parseTemporalText('2026-05-11 12:30 +05:99', format)).toBeUndefined();
+  expect(parseTemporalText('2026-05-11 +01:00 12:30', format)).toBeUndefined();
 });
 
 describe('calendar periods with an availability filter', () => {

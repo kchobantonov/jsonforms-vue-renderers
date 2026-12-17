@@ -89,12 +89,11 @@ const clearSlot = computed(() => {
   if (props.group) return 'append';
   return props.editor ? 'append-inner' : 'clear';
 });
+const hasClearableValue = computed(
+  () => props.canClear ?? (props.modelValue != null && props.modelValue !== ''),
+);
 const showClear = computed(
-  () =>
-    props.clearable &&
-    !props.disabled &&
-    !props.readonly &&
-    (props.canClear ?? (props.modelValue != null && props.modelValue !== '')),
+  () => props.clearable && !props.disabled && !props.readonly && hasClearableValue.value,
 );
 const { startAdornments, endAdornments } = useInputAdornments(() => props.adornments);
 const textFieldSuffix = computed(
@@ -103,12 +102,14 @@ const textFieldSuffix = computed(
 const composeTrailing = computed(
   () => showClear.value || (!textFieldSuffix.value && endAdornments.value.length > 0),
 );
-const forwardedSlots = () =>
-  Object.keys(slots).filter((name) => {
-    if (name === 'prepend-inner' && startAdornments.value.length) return false;
-    if (name === 'append-inner' && textFieldSuffix.value) return false;
-    return !composeTrailing.value || name !== clearSlot.value;
-  });
+function forwardedSlots() {
+  const composed = [
+    startAdornments.value.length ? 'prepend-inner' : undefined,
+    textFieldSuffix.value ? 'append-inner' : undefined,
+    composeTrailing.value ? clearSlot.value : undefined,
+  ];
+  return Object.keys(slots).filter((name) => !composed.includes(name));
+}
 function forwardedProps(slotProps: Record<string, unknown> | null | undefined) {
   return slotProps ?? {};
 }
@@ -116,14 +117,21 @@ function clearFocusEvents(slotProps?: { props?: { onFocus?: () => void; onBlur?:
   return { focus: slotProps?.props?.onFocus, blur: slotProps?.props?.onBlur };
 }
 
-async function clear(input: HTMLInputElement | HTMLTextAreaElement | null) {
-  input?.focus();
+async function restoreGroupFocus(input: HTMLElement | null, field: HTMLElement | null) {
+  await nextTick();
+  if (input?.isConnected && !input.matches(':disabled')) return;
+  const target = field?.querySelector<HTMLElement>(
+    'input:is([type="radio"], [type="checkbox"]):not(:disabled)',
+  );
+  (target ?? field)?.focus();
+}
+
+function clear(input: HTMLInputElement | HTMLTextAreaElement | null, field: HTMLElement | null) {
+  const group = props.group ? field : null;
+  (input ?? group)?.focus();
   if (props.clearAction) props.clearAction();
   else emit('update:modelValue', null);
-  if (props.group && input) {
-    await nextTick();
-    if (input.disabled) input.closest<HTMLElement>('.jsonforms-vuetify-clearable-field')?.focus();
-  }
+  if (group) void restoreGroupFocus(input, group);
 }
 </script>
 

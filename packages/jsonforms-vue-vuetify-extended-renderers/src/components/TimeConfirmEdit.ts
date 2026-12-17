@@ -9,7 +9,6 @@ import {
   h,
   inject,
   provide,
-  shallowRef,
   type Component,
   type InjectionKey,
   type Ref,
@@ -17,6 +16,7 @@ import {
 import { VAlert, VConfirmEdit } from 'vuetify/components';
 import { clockDraftKey, provideClockDraftPending } from '../util/clockViews';
 import { allowsVuetifyClockSelection, type VuetifyClockOptions } from '../util/clockPicker';
+import { usePickerConfirmationDraft } from '../util/pickerConfirmationDraft';
 
 type AllowsTime = (value: string) => boolean;
 type TimeDraft = Ref<string | null | undefined>;
@@ -41,16 +41,14 @@ export const TimeConfirmEdit = defineComponent({
   setup(props, { attrs, slots }) {
     const { pending, staged } = inject(clockDraftKey)!;
     const allows = inject(timeConfirmationKey)!;
-    const model = shallowRef<TimeDraft>();
+    const { model, reset } = usePickerConfirmationDraft(staged, () => props.modelValue);
     const translate = useTranslator();
     const blocked = computed(() => {
       const time = model.value?.value;
       return staged.value && !!time && time !== props.modelValue && !allows(time);
     });
     usePendingEdits().register({
-      cancel() {
-        if (model.value) model.value.value = props.modelValue;
-      },
+      cancel: reset,
       isBlocked: () => blocked.value,
     });
 

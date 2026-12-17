@@ -2,27 +2,31 @@
   <section
     v-if="control.visible"
     ref="collectionRoot"
+    data-list-detail
     tabindex="-1"
     :class="styles.listWithDetail.root"
   >
-    <header :class="styles.listWithDetail.toolbar">
+    <header :class="styles.listWithDetail.toolbar" data-list-detail-toolbar>
       <strong :class="styles.listWithDetail.label">{{ computedLabel }}</strong>
       <ArrayPanelToggle :panel="panel" :label="computedLabel" />
       <Button
         type="button"
         size="icon"
         :class="styles.listWithDetail.addButton"
-        :disabled="collection.addDisabled"
-        :aria-label="control.translations.addAriaLabel"
-        :title="control.translations.addTooltip"
-        v-bind="shadcnProps('AddButton')"
+        v-bind="
+          arrayAddButtonProps(
+            control.translations,
+            collection.addDisabled,
+            shadcnProps('AddButton'),
+          )
+        "
         @click="collection.add"
         ><PlusIcon aria-hidden="true"
       /></Button>
     </header>
     <ArrayCollectionFeedback :control="control" :reveal="collection.revealFirstError" />
     <ArrayPanelBody :panel="panel">
-      <div v-if="collection.dataLength === 0" :class="styles.listWithDetail.noData">
+      <div v-if="collection.dataLength === 0" :class="styles.listWithDetail.noData" data-list-empty>
         {{ control.translations.noDataMessage }}
       </div>
       <ListDetailPanes
@@ -54,11 +58,12 @@
               @click="collection.select(index)"
             >
               <CollectionItemAvatar v-if="!input.appliedOptions.value.hideAvatar" :index="index" />
-              <span :class="styles.listWithDetail.itemLabel">{{ childLabelForIndex(index) }}</span>
-              <ContainerValidationIndicator
-                :element="collection.foundUISchema"
-                :path="composePaths(control.path, String(index))"
-                kind="item"
+              <ListDetailItemLabel
+                :label="childLabelForIndex(index)"
+                :label-class="styles.listWithDetail.itemLabel"
+                :detail="collection.foundUISchema"
+                :collection-path="control.path"
+                :index="index"
               />
             </Button>
             <CollectionItemActions
@@ -94,10 +99,13 @@ import {
   ListDetailPanes,
   useArrayItems,
   ArrayPanelBody,
-  ContainerValidationIndicator,
+  ListDetailItemLabel,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
-import { composePaths, type ControlElement } from '@jsonforms/core';
+import {
+  arrayAddButtonProps,
+  useArrayPanelState,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { PlusIcon } from '@lucide/vue';
 import { proxyRefs, ref } from 'vue';
@@ -123,23 +131,19 @@ const collection = proxyRefs(model);
 </script>
 
 <style scoped>
-.jsonforms-shadcn-list-with-detail {
+[data-list-detail] {
   border: 1px solid var(--jsonforms-shadcn-border);
   border-radius: var(--radius-lg, 0.5rem);
   padding: 1rem;
 }
-.jsonforms-shadcn-list-with-detail-toolbar {
+[data-list-detail-toolbar] {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
-.jsonforms-shadcn-list-with-detail-label {
+[data-list-detail-toolbar] > strong {
   flex: 1;
-}
-.jsonforms-shadcn-list-with-detail-validation {
-  color: var(--jsonforms-shadcn-danger);
-  font-weight: 700;
 }
 .jsonforms-shadcn-list-with-detail-list {
   max-height: 24rem;
@@ -147,7 +151,7 @@ const collection = proxyRefs(model);
   border: 1px solid var(--jsonforms-shadcn-border);
   border-radius: var(--radius-md, 0.375rem);
 }
-.jsonforms-shadcn-list-with-detail-item {
+.jsonforms-shadcn-list-with-detail-list > [role='listitem'] {
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -164,21 +168,12 @@ const collection = proxyRefs(model);
   gap: 0.5rem;
   justify-content: flex-start;
 }
-.jsonforms-shadcn-list-with-detail-item-label {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .jsonforms-shadcn-list-with-detail-actions {
   display: flex;
   flex: none;
   gap: 0.25rem;
 }
-.jsonforms-shadcn-list-with-detail-item-content {
-  min-width: 0;
-}
-.jsonforms-shadcn-list-with-detail-no-data {
+[data-list-empty] {
   padding: 0.75rem 0;
   font-style: italic;
 }

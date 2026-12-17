@@ -45,7 +45,7 @@ const temporalPanel = {
 function pickerTrigger(form, family, format) {
   if (format === 'duration')
     return form.getByRole('button', { name: 'Choose duration', exact: true });
-  if (format === 'color') return form.locator('.jsonforms-color-trigger');
+  if (format === 'color') return form.getByRole('button', { name: 'Choose color for Value' });
   if (family === 'antdv') return form.locator('.ant-picker-suffix');
   return form.getByRole('button', { name: temporalLabel[format], exact: true });
 }

@@ -6,16 +6,23 @@ import {
   useDatePickerBounds,
   useTemporalDraft,
   expandLocaleFormat,
+  parseTimePickerSelection,
+  readClockPickerValue,
+  formatClockPickerValue,
+  storedClockPickerOffset,
   temporalFormatProfiles,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { JsonSchema } from '@jsonforms/core';
 import dayjs, { type Dayjs } from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { computed, h, mergeProps, type Ref, type VNode } from 'vue';
 import { pickerOutput, pickerValue } from '../controls/common';
 import { useAntdvClockPicker } from './clockPicker';
 import { normalizeDatePickerSelection, useDatePickerSelection } from './datePickerSelection';
 import { useDateTimeCalendar } from './dateTimeCalendar';
 import { useTimePickerSelection } from './temporalPanel';
+
+dayjs.extend(utc);
 
 type Target = {
   schema: JsonSchema;
@@ -51,9 +58,19 @@ function useAntdvTemporalInput(
   );
   const saveFormat = computed(() => options.value[profile.save] ?? profile.defaultSave);
   const data = computed(() => target.value.data);
-  const value = computed(() =>
-    pickerValue(data.value, format.value, saveFormat.value, profile.formats),
+  const pickerOffset = computed(() =>
+    mode === 'date'
+      ? undefined
+      : storedClockPickerOffset(data.value, format.value, saveFormat.value, mode),
   );
+  const value = computed(() => {
+    const offset = pickerOffset.value;
+    const wall = readClockPickerValue(data.value, saveFormat.value, offset, () =>
+      pickerValue(data.value, format.value, saveFormat.value, profile.formats),
+    );
+    // The calendar expects the Day.js instance with Ant Design Vue's date plugins.
+    return offset && wall ? dayjs(wall.toDate()).utc() : wall;
+  });
   const editable = computed(() => isControlEditable(target.value));
   function commit(value: string | undefined) {
     const next = value ?? clearValue;
@@ -98,13 +115,34 @@ function useAntdvTemporalInput(
     return editable.value && current != null && current !== '';
   });
 
-  function commitPickerSelection(value: unknown) {
+  function commitPickerSelection(value: unknown, millisecond?: number) {
     draft.discard();
-    commit(pickerOutput(value, saveFormat.value, clearValue));
+    if (mode === 'time' && dayjs.isDayjs(value)) {
+      const clockFormat = 'HH:mm:ss.SSS';
+      const selection = parseTimePickerSelection(
+        value.format(clockFormat),
+        clockFormat,
+        millisecond,
+        pickerOffset.value,
+      );
+      if (selection)
+        commit(formatClockPickerValue(selection, saveFormat.value, pickerOffset.value));
+      return;
+    }
+    const candidate =
+      millisecond !== undefined && dayjs.isDayjs(value) && millisecond !== value.millisecond()
+        ? value.add(millisecond - value.millisecond(), 'millisecond')
+        : value;
+    if (pickerOffset.value && dayjs.isDayjs(candidate)) {
+      commit(formatClockPickerValue(candidate, saveFormat.value, pickerOffset.value));
+    } else {
+      commit(pickerOutput(candidate, saveFormat.value, clearValue));
+    }
   }
 
   return {
     format,
+    saveFormat,
     value,
     inputRender,
     inputError: draft.error,
@@ -155,11 +193,18 @@ export function useAntdvTimeInput(
   onChange: (value: string | undefined) => void,
 ) {
   const input = useAntdvTemporalInput(target, options, 'time', clearValue, onChange);
-  const clock = useAntdvClockPicker(target, options, input.format, 'time', native);
+  const clock = useAntdvClockPicker(
+    target,
+    options,
+    input.format,
+    'time',
+    native,
+    input.saveFormat,
+  );
   const selection = useTimePickerSelection(options, clock.bounds, input.editable, change);
   function change(next: unknown) {
     if (next && typeof next !== 'string' && !selection.allows(next as Dayjs)) return;
-    input.commitPickerSelection(next);
+    input.commitPickerSelection(next, clock.bounds.value.millisecond ?? 0);
   }
   return { ...input, ...clock, selection, change };
 }
@@ -172,7 +217,14 @@ export function useAntdvDateTimeInput(
   onChange: (value: string | undefined) => void,
 ) {
   const input = useAntdvTemporalInput(target, options, 'date-time', clearValue, onChange);
-  const clock = useAntdvClockPicker(target, options, input.format, 'date-time', native);
+  const clock = useAntdvClockPicker(
+    target,
+    options,
+    input.format,
+    'date-time',
+    native,
+    input.saveFormat,
+  );
   const calendar = useDateTimeCalendar(
     options,
     input.format,
@@ -187,7 +239,7 @@ export function useAntdvDateTimeInput(
     if (value && typeof value !== 'string' && !calendar.selectedDateTimeAllowed(value as Dayjs))
       return;
     calendar.reset();
-    input.commitPickerSelection(value);
+    input.commitPickerSelection(value, clock.bounds.value.millisecond ?? 0);
   }
   function confirmCalendar(next: unknown) {
     if (calendar.date.value) change(next);

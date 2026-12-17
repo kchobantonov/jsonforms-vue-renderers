@@ -6,19 +6,11 @@
       :invalid="!!control.errors"
     >
       <PasswordField
-        :id="inputId(control)"
-        :path="control.path"
-        :disabled="!control.enabled"
-        :readonly="control.readonly"
-        :autofocus="appliedOptions.focus"
-        :placeholder="appliedOptions.placeholder"
-        :aria-invalid="!!control.errors"
-        :aria-label="appliedOptions.hideLabel ? control.label : undefined"
+        v-bind="{ ...passwordFieldAttributes(control, appliedOptions), ...textInput }"
         :value="value"
         :segments="segments"
         :clearable="clearable && !control.readonly"
         :action-appearance="actionAppearance"
-        v-bind="textInput"
         @change="commitCode"
         @clear="clearText()"
         @focus="handleFocus"
@@ -39,7 +31,10 @@
 
 <script setup lang="ts">
 import { InputAdornmentFrame, PasswordField } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { usePasswordInput } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  passwordFieldAttributes,
+  usePasswordInput,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
@@ -47,7 +42,6 @@ import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { EyeIcon, EyeOffIcon, XIcon } from '@lucide/vue';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
-import { inputId } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');

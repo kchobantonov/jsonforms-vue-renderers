@@ -24,6 +24,7 @@ async function assertDocument(page, form, expectedData, valid = true) {
 export async function testBranchFeedback(page, tag) {
   await testRequiredDiscriminator(page, tag);
   await testAbsentAnyOf(page, tag);
+  await testSingleBranchPresentation(page, tag);
   await testAnyOfPendingTab(page, tag);
   await testAnyOfReferencedBranchChange(page, tag);
   await testAuthoredReadonlyReference(page, tag, 'anyOf');
@@ -158,6 +159,64 @@ export async function testBranchFeedback(page, tag) {
     await assertDocument(page, fixture, publishedData);
   } finally {
     await fixture.evaluate((el) => el.remove());
+  }
+}
+
+async function testSingleBranchPresentation(page, tag) {
+  const presentations = [
+    { keyword: 'anyOf', options: { variant: 'tab' } },
+    { keyword: 'oneOf', options: { variant: 'tab' } },
+    { keyword: 'oneOf', options: { format: 'cards' } },
+  ];
+  for (const { keyword, options } of presentations) {
+    const form = await mountTemplateForm(page, tag, {
+      schema: {
+        type: 'object',
+        properties: { alias: { type: 'string' } },
+        [keyword]: [
+          {
+            type: 'object',
+            title: 'Contact details',
+            description: 'Use a personal name.',
+            i18n: 'contactBranch',
+            properties: { name: { type: 'string', minLength: 3, i18n: 'contactName' } },
+          },
+        ],
+      },
+      uischema: { type: 'Control', scope: '#', options },
+      data: { alias: 'Example', name: 'A' },
+      translations: {
+        en: { 'contactName.error.custom': 'Enter at least three characters.' },
+        bg: {
+          'contactBranch.label': 'Данни за контакт',
+          'contactBranch.description': 'Въведете лично име.',
+        },
+      },
+    });
+    try {
+      const name = form.getByRole('textbox', { name: 'Name', exact: true });
+      await name.waitFor();
+      assert.equal(await name.inputValue(), 'A');
+      assert.equal(await form.getByRole('textbox', { name: 'Alias' }).inputValue(), 'Example');
+      if (options.format === 'cards') await form.locator('.jsonforms-card-field').waitFor();
+      assert.equal(await form.getByRole('tab').count(), 0);
+      assert.equal(await form.getByRole('combobox').count(), 0);
+      assert.equal(await form.getByRole('radio').count(), 0);
+      await form.getByText('Contact details', { exact: true }).waitFor({ timeout: 3000 });
+      await form.getByText('Use a personal name.', { exact: true }).waitFor();
+      await name.focus();
+      await name.blur();
+      await form.getByText('Enter at least three characters.', { exact: true }).waitFor();
+
+      await form.evaluate((el) => (el.locale = 'bg'));
+      await form.getByText('Данни за контакт', { exact: true }).waitFor();
+      await form.getByText('Въведете лично име.', { exact: true }).waitFor();
+      await name.fill('Ada');
+      await name.press('Tab');
+      await assertDocument(page, form, { alias: 'Example', name: 'Ada' });
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
   }
 }
 

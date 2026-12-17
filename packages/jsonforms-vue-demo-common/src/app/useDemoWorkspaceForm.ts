@@ -3,7 +3,7 @@ import type {
   JsonFormsRendererRegistryEntry,
   ValidationMode,
 } from '@jsonforms/core';
-import { computed, markRaw, reactive, type Component, type Ref } from 'vue';
+import { computed, markRaw, reactive, type Component, type Ref, type VNode } from 'vue';
 import type { DemoActionEvent } from '../examples/actions';
 import type { DemoExample } from '../examples/definitions';
 import { createTranslator } from '../i18n';
@@ -15,6 +15,7 @@ import {
   type DemoRendererToggle,
 } from './rendererConfig';
 import { useDemoEditorModels } from './useDemoEditorModels';
+import { useDemoFormOverrides } from './useDemoFormOverrides';
 import { useDemoSubmitFeedback } from './useDemoSubmitFeedback';
 import { useDemoServerErrors } from './useDemoServerErrors';
 import { useDemoValidation } from './validation';
@@ -30,6 +31,7 @@ interface DemoWorkspaceOptions {
   renderers: JsonFormsRendererRegistryEntry[];
   cells: JsonFormsCellRendererRegistryEntry[];
   directForm: Component;
+  wrapForm?: (form: VNode, dark: boolean, locale: string) => VNode;
   webComponent: {
     tag: string;
     enabled: Readonly<Ref<boolean>>;
@@ -40,10 +42,29 @@ interface DemoWorkspaceOptions {
 
 export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   const { example, locale, mode, readonly, validationMode } = options;
+  const appearance = useDemoFormOverrides(() => example.value?.name, locale, options.dark);
+  const formLocale = computed({
+    get: () => appearance.locale.value,
+    set(value: string) {
+      if (appearance.isFormLocal.value) appearance.localLocale.value = value;
+      else locale.value = value;
+    },
+  });
+  const formMode = computed<DemoMode>({
+    get() {
+      const dark = appearance.localDark.value;
+      if (dark === undefined) return mode.value;
+      return dark ? 'dark' : 'light';
+    },
+    set(value) {
+      if (appearance.isFormLocal.value) appearance.localDark.value = value === 'dark';
+      else mode.value = value;
+    },
+  });
   const { submitFeedback, showSubmitFeedback, closeSubmitFeedback } = useDemoSubmitFeedback(
     () => example.value?.name,
   );
-  const { state, errors, setData, onChange, ...editors } = useDemoEditorModels();
+  const { state, setData, onChange, ...editors } = useDemoEditorModels();
   const overrides = reactive<Partial<DemoRendererConfig>>({});
   const renderers = markRaw(options.renderers);
   const cells = markRaw(options.cells);
@@ -68,8 +89,8 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   const i18n = computed(() => {
     const translations = state.i18n?.translations ?? {};
     return {
-      locale: locale.value,
-      translate: createTranslator(locale.value, translations),
+      locale: formLocale.value,
+      translate: createTranslator(formLocale.value, translations),
       translations,
     };
   });
@@ -97,12 +118,11 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   }));
   const onElementAction = provideDemoFormContext({
     form,
-    errors,
-    locale,
+    locale: formLocale,
     readonly,
     validationMode,
-    mode,
-    dark: options.dark,
+    mode: formMode,
+    dark: appearance.dark,
     setData,
     onAction: (event) => {
       if (handleServerAction(event)) return;
@@ -115,9 +135,13 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   const JsonFormsHost = createDemoFormHost({
     form,
     directForm: options.directForm,
+    wrapForm: (content) =>
+      appearance.isFormLocal.value
+        ? (options.wrapForm?.(content, appearance.dark.value, formLocale.value) ?? content)
+        : content,
     webComponent: options.webComponent,
-    dark: options.dark,
-    mode,
+    dark: appearance.dark,
+    mode: formMode,
     rtl: options.rtl,
     onChange,
     onValidityChange,
@@ -125,6 +149,7 @@ export function useDemoWorkspaceForm(options: DemoWorkspaceOptions) {
   });
   return {
     ...editors,
+    appliedSchema: computed(() => state.schema),
     validation,
     settings,
     filterKeywords,

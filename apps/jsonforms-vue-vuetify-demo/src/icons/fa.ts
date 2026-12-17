@@ -8,6 +8,7 @@ const aliases: ExampleIconAliases = {
   rtl: 'fas fa-align-right',
   palette: 'fas fa-palette',
   settings: 'fas fa-gear',
+  validationSummary: 'fas fa-circle-exclamation',
   formatText: 'fas fa-text',
   iconFormWrapperShow: 'fas fa-compress',
   iconFormWrapperHide: 'fas fa-expand',

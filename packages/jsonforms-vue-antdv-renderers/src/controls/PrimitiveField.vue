@@ -13,6 +13,7 @@
         :checked="checked"
         :indeterminate="toggle ? undefined : indeterminate"
         :disabled="disabled"
+        :required="false"
         @update:checked="change"
       >
         <template v-if="label">{{ label }}</template>

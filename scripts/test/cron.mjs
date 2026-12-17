@@ -57,15 +57,23 @@ async function close(picker, label) {
 export async function chooseHour(picker, hours) {
   const hour = picker.getByRole('combobox', { name: 'Hour', exact: true });
   const page = picker.page();
-  const search = hour.and(picker.locator('input:not([readonly])'));
-  const searchable = (await search.count()) > 0;
-  const option = await openSelect(page, hour);
-  for (const value of hours) {
-    if (searchable) await search.fill(value);
-    await option(value).click({ timeout: 4000 });
+  const trigger = await hour.elementHandle();
+  try {
+    const option = await openSelect(page, hour);
+    // When the native select portals its options, its trigger can briefly
+    // fall outside the active accessibility tree.
+    await page.waitForFunction((node) => node.getAttribute('aria-expanded') === 'true', trigger);
+    const search = hour.and(picker.locator('input:not([readonly])'));
+    const searchable = (await search.count()) > 0;
+    for (const value of hours) {
+      if (searchable) await search.fill(value);
+      await option(value).click({ timeout: 4000 });
+    }
+    await page.keyboard.press('Escape');
+    await hour.and(picker.locator('[aria-expanded="false"]')).waitFor({ timeout: 4000 });
+  } finally {
+    await trigger.dispose();
   }
-  await page.keyboard.press('Escape');
-  await hour.and(picker.locator('[aria-expanded="false"]')).waitFor({ timeout: 4000 });
 }
 
 async function testPublishedExample(page, tag) {

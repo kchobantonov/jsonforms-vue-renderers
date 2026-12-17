@@ -4,6 +4,10 @@
       v-bind="componentProps"
       type="button"
       class="jsonforms-shadcn-extended-button"
+      :class="{
+        'jsonforms-shadcn-button-success': accent === 'success',
+        'jsonforms-shadcn-button-warning': accent === 'warning',
+      }"
       :style="{ inlineSize: button.fullWidth ? '100%' : undefined }"
       :disabled="!button.enabled || loading || nativeOptions.disabled === true"
       :aria-busy="loading || undefined"
@@ -49,7 +53,6 @@ const componentProps = computed(() => {
     'aria-label': iconActionLabel.value,
     title: iconActionLabel.value,
     ...nativeOptions.value,
-    class: [nativeOptions.value.class, accent.value],
   };
 });
 </script>
@@ -68,5 +71,17 @@ const componentProps = computed(() => {
 
 .jsonforms-shadcn-extended-button-icon {
   flex-shrink: 0;
+}
+
+.jsonforms-shadcn-button-success {
+  border-color: transparent;
+  background: #059669;
+  color: #fff;
+}
+
+.jsonforms-shadcn-button-warning {
+  border-color: transparent;
+  background: #f59e0b;
+  color: #000;
 }
 </style>

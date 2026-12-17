@@ -22,8 +22,6 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
  */
 export const parseJson = <T>(value: JsonInput, fallback: T): T => {
   if (typeof value !== 'string') return (value ?? fallback) as T;
-  if (!value.length) return fallback;
-
   try {
     return JSON.parse(value) as T;
   } catch {
@@ -38,15 +36,7 @@ export const parseJson = <T>(value: JsonInput, fallback: T): T => {
  * Returns `any` deliberately: these values flow straight into JsonForms props
  * (schema/uischema/config/data) which are themselves loosely typed.
  */
-export const normalizeJson = (value: JsonInput): any => {
-  if (typeof value !== 'string') return value;
-
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-};
+export const normalizeJson = (value: JsonInput): any => parseJson(value, value);
 
 /**
  * `data` is special: it may legitimately be a primitive (string, number) so we

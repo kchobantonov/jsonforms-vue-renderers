@@ -8,6 +8,7 @@
         :settings-open="settingsOpen"
         :form-only="formOnly"
         :has-example="!home"
+        :compact="compact"
         :use-web-component="useWebComponent"
         :dark="dark"
         :rtl="rtl"
@@ -35,21 +36,14 @@
         :inert="settingsOpen"
         :rtl="rtl"
         :examples="examples"
-        :active-example="exampleName"
+        :active-example="currentExample?.name ?? ''"
         @select="openExample"
         @restore-focus="header?.focusNavigation()"
       />
 
-      <DemoSettings
+      <DemoSettingsPanel
         v-if="!formOnly"
-        v-model:open="settingsOpen"
-        v-model:mode="mode"
-        v-model:layout="layout"
-        v-model:rtl="rtl"
-        v-model:locale="locale"
-        v-model:validation-mode="validationMode"
-        v-model:readonly="readonly"
-        v-model:filter-keywords="filterKeywords"
+        :state="settingsState"
         :settings="formSettings"
         @update-setting="updateSetting"
         @restore-focus="header?.focusSettings()"
@@ -66,6 +60,9 @@
         </section>
 
         <DemoWorkspaceView v-else-if="currentExample" v-model="activeTab" v-bind="workspaceView">
+          <template #remove-font-form="{ remove }">
+            <Button @click="remove">Remove first form</Button>
+          </template>
           <template #actions>
             <Space wrap>
               <Button
@@ -100,6 +97,8 @@ import {
   WebComponentLogo,
   useDemoWorkspaceProps,
   DemoWorkspaceView,
+  fontExampleName,
+  useDemoSettings,
   useDemoNavigation,
   useDemoWorkspaceForm,
   useDemoViewPreferences,
@@ -124,15 +123,15 @@ import {
   message,
   theme as antdTheme,
 } from 'ant-design-vue';
-import { computed, ref, watch } from 'vue';
+import { computed, h, ref, watch } from 'vue';
 import AntDesignVueLogo from './assets/AntDesignVueLogo.vue';
 import DemoHeader from './components/DemoHeader.vue';
-import DemoSettings from './components/DemoSettings.vue';
+import DemoSettingsPanel from './components/DemoSettingsPanel.vue';
 import DemoSidebar from './components/DemoSidebar.vue';
 import DemoWorkspace from './components/DemoWorkspace.vue';
 import EditorPanel from './components/EditorPanel.vue';
 
-const { locale, mode, layout } = useDemoViewPreferences('antdv');
+const { locale, localePreference, mode, layout } = useDemoViewPreferences('antdv');
 const rtl = ref(false);
 const {
   readonly,
@@ -151,13 +150,6 @@ const {
 const compact = useDemoMediaQuery('(max-width: 700px)');
 const header = ref<InstanceType<typeof DemoHeader>>();
 const validationMode = ref<ValidationMode>('ValidateAndShow');
-const settingsOpen = ref(false);
-const modalOpen = computed(
-  () => !formOnly.value && (settingsOpen.value || (compact.value && sidebarOpen.value)),
-);
-watch(formOnly, (isFormOnly) => {
-  if (isFormOnly) settingsOpen.value = false;
-});
 const formDocumentInput = ref<HTMLInputElement>();
 const dark = useDemoColorMode(mode);
 const themeConfig = computed(() => ({
@@ -171,6 +163,7 @@ const webComponentCustomStyle = `
 `;
 const {
   models,
+  appliedSchema,
   originals,
   validation,
   settings: formSettings,
@@ -193,6 +186,14 @@ const {
   renderers: [...antdvRenderers, ...antdvExtendedRenderers],
   cells: [...antdvExtendedCells, ...antdvCells],
   directForm: ResolvedJsonForms,
+  wrapForm: (form, dark, lang) =>
+    h(
+      ConfigProvider,
+      {
+        theme: { algorithm: dark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm },
+      },
+      () => h('div', { lang, class: dark ? 'demo-form-dark' : 'demo-form-light' }, [form]),
+    ),
   webComponent: {
     enabled: useWebComponent,
     tag: 'jsonforms-vue-antdv',
@@ -200,6 +201,19 @@ const {
     customStyle: webComponentCustomStyle,
   },
 });
+
+const { settingsOpen, settingsState } = useDemoSettings(formOnly, {
+  mode,
+  layout,
+  rtl,
+  locale: localePreference,
+  validationMode,
+  readonly,
+  filterKeywords,
+});
+const modalOpen = computed(
+  () => !formOnly.value && (settingsOpen.value || (compact.value && sidebarOpen.value)),
+);
 
 const workspaceProps = useDemoWorkspaceProps({ activeTab, layout, formOnly, rtl, validation });
 
@@ -246,8 +260,15 @@ const workspaceView = computed(() => ({
   workspace: { ...workspaceProps.value, title: currentExample.value?.label ?? '' },
   components: { surface: Card, workspace: DemoWorkspace, form: JsonFormsHost, editor: EditorPanel },
   formKey: formHostKey.value,
+  fontExample: currentExample.value?.name === fontExampleName,
   dark: dark.value,
-  editor: { read: readModel, update: updateModel, reload: reloadModel, apply: applyModel },
+  editor: {
+    schema: appliedSchema.value,
+    read: readModel,
+    update: updateModel,
+    reload: reloadModel,
+    apply: applyModel,
+  },
 }));
 watch(currentExample, (example) => example && loadExample(example), {
   immediate: true,

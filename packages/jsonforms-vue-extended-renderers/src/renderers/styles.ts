@@ -1,5 +1,6 @@
 import type { UISchemaElement } from '@jsonforms/core';
 import merge from 'lodash/merge';
+import { inject, provide, type InjectionKey } from 'vue';
 
 export type StyleContext = UISchemaElement;
 
@@ -84,11 +85,19 @@ export const resolveRendererStyles = (
   defaultStyles: Styles,
   userStyles: Styles | undefined,
 ): Styles => {
-  if (!element?.options?.styles) {
-    return userStyles ?? defaultStyles;
-  }
-  const styles = createEmptyStyles();
-  merge(styles, userStyles ?? defaultStyles);
-  merge(styles, element.options.styles);
-  return styles;
+  const base = userStyles ?? defaultStyles;
+  const overrides = element?.options?.styles;
+  return overrides ? merge(createEmptyStyles(), base, overrides) : base;
 };
+
+export function createRendererStyleContext(name: string, defaultStyles: Styles) {
+  const key: InjectionKey<Styles> = Symbol(name);
+  return {
+    provideStyles(styles: Partial<Styles>) {
+      provide(key, mergeRendererStyles(defaultStyles, styles));
+    },
+    useStyles(element?: StyleContext) {
+      return resolveRendererStyles(element, defaultStyles, inject(key, defaultStyles));
+    },
+  };
+}

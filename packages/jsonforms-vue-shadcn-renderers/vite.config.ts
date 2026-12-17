@@ -34,9 +34,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-      '@jsonforms-vue-shadcn-ui': resolve(
-        __dirname,
-        '../../apps/jsonforms-vue-shadcn-demo/src/components/ui',
+      '@jsonforms-vue-shadcn-ui': fileURLToPath(
+        new URL('./src', import.meta.resolve('@chobantonov/jsonforms-vue-shadcn-ui/package.json')),
       ),
     },
   },

@@ -1,16 +1,18 @@
 <template>
   <div
     ref="field"
+    data-jsonforms-clearable
     class="jsonforms-shadcn-clearable-field group relative w-full"
     :class="{
       'jsonforms-shadcn-clearable-field-select': select,
       'jsonforms-shadcn-clearable-choice-group': radio || checkbox,
     }"
-    :tabindex="checkbox ? -1 : undefined"
+    :tabindex="choiceGroup ? -1 : undefined"
   >
     <slot />
     <Button
       v-if="show && !disabled"
+      data-jsonforms-text-clear
       type="button"
       variant="ghost"
       size="icon-xs"
@@ -29,7 +31,7 @@
 import { XIcon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { useTranslator } from '@jsonforms/vue';
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 const props = defineProps<{
   show: boolean;
@@ -43,31 +45,39 @@ const props = defineProps<{
 const t = useTranslator();
 const emit = defineEmits<{ clear: [HTMLInputElement | HTMLTextAreaElement | null] }>();
 const field = ref<HTMLDivElement>();
-async function clear() {
+const choiceGroup = computed(() => props.checkbox || props.radio);
+
+function groupFocusTarget() {
+  const role = props.radio ? 'radio' : 'checkbox';
+  const enabled = `[role="${role}"]:not(:disabled, [aria-disabled="true"])`;
+  const root = field.value;
+  return (
+    root?.querySelector<HTMLElement>(`${enabled}[aria-checked="true"]`) ??
+    root?.querySelector<HTMLElement>(enabled) ??
+    root
+  );
+}
+
+async function restoreGroupFocus(target?: HTMLElement | null) {
+  await nextTick();
+  if (target?.isConnected && !target.matches(':disabled, [aria-disabled="true"]')) return;
+  groupFocusTarget()?.focus();
+}
+
+function clear() {
   const input =
     field.value?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
       'input:not([type="hidden"]), textarea',
     ) ?? null;
-  let checkbox: HTMLElement | null | undefined;
   if (props.select) {
     field.value?.querySelector<HTMLElement>('[role="combobox"], select')?.focus();
-  } else if (props.radio) {
-    (
-      field.value?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ??
-      field.value?.querySelector<HTMLElement>('[role="radio"]')
-    )?.focus();
-  } else if (props.checkbox) {
-    checkbox =
-      field.value?.querySelector<HTMLElement>(
-        '[role="checkbox"][aria-checked="true"]:not(:disabled)',
-      ) ?? field.value?.querySelector<HTMLElement>('[role="checkbox"]:not(:disabled)');
-    (checkbox ?? field.value)?.focus();
-  } else if (props.restoreFocus) input?.focus();
-  emit('clear', input);
-  if (checkbox) {
-    await nextTick();
-    if (checkbox.matches(':disabled')) field.value?.focus();
+    emit('clear', input);
+    return;
   }
+  const target = choiceGroup.value ? groupFocusTarget() : props.restoreFocus ? input : null;
+  target?.focus();
+  emit('clear', input);
+  if (choiceGroup.value) void restoreGroupFocus(target);
 }
 </script>
 

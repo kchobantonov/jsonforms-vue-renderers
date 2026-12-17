@@ -15,7 +15,7 @@ export function useVuetifyCollection(
   scrollToItem?: (index: number) => void,
 ) {
   const input = useVuetifyArrayControl(useJsonFormsArrayControl(props));
-  const { control, appliedOptions, styles } = input;
+  const { control, styles } = input;
   const icons = useIcons();
   const style = catalog === 'listWithDetail' ? styles.listWithDetail : styles.arrayList;
   const panel = useArrayPanelState(control);
@@ -29,39 +29,16 @@ export function useVuetifyCollection(
   );
 
   function itemActions(index: number): TableRowAction[] {
-    const { enabled, readonly, translations } = control.value;
     const current = icons.current.value;
-    const deletion: TableRowAction = {
-      key: 'remove',
-      label: translations.removeAriaLabel,
-      tooltip: translations.removeTooltip,
-      icon: current.itemDelete,
-      className: style.itemDelete,
-      disabled: !collection.removal.canRemove([index]),
-      run: (event) => collection.removal.requestRemoval([index], event),
+    const actionIcons = {
+      up: current.itemMoveUp,
+      down: current.itemMoveDown,
+      remove: current.itemDelete,
     };
-    if (!appliedOptions.value.showSortButtons) return [deletion];
-    return [
-      {
-        key: 'up',
-        label: translations.upAriaLabel,
-        tooltip: translations.up,
-        icon: current.itemMoveUp,
-        className: style.itemMoveUp,
-        disabled: !enabled || readonly || index <= 0,
-        run: () => collection.moveUp(index),
-      },
-      {
-        key: 'down',
-        label: translations.downAriaLabel,
-        tooltip: translations.down,
-        icon: current.itemMoveDown,
-        className: style.itemMoveDown,
-        disabled: !enabled || readonly || index >= collection.dataLength.value - 1,
-        run: () => collection.moveDown(index),
-      },
-      deletion,
-    ];
+    return collection.itemActions(index, style).map((action) => ({
+      ...action,
+      icon: actionIcons[action.key],
+    }));
   }
 
   return {

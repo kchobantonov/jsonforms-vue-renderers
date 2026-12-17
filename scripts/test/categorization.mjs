@@ -243,6 +243,27 @@ export async function testCategorization(page, tag) {
   await testCategorizationAccordion(page, tag);
   await testCategorizationStepper(page, tag);
   await testCategorizationStepper(page, tag, true);
+  if (tag.endsWith('-shadcn')) await testShadcnVerticalTabs(page, tag);
+}
+
+async function testShadcnVerticalTabs(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    uischema: {
+      type: 'Categorization',
+      options: { vertical: true },
+      elements: [overview, details],
+    },
+    data: { business: true, note: 'Vertical tabs' },
+  });
+  try {
+    await form.getByRole('tab', { name: 'Details', exact: true }).click();
+    const panel = form.getByRole('tabpanel', { name: 'Details', exact: true });
+    assert.equal(await panel.getByRole('textbox').inputValue(), 'Vertical tabs');
+    assert.equal(await panel.evaluate((element) => getComputedStyle(element).gridColumnStart), '2');
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
 }
 
 async function testCategorizationStepper(page, tag, vertical = false) {

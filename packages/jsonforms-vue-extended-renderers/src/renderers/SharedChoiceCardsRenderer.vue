@@ -30,6 +30,7 @@
       <CombinatorBranch
         v-if="detail"
         :key="selected"
+        :direct="!showSelector"
         :schema="detail.schema"
         :validation-schema="validationSchema"
         :validate-active-branch="control.uischema.options?.validateActiveBranch"

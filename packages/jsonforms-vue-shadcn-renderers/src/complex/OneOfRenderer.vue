@@ -51,7 +51,7 @@
     </ControlWrapper>
     <template #confirmation>
       <Dialog :open="!!oneOf.pending" @update:open="oneOf.updateConfirmation">
-        <DialogContent @close-auto-focus.prevent="restoreFocus" @interact-outside.prevent>
+        <DialogContent @close-auto-focus.prevent="oneOf.restoreFocus" @interact-outside.prevent>
           <DialogHeader>
             <DialogTitle>{{ oneOf.confirmation.title }}</DialogTitle>
             <DialogDescription>{{ oneOf.confirmation.message }}</DialogDescription>
@@ -70,12 +70,9 @@
 
 <script setup lang="ts">
 import { OneOfContent } from '@chobantonov/jsonforms-vue-extended-renderers';
-import {
-  useOneOfSelection,
-  useOneOfSelectorFocus,
-} from '@chobantonov/jsonforms-vue-renderer-common';
+import { useOneOfSelection } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import { rendererProps, type RendererProps } from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import { proxyRefs } from 'vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
@@ -100,8 +97,7 @@ import { useShadcnControl } from '../util';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps(rendererProps<ControlElement>());
-const restoreFocus = useOneOfSelectorFocus();
-const oneOf = proxyRefs(useOneOfSelection(props as RendererProps<ControlElement>, restoreFocus));
+const oneOf = proxyRefs(useOneOfSelection(props));
 const { controlWrapper, styles, appliedOptions, shadcnProps, handleFocus, handleBlur } =
   useShadcnControl(oneOf.binding);
 </script>

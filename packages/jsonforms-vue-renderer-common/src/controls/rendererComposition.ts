@@ -20,6 +20,8 @@ import {
   useControlAppliedOptions,
   useLabelAppliedOptions,
   useLayoutAppliedOptions,
+  withNativeTextPermissions,
+  type NativeInputPermissions,
 } from './controlOptions';
 import { useMaskFormat } from './maskFormat';
 import { useTextInput } from './textInput';
@@ -91,22 +93,24 @@ export function createRendererComposition<Presentation>(
     input: I,
     adaptValue: (target: any) => any = (v) => v,
     debounceWait?: number,
+    nativeProps?: (presentation: Presentation) => NativeInputPermissions,
   ) => {
     const touched = ref(false);
     const appliedOptions = useControlAppliedOptions(input);
     const computedLabel = useComputedLabel(input, appliedOptions);
     const isFocused = ref(false);
     const presentation = usePresentation(appliedOptions, input.control.value.uischema);
+    const target = computed(() =>
+      nativeProps
+        ? withNativeTextPermissions(input.control.value, nativeProps(presentation))
+        : input.control.value,
+    );
 
     const {
       change: changeEmitter,
       flush,
       pendingValue,
-    } = useDeferredChange(
-      input.control,
-      (input as DispatchPropsOfControl).handleChange,
-      debounceWait,
-    );
+    } = useDeferredChange(target, (input as DispatchPropsOfControl).handleChange, debounceWait);
 
     const onChange = (value: any, displayedValue?: string) => {
       if (changeEmitter) {
@@ -157,14 +161,14 @@ export function createRendererComposition<Presentation>(
     });
 
     const overwrittenControl = computed(() => ({
-      ...input.control.value,
+      ...target.value,
       errors: filteredErrors.value,
     }));
 
     const clearable = computed(() =>
       appliedOptions.value.clearable !== undefined
-        ? appliedOptions.value.clearable && input.control.value.enabled
-        : isControlEditable(input.control.value),
+        ? appliedOptions.value.clearable && target.value.enabled
+        : isControlEditable(target.value),
     );
 
     return {
@@ -189,11 +193,26 @@ export function createRendererComposition<Presentation>(
   const useTextControl = (
     input: ReturnType<typeof useJsonFormsControl>,
     clearValue: string | undefined,
-    { mask = false, nativeComposition = false } = {},
+    {
+      mask = false,
+      nativeComposition = false,
+      nativeProps,
+    }: {
+      mask?: boolean;
+      nativeComposition?: boolean;
+      nativeProps?: (presentation: Presentation, masked: boolean) => NativeInputPermissions;
+    } = {},
   ) => {
-    const binding = useControl(input, (value) => value || clearValue, 300);
+    const maskFormat = mask
+      ? useMaskFormat(useControlAppliedOptions(input), input.control)
+      : undefined;
+    const binding = useControl(
+      input,
+      (value) => value || clearValue,
+      300,
+      nativeProps && ((presentation) => nativeProps(presentation, !!maskFormat?.value)),
+    );
     const { control, appliedOptions, flushTextChange, onChange, pendingTextValue } = binding;
-    const maskFormat = mask ? useMaskFormat(appliedOptions, control) : undefined;
     const text = useTextInput(
       control,
       appliedOptions,

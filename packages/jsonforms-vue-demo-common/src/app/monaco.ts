@@ -5,3 +5,4 @@ ensureMonacoWorkers();
 
 export default monaco;
 export type MonacoApi = typeof monaco;
+export type MonacoTextModel = monaco.editor.ITextModel;

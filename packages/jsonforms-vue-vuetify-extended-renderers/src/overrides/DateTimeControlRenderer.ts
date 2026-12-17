@@ -1,15 +1,14 @@
-import { useVuetifyControlFeedback } from '../util/controlFeedback';
 import ClearableField from '../components/ClearableField.vue';
-import { provideTemporalPicker, TemporalPickerMenu } from '../components/TemporalPickerMenu';
+import { useTemporalPickerBinding, TemporalPickerMenu } from '../components/TemporalPickerMenu';
 import {
   datePickerView,
-  explicitClockViews,
   clockCalendarBounds,
+  readClockPickerValue,
   intersectDatePickerBounds,
   useClockPickerBounds,
   type ClockPickerBounds,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { DateTimeControlRenderer, parseDateTime, useIcons } from '@jsonforms/vue-vuetify';
+import { DateTimeControlRenderer, parseDateTime } from '@jsonforms/vue-vuetify';
 import { useTranslator } from '@jsonforms/vue';
 import {
   computed,
@@ -30,8 +29,9 @@ import {
   clockDraftKey,
   clockViewsKey,
   provideClockDraftPending,
+  useClockPickerViews,
 } from '../util/clockViews';
-import { serializeDateTimePickerSelection, vuetifyClockWindow } from '../util/clockPicker';
+import { vuetifyClockWindow } from '../util/clockPicker';
 import {
   temporalInputModel,
   temporalMaskDirective,
@@ -42,7 +42,9 @@ import { calendarViewKey } from '../util/calendarView';
 import { useCalendarAvailability } from '../util/allowedCalendarDates';
 
 import {
+  createDateTimePickerCommit,
   dateTimePickerDay,
+  dateTimePickerValue,
   dateTimeSelectionGuard,
   useDateTimePickerDraft,
   type DateTimeSelection,
@@ -138,30 +140,28 @@ const renderer: Component = {
   },
   setup(...args: Parameters<typeof setup>) {
     const native = setup(...args) as Extract<ReturnType<typeof setup>, { control: unknown }>;
-    const binding = { ...native, ...useVuetifyControlFeedback(native) };
-    const icons = useIcons();
-    provideTemporalPicker(
-      () => {
-        const icon = binding.appliedOptions.value.pickerIcon;
-        return typeof icon === 'string' ? icon : icons.current.value.calendarClock;
-      },
-      'dateTime.choose',
-      'Choose date and time',
-    );
+    const binding = useTemporalPickerBinding(native, 'date-time');
     const calendarView = computed(() =>
       datePickerView(binding.appliedOptions.value.views, binding.dateTimeFormat.value),
     );
     provide(calendarViewKey, calendarView);
-    const clockViews = computed(() => explicitClockViews(binding.appliedOptions.value.views));
-    const pickerUsesSeconds = computed(
-      () => !!clockViews.value || binding.dateTimeFormat.value.includes('s'),
+    const { clockViews, useSeconds: pickerUsesSeconds } = useClockPickerViews(
+      binding.appliedOptions,
+      binding.dateTimeFormat,
     );
     provide(clockViewsKey, clockViews);
+    const saveFormat = computed(() =>
+      typeof binding.appliedOptions.value.dateTimeSaveFormat === 'string'
+        ? binding.appliedOptions.value.dateTimeSaveFormat
+        : 'YYYY-MM-DDTHH:mm:ssZ',
+    );
     const clockBounds = useClockPickerBounds(
       binding.control,
       binding.appliedOptions,
       'date-time',
       pickerUsesSeconds,
+      saveFormat,
+      binding.dateTimeFormat,
     );
     const calendarWindow = computed(() =>
       intersectDatePickerBounds(
@@ -182,11 +182,6 @@ const renderer: Component = {
       () => binding.dateTimeFormat.value,
     );
     const clockFormat = computed(() => (pickerUsesSeconds.value ? 'HH:mm:ss' : 'HH:mm'));
-    const saveFormat = computed(() =>
-      typeof binding.appliedOptions.value.dateTimeSaveFormat === 'string'
-        ? binding.appliedOptions.value.dateTimeSaveFormat
-        : 'YYYY-MM-DDTHH:mm:ssZ',
-    );
     const data = computed(() => binding.control.value.data);
     const parsed = computed(() =>
       parseDateTime(data.value, [
@@ -204,31 +199,28 @@ const renderer: Component = {
       () => binding.vuetifyProps('v-time-picker'),
       () => parsed.value,
     );
-    const committed = computed<Selection>(() => ({
-      date: parsed.value?.toDate() ?? null,
-      time: parsed.value?.format(clockFormat.value) ?? null,
-    }));
+    const pickerOffset = computed(() => clockBounds.value.offset);
+    const wall = computed(() =>
+      readClockPickerValue(data.value, saveFormat.value, pickerOffset.value, () => parsed.value),
+    );
+    const committed = computed(() =>
+      dateTimePickerValue(wall.value, clockFormat.value, pickerOffset.value),
+    );
     const editable = computed(
       () => binding.control.value.enabled && !binding.control.value.readonly,
     );
     const canSaveSelection = (selection: Selection) => editable.value && allowsSelection(selection);
-    const retainedPrecision = computed(() =>
-      calendarView.value !== 'day' && !pickerUsesSeconds.value ? parsed.value : null,
-    );
-    function savePickerSelection(selection: Selection) {
-      if (!canSaveSelection(selection)) return;
-      const serialized = serializeDateTimePickerSelection(
-        selection,
-        clockFormat.value,
-        saveFormat.value,
-        retainedPrecision.value,
-        parsed.value,
-      );
-      if (serialized && serialized !== binding.control.value.data) {
-        temporal.discardTemporalDraft();
-        binding.onChange(serialized);
-      }
-    }
+    const savePickerSelection = createDateTimePickerCommit({
+      allows: canSaveSelection,
+      clockFormat,
+      bounds: clockBounds,
+      saveFormat,
+      current: wall,
+      retainPrecision: () => calendarView.value !== 'day' && !pickerUsesSeconds.value,
+      value: () => data.value,
+      discard: temporal.discardTemporalDraft,
+      onChange: binding.onChange,
+    });
     const immediate = useDateTimePickerDraft({
       committed,
       allows: allowsSelection,

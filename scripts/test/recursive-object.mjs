@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import treeSchema from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/schema.json' with { type: 'json' };
 import treeRegistry from '@chobantonov/jsonforms-extended-spec/examples/recursive-tree/uischemas.json' with { type: 'json' };
-import { mountTemplateForm } from './template-composition.mjs';
+import { assertValidFormData, mountTemplateForm } from './template-composition.mjs';
 import { oneOfTriggers, selectOneOf } from './oneof-select.mjs';
 
 const schema = {
@@ -14,6 +14,11 @@ const schema = {
   additionalProperties: false,
 };
 const uischema = { type: 'Control', scope: '#' };
+const createButtonSelectors = {
+  'jsonforms-vue-antdv': '.ant-btn',
+  'jsonforms-vue-shadcn': '[data-slot="button"]',
+  'jsonforms-vue-vuetify': '.v-btn',
+};
 
 async function waitForChange(page, form, predicate) {
   const node = await form.elementHandle();
@@ -22,6 +27,14 @@ async function waitForChange(page, form, predicate) {
   } finally {
     await node.dispose();
   }
+}
+
+async function assertNativeCreateButton(button, tag) {
+  assert.equal(await button.count(), 1);
+  assert.ok(
+    await button.evaluate((el, selector) => el.matches(selector), createButtonSelectors[tag]),
+  );
+  assert.equal(await button.getAttribute('type'), 'button');
 }
 
 export async function testRecursiveObject(page, tag) {
@@ -36,7 +49,7 @@ export async function testRecursiveObject(page, tag) {
       'Leaf',
     ]);
     assert.deepEqual(await form.evaluate((el) => el.latestData), data);
-    assert.equal(await add.count(), 1);
+    await assertNativeCreateButton(add, tag);
     assert.deepEqual(
       await form.evaluate((el) =>
         el.latestErrors.map(({ instancePath, keyword }) => [instancePath, keyword]),
@@ -154,15 +167,17 @@ async function testRecursiveConditionalFields(page, tag) {
     await nickname.waitFor();
     assert.equal(await vat.inputValue(), 'Parent VAT');
     assert.equal(await nickname.inputValue(), 'Child nick');
-    assert.equal(await form.getByRole('button', { name: 'Create object', exact: true }).count(), 1);
+    await assertNativeCreateButton(
+      form.getByRole('button', { name: 'Create object', exact: true }),
+      tag,
+    );
     await nickname.fill('Edited child');
     await nickname.press('Tab');
     await waitForChange(page, form, (el) => el.latestData?.child?.nickname === 'Edited child');
-    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+    await assertValidFormData(form, {
       ...data,
       child: { ...data.child, nickname: 'Edited child' },
     });
-    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
   } finally {
     await form.evaluate((el) => el.remove());
   }

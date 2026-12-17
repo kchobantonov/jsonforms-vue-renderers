@@ -119,7 +119,7 @@ const {
   confirmKey,
   commit,
   valueText,
-} = useSliderControl(binding, slider, marksLimited, determineClearValue(0));
+} = useSliderControl(binding, slider, marksLimited, determineClearValue(0), nativeProps);
 const tipFormatter = computed(() =>
   nativeProps.value.tipFormatter === undefined
     ? () => valueText.value

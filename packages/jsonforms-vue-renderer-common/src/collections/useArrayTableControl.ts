@@ -7,7 +7,8 @@ import { useArrayTableRows } from './arrayTablePages';
 import { useArrayTranslations } from './arrayTranslations';
 import { useArrayRowRemoval } from './useArrayRowRemoval';
 import { useTableColumnWidths } from './tableColumnWidths';
-import { tableColumns, tableColumnTitle, type TableColumn } from './tableSummaries';
+import { tableColumns } from './tableSummaries';
+import { useTableColumnPresentation } from './tableColumnPresentation';
 
 export function arrayTableAdd(
   input: Pick<ReturnType<typeof useJsonFormsArrayControl>, 'control' | 'addItem'>,
@@ -74,7 +75,7 @@ export function useArrayTableControl(
     detail.mutate(index, (target) => input.moveUp?.(control.value.path, target)());
   const moveDown = (index: number) =>
     detail.mutate(index, (target) => input.moveDown?.(control.value.path, target)());
-  const title = (column: TableColumn) => tableColumnTitle(control.value.schema, column);
+  const presentation = useTableColumnPresentation(control);
 
   return {
     ...tableRows,
@@ -95,6 +96,6 @@ export function useArrayTableControl(
     removal,
     moveUp,
     moveDown,
-    title,
+    ...presentation,
   };
 }

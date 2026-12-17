@@ -2,9 +2,7 @@
   <VCard
     v-if="showCard && hasGroupRegions(layout.uischema)"
     :class="groupClasses"
-    :elevation="elevation"
-    :outlined="bare"
-    v-bind="vuetifyProps('v-card')"
+    v-bind="cardProps"
   >
     <GroupRegions
       :validation-summary="SectionValidationSummary"
@@ -44,26 +42,20 @@
     </VExpansionPanels>
     <SectionValidationSummary :layout="layout" />
   </template>
-  <VCard
-    v-else-if="showCard"
-    :class="groupClasses"
-    :elevation="elevation"
-    :outlined="bare"
-    v-bind="vuetifyProps('v-card')"
-  >
+  <VCard v-else-if="showCard" :class="groupClasses" v-bind="cardProps">
     <VCardTitle
       v-if="layout.label"
-      :class="styles.group.label"
+      :class="[styles.group.label, cardSpacing]"
       v-bind="vuetifyProps('v-card-title')"
     >
       {{ layout.label }}
       <GroupIndicators :layout="layout" :has-data="group.hasData.value" />
     </VCardTitle>
-    <SectionValidationSummary :layout="layout" />
+    <SectionValidationSummary v-if="layout.label" :layout="layout" />
     <GroupItems
       v-bind="itemProps"
       :item-component="VCardText"
-      :item-class="styles.group.item"
+      :item-class="cardItemClass"
       :item-props="cardItemProps"
     />
   </VCard>
@@ -106,7 +98,12 @@ const groupHeading = computed(() =>
 );
 const expanded = computed(() => (group.collapsed.value ? [] : ['group']));
 const bare = computed(() => !!appliedOptions.value.bare);
-const elevation = computed(() => (bare.value ? undefined : 2));
+const cardProps = computed(() => ({
+  flat: bare.value,
+  border: bare.value ? 0 : undefined,
+  elevation: bare.value ? undefined : 2,
+  ...vuetifyProps('v-card'),
+}));
 const groupClasses = computed(() => [
   'my-1',
   'pa-0',
@@ -114,19 +111,13 @@ const groupClasses = computed(() => [
   bare.value && styles.group.bare,
   appliedOptions.value.alignLeft && styles.group.alignLeft,
 ]);
+const cardSpacing = computed(() =>
+  [bare.value ? 'pr-0' : '', appliedOptions.value.alignLeft ? 'pl-0' : '']
+    .filter(Boolean)
+    .join(' '),
+);
+const cardItemClass = computed(() =>
+  [styles.group.item, cardSpacing.value].filter(Boolean).join(' '),
+);
 const cardItemProps = (index: number) => vuetifyProps(`v-card-text[${index}]`);
 </script>
-
-<style scoped>
-.group.group-bare {
-  border: 0;
-}
-.group-bare > .group-label,
-.group-bare > .group-item {
-  padding-right: 0;
-}
-.group-align-left > .group-label,
-.group-align-left > .group-item {
-  padding-left: 0;
-}
-</style>

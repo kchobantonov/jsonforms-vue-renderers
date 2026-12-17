@@ -8,10 +8,7 @@
         <Button
           type="button"
           size="icon"
-          :disabled="!canAdd"
-          :aria-label="translations.addAriaLabel"
-          :title="translations.addTooltip"
-          v-bind="shadcnProps('AddButton')"
+          v-bind="arrayAddButtonProps(translations, !canAdd, shadcnProps('AddButton'))"
           @click="add"
         >
           <PlusIcon aria-hidden="true" />
@@ -30,14 +27,15 @@
               :title="title"
               :editable="hasActions"
               actions-class="jsonforms-shadcn-array-actions-column"
-              :required-fields="control.schema.required"
+              :show-required-marker="showRequiredMarker"
               required-class="jsonforms-shadcn-array-required"
               :components="headerComponents"
             />
             <TableBody>
               <TableRow
-                v-for="index in visibleRows"
+                v-for="(index, position) in visibleRows"
                 :data-array-table-row="index"
+                :data-array-table-last-row="position === visibleRows.length - 1 || undefined"
                 :aria-current="isCurrentRow(index) || undefined"
                 tabindex="-1"
                 @click="selectForPanel(index)"
@@ -49,7 +47,10 @@
                   :key="control.path + '-' + index + '-' + column.field"
                   :class="{ 'jsonforms-table-fixed-cell': columnWidths.fixed.value }"
                 >
-                  <DispatchCell v-bind="arrayCellDispatchProps(input.control, column, index)" />
+                  <DispatchCell
+                    v-bind="arrayCellDispatchProps(input.control, column, index)"
+                    :table-cell-label="title(column)"
+                  />
                 </TableCell>
                 <TableCell
                   v-if="hasActions"
@@ -64,7 +65,7 @@
                   />
                 </TableCell>
               </TableRow>
-              <TableRow v-if="dataLength === 0">
+              <TableRow v-if="dataLength === 0" data-array-table-last-row>
                 <TableCell :colspan="columnSpan" :class="styles.arrayList.noData">
                   {{ translations.noDataMessage }}
                 </TableCell>
@@ -97,6 +98,7 @@ import {
   RowDetailFrame,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
+  arrayAddButtonProps,
   arrayCellDispatchProps,
   useArrayTableControl,
 } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -149,6 +151,7 @@ const {
   add,
   removal,
   title,
+  showRequiredMarker,
 } = table;
 const columnSpan = computed(() => Math.max(1, columns.value.length + Number(hasActions.value)));
 

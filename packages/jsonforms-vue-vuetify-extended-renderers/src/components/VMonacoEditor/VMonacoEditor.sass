@@ -1,65 +1,48 @@
 // VMonacoEditor.sass
-@use 'sass:math'
 @use 'sass:selector'
 @use 'vuetify/settings';
 @use 'vuetify/tools'
+
+@mixin editor-min-height($height)
+  min-height: max(
+    min(var(--v-input-control-height, $height), $height),
+    calc(settings.$input-font-size * settings.$input-line-height + var(--v-field-input-padding-top) + var(--v-field-input-padding-bottom))
+  )
+
+  $root: &
+  @include tools.density('v-input', settings.$input-density) using ($modifier)
+    @at-root #{selector.nest(&, $root)}
+      min-height: max(
+        min(var(--v-input-control-height, $height + $modifier), $height + $modifier),
+        calc(settings.$input-font-size * settings.$input-line-height + var(--v-field-input-padding-top) + var(--v-field-input-padding-bottom))
+      )
 
 @include tools.layer('components')
   .v-monaco-editor
     .v-field
       --v-monaco-editor-control-height: var(--v-input-control-height)
-    
+
       &--variant-plain,
       &--variant-underlined
-        .v-field__input
-          // override to allow monaco to be resized to the default min size and compute the min size base on $field-control-underlined-height for plain and underlined variants
-          min-height: max(
-            min(var(--v-input-control-height, settings.$field-control-underlined-height), settings.$field-control-underlined-height),
-            calc(settings.$input-font-size * settings.$input-line-height + var(--v-field-input-padding-top) + var(--v-field-input-padding-bottom))
-          )
-          $root: &
-          @include tools.density('v-input', settings.$input-density) using ($modifier)
-            @at-root #{selector.nest(&, $root)}
-              min-height: max(
-                min(var(--v-input-control-height, settings.$field-control-underlined-height + $modifier), settings.$field-control-underlined-height + $modifier),
-                calc(settings.$input-font-size * settings.$input-line-height + var(--v-field-input-padding-top) + var(--v-field-input-padding-bottom))
-              )
+        .v-monaco-editor-input
+          @include editor-min-height(settings.$field-control-underlined-height)
 
-    .v-field__field
+    .v-monaco-editor-input
       --v-input-control-height: var(--v-monaco-editor-control-height)
-
-    .v-field__input
       flex: 1 1 auto
       outline: none
       height: var(--v-monaco-editor-control-height)
 
-      // override to allow monaco to be resized to the default min size
-      min-height: max(
-        min(var(--v-input-control-height, settings.$input-control-height), settings.$input-control-height),
-        calc(settings.$input-font-size * settings.$input-line-height + var(--v-field-input-padding-top) + var(--v-field-input-padding-bottom))
-      )
-      $root: &
-      @include tools.density('v-input', settings.$input-density) using ($modifier)
-        @at-root #{selector.nest(&, $root)}
-          min-height: max(
-            min(var(--v-input-control-height, settings.$input-control-height + $modifier), settings.$input-control-height + $modifier),
-            calc(settings.$input-font-size * settings.$input-line-height + var(--v-field-input-padding-top) + var(--v-field-input-padding-bottom))
-          )
+      @include editor-min-height(settings.$input-control-height)
 
       overflow: auto
       resize: vertical
 
     &--no-resize
-      .v-field__input
+      .v-monaco-editor-input
         resize: none
 
-    .v-field--no-label,
-    .v-field--active
-      .monaco-editor
-        opacity: 1
-
     .monaco-editor
-      opacity: 0
       flex: 1
       min-width: 0
       height: 100%
@@ -72,3 +55,7 @@
       // Remove Firefox red outline
       &:invalid
         box-shadow: none
+
+// Match the cascade level of Monaco's own opacity rule.
+.v-monaco-editor-input[data-editor-shown='false'] > .monaco-editor
+  opacity: 0

@@ -17,6 +17,7 @@
         :orientation="orientation"
         :model-value="choice.selected.value"
         v-bind="native"
+        :required="control.required || nativeOptions.required === true"
         :aria-invalid="feedback.invalid.value || undefined"
         :aria-describedby="feedback.describe(nativeOptions['aria-describedby'])"
         @focusin="feedback.focusEvents.onFocusin"
@@ -42,13 +43,7 @@
 
 <script setup lang="ts">
 import ClearableField from './ClearableField.vue';
-import {
-  isRadioChoiceEditable,
-  radioChoiceProps,
-  resolveChoiceOrientation,
-  useChoiceOptions,
-  useRadioFeedback,
-} from '@chobantonov/jsonforms-vue-renderer-common';
+import { useRadioChoice, useRadioFeedback } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
 import {
   rendererProps,
@@ -76,13 +71,10 @@ const {
   styles,
 } = useShadcnControl(useChoice(props as RendererProps<ControlElement>));
 const nativeOptions = computed(() => shadcnProps('RadioGroupRoot'));
-const native = computed(() => radioChoiceProps(control.value, nativeOptions.value));
-const feedback = useRadioFeedback(controlWrapper, handleFocus, handleBlur);
-const editable = computed(() => isRadioChoiceEditable(native.value));
-const choice = useChoiceOptions(control, (value) => {
-  if (editable.value) onChange(value);
-});
-const orientation = computed(() =>
-  resolveChoiceOrientation(control.value.uischema.options, control.value.config),
+const { native, editable, choice, orientation } = useRadioChoice(
+  control,
+  () => nativeOptions.value,
+  onChange,
 );
+const feedback = useRadioFeedback(controlWrapper, handleFocus, handleBlur);
 </script>

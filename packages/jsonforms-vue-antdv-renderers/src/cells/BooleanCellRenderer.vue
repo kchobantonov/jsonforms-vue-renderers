@@ -11,7 +11,10 @@
 </template>
 
 <script setup lang="ts">
-import { primitiveFieldState } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  primitiveFieldState,
+  useBooleanCellPresentation,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
@@ -22,11 +25,14 @@ import { inputId, useAntdvCell } from './common';
 const props = defineProps({ ...rendererProps<ControlElement>(), toggle: Boolean });
 const { cell, appliedOptions, clearable, onChange, antdvProps, handleFocus, handleBlur } =
   useAntdvCell(useJsonFormsCell(props as RendererProps<ControlElement>));
-const useSwitch = computed(() => props.toggle || appliedOptions.value.toggle === true);
+const { toggle: useSwitch, tableCellLabel } = useBooleanCellPresentation(
+  appliedOptions,
+  () => props.toggle,
+);
 const inputProps = computed(() => ({
   ...antdvProps(useSwitch.value ? 'Switch' : 'Checkbox'),
   id: inputId(cell.value),
-  'aria-label': cell.value.schema.title,
+  'aria-label': tableCellLabel() ?? cell.value.schema.title,
   'aria-invalid': !!cell.value.errors || undefined,
   autofocus: appliedOptions.value.focus,
   onFocus: handleFocus,

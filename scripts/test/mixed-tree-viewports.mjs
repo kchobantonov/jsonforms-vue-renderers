@@ -27,6 +27,10 @@ export async function testMixedTreeViewports(page, tag) {
     const tree = form.getByRole('region', { name: 'Value structure', exact: true });
     const detail = form.getByRole('region', { name: 'Selected value', exact: true });
     const lastNote = detail.getByRole('textbox', { name: 'Note for record30', exact: true });
+    const splitter = tag.endsWith('-shadcn')
+      ? form.locator('.jsonforms-shadcn-mixed-tree-layout')
+      : undefined;
+    const divider = splitter?.locator('[data-slot="resizable-handle"]');
     await lastNote.waitFor();
     const treeBox = await tree.boundingBox();
     const detailBox = await detail.boundingBox();
@@ -46,22 +50,43 @@ export async function testMixedTreeViewports(page, tag) {
     assert.equal(await detail.evaluate((element) => element.scrollLeft), 0);
     assert.ok((await tree.boundingBox()).height <= treeBox.height + 1);
 
+    if (splitter) {
+      assert.equal(await splitter.getAttribute('data-orientation'), 'horizontal');
+      assert.ok(await divider.isVisible());
+      await lastNote.focus();
+    }
     await page.setViewportSize({ ...viewport, width: 440 });
-    const host = await form.elementHandle();
-    try {
-      await page.waitForFunction((element) => {
-        const tree = element.shadowRoot.querySelector('[data-mixed-pane="tree"]');
-        const detail = element.shadowRoot.querySelector('[data-mixed-pane="detail"]');
-        return tree.getBoundingClientRect().bottom <= detail.getBoundingClientRect().top;
-      }, host);
-    } finally {
-      await host.dispose();
+    await waitForMixedTreePanesStacked(page, form);
+    if (splitter) {
+      assert.equal(await splitter.getAttribute('data-orientation'), 'vertical');
+      await divider.waitFor({ state: 'hidden' });
+      assert.ok(
+        await lastNote.evaluate((element) => element.getRootNode().activeElement === element),
+      );
     }
     await assertIndependentScrolling(page, form, tree, detail);
     assert.equal(await lastNote.inputValue(), 'Saved record30');
+    if (splitter) {
+      await page.setViewportSize(viewport);
+      await divider.waitFor({ state: 'visible' });
+      assert.equal(await splitter.getAttribute('data-orientation'), 'horizontal');
+    }
   } finally {
     await form.evaluate((element) => element.remove());
     await page.setViewportSize(viewport);
+  }
+}
+
+export async function waitForMixedTreePanesStacked(page, form) {
+  const host = await form.elementHandle();
+  try {
+    await page.waitForFunction((element) => {
+      const tree = element.shadowRoot.querySelector('[data-mixed-pane="tree"]');
+      const detail = element.shadowRoot.querySelector('[data-mixed-pane="detail"]');
+      return tree.getBoundingClientRect().bottom <= detail.getBoundingClientRect().top;
+    }, host);
+  } finally {
+    await host.dispose();
   }
 }
 

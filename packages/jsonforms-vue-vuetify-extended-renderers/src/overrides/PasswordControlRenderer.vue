@@ -7,20 +7,13 @@
   >
     <label v-if="showCodeLabel" :for="id">{{ computedLabel }}</label>
     <PasswordField
-      :id="id"
-      :path="control.path"
-      :disabled="!control.enabled"
-      :readonly="control.readonly"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder"
-      :aria-invalid="!!control.errors"
-      :aria-label="accessibleInputLabel"
+      v-bind="{ ...passwordFieldAttributes(control, appliedOptions), ...textInput }"
+      :aria-label="control.label"
       :value="value"
       :segments="segments"
       :clearable="canClear"
       :action-appearance="actionAppearance"
       actions-in-input
-      v-bind="textInput"
       @change="commitCode"
       @clear="clearText()"
       @focus="handleFocus"
@@ -70,8 +63,10 @@ import {
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   applyControlValueOptions,
+  controlInputId,
   useInputAdornments,
   useDeferredChange,
+  passwordFieldAttributes,
   usePasswordInput,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
@@ -106,7 +101,7 @@ const { change, flush, pendingValue } = useDeferredChange(
   binding.handleChange,
   300,
 );
-const id = computed(() => control.value.id + '-input');
+const id = computed(() => controlInputId(control.value));
 const {
   segments,
   value,
@@ -131,16 +126,21 @@ const {
   pendingTextValue: pendingValue,
 });
 const showCodeLabel = computed(() => segments.value && !appliedOptions.value.hideLabel);
-const accessibleInputLabel = computed(() =>
-  appliedOptions.value.hideLabel ? control.value.label : undefined,
-);
 const canClear = computed(() => clearable.value && !control.value.readonly);
 const codeError = computed(() => segments.value && control.value.errors);
 const codeHint = computed(() => segments.value && persistentHint() && control.value.description);
 const { startAdornments, endAdornments } = useInputAdornments(() => appliedOptions.value);
 
 function editorProps({ value, ...attrs }: { value?: string; [key: string]: unknown }) {
-  return { ...vuetifyProps('v-text-field'), ...attrs, modelValue: value, clearable: false };
+  const native = vuetifyProps('v-text-field');
+  return {
+    'aria-labelledby': null,
+    ...native,
+    ...attrs,
+    'aria-label': native['aria-label'] ?? native.label ?? attrs['aria-label'],
+    modelValue: value,
+    clearable: false,
+  };
 }
 function blur() {
   flush();

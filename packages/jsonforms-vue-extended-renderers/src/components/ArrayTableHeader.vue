@@ -18,7 +18,13 @@
         scope="col"
       >
         {{ title(column) }}
-        <span v-if="isRequired(column.field)" :class="requiredClass">*</span>
+        <span
+          v-if="isRequired(column)"
+          :class="requiredClass"
+          aria-hidden="true"
+          data-jsonforms-required-column
+          >*</span
+        >
         <TableColumnResize
           :column="column"
           :title="title(column)"
@@ -46,6 +52,7 @@ const props = defineProps<{
   editable: boolean;
   actionsClass: string;
   requiredFields?: string[];
+  showRequiredMarker?: (column: TableColumn) => boolean;
   requiredClass?: string;
   components?: { header: Component; row: Component; head: Component };
 }>();
@@ -53,5 +60,6 @@ const native = { header: 'thead', row: 'tr', head: 'th' };
 const elements = computed(() => props.components ?? native);
 const showWidths = computed(() => props.widths.fixed.value && props.columns.length > 0);
 const showHeader = computed(() => props.columns.length > 0 || props.editable);
-const isRequired = (field: string) => props.requiredFields?.includes(field);
+const isRequired = (column: TableColumn) =>
+  props.showRequiredMarker?.(column) ?? props.requiredFields?.includes(column.field);
 </script>

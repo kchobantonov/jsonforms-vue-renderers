@@ -1,5 +1,10 @@
 import { expect, test, vi } from 'vitest';
-import { isDemoLocale, useDemoPreference } from '../src/app/preferenceStorage';
+import { effectScope } from 'vue';
+import {
+  isDemoLocale,
+  useDemoLocalePreference,
+  useDemoPreference,
+} from '../src/app/preferenceStorage';
 
 const isLayout = (value: unknown) => value === '' || value === 'demo-and-data';
 
@@ -64,4 +69,44 @@ test('keeps recent user changes and serializes asynchronous writes', async () =>
   finishWrite();
   await vi.waitFor(() => expect(storage.setItem).toHaveBeenCalledTimes(2));
   expect(storage.setItem).toHaveBeenLastCalledWith('layout', '""');
+});
+
+test('persists browser language separately from an explicit locale with the same code', () => {
+  const navigator = { language: 'en' };
+  const window = new EventTarget();
+  vi.stubGlobal('navigator', navigator);
+  vi.stubGlobal('window', window);
+  const scope = effectScope();
+  const storage = { getItem: vi.fn(() => '"en"'), setItem: vi.fn() };
+  const changeBrowser = (language: string) => {
+    navigator.language = language;
+    window.dispatchEvent(new Event('languagechange'));
+  };
+  try {
+    const { locale, localePreference } = scope.run(() =>
+      useDemoLocalePreference('antdv', { storage }),
+    )!;
+    expect(locale.value).toBe('en');
+    expect(localePreference.value).toBe('en');
+    localePreference.value = 'browser';
+    expect(storage.setItem).toHaveBeenCalledWith('antdv-example-locale', '"browser"');
+    expect(locale.value).toBe('en');
+    changeBrowser('bg-BG');
+    expect(locale.value).toBe('bg-BG');
+    expect(storage.setItem).toHaveBeenCalledTimes(1);
+
+    locale.value = 'de';
+    changeBrowser('bg');
+    expect(localePreference.value).toBe('de');
+    expect(locale.value).toBe('de');
+
+    storage.getItem.mockReturnValueOnce('"browser"');
+    const restored = scope.run(() => useDemoLocalePreference('antdv', { storage }))!;
+    expect(restored.locale.value).toBe('bg');
+    changeBrowser('invalid_locale');
+    expect(restored.locale.value).toBe('en');
+  } finally {
+    scope.stop();
+    vi.unstubAllGlobals();
+  }
 });

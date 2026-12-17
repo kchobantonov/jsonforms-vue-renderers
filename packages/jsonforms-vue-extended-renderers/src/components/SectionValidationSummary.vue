@@ -26,6 +26,7 @@ import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import { computed, type Component } from 'vue';
 import ErrorSummaryDisclosure from './ErrorSummaryDisclosure.vue';
 import { findSummaryItemDetail } from '../util/arrayItemDetail';
+import { sectionValidationText } from './sectionValidationText';
 
 const props = defineProps<{
   layout: Pick<LayoutProps, 'schema' | 'path' | 'uischema'>;
@@ -55,12 +56,7 @@ const errors = computed(() =>
     ? sectionSummaryErrors(form.core, element.value, scope.value, kind.value)
     : [],
 );
-const title = computed(() => {
-  const count = errors.value.length;
-  return count === 1
-    ? t.value('validation.containerError', '1 error in this section', { count })
-    : t.value('validation.containerErrors', `${count} errors in this section`, { count });
-});
+const title = computed(() => sectionValidationText(t.value, errors.value.length));
 
 const rootSchema = computed(() => form.core?.schema ?? props.layout.schema);
 function detailForItem(ui: ControlElement, schema: JsonSchema, path: string[]) {

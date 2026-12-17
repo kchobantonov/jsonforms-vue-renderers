@@ -5,30 +5,34 @@
     :applied-options="appliedOptions"
     :is-focused="isFocused"
   >
-    <VLabel v-if="!appliedOptions.hideLabel" :text="computedLabel" />
+    <VLabel v-if="!appliedOptions.hideLabel" :for="control.id + '-input'" :text="computedLabel" />
     <VInput
       :hint="control.description"
       :persistent-hint="persistentHint()"
+      :focused="isFocused"
       :error-messages="control.errors"
     >
-      <SignatureField
-        :control="control"
-        :options="appliedOptions"
-        :clearable="clearable"
-        class="signature-field"
-        @focusin="handleFocus"
-        @focusout="handleBlur"
-        @change="onChange($event ?? clearValue)"
-      >
-        <template #action="{ text, attrs, primary }">
-          <VBtn
-            v-bind="attrs"
-            :color="primary ? 'primary' : undefined"
-            :variant="primary ? 'flat' : 'outlined'"
-            >{{ text }}</VBtn
-          >
-        </template>
-      </SignatureField>
+      <template #default="{ messagesId }">
+        <SignatureField
+          :control="control"
+          :options="appliedOptions"
+          :clearable="clearable"
+          :feedback-id="control.errors || persistentHint() ? messagesId.value : undefined"
+          class="signature-field"
+          @focusin="handleFocus"
+          @focusout="handleBlur"
+          @change="onChange($event ?? clearValue)"
+        >
+          <template #action="{ text, attrs, primary }">
+            <VBtn
+              v-bind="attrs"
+              :color="primary ? 'primary' : undefined"
+              :variant="primary ? 'flat' : 'outlined'"
+              >{{ text }}</VBtn
+            >
+          </template>
+        </SignatureField>
+      </template>
     </VInput>
   </ControlWrapper>
 </template>

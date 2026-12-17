@@ -5,7 +5,8 @@
     ref="inspection"
     role="group"
     :aria-label="label || chooseLabel"
-    :aria-invalid="!!error"
+    :aria-invalid="invalid"
+    :aria-description="description"
     tabindex="0"
     class="jsonforms-color-inspection"
     @focus="$emit('focus')"
@@ -20,20 +21,24 @@
     :id="id"
     type="button"
     class="jsonforms-color-trigger"
+    :class="{ 'jsonforms-color-trigger--with-value': displayValue }"
     :aria-label="triggerLabel"
+    :aria-description="description"
+    :aria-invalid="invalid"
     :disabled="disabled"
     aria-haspopup="dialog"
     @click="open"
   >
-    <span class="jsonforms-color-swatch" :style="{ '--color-swatch': swatch }" />
+    <span class="jsonforms-color-swatch" :style="{ '--color-swatch': swatch }" aria-hidden="true" />
+    <span v-if="displayValue">{{ displayValue }}</span>
   </button>
   <dialog ref="dialog" class="jsonforms-color-dialog" :aria-label="chooseLabel" @close="end">
     <label>
       {{ t('color.channels', 'Color channels') }}
       <select
         class="jsonforms-color-dialog-control"
-        v-model="view"
-        @change="channelDraft = undefined"
+        :value="view"
+        @change="setView(($event.target as HTMLSelectElement).value as ColorSaveFormat)"
       >
         <option value="hex">Hex</option>
         <option value="hex3">Hex3</option>
@@ -41,16 +46,23 @@
         <option value="hsb">HSB</option>
       </select>
     </label>
-    <input type="color" :value="nativeValue" :aria-label="chooseLabel" @change="chooseNative" />
+    <input
+      type="color"
+      :value="nativeValue"
+      :aria-label="chooseLabel"
+      @change="chooseNativeHex(($event.target as HTMLInputElement).value)"
+    />
     <input
       type="text"
       class="jsonforms-color-dialog-control"
       :value="channelText"
       :aria-label="t('color.channelValue', 'Channel value')"
-      :aria-invalid="channelDraft !== undefined || undefined"
+      :aria-invalid="!!channelError"
       spellcheck="false"
-      @change="chooseChannels"
-      @keydown.enter.prevent="chooseChannels"
+      v-bind="channelEvents"
+      @input="stage(($event.target as HTMLInputElement).value)"
+      @blur="flush"
+      @keydown.enter="confirm"
     />
     <label>
       {{ t('color.opacity', 'Opacity') }}
@@ -60,12 +72,12 @@
         max="100"
         :disabled="!color"
         :value="opacity"
-        @change="chooseOpacity"
+        @change="chooseOpacity(Number(($event.target as HTMLInputElement).value))"
       />
       <output>{{ opacity }}%</output>
     </label>
-    <p v-if="error || channelDraft !== undefined" role="alert">
-      {{ error || t('color.invalid', 'Enter a supported color.') }}
+    <p v-if="channelError" role="alert">
+      {{ channelError }}
     </p>
     <footer>
       <button v-if="clearable" type="button" class="jsonforms-color-dialog-control" @click="clear">
@@ -79,109 +91,77 @@
 </template>
 
 <script setup lang="ts">
-import { useTranslator } from '@jsonforms/vue';
-import { computed, nextTick, ref, watch } from 'vue';
-import { parseColor, serializeColor, type ColorSaveFormat, type RgbaColor } from '../core/color';
+import { ref } from 'vue';
+import { type ColorSaveFormat } from '../core/color';
+import {
+  useColorPicker,
+  type ColorPickerEvents,
+  type ColorPickerProps,
+} from '../util/useColorPicker';
 
-const props = defineProps<{
-  id?: string;
-  label?: string;
-  color?: RgbaColor;
-  format: ColorSaveFormat;
-  disabled: boolean;
-  readonlyValue?: string;
-  clearable: boolean;
-  error?: string;
-}>();
-const emit = defineEmits<{ change: [color: RgbaColor]; clear: []; focus: []; blur: [] }>();
-const t = useTranslator();
+const props = defineProps<ColorPickerProps>();
+const emit = defineEmits<ColorPickerEvents>();
 const trigger = ref<HTMLButtonElement>();
 const inspection = ref<HTMLElement>();
-const inspecting = computed(() => props.readonlyValue !== undefined);
 const dialog = ref<HTMLDialogElement>();
-const view = ref<ColorSaveFormat>();
-const channelDraft = ref<string>();
-const chooseLabel = computed(() => t.value('editor.chooseColor', 'Choose a color'));
-const triggerLabel = computed(() =>
-  props.label
-    ? t
-        .value('color.chooseFor', 'Choose color for {label}', { label: props.label })
-        .replace('{label}', props.label)
-    : chooseLabel.value,
-);
-const swatch = computed(() => props.color && serializeColor(props.color, 'hex'));
-const nativeValue = computed(() =>
-  props.color ? serializeColor({ ...props.color, a: 1 }, 'hex') : '#ffffff',
-);
-const opacity = computed(() => Math.round((props.color?.a ?? 1) * 100));
-const channelText = computed(
-  () =>
-    channelDraft.value ??
-    (props.color ? (serializeColor(props.color, view.value ?? props.format) ?? swatch.value) : ''),
+const {
+  t,
+  inspecting,
+  chooseLabel,
+  triggerLabel,
+  invalid,
+  description,
+  channelError,
+  view,
+  swatch,
+  nativeValue,
+  opacity,
+  chooseNativeHex,
+  chooseOpacity,
+  restoreFocus,
+  text: channelText,
+  setView,
+  discardDraft,
+  channelEvents,
+  stage,
+  flush,
+  confirm,
+} = useColorPicker(
+  props,
+  (color) => emit('change', color),
+  { trigger: () => trigger.value, inspection: () => inspection.value },
+  () => dialog.value?.close(),
 );
 
 function open() {
   if (props.disabled) return;
-  channelDraft.value = undefined;
-  view.value = props.format;
+  setView(props.format);
   dialog.value?.showModal();
   emit('focus');
 }
 
 function end() {
-  channelDraft.value = undefined;
-  (inspection.value ?? trigger.value)?.focus();
+  discardDraft();
+  restoreFocus();
   emit('blur');
-}
-
-function chooseNative(event: Event) {
-  const next = parseColor((event.target as HTMLInputElement).value);
-  if (next) emit('change', { ...next, a: props.color?.a ?? 1 });
-  channelDraft.value = undefined;
-}
-
-function chooseOpacity(event: Event) {
-  if (props.color)
-    emit('change', { ...props.color, a: Number((event.target as HTMLInputElement).value) / 100 });
-}
-
-function chooseChannels(event: Event) {
-  const value = (event.target as HTMLInputElement).value;
-  const color = parseColor(value);
-  channelDraft.value = color ? undefined : value;
-  if (color) emit('change', color);
 }
 
 function clear() {
   emit('clear');
-  channelDraft.value = undefined;
+  discardDraft();
 }
-
-watch(
-  () => props.disabled,
-  (disabled) => {
-    if (disabled) dialog.value?.close();
-  },
-);
-
-watch(inspecting, async (readonly) => {
-  const previous = readonly ? trigger.value : inspection.value;
-  if (!previous?.matches(':focus')) return;
-  await nextTick();
-  (readonly ? inspection.value : trigger.value)?.focus();
-});
 </script>
 
 <style scoped>
-.jsonforms-color-inspection {
+.jsonforms-color-inspection,
+.jsonforms-color-trigger {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
 }
 
 .jsonforms-color-trigger {
-  display: inline-grid;
-  place-items: center;
+  justify-content: center;
   flex: none;
   width: 2rem;
   height: 2rem;
@@ -191,7 +171,12 @@ watch(inspecting, async (readonly) => {
 .jsonforms-color-trigger:disabled {
   cursor: default;
 }
+.jsonforms-color-trigger--with-value {
+  width: auto;
+  min-width: 2rem;
+}
 .jsonforms-color-swatch {
+  flex: none;
   width: 1.25rem;
   height: 1.25rem;
   border: 1px solid currentColor;

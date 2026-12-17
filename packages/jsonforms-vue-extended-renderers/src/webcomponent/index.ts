@@ -8,5 +8,6 @@ export * from './registerElement';
 export * from './slots';
 export * from './useResolvedJsonForms';
 export * from './useWebComponentChrome';
+export * from './useWebComponentEvents';
 export * from './useWebComponentForm';
 export * from './useWebComponentPresentation';

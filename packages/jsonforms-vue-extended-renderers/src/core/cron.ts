@@ -91,6 +91,12 @@ function positiveStep(text?: string) {
   return /^\d+$/.test(text) && step > 0 ? step : undefined;
 }
 
+function spanEnd(field: CronField, start: number, last: string | undefined, stepped: boolean) {
+  if (last !== undefined) return valueOf(last, field);
+  // A single value with a step runs from that value through the end of the field.
+  return stepped ? numericRange(field)[1] : start;
+}
+
 function fieldSpan(
   token: string,
   field: CronField,
@@ -104,9 +110,7 @@ function fieldSpan(
   if (rest.length) return undefined;
   const start = valueOf(first, field);
   if (start === undefined) return undefined;
-  // A single value with a step runs from that value through the end of the field.
-  const end =
-    last === undefined ? (stepped ? numericRange(field)[1] : start) : valueOf(last, field);
+  const end = spanEnd(field, start, last, stepped);
   return end !== undefined && end >= start ? [start, end] : undefined;
 }
 

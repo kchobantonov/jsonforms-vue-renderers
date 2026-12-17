@@ -1,7 +1,102 @@
 import assert from 'node:assert/strict';
 import schema from '@chobantonov/jsonforms-extended-spec/examples/array-choices/schema.json' with { type: 'json' };
+import { mountTemplateForm } from './template-composition.mjs';
+
+export async function testChoiceRequired(page, tag) {
+  const cases = [
+    { name: 'Channel', options: {}, role: 'combobox', required: true },
+    { name: 'Destination', options: { autocomplete: true }, role: 'combobox', required: true },
+    { name: 'Delivery', options: { format: 'radio' }, role: 'radiogroup', required: true },
+    { name: 'Backup', options: { format: 'radio' }, role: 'radiogroup', required: false },
+    { name: 'Alerts', options: { variant: 'multi-select' }, role: 'combobox', required: true },
+    { name: 'Subscriptions', options: {}, role: 'group', required: true },
+  ];
+  const values = { type: 'string', enum: ['First', 'Second'] };
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        Channel: values,
+        Destination: {
+          oneOf: [
+            { const: 'First', title: 'First' },
+            { const: 'Second', title: 'Second' },
+          ],
+        },
+        Delivery: values,
+        Backup: values,
+        Alerts: { type: 'array', uniqueItems: true, items: values },
+        Subscriptions: { type: 'array', uniqueItems: true, items: values },
+      },
+      required: cases.filter(({ required }) => required).map(({ name }) => name),
+    },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: cases.map(({ name, options }) => ({
+        type: 'Control',
+        scope: `#/properties/${name}`,
+        label: name,
+        options,
+      })),
+    },
+    data: {},
+    translations: { bg: { 'control.required': 'Задължително поле' } },
+  });
+  const check = async () => {
+    for (const { name, role, required } of cases.filter(({ role }) => role !== 'group')) {
+      const field = form.getByRole(role, { name, exact: true });
+      await field.waitFor();
+      assert.equal(
+        (await field.getAttribute('aria-required')) === 'true',
+        required,
+        `${name} required state`,
+      );
+    }
+  };
+  const group = form.getByRole('group', { name: 'Subscriptions', exact: true });
+  try {
+    await check();
+    await assertCheckboxGroupRequirement(group, 'Required field');
+    await form.evaluate((element) => {
+      element.config = { hideRequiredAsterisk: true };
+      element.locale = 'bg';
+    });
+    await check();
+    await assertCheckboxGroupRequirement(group, 'Задължително поле');
+    const { validity, data } = await form.evaluate((element) => ({
+      validity: element.latestValidity,
+      data: element.latestData,
+    }));
+    assert.equal(validity.valid, false);
+    assert.deepEqual(validity.errors.map(({ params }) => params.missingProperty).sort(), [
+      'Alerts',
+      'Channel',
+      'Delivery',
+      'Destination',
+      'Subscriptions',
+    ]);
+    assert.deepEqual(data, {});
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function assertCheckboxGroupRequirement(group, message) {
+  assert.equal(await group.getAttribute('aria-required'), null);
+  assert.equal(await group.locator('[aria-required="true"], [required]').count(), 0);
+  const descriptions = await group.evaluate((element) =>
+    (element.getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .map((id) => element.getRootNode().getElementById(id)?.textContent?.trim()),
+  );
+  assert.ok(
+    descriptions.includes(message),
+    'The required description belongs to the checkbox group',
+  );
+}
 
 export async function testChoiceGroups(page, tag) {
+  await testChoiceRequired(page, tag);
   const { channels, alerts, bonded } = schema.properties;
   const structured = { b: 2, a: 1 };
   const imported = { unexpected: true };

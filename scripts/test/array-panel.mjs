@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
 import schema from '@chobantonov/jsonforms-extended-spec/examples/array-controls/schema.json' with { type: 'json' };
 import data from '@chobantonov/jsonforms-extended-spec/examples/array-controls/data.json' with { type: 'json' };
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/array-controls/uischema.json' with { type: 'json' };
 import { changeCollectionPageSize } from './collection-pager.mjs';
 import { selectOneOf } from './oneof-select.mjs';
+import { mountTemplateForm } from './template-composition.mjs';
+import { watchReadAction } from './text.mjs';
 
 function publishedControl(name) {
   return uischema.elements
@@ -139,6 +142,15 @@ async function testExpandable(page, tag) {
   await press(form, true);
   const item = form.locator('[data-array-item="0"]').first();
   await item.waitFor();
+  if (tag.endsWith('-shadcn')) {
+    assert.ok(
+      await item.evaluate((node) =>
+        node
+          .closest('[data-slot="accordion-item"]')
+          .classList.contains('jsonforms-shadcn-array-list-item'),
+      ),
+    );
+  }
   assert.equal(await item.locator('[data-array-item-avatar]').count(), 0);
   const editor = form.getByRole('textbox', { name: 'Text', exact: true });
   assert.equal(await editor.filter({ visible: true }).count(), 0);
@@ -279,7 +291,10 @@ async function testListOverflow(page, tag) {
     options: { pagination: { pageSize: 16 } },
     data: { sponsors: sponsors.slice(0, 1) },
   });
-  const navigation = form.locator('.v-virtual-scroll, [class$="-list-with-detail-list"]');
+  const family = tag.split('-').at(-1);
+  const navigation = form.locator(
+    family === 'vuetify' ? '.v-virtual-scroll' : `.jsonforms-${family}-list-with-detail-list`,
+  );
   const first = form.locator('[data-array-item="0"]');
   const divider = form.getByRole('separator', { name: 'Resize list and details' });
   try {
@@ -303,7 +318,7 @@ async function testListOverflow(page, tag) {
     await label.waitFor();
     const initialWidth = await assertBoundedListLabel(label, navigation, tag);
     const row = first.locator(
-      'xpath=ancestor::*[@role="listitem" or contains(concat(" ", normalize-space(@class), " "), " v-list-item ")][1]',
+      'xpath=ancestor::*[self::li or @role="listitem" or contains(concat(" ", normalize-space(@class), " "), " v-list-item ")][1]',
     );
     const remove = await row.getByRole('button', { name: /^(remove|delete)/i }).boundingBox();
     const pane = await navigation.boundingBox();
@@ -469,9 +484,59 @@ async function testPaginatedItems(page, tag, list) {
 }
 
 export async function testCollectionRemoval(page, tag) {
+  await testPublishedPendingDelete(page, tag);
   await testRemovalWithDraft(page, tag, 'sessions', 'title', 'always');
   await testRemovalWithDraft(page, tag, 'announcements', 'text', 'always');
   await testRemovalWithDraft(page, tag, 'sponsors', 'name', 'never');
+}
+
+async function testPublishedPendingDelete(page, tag) {
+  const { input, expected } = behavior.find(({ id }) => id === 'pending-delete');
+  const [{ queueEdit }, { deleteIndex }] = input.actions;
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { rows: { type: 'array', items: { type: 'string' } } } },
+    uischema: {
+      type: 'VerticalLayout',
+      elements: [
+        { type: 'Control', scope: '#/properties/rows', options: { table: true } },
+        { type: 'Button', action: 'readCurrentData', label: 'Read current data' },
+      ],
+    },
+    data: { rows: input.data },
+  });
+  const entry = form.locator(`[data-array-table-row="${queueEdit.index}"]`).getByRole('textbox');
+  const action = await watchReadAction(form);
+  try {
+    assert.equal(await entry.inputValue(), input.data[queueEdit.index]);
+    const beforeDelete = await entry.evaluate(
+      (editor, { tag, input, queueEdit, deleteIndex }) => {
+        const host = editor.getRootNode().host.closest(tag);
+        function deleteWhenPending({ detail }) {
+          if (!(Array.isArray(detail) ? detail[0] : detail).pending) return;
+          host.removeEventListener('validity-change', deleteWhenPending);
+          host.data = { rows: input.data.filter((_, index) => index !== deleteIndex) };
+        }
+        host.addEventListener('validity-change', deleteWhenPending);
+        editor.focus();
+        editor.value = queueEdit.value;
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+        return host.latestData.rows;
+      },
+      { tag, input, queueEdit, deleteIndex },
+    );
+    assert.deepEqual(beforeDelete, input.data);
+    const host = await form.elementHandle();
+    try {
+      await page.waitForFunction((el) => el.latestData?.rows.length === 1, host);
+    } finally {
+      await host.dispose();
+    }
+    assert.equal(await entry.inputValue(), expected.data[queueEdit.index]);
+    await action.expectData({ rows: expected.data });
+    assert.equal(await form.evaluate((el) => el.latestValidity.pending), false);
+  } finally {
+    await cleanup(form);
+  }
 }
 
 async function testRemovalWithDraft(page, tag, collection, property, confirmation) {
@@ -677,6 +742,7 @@ async function testReplacedItems(page, tag, list) {
 }
 
 export async function testArrayPanel(page, tag) {
+  await testCollectionToolbars(page, tag);
   await testTable(page, tag);
   await testExpandable(page, tag);
   await testList(page, tag);
@@ -688,5 +754,94 @@ export async function testArrayPanel(page, tag) {
   await testReplacedItems(page, tag, false);
   await testReplacedItems(page, tag, true);
   await testCollectionRemoval(page, tag);
+  await testCollectionReorderPermissions(page, tag);
   if (tag === 'jsonforms-vue-vuetify') await testGrid(page, tag);
+}
+
+export async function testCollectionToolbars(page, tag) {
+  for (const name of ['announcements', 'sponsors', 'sessions']) {
+    const form = await mount(page, tag, name, {
+      data: { [name]: [] },
+      translations: {
+        en: { [`${name}.noDataMessage`]: 'No entries yet' },
+        bg: { [`${name}.noDataMessage`]: 'Няма записи' },
+      },
+      options: {
+        collapsible: false,
+        restrict: true,
+        antdv: { AddButton: { disabled: false } },
+        shadcn: { AddButton: { disabled: false } },
+      },
+    });
+    try {
+      const add = form.getByRole('button', { name: /^Add/ }).first();
+      await add.waitFor();
+      await form.evaluate((el) => (el.readonly = true));
+      await add.and(form.locator(':disabled')).waitFor({ timeout: 5000 });
+      assert.deepEqual(await form.evaluate((el, key) => el.panelData[key], name), []);
+      await form.evaluate((el) => (el.readonly = false));
+      await add.and(form.locator(':enabled')).waitFor({ timeout: 5000 });
+
+      if (name !== 'sessions') {
+        await form.getByText('No entries yet', { exact: true }).waitFor({ timeout: 5000 });
+        await form.evaluate((el) => (el.locale = 'bg'));
+        await form.getByText('Няма записи', { exact: true }).waitFor({ timeout: 5000 });
+      }
+      await form.evaluate((el, key) => {
+        const schema = structuredClone(el.schema);
+        schema.properties[key].maxItems = 0;
+        el.schema = schema;
+      }, name);
+      await add.and(form.locator(':disabled')).waitFor({ timeout: 5000 });
+    } finally {
+      await cleanup(form);
+    }
+  }
+  const form = await mount(page, tag, 'sessions', {
+    properties: { sessions: { ...schema.properties.sessions, minItems: data.sessions.length } },
+    options: {
+      collapsible: false,
+      restrict: true,
+      antdv: { RemoveButton: { disabled: false } },
+      shadcn: { RemoveButton: { disabled: false } },
+    },
+  });
+  try {
+    const remove = form.getByRole('button', { name: 'Delete button', exact: true }).first();
+    await remove.and(form.locator(':disabled')).waitFor({ timeout: 5000 });
+    assert.deepEqual(await form.evaluate((el) => el.panelData.sessions), data.sessions);
+    await form.evaluate((el) => {
+      const schema = structuredClone(el.schema);
+      schema.properties.sessions.minItems = 0;
+      el.schema = schema;
+    });
+    await remove.and(form.locator(':enabled')).waitFor({ timeout: 5000 });
+  } finally {
+    await cleanup(form);
+  }
+}
+
+export async function testCollectionReorderPermissions(page, tag) {
+  for (const name of ['announcements', 'sponsors']) {
+    const form = await mount(page, tag, name, { options: { showSortButtons: true } });
+    try {
+      if ((await toggle(form).getAttribute('aria-expanded')) === 'false') await press(form, true);
+      const move = form.getByRole('button', { name: /move.*down/i }).first();
+      assert.equal(await move.isEnabled(), true);
+      await form.evaluate((element, key) => {
+        const properties = { ...element.schema.properties };
+        const array = properties[key];
+        properties[key] = { ...array, items: { ...array.items, readOnly: true } };
+        element.schema = { ...element.schema, properties };
+      }, name);
+      await move.and(form.locator(':disabled')).waitFor({ timeout: 3500 });
+      await move.evaluate((button) => button.click());
+      assert.deepEqual(
+        await form.evaluate((element, key) => element.panelData[key], name),
+        data[name],
+      );
+    } finally {
+      await cleanup(form);
+    }
+  }
 }

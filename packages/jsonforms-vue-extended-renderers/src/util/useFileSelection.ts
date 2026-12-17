@@ -6,10 +6,11 @@ import {
   isReadonlyInputDisabled,
   useOwnedAdditionalErrors,
   usePendingEdits,
+  useTableCellLabel,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { resolveFileItemSchema } from '../core/fileSchema';
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
-import { computed, inject, ref, shallowRef, watch, type Ref } from 'vue';
+import { computed, inject, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
 import { AuthoredCellSchema } from './authoredCellSchema';
 
 type LimitKey =
@@ -19,6 +20,7 @@ type LimitKey =
   | 'formatExclusiveMaximum';
 type FileSchema = JsonSchema & Partial<Record<LimitKey, unknown>> & { contentMediaType?: string };
 type FileOptions = Partial<Record<LimitKey, unknown>> & {
+  focus?: boolean;
   accept?: unknown;
   restrict?: boolean;
   clearable?: boolean;
@@ -30,10 +32,17 @@ type FileTarget = {
   rootSchema?: JsonSchema;
   uischema?: UISchemaElement;
   label?: string;
+  errors?: string;
   readonly: boolean;
   enabled: boolean;
   visible: boolean;
   config?: { separateReadonlyFromDisabled?: boolean };
+};
+type FileOperationFeedback = {
+  key: string;
+  fallback: string;
+  params?: Record<string, unknown>;
+  severity: 'warning' | 'error';
 };
 
 function finiteByteLimit(value: unknown): number | undefined {
@@ -126,6 +135,7 @@ type Batch = {
   source: unknown;
   path: string;
   format?: string;
+  multiple: boolean;
   converted: Attachment[];
   reader?: FileReader;
 };
@@ -138,6 +148,10 @@ function sameValue(left: unknown, right: unknown): boolean {
       left.length === right.length &&
       left.every((value, index) => Object.is(value, right[index])))
   );
+}
+
+function snapshotValue(value: unknown) {
+  return Array.isArray(value) ? value.slice() : value;
 }
 
 export function useFileSelection(
@@ -154,7 +168,7 @@ export function useFileSelection(
   const active = shallowRef<Batch>();
   const reading = computed(() => active.value !== undefined);
   const progress = ref<number>();
-  const operationFeedback = ref<{ message: string; severity: 'warning' | 'error' }>();
+  const operationFeedback = ref<FileOperationFeedback>();
   const selectedFile = shallowRef<File>();
   const metadata = shallowRef<Attachment[]>([]);
   const multiple = computed(() => control.value.schema.type === 'array');
@@ -198,6 +212,8 @@ export function useFileSelection(
       ? translate.value('file.clearAll', 'Clear all attachments')
       : translate.value('file.clear', 'Clear value'),
   );
+  const readingLabel = computed(() => translate.value('file.reading', 'Attaching file…'));
+  const abortLabel = computed(() => translate.value('file.cancel', 'Cancel attachment'));
   const editable = computed(() => {
     const { enabled, readonly, visible } = control.value;
     return enabled && !readonly && visible;
@@ -260,8 +276,8 @@ export function useFileSelection(
         attachments.value.map((_, index) => index),
       ) !== false,
   );
-  const showClear = computed(() => canClear.value && (names.value.length > 0 || reading.value));
-  let lastWrite: { value: FileValue } | undefined;
+  const showClear = computed(() => canClear.value && names.value.length > 0 && !reading.value);
+  let lastWrite: { value: unknown } | undefined;
 
   const ownedErrors = computed(() => {
     const path = control.value.path;
@@ -290,7 +306,13 @@ export function useFileSelection(
   });
   const connected = useOwnedAdditionalErrors(ownedErrors);
   const feedback = computed(() => {
-    if (operationFeedback.value) return operationFeedback.value;
+    const operation = operationFeedback.value;
+    if (operation) {
+      return {
+        message: translate.value(operation.key, operation.fallback, operation.params),
+        severity: operation.severity,
+      };
+    }
     if (!connected.value && ownedErrors.value.length) {
       return {
         message: ownedErrors.value.map(({ message }) => message).join(' '),
@@ -317,7 +339,7 @@ export function useFileSelection(
 
   function write(next: Attachment[], value: FileValue) {
     metadata.value = next;
-    lastWrite = { value };
+    lastWrite = { value: snapshotValue(value) };
     onChange(value);
   }
 
@@ -343,6 +365,12 @@ export function useFileSelection(
     clear();
   }
 
+  function abortAndFocus() {
+    if (!reading.value || !editable.value) return;
+    focusPicker?.();
+    clear();
+  }
+
   function removeAndFocus(index: number) {
     if (!canRemoveAt(index)) return;
     focusPicker?.();
@@ -350,11 +378,17 @@ export function useFileSelection(
   }
 
   watch(
-    [() => control.value.path, () => control.value.data, () => fileSchema.value.format, editable],
-    ([path, data, format, canEdit], [oldPath, oldData, oldFormat]) => {
+    [
+      () => control.value.path,
+      () => snapshotValue(control.value.data),
+      () => fileSchema.value.format,
+      multiple,
+      editable,
+    ],
+    ([path, data, format, isMultiple, canEdit], [oldPath, oldData, oldFormat, wasMultiple]) => {
       const replaced =
         !sameValue(data, oldData) && (!lastWrite || !sameValue(data, lastWrite.value));
-      if (path !== oldPath || format !== oldFormat || replaced) {
+      if (path !== oldPath || format !== oldFormat || isMultiple !== wasMultiple || replaced) {
         metadata.value = [];
         lastWrite = undefined;
         cancel();
@@ -375,7 +409,12 @@ export function useFileSelection(
     for (const file of files) {
       const issue = fileSizeIssue(file.size, fileSchema.value, options.value);
       if (!issue) continue;
-      operationFeedback.value = { message: issueText(issue), severity: 'warning' };
+      operationFeedback.value = {
+        key: `error.${issue.key}`,
+        fallback: issue.message,
+        params: { limit: issue.limit },
+        severity: 'warning',
+      };
       return true;
     }
     return false;
@@ -385,9 +424,9 @@ export function useFileSelection(
     const maximum = constraints.value.maxItems;
     if (!multiple.value || !restricted.value || count <= maximum) return false;
     operationFeedback.value = {
-      message: translate.value('file.maxItems', `Choose no more than ${maximum} attachments.`, {
-        limit: maximum,
-      }),
+      key: 'file.maxItems',
+      fallback: `Choose no more than ${maximum} attachments.`,
+      params: { limit: maximum },
       severity: 'warning',
     };
     return true;
@@ -401,9 +440,19 @@ export function useFileSelection(
     );
   }
 
-  function finish(batch: Batch) {
+  function matchesTarget(batch: Batch) {
     const { data, path } = control.value;
-    if (!editable.value || path !== batch.path || !sameValue(data, batch.source)) {
+    return (
+      editable.value &&
+      path === batch.path &&
+      multiple.value === batch.multiple &&
+      fileSchema.value.format === batch.format &&
+      sameValue(data, batch.source)
+    );
+  }
+
+  function finish(batch: Batch) {
+    if (!matchesTarget(batch)) {
       cancel();
       return;
     }
@@ -447,7 +496,8 @@ export function useFileSelection(
       if (active.value !== batch || batch.reader !== reader) return;
       cancel();
       operationFeedback.value = {
-        message: translate.value('file.readError', 'Failed to process file.'),
+        key: 'file.readError',
+        fallback: 'Failed to process file.',
         severity: 'error',
       };
     }
@@ -497,9 +547,10 @@ export function useFileSelection(
     if (!multiple.value) selectedFile.value = files[0];
     const batch: Batch = {
       files,
-      source: control.value.data,
+      source: snapshotValue(control.value.data),
       path: control.value.path,
       format: fileSchema.value.format,
+      multiple: multiple.value,
       converted: [],
     };
     active.value = batch;
@@ -523,6 +574,7 @@ export function useFileSelection(
     selectFromInput,
     clear,
     clearAndFocus,
+    abortAndFocus,
     remove,
     removeAndFocus,
     canClear,
@@ -537,10 +589,80 @@ export function useFileSelection(
     selectLabel,
     clearLabel,
     reading,
+    readingLabel,
+    abortLabel,
     progress,
     feedback,
     editable,
     inspectReadonly,
     accept,
+  };
+}
+
+export function useRendererFileSelection(
+  control: Readonly<Ref<FileTarget>>,
+  options: Readonly<Ref<FileOptions>>,
+  handleChange: (path: string, value: FileValue) => void,
+  picker: {
+    clearValue: string | undefined;
+    focus: () => void;
+    schema: () => JsonSchema;
+    disabled?: () => boolean;
+    inCell?: () => boolean;
+    presentation?: () =>
+      | { required?: boolean; description?: string; persistentHint?: boolean }
+      | undefined;
+  },
+) {
+  const target = computed(() => ({
+    ...control.value,
+    enabled: control.value.enabled && !picker.disabled?.(),
+  }));
+  const selection = useFileSelection(
+    target,
+    options,
+    (value) => handleChange(control.value.path, value),
+    picker.clearValue,
+    picker.focus,
+    picker.schema,
+  );
+  const tableCellLabel = useTableCellLabel();
+  const translate = useTranslator();
+  const fieldLabel = computed(() => (picker.inCell?.() ? tableCellLabel() : undefined));
+  const selectAccessibleLabel = computed(() => {
+    const label = fieldLabel.value ?? control.value.label;
+    if (!label) return undefined;
+    const action = selection.selectLabel.value;
+    return translate.value('file.chooseFor', `${action} for ${label}`, { action, label });
+  });
+  const chooserInvalid = computed(() => !!control.value.errors || undefined);
+  const chooserFeedback = computed(() => {
+    const field = picker.presentation?.();
+    return control.value.errors || (field?.persistentHint ? field.description : undefined);
+  });
+  const chooserDescription = computed(
+    () =>
+      [
+        picker.presentation?.()?.required && translate.value('control.required', 'Required field'),
+        chooserFeedback.value,
+      ]
+        .filter(Boolean)
+        .join(' ') || undefined,
+  );
+  const attachmentList = computed(() => ({
+    ...selection.attachmentList.value,
+    label: fieldLabel.value ?? selection.attachmentList.value.label,
+  }));
+  onMounted(() => {
+    if (options.value.focus === true && selection.editable.value) picker.focus();
+  });
+  return {
+    ...selection,
+    fieldLabel,
+    selectAccessibleLabel,
+    chooserInvalid,
+    chooserFeedback,
+    chooserDescription,
+    attachmentList,
   };
 }

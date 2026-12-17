@@ -114,8 +114,16 @@ restores the tag’s default.
 
 Pass `uischemas` and `additionalErrors` as array properties or JSON array
 attributes. Invalid JSON and non-array values are treated as empty arrays.
+For string data that looks like JSON, use `JSON.stringify(value)` when assigning
+the `data` property or setting the `data` attribute. For example,
+`element.data = JSON.stringify('null')` keeps the text `null`, and
+`element.data = null` supplies a JSON null value.
 
 ## Observe form validity
+
+The `change`, `validity-change`, `handle-action`, and `ui-diagnostic` events
+bubble from the form element and cross enclosing Shadow DOM boundaries. Listen
+on the element or an ancestor. Each event supplies its payload in `event.detail[0]`.
 
 Listen for `validity-change` to gate submission on schema errors, additional
 errors, pending edits, and participating asynchronous validation. Attach the

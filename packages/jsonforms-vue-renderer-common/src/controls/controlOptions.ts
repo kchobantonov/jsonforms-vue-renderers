@@ -5,17 +5,12 @@ import isPlainObject from 'lodash/isPlainObject';
 import merge from 'lodash/merge';
 import { computed, type ComputedRef } from 'vue';
 
-/**
- * Renderer-agnostic defaults shared by every renderer set.
- *
- * These match the defaults used by the Vuetify demo and web component so a
- * form behaves consistently when it moves between renderer families.
- */
+/** Renderer-agnostic defaults shared by the renderer sets. */
 export const defaultJsonFormsOptions = {
   restrict: true,
   trim: false,
   showUnfocusedDescription: false,
-  hideRequiredAsterisk: true,
+  hideRequiredAsterisk: false,
   collapseNewItems: false,
   breakHorizontal: false,
   initCollapsed: false,
@@ -108,6 +103,31 @@ export const isReadonlyInputDisabled = (control: {
   config?: { separateReadonlyFromDisabled?: boolean };
 }) =>
   !control.enabled || (control.readonly && control.config?.separateReadonlyFromDisabled !== true);
+
+export type NativeInputPermissions = { disabled?: unknown; readonly?: unknown };
+
+export function withNativeTextPermissions<T extends { enabled: boolean; readonly: boolean }>(
+  control: T,
+  native: NativeInputPermissions,
+) {
+  return {
+    ...control,
+    enabled: control.enabled && native.disabled !== true,
+    readonly: control.readonly || native.readonly === true,
+  };
+}
+
+export function nativeInputPermissions(
+  control: Omit<Parameters<typeof isReadonlyInputDisabled>[0], 'readonly'> & { readonly?: boolean },
+  native: NativeInputPermissions,
+) {
+  return {
+    disabled:
+      isReadonlyInputDisabled({ ...control, readonly: !!control.readonly }) ||
+      native.disabled === true,
+    readonly: !!control.readonly || native.readonly === true,
+  };
+}
 
 export const determineClearValue = (useDefaultValue: boolean, defaultValue: any) =>
   useDefaultValue ? defaultValue : undefined;

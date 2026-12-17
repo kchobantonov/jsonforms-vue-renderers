@@ -25,10 +25,98 @@ function requiredMarker(field) {
     Array.from(element.labels ?? []).some(
       (label) =>
         label.dataset.required === 'true' ||
-        label.classList.contains('ant-form-item-required') ||
+        label.querySelector('[data-required-marker]') !== null ||
         label.textContent.trimEnd().endsWith('*'),
     ),
   );
+}
+
+export async function assertRequiredField(field, required, marker) {
+  await field.waitFor();
+  assert.equal(await requiredMarker(field), marker, `${field} visual required marker`);
+  assert.equal(
+    await field.evaluate((el) => el.required || el.getAttribute('aria-required') === 'true'),
+    required,
+    `${field} accessible required state`,
+  );
+}
+
+async function waitForRequiredProperty(form, property) {
+  const element = await form.elementHandle();
+  try {
+    await form
+      .page()
+      .waitForFunction(
+        ({ element, property }) =>
+          element.latestErrors?.some(
+            (error) => error.keyword === 'required' && error.params.missingProperty === property,
+          ),
+        { element, property },
+      );
+  } finally {
+    await element.dispose();
+  }
+}
+
+export async function testRequiredMarkers(page, tag) {
+  const elements = [
+    control('name'),
+    control('quantity'),
+    control('description', { multi: true }),
+    control('city', { suggestion: ['Sofia', 'Vienna'] }),
+    control('password', { format: 'password' }),
+    control('note'),
+  ];
+  const required = ['name', 'quantity', 'description', 'city', 'password'];
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        quantity: { type: 'integer' },
+        description: { type: 'string' },
+        city: { type: 'string' },
+        password: { type: 'string' },
+        note: { type: 'string' },
+      },
+      required,
+    },
+    uischema: { type: 'VerticalLayout', elements },
+    data: {},
+  });
+  const input = (property) =>
+    form.locator(`:is(input, textarea)[id="#/properties/${property}-input"]`);
+  const check = (property, required, marker) =>
+    assertRequiredField(input(property), required, marker);
+  try {
+    for (const property of required) await check(property, true, true);
+    await input('name')
+      .and(form.getByRole('textbox', { name: 'Name', exact: true }))
+      .waitFor();
+    await input('quantity')
+      .and(
+        form
+          .getByRole('spinbutton', { name: 'Quantity', exact: true })
+          .or(form.getByRole('textbox', { name: 'Quantity', exact: true })),
+      )
+      .waitFor();
+    await check('note', false, false);
+    await form.evaluate((el) => {
+      el.config = { hideRequiredAsterisk: true };
+      el.uischema = {
+        ...el.uischema,
+        elements: el.uischema.elements.map((element, index) =>
+          index === 1 ? { ...element, options: { hideRequiredAsterisk: false } } : element,
+        ),
+      };
+    });
+    for (const property of required) await check(property, true, property === 'quantity');
+    await check('note', false, false);
+    for (const property of required) await waitForRequiredProperty(form, property);
+    assert.deepEqual(await form.evaluate((el) => el.latestData), {});
+  } finally {
+    await removeForm(form);
+  }
 }
 
 async function testPublishedBranches(page, tag) {
@@ -62,16 +150,7 @@ async function testPublishedBranches(page, tag) {
       assert.deepEqual(await form.evaluate((el) => el.data), authored.data);
     }
     await setData(form, { ...data, purchaseOrder: '' });
-    await page.waitForFunction(
-      (tag) =>
-        [...document.querySelectorAll(tag)]
-          .at(-1)
-          ?.latestErrors?.some(
-            (error) =>
-              error.keyword === 'required' && error.params.missingProperty === 'billingAddress',
-          ),
-      tag,
-    );
+    await waitForRequiredProperty(form, 'billingAddress');
     assert.equal(await input('billingAddress').count(), 0);
     assert.ok(branchExamples.every(({ expected }) => expected.originalSchemaValidation));
     assert.deepEqual(await form.evaluate((el) => el.schema), schema);
@@ -488,15 +567,7 @@ async function testPublishedDiscovery(page, tag, vector) {
 
     const { name: _name, ...missingRequired } = data;
     await setData(form, missingRequired);
-    await page.waitForFunction(
-      (tag) =>
-        [...document.querySelectorAll(tag)]
-          .at(-1)
-          ?.latestErrors?.some(
-            (error) => error.keyword === 'required' && error.params.missingProperty === 'name',
-          ),
-      tag,
-    );
+    await waitForRequiredProperty(form, 'name');
     await form.evaluate((el, ui) => {
       el.uischema = { ...ui, options: { ...ui.options, conditionalFields: false } };
     }, uischema);
@@ -712,6 +783,7 @@ export async function testConditionalFields(page, tag) {
   await testRegisteredObjectDetail(page, tag);
   await testArrayItems(page, tag);
   await testConditionalDiscovery(page, tag);
+  await testRequiredMarkers(page, tag);
 }
 
 async function testSharedSplitterSizing(page, tag) {

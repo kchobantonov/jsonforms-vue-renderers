@@ -33,6 +33,13 @@ export async function testSpecButtonActionsDemo(page, url, tag, webcomponent) {
   await button('Declares neither').click();
   await emptyAction;
   await tab('Script').click();
+  if (tag.endsWith('-shadcn')) {
+    const warning = button('Declares both');
+    assert.equal(
+      await warning.evaluate((element) => getComputedStyle(element).backgroundColor),
+      'rgb(245, 158, 11)',
+    );
+  }
   const stringResult = page.waitForEvent('console', {
     predicate: async (message) =>
       message.type() === 'log' &&

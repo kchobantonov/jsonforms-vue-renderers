@@ -26,6 +26,7 @@ import {
   update,
   type CoreActions,
   type JsonSchema,
+  type JsonFormsCore,
   type UISchemaElement,
 } from '@jsonforms/core';
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
@@ -43,7 +44,10 @@ import {
   watch,
 } from 'vue';
 import { FormContextKey } from '../core/types';
-import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  provideDraftAdditionalErrors,
+  usePendingEdits,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 
 const props = defineProps<{
   schema: JsonSchema;
@@ -56,7 +60,17 @@ const t = useTranslator();
 const context = inject(FormContextKey, undefined);
 const original = parent.core;
 if (!original) throw new Error('Tuple detail requires a JSON Forms state');
-const core = shallowRef({ ...original, data: cloneDeep(original.data) });
+const { additionalErrors, registerCore } = provideDraftAdditionalErrors(parent);
+const core = shallowRef<JsonFormsCore>(
+  registerCore({
+    ...original,
+    data: cloneDeep(original.data),
+    additionalErrors: additionalErrors.value,
+  }),
+);
+watch(additionalErrors, (errors) => {
+  core.value = registerCore({ ...core.value, additionalErrors: errors });
+});
 const draftReadonly = computed(() => props.readonly || parent.readonly === true);
 
 // A registry match at this position has already been applied by the dialog.
@@ -78,7 +92,8 @@ if (context) {
     ref({
       ...toRefs(context.value),
       data: computed(() => core.value.data),
-      errors: computed(() => core.value.errors),
+      errors: computed(() => core.value.errors ?? []),
+      additionalErrors,
       readonly: draftReadonly,
     }),
   );
@@ -112,7 +127,7 @@ function dispatch(action: CoreActions) {
   if (!active || draftReadonly.value || action.type !== UPDATE_DATA) return;
   const path = action.path;
   if (path !== props.path && !path?.startsWith(props.path + '.')) return;
-  core.value = coreReducer(core.value, action);
+  core.value = registerCore(coreReducer(core.value, action));
   changed = true;
 }
 

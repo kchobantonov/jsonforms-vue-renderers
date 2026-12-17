@@ -1,6 +1,5 @@
-import { useVuetifyControlFeedback } from '../util/controlFeedback';
 import ClearableField from '../components/ClearableField.vue';
-import { provideTemporalPicker, TemporalPickerMenu } from '../components/TemporalPickerMenu';
+import { useTemporalPickerBinding, TemporalPickerMenu } from '../components/TemporalPickerMenu';
 import {
   datePickerView,
   intersectDatePickerBounds,
@@ -44,15 +43,7 @@ const renderer: Component = {
   },
   setup(...args: Parameters<typeof setup>) {
     const native = setup(...args) as Extract<ReturnType<typeof setup>, { control: unknown }>;
-    const binding = { ...native, ...useVuetifyControlFeedback(native) };
-    provideTemporalPicker(
-      () => {
-        const icon = binding.appliedOptions.value.pickerIcon;
-        return typeof icon === 'string' ? icon : '$calendar';
-      },
-      'date.choose',
-      'Choose date',
-    );
+    const binding = useTemporalPickerBinding(native, 'date');
     const calendarView = computed(() =>
       datePickerView(binding.appliedOptions.value.views, binding.dateFormat.value),
     );

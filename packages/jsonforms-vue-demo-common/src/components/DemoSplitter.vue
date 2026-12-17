@@ -36,14 +36,14 @@
 <script setup lang="ts">
 import { useSplitPanePair } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { Pane, Splitpanes } from 'splitpanes';
-import { ref, useId, useTemplateRef, type ComponentPublicInstance } from 'vue';
+import { computed, ref, useId, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import 'splitpanes/dist/splitpanes.css';
-import { useDemoMediaQuery } from '../app/useDemoMediaQuery';
+import { useDemoWorkspaceStacking } from '../app/useDemoWorkspaceStacking';
 
 const props = defineProps<{ rtl: boolean; showData: boolean }>();
 const resizing = ref(false);
-const compact = useDemoMediaQuery('(max-width: 700px)');
 const splitter = useTemplateRef<ComponentPublicInstance>('splitter');
+const compact = useDemoWorkspaceStacking(computed(() => splitter.value?.$el));
 const primaryPaneId = useId();
 const { size, rememberSize, resizeWithKeyboard } = useSplitPanePair(splitter, 75, () => ({
   label: 'Resize form and data panes',
@@ -102,9 +102,7 @@ function onResize(panes: { size: number }[]) {
   --demo-divider-color: var(--brand);
 }
 
-@media (max-width: 700px) {
-  .demo-splitter :deep(.splitpanes__splitter) {
-    display: none;
-  }
+.demo-splitter :deep(.splitpanes__splitter[hidden]) {
+  display: none;
 }
 </style>

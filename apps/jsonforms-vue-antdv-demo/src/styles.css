@@ -1,9 +1,13 @@
 :root {
-  color-scheme: light;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --topbar-height: 4.5rem;
-  --sidebar-width: 17rem;
+  --demo-sidebar-width: 17rem;
+}
+
+:root,
+.demo-form-light {
+  color-scheme: light;
   --surface: #f6f8fb;
   --surface-card: #ffffff;
   --surface-muted: #edf1f6;
@@ -30,7 +34,8 @@ input {
 
 :root.app-dark,
 body.app-dark,
-.app-dark {
+.app-dark,
+.demo-form-dark {
   color-scheme: dark;
   --surface: #0f1115;
   --surface-card: #171a21;
@@ -38,6 +43,9 @@ body.app-dark,
   --border: #303642;
   --text: #f1f5f9;
   --text-muted: #aab3c2;
+}
+
+.app-dark {
   background: var(--surface);
   color: var(--text);
   min-height: 100vh;
@@ -62,7 +70,7 @@ body.app-dark,
   backdrop-filter: blur(14px);
 }
 
-.brand.ant-btn {
+.topbar .brand {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -87,34 +95,7 @@ body.app-dark,
 }
 
 .topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   margin-inline-start: auto;
-}
-
-.topbar-actions .ant-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-}
-
-.topbar-actions .ant-btn-circle {
-  width: 2.5rem;
-  height: 2.5rem;
-}
-
-.topbar-actions svg {
-  width: 1.15rem;
-  height: 1.15rem;
-}
-
-.topbar-actions .ant-btn.topbar-toggle-active {
-  border-color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 12%, var(--surface-card));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 22%, transparent);
-  color: var(--brand);
 }
 
 .sidebar {
@@ -139,74 +120,19 @@ main.no-sidebar {
   padding-inline-start: 1.5rem;
 }
 
-.hero {
-  min-height: calc(100vh - var(--topbar-height) - 3.5rem);
-  display: grid;
-  grid-template-columns: minmax(12rem, 18rem) minmax(0, 46rem);
-  place-content: center;
-  align-items: center;
-  gap: clamp(2rem, 7vw, 6rem);
-  border: 1px solid var(--border);
-  background: var(--surface-card);
-}
-
 .hero-logo {
   width: 100%;
   max-width: 18rem;
   filter: drop-shadow(0 18px 24px rgb(22 119 255 / 0.2));
 }
 
-.hero h1 {
-  margin: 0.2rem 0 1rem;
-  font-size: clamp(2.6rem, 6vw, 5.25rem);
-  line-height: 0.98;
-  letter-spacing: 0;
-}
-
-.hero p {
-  max-width: 58ch;
-  color: var(--text-muted);
-  font-size: 1.08rem;
-  line-height: 1.7;
-}
-
-.workspace {
-  width: 100%;
-}
-
 .workspace-title {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1rem;
   margin-bottom: 1.25rem;
 }
 
 .workspace-title h1 {
   margin: 0;
   font-size: 2rem;
-}
-
-.demo-tabs,
-.form-card,
-.panel {
-  min-width: 0;
-}
-
-.demo-tabs > .ant-tabs-nav {
-  padding-inline: 1rem;
-}
-
-.demo-tabs > .ant-tabs-nav .ant-tabs-nav-wrap,
-.demo-tabs > div > .ant-tabs-nav .ant-tabs-nav-wrap,
-.demo-tabs > .ant-tabs-nav .ant-tabs-nav-list,
-.demo-tabs > div > .ant-tabs-nav .ant-tabs-nav-list {
-  width: 100%;
-}
-
-.demo-tabs > .ant-tabs-nav .ant-tabs-nav-list > .ant-tabs-tab:nth-child(2),
-.demo-tabs > div > .ant-tabs-nav .ant-tabs-nav-list > .ant-tabs-tab:nth-child(2) {
-  margin-inline-start: auto;
 }
 
 .demo-tab-label {
@@ -221,34 +147,13 @@ main.no-sidebar {
   padding-inline-end: 0.5rem;
 }
 
-.demo-tab-validation .ant-badge {
-  color: inherit;
-}
-
 .demo-validation-tooltip {
-  display: grid;
-  gap: 0.35rem;
-  max-width: 20rem;
   font-size: 0.75rem;
   line-height: 1.35;
 }
 
-.demo-validation-tooltip strong {
-  font-size: 0.8125rem;
-}
-
 .jsonform-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
   margin-bottom: 1rem;
-}
-
-.jsonform-toolbar h2,
-.editor-heading h2 {
-  margin: 0;
-  font-size: 1.1rem;
 }
 
 .panel {
@@ -256,54 +161,16 @@ main.no-sidebar {
   height: 100%;
 }
 
-.editor-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.editor-panel {
-  min-height: calc(100vh - 13rem);
-  display: flex;
-  flex-direction: column;
-}
-
-.monaco-host {
-  flex: 1;
-  min-height: 32rem;
-  overflow: hidden;
-  border: 1px solid var(--border);
-}
-
-.app-dark .ant-tabs,
-.app-dark .ant-tabs-content-holder,
-.app-dark .ant-drawer-content,
 .app-dark .panel {
   background: var(--surface-card);
   color: var(--text);
 }
 
-.app-dark jsonforms-vue-antdv {
+.app-dark jsonforms-vue-antdv,
+.demo-form-light,
+.demo-form-dark {
   color: var(--text);
   background: var(--surface-card);
-}
-
-@media (max-width: 900px) {
-  :root {
-    --sidebar-width: 14rem;
-  }
-
-  .hero {
-    grid-template-columns: 1fr;
-    text-align: center;
-    padding: 2rem;
-  }
-
-  .hero-logo {
-    width: min(15rem, 60vw);
-    margin: auto;
-  }
 }
 
 @media (max-width: 700px) {
@@ -316,15 +183,6 @@ main.no-sidebar {
     padding-inline: 0.5rem;
   }
 
-  .topbar-actions {
-    gap: 0;
-  }
-
-  .topbar-actions .ant-btn-circle {
-    width: 2rem;
-    height: 2rem;
-  }
-
   .brand-logo {
     width: 2rem;
     height: 2rem;
@@ -332,11 +190,5 @@ main.no-sidebar {
 
   .brand span:last-child {
     display: none;
-  }
-
-  .workspace-title,
-  .jsonform-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }

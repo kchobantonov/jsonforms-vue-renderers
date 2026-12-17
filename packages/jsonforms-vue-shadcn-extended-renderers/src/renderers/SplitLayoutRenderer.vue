@@ -62,7 +62,7 @@ import {
   useSplitLayout,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { Separator, SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui';
-import { computed, useId, useTemplateRef } from 'vue';
+import { computed, nextTick, useId, useTemplateRef, watch } from 'vue';
 
 const props = defineProps(rendererProps<Layout>());
 const { layout } = useJsonFormsLayout(props);
@@ -79,6 +79,7 @@ const {
 const id = useId();
 const translate = useTranslator();
 const nativePanels = useTemplateRef<InstanceType<typeof SplitterPanel>[]>('native-panels');
+const visiblePaneIds = computed(() => panes.value.map(({ index }) => index).join(','));
 const orientation = computed(() => (horizontal.value ? 'vertical' : 'horizontal'));
 const resizeLabel = (index: number) => {
   const fallback = `Resize pane ${index}`;
@@ -87,6 +88,19 @@ const resizeLabel = (index: number) => {
     String(index),
   );
 };
+
+watch(visiblePaneIds, async () => {
+  // Reka registers new panels before applying their defaults. Mounted panels
+  // keep their earlier defaults, so apply the new visible weights after registration.
+  await nextTick();
+  const weights = nativeWeights.value;
+  if (!weights) return;
+  for (const { index, element } of panes.value.slice(0, -1)) {
+    nativePanels.value
+      ?.find((panel) => panel.$props.order === index)
+      ?.resize(weights.get(element)!);
+  }
+});
 
 function resizeToBound(
   event: KeyboardEvent,

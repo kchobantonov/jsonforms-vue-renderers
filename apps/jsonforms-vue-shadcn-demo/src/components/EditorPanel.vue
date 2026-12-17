@@ -28,17 +28,16 @@
       </div>
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
-    <MonacoEditor v-model="model" :dark="dark" />
+    <MonacoEditor :model="model" :dark="dark" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { MonacoEditor } from '@chobantonov/jsonforms-vue-demo-common';
+import { MonacoEditor, type MonacoTextModel } from '@chobantonov/jsonforms-vue-demo-common';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
 import { RotateCcwIcon, SaveIcon } from '@lucide/vue';
 
-defineProps<{ title: string; dark?: boolean; error?: string }>();
+defineProps<{ title: string; dark?: boolean; error?: string; model: MonacoTextModel }>();
 const emit = defineEmits<{ reload: []; apply: [] }>();
-const model = defineModel<string>({ required: true });
 </script>

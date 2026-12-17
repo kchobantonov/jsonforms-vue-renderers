@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import schema from '@chobantonov/jsonforms-extended-spec/examples/collection-pagination/schema.json' with { type: 'json' };
 import data from '@chobantonov/jsonforms-extended-spec/examples/collection-pagination/data.json' with { type: 'json' };
 import fixture from '@chobantonov/jsonforms-extended-spec/examples/collection-pagination/uischema.json' with { type: 'json' };
+import { mountTemplateForm } from './template-composition.mjs';
 
 async function mount(page, tag, variant = {}) {
   await page.evaluate(
@@ -98,14 +99,19 @@ async function testTableTranslations(page, tag) {
   }
 }
 
-async function testOrdinaryPagination(page, tag) {
+async function waitForDefaultTablePage(form) {
+  await pager(form).getByText('Page 1 of 3', { exact: true }).waitFor();
+  const rows = ordinaryRows(form);
+  assert.equal(await rows.count(), 5);
+  return rows;
+}
+
+export async function testOrdinaryPagination(page, tag) {
   const form = await mount(page, tag, {
     config: { pagination: false, jsonformsExtended: { array: { pagination: false } } },
     options: { confirmation: { delete: 'never' } },
   });
-  const rows = ordinaryRows(form);
-  await pager(form).getByText('Page 1 of 3', { exact: true }).waitFor();
-  assert.equal(await rows.count(), 5);
+  const rows = await waitForDefaultTablePage(form);
   if (tag.endsWith('vuetify')) {
     const native = pager(form).locator('.v-pagination');
     await native.getByRole('button', { name: 'Page 2 of 3', exact: true }).press('Enter');
@@ -188,9 +194,7 @@ async function testPageDefaults(page, tag) {
     options: { pagination: undefined },
     config: { pagination: false },
   });
-  const rows = ordinaryRows(form);
-  await pager(form).getByText('Page 1 of 3', { exact: true }).waitFor();
-  assert.equal(await rows.count(), 5);
+  const rows = await waitForDefaultTablePage(form);
   await form.evaluate((el) => {
     el.config = {
       jsonformsExtended: { array: { pagination: { pageSize: 2, pageSizeOptions: [4, 8] } } },
@@ -223,8 +227,132 @@ async function testPageDefaults(page, tag) {
   await form.evaluate((el) => el.remove());
 }
 
+export async function testGridTheme(page, tag) {
+  if (!tag.endsWith('vuetify')) {
+    await testGridColorAndDirection(page, tag);
+    return;
+  }
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    data,
+    uischema: { ...fixture, options: { ...fixture.options, variant: 'ag-grid' } },
+    mode: 'light',
+    vuetifyOptions: {
+      theme: {
+        defaultTheme: 'probeLight',
+        themes: {
+          probeLight: { dark: false, colors: { surface: '#123a56' } },
+          probeDark: { dark: true, colors: { surface: '#264664' } },
+          gridLight: { dark: false, colors: { surface: '#325278' } },
+          gridDark: { dark: true, colors: { surface: '#140f35' } },
+        },
+      },
+    },
+  });
+  const grid = form.locator('.v-ag-grid');
+  const row = grid.locator('[role="row"][row-index="0"]');
+  async function expectTheme(theme, color) {
+    await grid.and(form.locator(`.v-theme--${theme}`)).waitFor({ timeout: 5000 });
+    assert.equal(
+      await grid.locator('.ag-root-wrapper').evaluate((el) => getComputedStyle(el).backgroundColor),
+      color,
+    );
+  }
+  try {
+    await expectTheme('probeLight', 'rgb(18, 58, 86)');
+    await row.waitFor();
+    const text = await row.textContent();
+    await form.evaluate((el) => (el.mode = 'dark'));
+    await expectTheme('probeDark', 'rgb(38, 70, 100)');
+    await form.evaluate((el) => {
+      const options = { ...el.uischema.options, vuetify: { 'v-ag-grid': { theme: 'gridLight' } } };
+      el.uischema = { ...el.uischema, options };
+    });
+    await expectTheme('gridDark', 'rgb(20, 15, 53)');
+    await form.evaluate((el) => (el.mode = 'light'));
+    await expectTheme('gridLight', 'rgb(50, 82, 120)');
+    assert.equal(await row.textContent(), text);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testGridColorAndDirection(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    data,
+    uischema: { ...fixture, options: { ...fixture.options, variant: 'ag-grid' } },
+    mode: 'light',
+    rtl: true,
+  });
+  const surface = form.locator('.ag-root-wrapper');
+  try {
+    await surface.waitFor();
+    await form.locator('.ag-rtl').first().waitFor();
+    const initial = await surface.evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.ok(initial !== 'rgba(0, 0, 0, 0)');
+    const handle = await surface.elementHandle();
+    try {
+      await form.evaluate((el) => (el.mode = 'dark'));
+      await page.waitForFunction(
+        ({ el, initial }) => el.isConnected && getComputedStyle(el).backgroundColor !== initial,
+        { el: handle, initial },
+        { timeout: 5000 },
+      );
+    } finally {
+      await handle.dispose();
+    }
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+export async function testDemoGrid(page, url, tag, webcomponent) {
+  await page.goto(`${url}#/examples/spec-ag-grid?drawer=false&use-webcomponent=${webcomponent}`);
+  await page.getByRole('tab', { name: 'AG Grid: portable', exact: true }).click();
+  const grid = page.getByRole('grid').filter({ visible: true });
+  await grid.getByRole('columnheader', { name: 'Name', exact: true }).waitFor();
+  const detailFrame = grid.locator(
+    'xpath=ancestor::*[contains(@class, "jsonforms-detail-frame")][1]',
+  );
+  const nav = pager(detailFrame);
+  await nav.getByText(/^Page 1 of /).waitFor();
+  const edit = grid.getByRole('button', { name: 'Edit details for row 1', exact: true });
+  await edit.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Row 1 details', exact: true });
+  assert.equal(
+    await dialog.getByRole('textbox', { name: 'Name', exact: true }).inputValue(),
+    'Alex Rivera',
+  );
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await edit.and(page.locator(':focus')).waitFor();
+  await nav.getByRole('button', { name: 'Next page', exact: true }).click();
+  await nav.getByText(/^Page 2 of /).waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
+export async function testDemoGridTheme(page, url, tag, webcomponent) {
+  await page.addInitScript(() => localStorage.setItem('vuetify-example-theme', 'shrine'));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(`${url}#/examples/ag-grid?drawer=false&use-webcomponent=${webcomponent}`);
+  await page.getByRole('tab', { name: 'AG Grid Themes', exact: true }).click();
+  const grid = (label) =>
+    page
+      .getByText(`Comments (${label} theme)`, { exact: true })
+      .locator(
+        'xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " v-card ")][1]',
+      )
+      .locator('.v-ag-grid');
+  await grid('current').and(page.locator('.v-theme--shrine')).waitFor();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await grid('current').and(page.locator('.v-theme--shrineDark.ag-theme-quartz-dark')).waitFor();
+  await grid('light').and(page.locator('.v-theme--light.ag-theme-quartz')).waitFor();
+  await grid('basil').and(page.locator('.v-theme--basil.ag-theme-quartz')).waitFor();
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+}
+
 export async function testGridPagination(page, tag) {
-  if (!tag.endsWith('vuetify')) return;
   const form = await mount(page, tag, {
     options: {
       variant: 'ag-grid',
@@ -327,8 +455,51 @@ async function assertGridRevealFilteredAddition(form, sourceIndex, filterMethod)
   assert.equal(await form.evaluate((el, method) => el.pagingGrid[method](), filterMethod), false);
 }
 
+export async function testTableErrorAfterEdit(page, tag) {
+  const form = await mount(page, tag, { data: { applicants: data.applicants.slice(0, 2) } });
+  try {
+    await form.evaluate((el) => {
+      el.additionalErrors = [
+        {
+          instancePath: '/applicants/0/email',
+          schemaPath: '#/properties/applicants/items/properties/email',
+          keyword: 'host',
+          params: {},
+          message: 'Inspect this email',
+        },
+      ];
+    });
+    const row = ordinaryRows(form).first();
+    const name = row.getByRole('textbox').first();
+    const reveal = form.getByRole('button', { name: 'Go to first error', exact: true });
+    const button = await reveal.elementHandle();
+    const host = await form.elementHandle();
+    try {
+      await name.evaluate((input, button) => {
+        input.focus();
+        input.value = 'Updated applicant';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        button.click();
+      }, button);
+      await page.waitForFunction(
+        (el) => el.shadowRoot.activeElement?.getAttribute('data-array-table-row') === '0',
+        host,
+        { timeout: 3000 },
+      );
+      assert.equal(
+        await form.evaluate((el) => el.tableChanges.at(-1).applicants[0].name),
+        'Updated applicant',
+      );
+    } finally {
+      await button.dispose();
+      await host.dispose();
+    }
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 export async function testGridErrorAfterEdit(page, tag) {
-  if (!tag.endsWith('vuetify')) return;
   const referenced = structuredClone(schema);
   const fields = referenced.properties.applicants.items.properties;
   referenced.definitions = { ...referenced.definitions, email: fields.email };
@@ -340,8 +511,8 @@ export async function testGridErrorAfterEdit(page, tag) {
       variant: 'ag-grid',
       agGridOptions: {
         columnDefs: [
-          { field: 'email', editable: true },
           { field: 'name', editable: true },
+          { field: 'email', editable: true },
         ],
       },
     },
@@ -380,7 +551,22 @@ export async function testGridErrorAfterEdit(page, tag) {
         (el) => {
           const api = el.pagingGrid;
           const focus = api.getFocusedCell();
-          return focus?.rowIndex === 0 && focus.column === api.getAllDisplayedColumns()[0];
+          return focus?.rowIndex === 0 && focus.column.getColDef().field === 'email';
+        },
+        host,
+        { timeout: 3000 },
+      );
+      assert.equal(
+        await form.evaluate((el) => el.shadowRoot.activeElement?.getAttribute('col-id')),
+        'email',
+      );
+      await form.evaluate((el) => el.pagingGrid.setColumnsVisible(['email'], false));
+      await reveal.press('Enter');
+      await page.waitForFunction(
+        (el) => {
+          const api = el.pagingGrid;
+          const first = api.getAllDisplayedColumns()[0];
+          return el.shadowRoot.activeElement?.getAttribute('col-id') === first.getColId();
         },
         host,
         { timeout: 3000 },
@@ -388,6 +574,55 @@ export async function testGridErrorAfterEdit(page, tag) {
     } finally {
       await host.dispose();
     }
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+  await testClearedGridErrorAfterEdit(page, tag);
+}
+
+async function testClearedGridErrorAfterEdit(page, tag) {
+  const form = await mount(page, tag, {
+    options: {
+      variant: 'ag-grid',
+      agGridOptions: { columnDefs: [{ field: 'name', editable: true }, { field: 'email' }] },
+    },
+  });
+  try {
+    await form.locator('.ag-center-cols-container .ag-row').first().waitFor();
+    await form.evaluate((el) => {
+      el.pagingGrid.setGridOption('quickFilterText', 'Applicant 01');
+      el.additionalErrors = [
+        {
+          instancePath: '/applicants/11/email',
+          schemaPath: '',
+          keyword: 'host',
+          params: {},
+          message: 'Review the filtered applicant',
+        },
+      ];
+      el.addEventListener('change', ({ detail }) => {
+        const event = Array.isArray(detail) ? detail[0] : detail;
+        if (
+          el.additionalErrors.length &&
+          event.data.applicants[0].name === 'Applicant 01 revised'
+        ) {
+          el.additionalErrors = [];
+        }
+      });
+      el.pagingGrid.startEditingCell({ rowIndex: 0, colKey: 'name' });
+    });
+    await form.locator('.ag-cell-inline-editing input').fill('Applicant 01 revised');
+    const error = pager(form).getByRole('button', { name: 'Go to first filtered error' });
+    await error.evaluate((button) => button.click());
+    await error.waitFor({ state: 'hidden', timeout: 6000 });
+    assert.deepEqual(
+      await form.evaluate((el) => ({
+        name: el.tableChanges.at(-1).applicants[0].name,
+        filter: el.pagingGrid.getGridOption('quickFilterText'),
+        visible: el.pagingGrid.getDisplayedRowCount(),
+      })),
+      { name: 'Applicant 01 revised', filter: 'Applicant 01', visible: 1 },
+    );
   } finally {
     await form.evaluate((el) => el.remove());
   }
@@ -489,7 +724,6 @@ async function testPendingTableEdit(page, tag, grid) {
 }
 
 export async function testGridMutationPermissions(page, tag) {
-  if (!tag.endsWith('vuetify')) return;
   const applicants = [
     { ...data.applicants[2], name: 'Other applicant' },
     ...data.applicants.slice(0, 2),
@@ -764,6 +998,7 @@ export async function testTablePagination(page, tag) {
   await testTableTranslations(page, tag);
   await testTableAddAfterFlush(page, tag);
   await testOrdinaryPagination(page, tag);
+  await testTableErrorAfterEdit(page, tag);
   await testPageDefaults(page, tag);
   await testPendingTableEdit(page, tag, false);
   if (tag.endsWith('vuetify')) {

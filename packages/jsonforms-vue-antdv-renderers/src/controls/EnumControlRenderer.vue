@@ -13,6 +13,8 @@
         :native-props="antdvProps('Select')"
         :clearable="clearable"
         :input-class="styles.control.input"
+        :required="control.required"
+        :label="control.label"
         :invalid="!!control.errors"
         :error-id="errorId"
         @change="onChange"

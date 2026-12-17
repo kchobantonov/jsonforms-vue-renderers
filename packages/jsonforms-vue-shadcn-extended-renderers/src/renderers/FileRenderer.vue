@@ -9,6 +9,7 @@
     <div class="jsonforms-shadcn-file-actions">
       <Input
         v-if="!inspectReadonly"
+        :aria-label="fieldLabel"
         v-bind="nativePickerProps"
         :id="`${control.id}-input`"
         ref="input"
@@ -17,8 +18,9 @@
         :accept="accept"
         :multiple="multiple"
         :disabled="!editable"
-        :autofocus="appliedOptions.focus"
         :aria-required="controlBinding?.controlWrapper.value.required"
+        :aria-invalid="chooserInvalid"
+        :aria-description="chooserFeedback"
         @change="selectFromInput"
         @cancel="clear"
         @focus="handleFocus"
@@ -33,25 +35,39 @@
         @click="clearAndFocus"
         >Clear</Button
       >
-      <FileCellFeedback v-if="asCell && feedback" v-bind="feedback">
-        <template #default="{ label, message, expanded, toggle, dismiss }">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            :aria-label="label"
-            :title="message"
-            :aria-expanded="expanded"
-            @click.stop="toggle"
-            @blur="dismiss"
-            >!</Button
-          >
+      <FileCellFeedback v-if="asCell && feedback" v-bind="feedback" native-overlay>
+        <template #default="{ label, message, expanded, triggerEvents }">
+          <TooltipProvider>
+            <TooltipRoot :open="expanded">
+              <TooltipTrigger as-child>
+                <Button
+                  v-bind="triggerEvents"
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  :aria-label="label"
+                  :aria-expanded="expanded"
+                >
+                  <component
+                    :is="severityIcon.component"
+                    :class="severityIcon.class"
+                    :size="16"
+                    aria-hidden="true"
+                  />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent :style="{ pointerEvents: 'none' }">{{ message }}</TooltipContent>
+            </TooltipRoot>
+          </TooltipProvider>
         </template>
       </FileCellFeedback>
     </div>
     <div v-if="reading" class="jsonforms-shadcn-file-progress" role="status">
-      <progress :value="progress" max="100" aria-label="Attaching file" />
-      <span>{{ progress === undefined ? 'Attaching file...' : `${Math.ceil(progress)}%` }}</span>
+      <progress :value="progress" max="100" :aria-label="readingLabel" />
+      <span>{{ progress === undefined ? readingLabel : `${Math.ceil(progress)}%` }}</span>
+      <Button type="button" variant="outline" size="sm" @click="abortAndFocus">
+        {{ abortLabel }}
+      </Button>
     </div>
     <Alert
       v-if="feedback && !asCell"
@@ -89,7 +105,7 @@ import {
   useControlAppliedOptions,
   useControlOrCell,
   useControlOrCellWrapper,
-  useFileSelection,
+  useRendererFileSelection,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
@@ -103,6 +119,9 @@ import {
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { Alert, AlertDescription } from '@jsonforms-vue-shadcn-ui/alert';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
+import { CircleAlertIcon, TriangleAlertIcon } from '@lucide/vue';
+import { TooltipContent, TooltipTrigger } from '@jsonforms-vue-shadcn-ui/tooltip';
+import { TooltipProvider, TooltipRoot } from 'reka-ui';
 import { computed, useTemplateRef } from 'vue';
 
 defineOptions({ inheritAttrs: false });
@@ -122,34 +141,41 @@ const { wrapper, wrapperProps } = useControlOrCellWrapper(
 );
 const { clearable, handleFocus, handleBlur, shadcnProps } = binding;
 const nativePickerProps = computed(() => shadcnProps('input'));
-const fileControl = computed(() => ({
-  ...control.value,
-  enabled: control.value.enabled && nativePickerProps.value.disabled !== true,
-}));
 const {
   selectFromInput,
   clear,
   clearAndFocus,
+  abortAndFocus,
   removeAndFocus,
   showClear,
   canRemoveAt,
   attachmentList,
   multiple,
   displayName,
+  fieldLabel,
+  chooserInvalid,
+  chooserFeedback,
   clearLabel,
   reading,
+  readingLabel,
+  abortLabel,
   feedback,
   progress,
   editable,
   inspectReadonly,
   accept,
-} = useFileSelection(
-  fileControl,
-  appliedOptions,
-  (value) => binding.handleChange(control.value.path, value),
-  determineClearValue(''),
-  () => (input.value?.$el as HTMLElement | undefined)?.focus(),
-  () => props.schema,
+} = useRendererFileSelection(control, appliedOptions, binding.handleChange, {
+  clearValue: determineClearValue(''),
+  focus: () => (input.value?.$el as HTMLElement | undefined)?.focus(),
+  schema: () => props.schema,
+  inCell: () => props.asCell,
+  presentation: () => controlBinding?.controlWrapper.value,
+  disabled: () => nativePickerProps.value.disabled === true,
+});
+const severityIcon = computed(() =>
+  feedback.value?.severity === 'error'
+    ? { component: CircleAlertIcon, class: 'jsonforms-shadcn-file-error' }
+    : { component: TriangleAlertIcon, class: 'jsonforms-shadcn-file-warning' },
 );
 </script>
 
@@ -170,6 +196,9 @@ const {
   flex: 1;
 }
 .jsonforms-shadcn-file-warning {
-  color: var(--warning-foreground, currentColor);
+  color: var(--warning-foreground, light-dark(#915100, #ffd185));
+}
+.jsonforms-shadcn-file-error {
+  color: var(--jsonforms-shadcn-danger);
 }
 </style>

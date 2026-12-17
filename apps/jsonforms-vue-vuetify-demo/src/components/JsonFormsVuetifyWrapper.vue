@@ -1,5 +1,8 @@
 <script lang="ts">
-import { encodeDemoElementData } from '@chobantonov/jsonforms-vue-demo-common';
+import {
+  encodeDemoElementData,
+  watchDemoElementData,
+} from '@chobantonov/jsonforms-vue-demo-common';
 import type { JsonFormsValidityEvent } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type {
   JsonFormsUISchemaRegistryEntry,
@@ -7,7 +10,7 @@ import type {
   UISchemaElement,
   ValidationMode,
 } from '@jsonforms/core';
-import type { MaybeReadonly } from '@jsonforms/vue';
+import type { JsonFormsChangeEvent, MaybeReadonly } from '@jsonforms/vue';
 import { useScriptTag } from '@vueuse/core';
 import type { ErrorObject } from 'ajv';
 import isPlainObject from 'lodash/isPlainObject';
@@ -89,9 +92,11 @@ export default defineComponent({
       Object.entries(obj).forEach(([k, v]) => assignProp(el, k, v));
     };
 
-    const handleChange = (e: Event) => {
-      const details = (e as CustomEvent).detail as any[];
-      emit('change', details[0]);
+    const handleChange = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail = event.detail as JsonFormsChangeEvent | [JsonFormsChangeEvent] | undefined;
+      const change = Array.isArray(detail) ? detail[0] : detail;
+      if (change) emit('change', change);
     };
     const handleAction = (e: Event) => {
       const details = (e as CustomEvent).detail as any[];
@@ -119,25 +124,28 @@ export default defineComponent({
       { type: 'module' },
     );
 
-    // Watch each prop individually
-    Object.keys(props).forEach((key) => {
+    function snapshot(value: unknown) {
+      const raw = normalize(value);
+      if (raw == null || typeof raw !== 'object') return raw;
+      return Array.isArray(raw) ? [...raw] : { ...raw };
+    }
+
+    function updateProp(key: string, value: unknown) {
+      if (elRef.value) assignProp(elRef.value, key, snapshot(value));
+    }
+
+    watchDemoElementData(
+      () => props.data,
+      (value) => updateProp('data', value),
+    );
+    for (const key of Object.keys(props) as Array<keyof typeof props>) {
+      if (key === 'data') continue;
       watch(
-        () => (props as any)[key],
-        (val, oldVal) => {
-          if ('data' === key && JSON.stringify(val) === JSON.stringify(oldVal)) {
-            return;
-          }
-
-          let raw = normalize(val);
-          if (raw != null && typeof raw === 'object') {
-            raw = Array.isArray(raw) ? [...raw] : { ...raw };
-          }
-
-          if (elRef.value) assignProp(elRef.value, key, raw);
-        },
+        () => props[key],
+        (value) => updateProp(key, value),
         { deep: true },
       );
-    });
+    }
 
     // Watch attrs as a group (attrs is shallow, no individual keys)
     watch(

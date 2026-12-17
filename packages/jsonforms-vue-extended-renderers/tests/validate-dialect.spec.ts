@@ -38,6 +38,29 @@ it('uses the declared root dialect and preserves the validation options and stan
 });
 
 it.each(['draft-07', 'draft-2020-12'] as const)(
+  'compares temporal bounds with offsets under %s',
+  (dialect) => {
+    const ajv = createAjv(undefined, undefined, dialect);
+    const clock = ajv.compile({
+      type: 'string',
+      format: 'time',
+      formatMinimum: '11:57:00+02:00',
+      formatExclusiveMaximum: '12:00:00+02:00',
+    });
+    expect(clock('09:59:00Z')).toBe(true);
+    expect(clock('10:00:00Z')).toBe(false);
+    expect(clock.errors?.[0]?.keyword).toBe('formatExclusiveMaximum');
+    const dateTime = ajv.compile({
+      type: 'string',
+      format: 'date-time',
+      formatMinimum: '2026-06-15T01:00:00+02:00',
+    });
+    expect(dateTime('2026-06-14T23:00:00Z')).toBe(true);
+    expect(dateTime('2026-06-14T22:59:00Z')).toBe(false);
+  },
+);
+
+it.each(['draft-07', 'draft-2020-12'] as const)(
   'keeps recursive anonymous validators independent under %s',
   (dialect) => {
     const ajv = createAjv(undefined, undefined, dialect);

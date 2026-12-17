@@ -6,11 +6,12 @@ import type { Translator } from '@jsonforms/core';
 import isEqual from 'lodash/isEqual';
 import { computed, shallowRef, watch } from 'vue';
 import { isObjectRecord } from '../examples/actions';
-import { additionalErrorsExampleName } from '../examples/spec/additional-errors';
 import { cloneDemoValue } from './clone';
 
 type HostError = JsonFormsValidityEvent['additionalErrors'][number];
 type ServerErrorEntry = { error: HostError; subject: unknown };
+
+const additionalErrorsExampleName = 'spec-additional-errors';
 
 const translations = new Map([
   ['That address is already registered.', 'specAdditionalErrors.server.email'],

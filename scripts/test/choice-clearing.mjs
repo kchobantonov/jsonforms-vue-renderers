@@ -169,9 +169,65 @@ async function verifyChoiceClear(page, tag, sample) {
   }
 }
 
+export async function testChoiceCellLabels(page, tag) {
+  const rows = [{ status: 'Open', priority: 0 }];
+  for (const grid of [false, true]) {
+    const form = await mountTemplateForm(page, tag, {
+      schema: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            status: { type: 'string', enum: ['Open', 'Closed'] },
+            priority: {
+              i18n: 'table.priority',
+              oneOf: [
+                { const: 0, title: 'Low' },
+                { const: 1, title: 'High' },
+              ],
+            },
+          },
+        },
+      },
+      data: rows,
+      config: { separateReadonlyFromDisabled: true },
+      locale: 'en',
+      translations: { bg: { 'table.priority.label': 'Приоритет' } },
+      uischema: {
+        type: 'Control',
+        scope: '#',
+        options: {
+          table: true,
+          ...(grid ? { variant: 'ag-grid' } : {}),
+          columnDefs: [{ field: 'status', headerName: 'Current status' }, { field: 'priority' }],
+          cells: { status: { autocomplete: false }, priority: { autocomplete: true } },
+        },
+      },
+    });
+    const choice = (name) => form.getByRole('combobox', { name, exact: true });
+    try {
+      await choice('Current status').waitFor({ timeout: 8000 });
+      await choice('Priority').waitFor({ timeout: 8000 });
+      await form.evaluate((el) => (el.locale = 'bg'));
+      await choice('Приоритет').waitFor({ timeout: 8000 });
+      await choice('Current status').waitFor({ timeout: 8000 });
+      await form.evaluate((el) => (el.readonly = true));
+      for (const name of ['Current status', 'Приоритет']) {
+        const editor = form.locator('input[readonly]').and(form.getByLabel(name, { exact: true }));
+        await editor.waitFor({ timeout: 8000 });
+        await editor.press('ArrowDown');
+        await editor.press('Enter');
+      }
+      assert.deepEqual(await form.evaluate((el) => el.latestData), rows);
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
+  }
+}
+
 export async function testChoiceClearing(page, tag) {
   for (const sample of samples) await verifyChoiceClear(page, tag, sample);
-  if (tag.endsWith('antdv')) await testClearWithReplacedRadioOptions(page, tag);
+  await testClearWithReplacedRadioOptions(page, tag);
   if (tag.endsWith('vuetify')) {
     await verifyChoiceClear(page, tag, { kind: 'enum', presentation: 'grid', value: false });
     await verifyChoiceClear(page, tag, { kind: 'oneOf', presentation: 'grid', value: 0 });
@@ -186,13 +242,14 @@ export async function testChoiceClearing(page, tag) {
   await testNativeRadioPermissions(page, tag);
   await testRadioFeedback(page, tag);
   await testNativeDropdownPermissions(page, tag);
+  await testChoiceCellLabels(page, tag);
 }
 
-async function testClearWithReplacedRadioOptions(page, tag) {
-  const { form } = await mountChoiceSample(page, tag, {
-    kind: 'enum',
-    presentation: 'radio',
-    value: 'Original',
+export async function testClearWithReplacedRadioOptions(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema: { type: 'object', properties: { value: { enum: ['First', 'Second', 'Original'] } } },
+    uischema: { type: 'Control', scope: '#/properties/value', options: { format: 'radio' } },
+    data: { value: 'Original' },
   });
   try {
     const original = form.getByRole('radio', { name: 'Original', exact: true });
@@ -210,7 +267,11 @@ async function testClearWithReplacedRadioOptions(page, tag) {
       element.addEventListener('change', replaceOptions);
     });
     await original.focus();
-    await activateClear(page, form.getByRole('button', { name: clearLabel }), 'Space');
+    await activateClear(
+      page,
+      form.getByRole('button', { name: 'Clear value', exact: true }),
+      'Space',
+    );
     await original.waitFor({ state: 'detached' });
     await form
       .getByRole('radio', { name: 'Replacement A', exact: true })

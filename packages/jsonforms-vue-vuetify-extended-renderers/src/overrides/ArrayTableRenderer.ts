@@ -1,11 +1,9 @@
-import { fileControlTester } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  labelCellSummary,
-  tableColumns,
-  tableCellOptions,
-  type TableColumn,
-} from '@chobantonov/jsonforms-vue-renderer-common';
-import { type ControlElement, type mapStateToArrayControlProps } from '@jsonforms/core';
+  fileControlTester,
+  resolveTableCellUiSchema,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { labelCellSummary, type TableColumn } from '@chobantonov/jsonforms-vue-renderer-common';
+import { type mapStateToArrayControlProps } from '@jsonforms/core';
 import type { IconValue } from '@jsonforms/vue-vuetify';
 
 type ArrayControl = ReturnType<typeof mapStateToArrayControlProps>;
@@ -20,26 +18,7 @@ export interface TableRowAction {
   run: (event: MouseEvent) => void;
 }
 
-export function resolveTableCellUiSchema(
-  control: Pick<ArrayControl, 'schema' | 'uischema'>,
-  propertyName: string,
-  rowBound = tableColumns(control.schema, control.uischema.options?.columnDefs).find(
-    ({ field }) => field === propertyName,
-  )?.scope === '#',
-): ControlElement {
-  const scope =
-    !rowBound && control.schema.properties && propertyName ? `#/properties/${propertyName}` : '#';
-  return {
-    type: 'Control',
-    scope,
-    label: false,
-    options: {
-      ...tableCellOptions(control.uischema.options, propertyName),
-      table: true,
-      tableCell: true,
-    },
-  };
-}
+export { resolveTableCellUiSchema };
 
 export function visibleTableColumns(control: ArrayControl, columns: TableColumn[]): TableColumn[] {
   const { schema, rootSchema, config, uischema } = control;

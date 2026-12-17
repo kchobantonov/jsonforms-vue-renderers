@@ -1,23 +1,25 @@
 import {
   and,
   formatIs,
-  isDateControl,
-  isDateTimeControl,
   isEnumControl,
   isStringControl,
-  isTimeControl,
   not,
   optionIs,
   or,
   rankWith,
 } from '@jsonforms/core';
+import {
+  isDateStringControl,
+  isDateTimeStringControl,
+  isTimeStringControl,
+} from '../formats/temporalTesters';
 import { isMaskPattern } from './maskFormat';
 import { isPasswordControl } from './password';
 
 const hasSpecializedEditor = or(
-  isDateControl,
-  isDateTimeControl,
-  isTimeControl,
+  isDateStringControl,
+  isDateTimeStringControl,
+  isTimeStringControl,
   isEnumControl,
   isPasswordControl,
   formatIs('color'),

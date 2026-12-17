@@ -15,7 +15,7 @@
         v-bind="nativeProps"
         :class="styles.control.input"
         :disabled="unavailable"
-        :readonly="control.readonly"
+        :readonly="field.readonly"
         :autofocus="appliedOptions.focus"
         :label="computedLabel"
         :hint="control.description"
@@ -108,7 +108,7 @@ const widgetLimited = computed(() => {
   return [minimum, maximum, step].some((value) => Number(value.toFixed(digits)) !== value);
 });
 const { track, field, unavailable, valueText, change, confirm, confirmKey, commitSingleKey } =
-  useSliderControl(binding, slider, widgetLimited, determineClearValue(0));
+  useSliderControl(binding, slider, widgetLimited, determineClearValue(0), nativeProps);
 const dragging = shallowRef(false);
 const thumbLabel = computed(() => {
   const mode = nativeProps.value.thumbLabel ?? 'hover';

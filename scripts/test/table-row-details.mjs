@@ -500,10 +500,12 @@ async function testPanel(page, tag) {
   await horizontal.waitFor();
   assert.equal(await horizontal.getAttribute('aria-orientation'), 'horizontal');
   await assertControlsTable(horizontal);
+  assert.equal(await horizontal.getAttribute('aria-valuenow'), '60');
+  const position = { x: 25, y: (await horizontal.boundingBox()).height / 2 };
+  await horizontal.hover({ position });
   const bounds = await horizontal.boundingBox();
-  await page.mouse.move(bounds.x + 25, bounds.y + bounds.height / 2);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + 25, bounds.y + bounds.height / 2 + 18, { steps: 4 });
+  await page.mouse.move(bounds.x + position.x, bounds.y + position.y + 18, { steps: 4 });
   await page.mouse.up();
   assert.ok(Number(await horizontal.getAttribute('aria-valuenow')) > 60);
   await remove(resizableBottom);
@@ -709,7 +711,6 @@ async function testGrid(page, tag) {
 }
 
 export async function testGridDetailToggle(page, tag) {
-  if (tag !== 'jsonforms-vue-vuetify') return;
   const form = await mount(page, tag, 'AG Grid: Side panel');
   const currentRow = form.locator('.ag-row[aria-current="true"]');
   try {
@@ -765,7 +766,6 @@ async function testRowDetailIdentity(page, tag, grid = false) {
 }
 
 export async function testEqualGridRows(page, tag) {
-  if (tag !== 'jsonforms-vue-vuetify') return;
   const form = await mount(page, tag, 'AG Grid: Dialog');
   const host = await form.elementHandle();
   try {

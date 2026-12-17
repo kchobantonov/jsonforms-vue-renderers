@@ -54,9 +54,10 @@ it('keeps schema errors, additional errors, and pending validation separate', ()
     label: 'Schema errors: 1, Additional errors: 1, Validation pending',
     groups: [
       { title: 'Schema errors', count: 1, messages: ['Name: is too short'] },
-      { title: 'Additional errors', count: 1, messages: ['Name: is already used'] },
+      { title: 'Additional errors', count: 1, messages: ['Name (Server): is already used'] },
     ],
     pending: true,
+    statusText: 'Validation pending',
   });
   onValidityChange({
     current: false,
@@ -65,5 +66,32 @@ it('keeps schema errors, additional errors, and pending validation separate', ()
     additionalErrors: [],
     pending: false,
   });
-  expect(validation.value).toEqual({ errorCount: 0, label: '', groups: [], pending: false });
+  expect(validation.value).toEqual({
+    errorCount: 0,
+    label: 'Schema not validated',
+    groups: [],
+    pending: false,
+    statusText: 'Schema not validated',
+  });
+});
+
+it('distinguishes matching validation rules across nested fields and producers', () => {
+  const error = { schemaPath: '#/items/properties/name/minLength', message: 'too short' };
+  expect(
+    formatValidationErrors([
+      { ...error, instancePath: '/contacts/0/name' },
+      { ...error, instancePath: '/contacts/1/name' },
+      { ...error, instancePath: '/contacts/1/name', keyword: 'server' },
+      { ...error, instancePath: '/contacts/1/name', params: { source: 'monaco' } },
+    ]),
+  ).toEqual([
+    'Name (/contacts/0/name), Name (/contacts/1/name): too short',
+    'Name (/contacts/1/name) (Server): too short',
+    'Name (/contacts/1/name) (Monaco): too short',
+  ]);
+  expect(
+    formatValidationErrors([
+      { instancePath: '/contacts/0', params: { missingProperty: 'mail~box/address' } },
+    ]),
+  ).toEqual(['Mail~box/address (/contacts/0/mail~0box~1address): Invalid value']);
 });

@@ -5,6 +5,203 @@ import codeEditorData from '@chobantonov/jsonforms-extended-spec/examples/code-e
 import { replaceJson } from './mixed-json.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 
+export async function testMonacoInlineArrayDiagnostics(page, tag) {
+  const rows = [
+    { name: 'Broken document', source: '{ bad ' },
+    { name: 'Valid document', source: '{}' },
+  ];
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { name: { type: 'string' }, source: { type: 'string' } },
+      },
+    },
+    data: rows,
+    uischema: {
+      type: 'ListWithDetail',
+      scope: '#',
+      options: {
+        showSortButtons: true,
+        elementLabelProp: 'name',
+        detail: {
+          type: 'Control',
+          scope: '#/properties/source',
+          options: { format: 'code', language: 'json', propagateErrors: true },
+        },
+      },
+    },
+    additionalErrors: [
+      {
+        instancePath: '/0/name',
+        schemaPath: '',
+        keyword: 'server',
+        params: {},
+        message: 'Check name',
+      },
+    ],
+  });
+  const checkPaths = (paths) =>
+    page.waitForFunction(
+      ({ tag, paths }) => {
+        const validity = [...document.querySelectorAll(tag)].at(-1)?.latestValidity;
+        return (
+          validity?.pending === false &&
+          JSON.stringify(
+            validity.additionalErrors.map(({ instancePath }) => instancePath).sort(),
+          ) === JSON.stringify(paths)
+        );
+      },
+      { tag, paths },
+      { timeout: 10000 },
+    );
+  try {
+    const broken = form.getByText('Broken document', { exact: true });
+    await broken.waitFor();
+    if (!(await form.locator('.monaco-editor').isVisible())) await broken.click();
+    await checkPaths(['/0/name', '/0/source']);
+    await form.evaluate((el) => {
+      el.moveValidity = [];
+      el.addEventListener('validity-change', ({ detail }) => {
+        el.moveValidity.push(Array.isArray(detail) ? detail[0] : detail);
+      });
+    });
+    await form.getByRole('button', { name: 'Move item down', exact: true }).first().press('Enter');
+    await checkPaths(['/0/name', '/1/source']);
+    const reassessments = await form.evaluate((el) => el.moveValidity.slice(0, -1));
+    assert.ok(
+      reassessments.some(({ pending }) => pending),
+      'Validation is pending as the row moves',
+    );
+    assert.ok(
+      reassessments.every(
+        ({ pending, additionalErrors }) =>
+          pending || additionalErrors.some(({ instancePath }) => instancePath === '/1/source'),
+      ),
+      'Validity should not settle before the moved editor is checked',
+    );
+    await form.evaluate((el, rows) => (el.data = [rows[1]]), rows);
+    await checkPaths(['/0/name']);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+export async function testMonacoRowDraftDiagnostics(page, tag) {
+  const rows = [
+    { name: 'Invalid document', source: '{ bad ' },
+    { name: 'Valid document', source: '{}' },
+  ];
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        rows: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, source: { type: 'string' } },
+          },
+        },
+      },
+    },
+    data: { rows },
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/rows',
+      options: {
+        table: true,
+        columnDefs: [{ field: 'name' }],
+        rowDetail: {
+          presentation: 'dialog',
+          detail: {
+            type: 'VerticalLayout',
+            elements: [
+              { type: 'Control', scope: '#/properties/name' },
+              {
+                type: 'Control',
+                scope: '#/properties/source',
+                options: { format: 'code', language: 'json', propagateErrors: true },
+              },
+              { type: 'Button', action: 'inspectDraft', label: 'Inspect draft' },
+            ],
+          },
+        },
+      },
+    },
+    additionalErrors: [
+      {
+        instancePath: '/rows/0/name',
+        schemaPath: '',
+        keyword: 'server',
+        params: {},
+        message: 'Server feedback',
+      },
+    ],
+  });
+  const open = async (number) => {
+    await form
+      .getByRole('button', { name: `Edit details for row ${number}`, exact: true })
+      .press('Enter');
+    const dialog = form.getByRole('dialog', { name: `Row ${number} details`, exact: true });
+    await dialog.locator('.monaco-editor').waitFor();
+    return dialog;
+  };
+  const message = (dialog) => dialog.getByText(/^Code contains \d+ errors?\./);
+  const cancel = async (dialog) => {
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  };
+  try {
+    const first = await open(1);
+    await message(first).waitFor({ timeout: 8000 });
+    await first.getByText('Server feedback', { exact: true }).waitFor();
+    await form.evaluate((el) => {
+      el.addEventListener('handle-action', ({ detail }) => {
+        const action = Array.isArray(detail) ? detail[0] : detail;
+        const { data, errors, additionalErrors } = action.context;
+        el.draftAction = { data, errors, keywords: additionalErrors.map(({ keyword }) => keyword) };
+        action.callback = () => {};
+      });
+    });
+    await first.getByRole('button', { name: 'Inspect draft', exact: true }).click();
+    assert.deepEqual(await form.evaluate((el) => el.draftAction), {
+      data: { rows },
+      errors: [],
+      keywords: ['server', 'editor.language'],
+    });
+    assert.deepEqual(
+      await form.evaluate((el) => el.latestValidity.additionalErrors.map(({ keyword }) => keyword)),
+      ['server'],
+    );
+    await replaceJson(page, first.locator('.monaco-editor'), '{"draft": true}');
+    await message(first).waitFor({ state: 'hidden' });
+    await first.getByRole('button', { name: 'Inspect draft', exact: true }).click();
+    assert.deepEqual(await form.evaluate((el) => el.draftAction), {
+      data: { rows: [{ ...rows[0], source: '{"draft": true}' }, rows[1]] },
+      errors: [],
+      keywords: ['server'],
+    });
+    await cancel(first);
+    assert.deepEqual(await form.evaluate((el) => el.latestData), { rows });
+
+    await form.evaluate((el, rows) => (el.data = { rows }), [...rows].reverse());
+    const moved = await open(2);
+    await message(moved).waitFor({ timeout: 8000 });
+    assert.equal(await moved.getByText('Server feedback', { exact: true }).count(), 0);
+    await cancel(moved);
+    assert.deepEqual(
+      await form.evaluate((el) =>
+        el.latestValidity.additionalErrors.map(({ instancePath }) => instancePath),
+      ),
+      ['/rows/0/name'],
+    );
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 export async function testMonacoDiagnostics(page, tag) {
   const data = { json: '{ bad ', css: 'a { unknown-property: auto; }', language: 'json' };
   const field = (key, label, options) => ({
@@ -132,6 +329,8 @@ export async function testMonacoDiagnostics(page, tag) {
     );
   }, tag);
   await typescript.evaluate((el) => el.remove());
+  await testMonacoInlineArrayDiagnostics(page, tag);
+  await testMonacoRowDraftDiagnostics(page, tag);
 }
 
 const embeddedJson = behavior.find(({ id }) => id === 'code-editor-json-string');

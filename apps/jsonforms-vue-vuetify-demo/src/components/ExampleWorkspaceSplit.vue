@@ -1,5 +1,5 @@
 <template>
-  <div class="example-workspace-split">
+  <div ref="workspace" class="example-workspace-split">
     <VSplitPanePair
       label="Resize form and data panes"
       :split="showData"
@@ -18,10 +18,11 @@
 
 <script setup lang="ts">
 import { VSplitPanePair } from '@chobantonov/jsonforms-vue-vuetify-extended-renderers';
-import { useDisplay } from 'vuetify';
+import { useDemoWorkspaceStacking } from '@chobantonov/jsonforms-vue-demo-common';
+import { useTemplateRef } from 'vue';
 
 defineProps<{ showData: boolean }>();
-const { smAndDown: narrow } = useDisplay();
+const narrow = useDemoWorkspaceStacking(useTemplateRef<HTMLElement>('workspace'));
 </script>
 
 <style scoped>

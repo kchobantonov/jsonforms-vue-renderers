@@ -12,13 +12,16 @@ import { useMediaQuery } from '@vueuse/core';
 import { useTheme } from 'vuetify';
 import { useAppStore } from './store';
 import {
+  createDemoExampleDataCache,
+  findDemoExample,
   parseEmbeddedFormDocument,
   resolveRendererConfig,
 } from '@chobantonov/jsonforms-vue-demo-common';
 
 const appStore = useAppStore();
+const exampleData = createDemoExampleDataCache();
 
-const example = computed(() => appStore.examples.find((ex) => ex.name === appStore.exampleName));
+const example = computed(() => findDemoExample(appStore.examples, appStore.exampleName));
 
 const appBar = ref<InstanceType<typeof ExampleAppBar>>();
 const exampleView = ref<InstanceType<typeof ExampleView>>();
@@ -48,9 +51,9 @@ const importForm = async (event: Event) => {
       { name, label: file.name, input: form },
       ...appStore.examples.filter((item) => item.name !== name),
     ]);
-    appStore.formOnly = false;
-    appStore.activeTab = 'demo';
     appStore.exampleName = name;
+    appStore.activeTab = 'demo';
+    appStore.formOnly = false;
   } catch (error) {
     reportFormDocumentError(error);
   }
@@ -102,7 +105,11 @@ const activeTheme = computed(() => {
           @change="importForm"
         />
         <v-snackbar v-model="showFormDocumentError">{{ formDocumentError }}</v-snackbar>
-        <example-drawer v-if="!appStore.formOnly" @restore-focus="appBar?.focusNavigation()" />
+        <example-drawer
+          v-if="!appStore.formOnly"
+          :active-example="example?.name"
+          @restore-focus="appBar?.focusNavigation()"
+        />
         <example-settings
           v-if="!appStore.formOnly"
           :config="effectiveConfig"
@@ -110,7 +117,12 @@ const activeTheme = computed(() => {
         />
         <Suspense>
           <v-main>
-            <example-view v-if="example" ref="exampleView" :example="example" />
+            <example-view
+              v-if="example"
+              ref="exampleView"
+              :example="example"
+              :example-data="exampleData"
+            />
             <home-view v-else></home-view>
           </v-main>
         </Suspense>

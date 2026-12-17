@@ -5,18 +5,19 @@
       ref="nativeEditor"
       :id="`${control.id}-input`"
       :class="styles.control.input"
-      :disabled="!control.enabled"
-      :readonly="control.readonly"
       :autofocus="appliedOptions.focus && !editorReplaced"
       :placeholder="appliedOptions.placeholder ?? maskFormat?.placeholder"
       :label="appliedOptions.hideLabel ? undefined : computedLabel"
-      :aria-label="appliedOptions.hideLabel ? control.label : undefined"
+      :aria-labelledby="null"
+      :aria-label="accessibleLabel"
       :hint="control.description"
       :persistent-hint="persistentHint()"
       :required="control.required"
       :model-value="value"
       :counter="control.schema.maxLength"
       v-bind="mergeProps(fieldFeedback, textInput, editorProps, tableFeedback, editorEvents)"
+      :disabled="!editTarget.enabled"
+      :readonly="editTarget.readonly"
       :clearable="false"
       @focus="handleFocus"
     >
@@ -55,7 +56,9 @@ import {
   stringEnumSuggestions,
   useDeferredChange,
   useCellFeedbackDescription,
+  useTableCellLabel,
   useTextInput,
+  withNativeTextPermissions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import {
@@ -96,6 +99,7 @@ const {
 const inTable = computed(
   () => props.uischema.label === false && props.uischema.options?.table === true,
 );
+const tableCellLabel = useTableCellLabel();
 const { errorId, feedbackProps } = useCellFeedbackDescription(control);
 const wrapperProps = computed(() =>
   inTable.value
@@ -114,12 +118,7 @@ const fieldFeedback = computed(() =>
       ? { error: !!control.value.errors, hideDetails: true }
       : { error: false, errorMessages: control.value.errors },
 );
-const { change, flush, cancel, pendingValue } = useDeferredChange(
-  binding.control,
-  binding.handleChange,
-  300,
-);
-
+const maskFormat = useMaskFormat(appliedOptions, control);
 const suggestions = computed(() => {
   const values: unknown = appliedOptions.value.suggestion;
   return Array.isArray(values) && values.every((value) => typeof value === 'string')
@@ -140,7 +139,19 @@ const editorProps = computed(() => {
   }
   return vuetifyProps('v-text-field');
 });
+const accessibleLabel = computed(
+  () =>
+    editorProps.value.label ??
+    (inTable.value ? tableCellLabel() : undefined) ??
+    control.value.label,
+);
 const tableFeedback = computed(() => (inTable.value ? feedbackProps(editorProps.value) : {}));
+const editTarget = computed(() => withNativeTextPermissions(control.value, editorProps.value));
+const { change, flush, cancel, pendingValue } = useDeferredChange(
+  editTarget,
+  binding.handleChange,
+  300,
+);
 function update(value: string, displayedValue: string) {
   const { data, path, schema } = control.value;
   const next = applyControlValueOptions(value, schema, appliedOptions.value, data);
@@ -151,7 +162,6 @@ function blur() {
   handleBlur();
 }
 const t = useTranslator();
-const maskFormat = useMaskFormat(appliedOptions, control);
 const { startAdornments, endAdornments } = useInputAdornments(() => appliedOptions.value);
 const {
   value,
@@ -159,7 +169,7 @@ const {
   commitText,
   clearText,
   discardComposition,
-} = useTextInput(control, appliedOptions, flush, update, maskFormat, pendingValue);
+} = useTextInput(editTarget, appliedOptions, flush, update, maskFormat, pendingValue);
 
 const editorEvents = computed(() => {
   const current = editor.value;
@@ -188,7 +198,7 @@ watch(editor, (current, _previous, onCleanup) => {
   let stale = false;
   onCleanup(() => (stale = true));
   void nextTick(() => {
-    if (stale || current !== editor.value || !control.value.enabled) return;
+    if (stale || current !== editor.value || !editTarget.value.enabled) return;
     if (root.activeElement && root.activeElement !== document.body) return;
     if (document.activeElement !== previousFocus && document.activeElement !== document.body)
       return;
@@ -199,6 +209,6 @@ watch(editor, (current, _previous, onCleanup) => {
   });
 });
 const showClear = computed(
-  () => clearable.value && control.value.enabled && !control.value.readonly && !!value.value,
+  () => clearable.value && editTarget.value.enabled && !editTarget.value.readonly && !!value.value,
 );
 </script>

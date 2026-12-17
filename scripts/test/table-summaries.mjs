@@ -32,6 +32,7 @@ async function mount(page, tag, grid, blockMarkup = false) {
                 },
                 name: { type: 'string', minLength: 4 },
                 note: { type: 'string', minLength: 4 },
+                attachment: { type: 'string' },
               },
             },
           },
@@ -43,6 +44,7 @@ async function mount(page, tag, grid, blockMarkup = false) {
           ...row,
           name: 'Applicant ' + index,
           note: index ? 'x' : 'valid',
+          attachment: `data:text/plain;filename=hidden-${index}.txt;base64,QQ==`,
         })),
       };
       form.config = {
@@ -66,12 +68,17 @@ async function mount(page, tag, grid, blockMarkup = false) {
           columnDefs: [
             { field: 'contact' },
             { field: 'name', headerName: 'Name label' },
+            { field: 'attachment' },
             { field: 'readableName', scope: '#', headerName: 'Applicant summary' },
             { field: 'editableName', scope: '#', headerName: 'Applicant details' },
           ],
           cells: {
             contact: { summary: summaryLabel },
             name: { summary: { type: 'Label', text: 'Scalar Label summary' } },
+            attachment: {
+              format: 'file',
+              summary: { ...summaryLabel, text: `File record: ${summaryLabel.text}` },
+            },
             readableName: {
               summary: {
                 type: 'Label',
@@ -122,34 +129,58 @@ async function mount(page, tag, grid, blockMarkup = false) {
   return page.locator(tag).last();
 }
 
-async function testGridFilter(form) {
+async function testGridFilter(form, column) {
   const expected = search.expected.filterTextForFirstRow;
-  const results = await form.evaluate(async ({ summaryGrid: api }, expected) => {
-    await api.setColumnFilterModel('contact', {
-      filterType: 'text',
-      type: 'contains',
-      filter: expected,
-    });
-    api.onFilterChanged();
-    const indices = [];
-    api.forEachNodeAfterFilter((node) => indices.push(node.sourceRowIndex));
-    const first = api.getDisplayedRowAtIndex(0);
-    const value = api.getCellValue({ rowNode: first, colKey: 'contact' });
-    await api.setColumnFilterModel('contact', null);
-    api.onFilterChanged();
-    api.applyColumnState({ state: [{ colId: 'contact', sort: 'desc' }] });
-    return { indices, value, firstAfterSort: api.getDisplayedRowAtIndex(0).sourceRowIndex };
-  }, expected);
+  const results = await form.evaluate(
+    async ({ summaryGrid: api }, { expected, column }) => {
+      await api.setColumnFilterModel(column, {
+        filterType: 'text',
+        type: 'contains',
+        filter: expected,
+      });
+      api.onFilterChanged();
+      const indices = [];
+      api.forEachNodeAfterFilter((node) => indices.push(node.sourceRowIndex));
+      const first = api.getDisplayedRowAtIndex(0);
+      const value = first && api.getCellValue({ rowNode: first, colKey: column });
+      await api.setColumnFilterModel(column, null);
+      api.onFilterChanged();
+      api.applyColumnState({
+        state: [{ colId: column, sort: 'desc' }],
+        defaultState: { sort: null },
+      });
+      return { indices, value, firstAfterSort: api.getDisplayedRowAtIndex(0).sourceRowIndex };
+    },
+    { expected, column },
+  );
   assert.deepEqual(results, {
     indices: search.expected.matchingRowIndices,
-    value: `${expected} · Directory`,
+    value: `${column === 'attachment' ? 'File record: ' : ''}${expected} · Directory`,
     firstAfterSort: 1,
   });
 }
 
+async function testGridAttachmentQuickFilter(form) {
+  const matches = await form.evaluate(({ summaryGrid: api }) => {
+    function matchingRows(phrase) {
+      api.setGridOption('quickFilterText', phrase);
+      const indices = [];
+      api.forEachNodeAfterFilter((node) => indices.push(node.sourceRowIndex));
+      return indices;
+    }
+    const label = matchingRows('File record: Boston');
+    const filename = matchingRows('hidden-0.txt');
+    api.setGridOption('quickFilterText', '');
+    return { label, filename };
+  });
+  assert.deepEqual(matches, { label: search.expected.matchingRowIndices, filename: [] });
+}
+
 async function testGridBlockSummaryFilter(page, tag) {
   const form = await mount(page, tag, true, true);
-  const summary = form.locator('.jsonforms-table-label-summary').filter({ hasText: 'Boston' });
+  const summary = form
+    .locator('[col-id="contact"] .jsonforms-table-label-summary')
+    .filter({ hasText: 'Boston' });
   await summary
     .locator('blockquote')
     .filter({ hasText: /^Boston$/ })
@@ -173,7 +204,10 @@ async function testGridBlockSummaryFilter(page, tag) {
 
 async function testTableSummary(page, tag, grid) {
   const form = await mount(page, tag, grid);
-  const first = form.locator('.jsonforms-table-label-summary').filter({ hasText: 'Boston' });
+  const first = form
+    .locator('.jsonforms-table-label-summary')
+    .filter({ hasText: 'Boston' })
+    .first();
   await first.locator('strong').getByText('Boston', { exact: true }).waitFor();
   await form.getByText('Applicant 1', { exact: true }).waitFor();
   assert.equal(await form.getByRole('button', { name: 'Edit Contact' }).count(), 0);
@@ -193,7 +227,9 @@ async function testTableSummary(page, tag, grid) {
   await first.locator('strong').click();
   assert.equal(await form.getByRole('dialog').count(), 0);
   if (grid) {
-    await testGridFilter(form);
+    await testGridFilter(form, 'attachment');
+    await testGridAttachmentQuickFilter(form);
+    await testGridFilter(form, 'contact');
     await form
       .locator('.ag-row[row-index="0"]:not(.ag-opacity-zero)')
       .getByText('Details for Applicant 1', { exact: true })
@@ -243,7 +279,7 @@ async function testTableSummary(page, tag, grid) {
   if (grid) assert.equal(await form.evaluate((el) => el.summaryRefreshes), 0);
   await name.fill('Renamed');
   await form.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click();
-  await form.getByText('Details for Renamed', { exact: true }).waitFor();
+  await rows.getByText('Details for Renamed', { exact: true }).first().waitFor();
   const recorded = await form.evaluate((el) => el.summaryChanges.at(-1));
   assert.equal(recorded.rows[0].name, 'Applicant 0');
   assert.equal(recorded.rows[1].name, 'Renamed');

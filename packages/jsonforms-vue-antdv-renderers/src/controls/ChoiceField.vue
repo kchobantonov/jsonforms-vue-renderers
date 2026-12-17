@@ -10,6 +10,8 @@
       :id="id"
       :value="choice.selectedText.value"
       :placeholder="options.placeholder"
+      :aria-label="accessibleLabel"
+      :aria-required="required || undefined"
       :aria-invalid="invalid"
       :aria-describedby="describedBy"
       :autofocus="options.focus"
@@ -57,6 +59,8 @@ const props = defineProps<{
   clearable: boolean;
   inputClass?: string;
   invalid?: boolean;
+  required?: boolean;
+  label?: string;
   errorId?: string;
 }>();
 const emit = defineEmits<{ change: [value: unknown]; focus: []; blur: [] }>();
@@ -67,10 +71,12 @@ const { choice, permission } = useDropdownChoice(
   determineClearValue(''),
 );
 const describedBy = computed(() => (props.invalid ? props.errorId : undefined));
+const accessibleLabel = computed(() => props.nativeProps['aria-label'] ?? props.label);
 useSelectFeedback(
   useTemplateRef('select'),
   () => !!props.invalid,
   () => describedBy.value,
+  () => ({ required: props.required, label: accessibleLabel.value }),
 );
 const { empty, filterOption } = useAntdvChoiceSearch();
 </script>

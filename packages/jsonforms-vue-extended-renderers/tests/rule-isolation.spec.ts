@@ -84,6 +84,47 @@ it('reports an invalid rule reference once and uses an updated form validator', 
   }
 });
 
+it.each([
+  [RuleEffect.DISABLE, evalEnablement, false, true],
+  [RuleEffect.HIDE, evalVisibility, false, true],
+  [RuleEffect.WRITABLE, evalReadonly, true, true],
+] as const)(
+  'handles schema resolution failure conservatively for a grouped %s rule',
+  (effect, evaluate, unavailable, failedValidation) => {
+    const { form, report, resolve, unmount } = mountResolver();
+    const reference = 'https://example.invalid/guard';
+    try {
+      const node = resolve({
+        type: 'Button',
+        rule: {
+          effect,
+          condition: {
+            type: 'OR',
+            conditions: [
+              { scope: '#', type: 'LEAF', expectedValue: 'override' },
+              { scope: '#', schema: { $ref: reference } },
+            ],
+          },
+        },
+      });
+      const result = (data: string) => evaluate(node, data, '', form.core.ajv, {});
+      const matched = effect === RuleEffect.WRITABLE ? false : unavailable;
+      expect(result('override')).toBe(matched);
+      expect(report).not.toHaveBeenCalled();
+      expect(result('other')).toBe(unavailable);
+      expect(result('other')).toBe(unavailable);
+      expect(report).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 'rule.validationFailed' }),
+      );
+      form.core.ajv.addSchema({ const: 'locked' }, reference);
+      expect(result('other')).toBe(failedValidation);
+      expect(result('locked')).toBe(matched);
+    } finally {
+      unmount();
+    }
+  },
+);
+
 it('recompiles rules when an existing host validator changes formats or keywords', () => {
   const { form, resolve, unmount } = mountResolver();
   const { ajv } = form.core;
@@ -133,6 +174,47 @@ it('keeps serialized conditions intact and preserves scoped callback identity on
     expect(evalVisibility(resolve(deserialized!), data, 'rows.0', form.core.ajv, {})).toBe(true);
     expect(data.rows[0]?.value).toBe('original');
     expect(authored.rule.condition.validate).toBe(validate);
+  } finally {
+    unmount();
+  }
+});
+
+it('reads literal scoped keys without confusing them with dotted paths in nested rules', () => {
+  const { form, resolve, unmount } = mountResolver();
+  const row = { 'a.b': 'literal', a: { b: 'nested' }, '': true, '/~/~': 'escaped', '[0]': 'key' };
+  const data = { rows: [row] };
+  const condition = {
+    type: 'AND',
+    conditions: [
+      { scope: '#/properties/a.b', schema: { const: 'literal' }, failWhenUndefined: true },
+      { type: 'LEAF', scope: '#/properties/', expectedValue: true },
+      { scope: '#/properties/~1~0~1~0', schema: { const: 'escaped' } },
+      { scope: '#/properties/[0]', schema: { const: 'key' } },
+      {
+        scope: '#/properties/a.b',
+        validate: ({
+          data,
+          fullData,
+          path,
+        }: {
+          data: unknown;
+          fullData: { rows: (typeof row)[] };
+          path: string;
+        }) => data === fullData.rows[0]['a.b'] && path === 'rows.0',
+      },
+    ],
+  };
+  try {
+    const prepared = resolve({
+      type: 'Button',
+      rule: { effect: RuleEffect.ENABLE, condition },
+    } as UISchemaElement);
+    const enabled = () => evalEnablement(prepared, data, 'rows.0', form.core.ajv, {});
+    expect(enabled()).toBe(true);
+    row.a.b = 'unexpected nested value';
+    expect(enabled()).toBe(true);
+    row['a.b'] = 'no longer matching';
+    expect(enabled()).toBe(false);
   } finally {
     unmount();
   }
@@ -217,3 +299,47 @@ it('leaves a host function available without permission for serialized predicate
     unmount();
   }
 });
+
+it.each([RuleEffect.ENABLE, RuleEffect.DISABLE])(
+  'fails closed for an invalid host callback in a grouped %s rule',
+  (effect) => {
+    const { form, report, resolve, unmount } = mountResolver();
+    const callbacks: (() => unknown)[] = [
+      () => 1,
+      () => {
+        throw new Error('Host callback failed');
+      },
+      async () => true,
+    ];
+    const validate = vi.fn<() => unknown>();
+    try {
+      const node = resolve({
+        type: 'Button',
+        rule: {
+          effect,
+          condition: {
+            type: 'AND',
+            conditions: [
+              { scope: '#', schema: {} },
+              { scope: '#', validate },
+            ],
+          },
+        },
+      } as unknown as UISchemaElement);
+      const enabled = () => evalEnablement(node, {}, '', form.core.ajv, {});
+      for (const callback of callbacks) {
+        validate.mockImplementation(callback);
+        expect(enabled()).toBe(false);
+      }
+      expect(report.mock.calls.map(([event]) => event.code)).toEqual([
+        'rule.evaluationFailed',
+        'rule.evaluationFailed',
+        'rule.evaluationFailed',
+      ]);
+      validate.mockReturnValue(effect === RuleEffect.ENABLE);
+      expect(enabled()).toBe(true);
+    } finally {
+      unmount();
+    }
+  },
+);

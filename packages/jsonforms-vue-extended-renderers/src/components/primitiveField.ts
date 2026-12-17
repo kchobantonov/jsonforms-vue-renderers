@@ -1,4 +1,7 @@
-import { isReadonlyInputDisabled } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  isReadonlyInputDisabled,
+  useTableCellLabel,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { computed, type Ref } from 'vue';
 
 type PrimitiveFieldProps = {
@@ -49,6 +52,16 @@ type BooleanControl = Parameters<typeof primitiveFieldState>[0] & {
   required?: boolean;
   errors?: string;
 };
+
+export function useBooleanCellPresentation(
+  options: Readonly<Ref<{ toggle?: boolean }>>,
+  forceToggle: () => boolean = () => false,
+) {
+  return {
+    toggle: computed(() => forceToggle() || options.value.toggle === true),
+    tableCellLabel: useTableCellLabel(),
+  };
+}
 
 export function useBooleanFieldPresentation<T extends BooleanControl>(
   binding: {

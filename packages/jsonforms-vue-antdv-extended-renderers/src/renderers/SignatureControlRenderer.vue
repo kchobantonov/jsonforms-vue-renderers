@@ -1,9 +1,15 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
+  <ControlWrapper
+    v-bind="controlWrapper"
+    :styles="styles"
+    :applied-options="appliedOptions"
+    :feedback-id="feedbackId"
+  >
     <SignatureField
       :control="control"
       :options="appliedOptions"
       :clearable="clearable"
+      :feedback-id="feedbackId"
       :style="{
         '--signature-surface': token.colorBgContainer,
         '--signature-border': token.colorBorder,
@@ -23,7 +29,10 @@
 </template>
 
 <script setup lang="ts">
-import { SignatureField } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  SignatureField,
+  useSignatureFeedbackId,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
 import {
@@ -45,5 +54,6 @@ const {
   onChange,
 } = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
 const clearValue = determineClearValue('');
+const feedbackId = useSignatureFeedbackId(controlWrapper);
 const { token } = theme.useToken();
 </script>

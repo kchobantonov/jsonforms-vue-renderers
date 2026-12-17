@@ -10,6 +10,7 @@
     <CombinatorBranch
       v-if="!content.showTabs && content.branch"
       :key="content.selected!"
+      :direct="!content.showDropdown"
       v-bind="{ ...(!content.showDropdown ? $attrs : {}), ...content.branch }"
     />
     <slot name="confirmation" />

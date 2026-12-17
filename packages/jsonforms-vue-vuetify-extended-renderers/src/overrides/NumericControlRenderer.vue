@@ -10,8 +10,6 @@
     <VTextField
       :id="`${control.id}-input`"
       :class="controlBinding?.styles.control.input"
-      :disabled="isReadonlyInputDisabled(control)"
-      :readonly="control.readonly"
       :autofocus="appliedOptions.focus"
       :placeholder="appliedOptions.placeholder"
       :hint="controlBinding?.controlWrapper.value.description"
@@ -19,6 +17,8 @@
       :required="controlBinding?.controlWrapper.value.required"
       :density="asCell ? 'compact' : undefined"
       v-bind="presentation"
+      :disabled="disabled"
+      :readonly="readonly"
       type="text"
       :inputmode="integer ? 'numeric' : 'decimal'"
       :aria-invalid="!!errors"
@@ -96,7 +96,6 @@
 import { useVuetifyControl } from '../util/controlFeedback';
 import { InputAdornmentGroup } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  isReadonlyInputDisabled,
   useInputAdornments,
   useControlOrCell,
   useNumberControlInput,
@@ -136,8 +135,11 @@ const {
   error,
   errors,
   cellErrorId,
+  cellLabel,
   integer,
   editable,
+  disabled,
+  readonly,
   step,
   change,
   stepBy,
@@ -149,6 +151,7 @@ const {
   onChange,
   determineClearValue(0),
   () => props.asCell || props.uischema.options?.tableCell === true,
+  fieldOptions,
 );
 const hideDetails = computed(
   () => props.asCell || (appliedOptions.value.hideControlFeedback && !error.value) || undefined,
@@ -168,7 +171,9 @@ const presentation = computed(() => {
   const { hideLabel, hideControlFeedback } = appliedOptions.value;
   return {
     label: hideLabel ? undefined : controlBinding?.computedLabel.value,
-    'aria-label': hideLabel ? controlBinding?.control.value.label : undefined,
+    'aria-labelledby': null,
+    'aria-label':
+      fieldOptions.value.label ?? cellLabel.value ?? controlBinding?.control.value.label,
     error: !!errors.value,
     errorMessages: hideControlFeedback ? error.value : errors.value,
     hideDetails: hideDetails.value,

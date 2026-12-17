@@ -40,6 +40,15 @@ export async function testPendingAction(page, tag) {
       ],
     };
     form.data = { title: 'Before', count: 2 };
+    form.additionalErrors = [
+      {
+        instancePath: '/count',
+        schemaPath: '',
+        keyword: 'server',
+        params: {},
+        message: 'Check count',
+      },
+    ];
     form.addEventListener('change', ({ detail }) => {
       const [change] = Array.isArray(detail) ? detail : [detail];
       document.body.dataset.pendingActionData = JSON.stringify(change.data);
@@ -51,6 +60,9 @@ export async function testPendingAction(page, tag) {
       document.body.dataset.actionErrors = JSON.stringify(
         action.context.errors?.map(({ keyword }) => keyword),
       );
+      document.body.dataset.actionAdditionalErrors = JSON.stringify(
+        action.context.additionalErrors?.map(({ keyword }) => keyword),
+      );
       document.body.dataset.actionCount = String(
         Number(document.body.dataset.actionCount ?? 0) + 1,
       );
@@ -60,21 +72,28 @@ export async function testPendingAction(page, tag) {
 
   const form = page.locator(tag).last();
   const button = form.getByRole('button', { name: 'Read current data' });
+  const expectBlockedAction = async (count) => {
+    await button.evaluate(async (el) => {
+      el.click();
+      await new Promise(requestAnimationFrame);
+    });
+    assert.equal(await page.locator('body').getAttribute('data-action-count'), String(count));
+  };
   const title = await form.getByLabel('Title', { exact: true }).elementHandle();
   // Queue the edit and trigger the command in the same task without blurring.
   const beforeAction = await queueTextAndActivate(button, title, 'Go');
   assert.equal(beforeAction, '{"title":"Before","count":2}');
   await page.waitForFunction(() => document.body.dataset.actionData === '{"title":"Go","count":2}');
   assert.equal(await page.locator('body').getAttribute('data-action-errors'), '["minLength"]');
+  assert.equal(
+    await page.locator('body').getAttribute('data-action-additional-errors'),
+    '["server"]',
+  );
   assert.equal(await page.locator('body').getAttribute('data-action-element'), 'BUTTON');
   const amount = form.getByLabel('Count', { exact: true });
   await amount.fill('2.5');
   await form.getByText('Enter a whole number.', { exact: true }).waitFor();
-  await button.evaluate(async (el) => {
-    el.click();
-    await new Promise(requestAnimationFrame);
-  });
-  assert.equal(await page.locator('body').getAttribute('data-action-count'), '1');
+  await expectBlockedAction(1);
   await amount.fill('7');
   await button.evaluate((el) => el.click());
   await page.waitForFunction(() => document.body.dataset.actionData === '{"title":"Go","count":7}');
@@ -95,11 +114,7 @@ export async function testPendingAction(page, tag) {
     await page.evaluate(() => !('note' in JSON.parse(document.body.dataset.pendingActionData))),
     nativeText.compositionNotPrematurelyCommitted,
   );
-  await button.evaluate(async (el) => {
-    el.click();
-    await new Promise(requestAnimationFrame);
-  });
-  assert.equal(await page.locator('body').getAttribute('data-action-count'), '2');
+  await expectBlockedAction(2);
   assert.equal(await note.inputValue(), 'draft');
   await finishComposition(note, '猫');
   await button.evaluate((el) => el.click());
@@ -318,14 +333,41 @@ export async function testTextTable(page, tag) {
       await form.elementHandle(),
     );
   }
+  const committed = await glyph.inputValue();
+  await glyph.evaluate((input) => {
+    input.focus();
+    input.value = 'B';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    const host = input.getRootNode().host;
+    host.config = {
+      antdv: { Input: { disabled: true } },
+      shadcn: { Input: { disabled: true } },
+      vuetify: { 'v-text-field': { disabled: true } },
+    };
+  });
+  await glyph.and(form.locator(':disabled')).waitFor({ timeout: 5000 });
+  assert.equal(await glyph.inputValue(), committed);
+  assert.equal(await form.getByRole('button', { name: 'Clear value' }).count(), 0);
+  assert.equal(await form.evaluate((el) => el.glyphChange.data[0].glyph), committed);
   await form.evaluate((element) => element.remove());
+}
+
+async function checkTableEditorNames(form, glyphCell, amountCell, amountRole) {
+  const glyph = glyphCell.getByRole('textbox', { name: 'Glyph entry', exact: true });
+  const amountName = (name) => amountCell.getByRole(amountRole, { name, exact: true });
+  await glyph.waitFor({ timeout: 8000 });
+  await amountName('Количество').waitFor({ timeout: 8000 });
+  await form.evaluate((el) => (el.locale = 'en'));
+  await amountName('Amount').waitFor({ timeout: 8000 });
+  await form.evaluate((el) => (el.locale = 'bg'));
+  await amountName('Количество').waitFor({ timeout: 8000 });
 }
 
 export async function testTableTextClear(page, tag, grid = false) {
   const label = 'Изчистване на стойността';
   const rows = [
-    { order: 2, glyph: '😀', locked: 'first' },
-    { order: 1, glyph: 'B', locked: 'second' },
+    { order: 2, glyph: '😀', locked: 'first', amount: 0 },
+    { order: 1, glyph: 'B', locked: 'second', amount: 0 },
   ];
   await page.evaluate(
     ({ tag, grid, label, rows }) => {
@@ -338,11 +380,17 @@ export async function testTableTextClear(page, tag, grid = false) {
             order: { type: 'integer' },
             glyph: { type: 'string', minLength: 1 },
             locked: { type: 'string' },
+            amount: { type: 'number', i18n: 'table.amount' },
           },
           required: ['glyph'],
         },
       };
-      const columns = [{ field: 'order' }, { field: 'glyph' }, { field: 'locked' }];
+      const columns = [
+        { field: 'order' },
+        { field: 'glyph', headerName: 'Glyph entry' },
+        { field: 'locked' },
+        { field: 'amount' },
+      ];
       form.uischema = {
         type: 'Control',
         scope: '#',
@@ -361,7 +409,10 @@ export async function testTableTextClear(page, tag, grid = false) {
       };
       form.data = rows;
       form.locale = 'bg';
-      form.translations = { bg: { 'control.clearValue': label } };
+      form.translations = {
+        en: { 'control.clearValue': label },
+        bg: { 'control.clearValue': label, 'table.amount.label': 'Количество' },
+      };
       form.addEventListener('change', ({ detail }) => {
         [form.glyphChange] = Array.isArray(detail) ? detail : [detail];
       });
@@ -373,8 +424,13 @@ export async function testTableTextClear(page, tag, grid = false) {
   const row = grid
     ? form.locator('.ag-center-cols-container [row-index="0"]')
     : form.locator('[data-array-table-row="0"]');
-  const glyphCell = grid ? row.locator('[col-id="glyph"]') : row.locator('td').nth(1);
+  const column = (key, index) =>
+    grid ? row.locator(`[col-id="${key}"]`) : row.locator('td').nth(index);
+  const glyphCell = column('glyph', 1);
   const glyph = glyphCell.getByRole('textbox');
+  const amountCell = column('amount', 3);
+  const amount = amountCell.locator('input');
+  const amountRole = tag.endsWith('vuetify') ? 'textbox' : 'spinbutton';
   const clear = glyphCell.getByRole('button', { name: label, exact: true });
   const sourceIndex = grid ? 1 : 0;
   const editorState = () =>
@@ -384,11 +440,10 @@ export async function testTableTextClear(page, tag, grid = false) {
       width: input.closest('[data-cell-content]').getBoundingClientRect().width,
     }));
   try {
+    await checkTableEditorNames(form, glyphCell, amountCell, amountRole);
     assert.equal(await glyph.inputValue(), rows[sourceIndex].glyph);
     assert.equal(
-      await (grid ? row.locator('[col-id="locked"]') : row.locator('td').nth(2))
-        .getByRole('button', { name: label, exact: true })
-        .count(),
+      await column('locked', 2).getByRole('button', { name: label, exact: true }).count(),
       0,
     );
     await glyph.focus();
@@ -432,12 +487,7 @@ export async function testTableTextClear(page, tag, grid = false) {
     assert.notEqual(await glyph.getAttribute('aria-invalid'), 'true');
     assert.equal(await glyph.getAttribute('aria-describedby'), originalDescription);
     assert.deepEqual(await editorState(), beforeError);
-    await glyph.press('Tab');
-    await clear.and(page.locator(':focus')).press('Shift+Tab', { timeout: 3500 });
-    await glyph.and(page.locator(':focus')).waitFor();
-    await glyph.press('Tab');
-    await clear.and(page.locator(':focus')).press('Enter', { timeout: 3500 });
-    await glyph.and(page.locator(':focus')).waitFor();
+    await clearCellFromKeyboard(glyph, clear);
     assert.equal(await glyph.inputValue(), '');
     await page.waitForFunction(
       ({ tag, sourceIndex }) => {
@@ -450,7 +500,7 @@ export async function testTableTextClear(page, tag, grid = false) {
     );
     const result = await form.evaluate((element) => element.glyphChange.data);
     assert.deepEqual(result[1 - sourceIndex], rows[1 - sourceIndex]);
-    assert.equal(result[sourceIndex].glyph, grid ? '' : undefined);
+    assert.equal(result[sourceIndex].glyph, grid && tag.endsWith('vuetify') ? '' : undefined);
     await clear.waitFor({ state: 'hidden' });
     await glyphCell.getByRole('button', { name: /^Validation error:/ }).waitFor();
     await glyph.fill('Fixed');
@@ -458,7 +508,27 @@ export async function testTableTextClear(page, tag, grid = false) {
     await glyphCell
       .getByRole('button', { name: /^Validation error:/ })
       .waitFor({ state: 'hidden' });
+    if (grid) {
+      const clearAmount = amountCell.getByRole('button', { name: label, exact: true });
+      assert.equal(await amount.inputValue(), '0');
+      await clearCellFromKeyboard(amount, clearAmount);
+      await clearAmount.waitFor({ state: 'hidden' });
+      assert.equal(await amount.inputValue(), '');
+      const data = await form.evaluate((el) => el.glyphChange.data);
+      assert.equal(Object.hasOwn(data[sourceIndex], 'amount'), false);
+      assert.deepEqual(data[1 - sourceIndex], rows[1 - sourceIndex]);
+    }
   } finally {
     await form.evaluate((element) => element.remove());
   }
+}
+
+async function clearCellFromKeyboard(editor, clear) {
+  const focus = editor.page().locator(':focus');
+  await editor.press('Tab');
+  await clear.and(focus).press('Shift+Tab', { timeout: 3500 });
+  await editor.and(focus).waitFor();
+  await editor.press('Tab');
+  await clear.and(focus).press('Enter', { timeout: 3500 });
+  await editor.and(focus).waitFor();
 }

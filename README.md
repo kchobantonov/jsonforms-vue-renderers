@@ -50,6 +50,7 @@ Web Component guide for your family in the table above.
 
 - [Documentation guide](docs/README.md) for Vue integration, features, and verification.
 - [Renderer features](docs/renderer-features.md) for controls, tables, Monaco, and Vue-specific options.
+- [Runtime capabilities](docs/runtime-capabilities.md) for registry ranks, validator support, and known limits.
 - [Layouts and templates](docs/layouts-and-templates.md) for sizing, slots, conditional fields, and presentation.
 - [Development checks](docs/linting-and-formatting.md) for focused builds, tests, and analysis.
 - [Renderer and demo contract](https://github.com/kchobantonov/jsonforms-extended-spec/blob/v1.3.0/docs/renderer-and-demo.md) for the portable requirements.

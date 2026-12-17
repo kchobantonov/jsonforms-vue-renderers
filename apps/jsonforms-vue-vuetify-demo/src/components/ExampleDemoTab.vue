@@ -17,10 +17,13 @@ defineProps<{ showData: boolean; validation: DemoValidationSummary }>();
             v-if="validation.errorCount"
             :content="validation.errorCount"
             color="error"
-            inline
             aria-hidden="true"
-          />
-          <span v-if="validation.pending" aria-hidden="true">…</span>
+          >
+            <v-icon icon="$validationSummary" size="small" />
+          </v-badge>
+          <span v-if="validation.statusText" aria-hidden="true">
+            {{ validation.pending ? '…' : validation.statusText }}
+          </span>
         </span>
       </v-tab>
     </template>

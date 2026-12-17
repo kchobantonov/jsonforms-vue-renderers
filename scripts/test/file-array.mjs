@@ -1,5 +1,59 @@
 import assert from 'node:assert/strict';
-import { mountTemplateForm } from './template-composition.mjs';
+import { assertValidFormData, mountTemplateForm } from './template-composition.mjs';
+
+export async function testFileTupleApplicability(page, tag) {
+  const data = [{ shipment: [42, 'preserved'] }];
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          shipment: {
+            type: 'array',
+            title: 'Shipment',
+            prefixItems: [{ type: 'integer', title: 'Reference' }],
+            items: { type: 'string' },
+          },
+        },
+      },
+    },
+    data,
+  });
+  try {
+    await form.evaluate((el) => {
+      el.uischema = {
+        type: 'Control',
+        scope: '#',
+        options: {
+          variant: 'ag-grid',
+          cells: { shipment: { format: 'file' } },
+          agGridOptions: {
+            columnDefs: [{ field: 'shipment' }],
+            onFirstDataRendered: ({ api }) => (el.testGrid = api),
+          },
+        },
+      };
+    });
+    const element = await form.elementHandle();
+    try {
+      await page.waitForFunction((el) => el.testGrid?.getDisplayedRowCount() === 1, element);
+    } finally {
+      await element.dispose();
+    }
+    const matches = await form.evaluate((el) => {
+      el.testGrid.setGridOption('quickFilterText', '42');
+      return el.testGrid.getDisplayedRowCount();
+    });
+    assert.equal(matches, 1, 'Quick Filter uses the tuple value');
+    await form.getByRole('button', { name: 'Edit Shipment', exact: true }).waitFor();
+    assert.equal(await form.locator('input[type="file"]').count(), 0);
+    await assertValidFormData(form, data);
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
 
 export async function testReferencedFileArray(page, tag) {
   const keep = 'data:text/plain;filename=keep.txt;base64,YQ==';

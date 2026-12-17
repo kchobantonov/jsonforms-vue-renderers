@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ControlElement, JsonSchema } from '@jsonforms/core';
 import { isStringControl, rankWith, uiTypeIs } from '@jsonforms/core';
-import { JsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
+import { JsonForms, useJsonForms, type JsonFormsChangeEvent } from '@jsonforms/vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { ErrorObject } from 'ajv';
 import { defineComponent, h, markRaw, ref } from 'vue';
@@ -9,6 +9,7 @@ import { expect, it } from 'vitest';
 import { scalarCompositionRendererEntry } from '../src/renderers/ScalarCompositionRenderer.entry';
 import {
   provideAdditionalErrors,
+  provideDraftAdditionalErrors,
   useOwnedAdditionalErrors,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 
@@ -75,8 +76,15 @@ it('combines host and editor errors, preserves other owners, and isolates nested
   const first = publisher(editErrors, checking);
   const second = publisher(ref([error('second')]));
   const independent = publisher(ref([error('nested')]), ref(true));
+  const nestedDraft = defineComponent(() => {
+    const { additionalErrors } = provideDraftAdditionalErrors(useJsonForms());
+    return () => h('output', additionalErrors.value.map(({ keyword }) => keyword).join());
+  });
   const nestedRegistry = markRaw([
-    { tester: rankWith(99, uiTypeIs('Control')), renderer: independent },
+    {
+      tester: rankWith(99, uiTypeIs('Control')),
+      renderer: defineComponent(() => () => [h(independent), h(nestedDraft)]),
+    },
   ]);
   const renderers = markRaw([
     {
@@ -84,7 +92,13 @@ it('combines host and editor errors, preserves other owners, and isolates nested
       renderer: defineComponent(() => () => [
         showFirst.value ? h(first) : null,
         h(second),
-        h(JsonForms, { schema, uischema, data: 'nested value', renderers: nestedRegistry }),
+        h(JsonForms, {
+          schema,
+          uischema,
+          data: 'nested value',
+          renderers: nestedRegistry,
+          additionalErrors: [error('nestedHost')],
+        }),
       ]),
     },
   ]);
@@ -110,6 +124,7 @@ it('combines host and editor errors, preserves other owners, and isolates nested
     const keys = () => events.at(-1)?.errors.map(({ keyword }) => keyword);
     await flushPromises();
     expect(keys()).toEqual(['host', 'second']);
+    expect(view.get('output').text()).toBe('nestedHost');
     expect(isPending()).toBe(false);
     checking.value = true;
     await flushPromises();
@@ -125,6 +140,7 @@ it('combines host and editor errors, preserves other owners, and isolates nested
     hostErrors.value = [error('newHostError')];
     await flushPromises();
     expect(keys()).toEqual(['newHostError', 'second']);
+    expect(view.get('output').text()).toBe('nestedHost');
   } finally {
     view.unmount();
   }

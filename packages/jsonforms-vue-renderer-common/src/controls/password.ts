@@ -1,11 +1,37 @@
 import { and, formatIs, isStringControl, optionIs, or } from '@jsonforms/core';
 import { computed, type Ref } from 'vue';
+import { controlInputId } from './controlOptions';
 import { useTextInput } from './textInput';
 
 export const isPasswordControl = and(
   isStringControl,
   or(formatIs('password'), optionIs('format', 'password')),
 );
+
+export function passwordFieldAttributes(
+  control: {
+    id: string;
+    path: string;
+    enabled: boolean;
+    readonly: boolean;
+    errors: string;
+    label: string;
+    required?: boolean;
+  },
+  options: { focus?: boolean; placeholder?: string; hideLabel?: boolean },
+) {
+  return {
+    id: controlInputId(control),
+    path: control.path,
+    disabled: !control.enabled,
+    readonly: control.readonly,
+    autofocus: options.focus,
+    placeholder: options.placeholder,
+    'aria-invalid': !!control.errors,
+    'aria-label': options.hideLabel ? control.label : undefined,
+    'aria-required': control.required || undefined,
+  };
+}
 
 function isLengthBound(value: number | undefined, minimum: number): value is number {
   return value !== undefined && Number.isInteger(value) && value >= minimum;

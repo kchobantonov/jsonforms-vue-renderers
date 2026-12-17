@@ -17,7 +17,11 @@
       <DispatchRenderer
         v-if="activeEntry"
         v-bind="
-          dispatchProps(input.layout, activeEntry.category.uischema, activeEntry.originalIndex)
+          layoutChildDispatchProps(
+            input.layout,
+            activeEntry.category.uischema,
+            activeEntry.originalIndex,
+          )
         "
         :key="activeEntry.key"
       />
@@ -44,13 +48,15 @@ import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  useCategorySelection,
+  layoutChildDispatchProps,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { type Categorization } from '@jsonforms/core';
 import { rendererProps, type RendererProps } from '@jsonforms/vue';
 import { Button, Steps } from 'ant-design-vue';
 import { computed, h } from 'vue';
 import { useAntdvLayout } from '../util';
-import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Categorization>());
 const selection = useCategorySelection(props as RendererProps<Categorization>);

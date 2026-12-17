@@ -9,7 +9,6 @@
     <Space wrap>
       <template v-if="!inspectReadonly">
         <input
-          :id="`${control.id}-input`"
           ref="input"
           type="file"
           hidden
@@ -20,9 +19,15 @@
           @cancel="clear"
         />
         <Button
+          :id="`${control.id}-input`"
           ref="choose"
+          :aria-label="selectAccessibleLabel"
+          :aria-description="chooserDescription"
+          :aria-invalid="chooserInvalid"
           :size="asCell ? 'small' : undefined"
           :disabled="!editable"
+          @focus="handleFocus"
+          @blur="handleBlur"
           @click="input?.click()"
           >{{ selectLabel }}</Button
         >
@@ -31,20 +36,35 @@
       <Button v-if="showClear && clearable" :aria-label="clearLabel" @click="clearAndFocus"
         >Clear</Button
       >
-      <span v-if="reading" role="status">Attaching file...</span>
-      <FileCellFeedback v-if="asCell && feedback" v-bind="feedback">
-        <template #default="{ label, message, expanded, toggle, dismiss }">
-          <Button
-            native-type="button"
-            type="text"
-            size="small"
-            :aria-label="label"
+      <span v-if="reading" role="status">{{ readingLabel }}</span>
+      <Button v-if="reading" native-type="button" size="small" @click="abortAndFocus">
+        {{ abortLabel }}
+      </Button>
+      <FileCellFeedback v-if="asCell && feedback" v-bind="feedback" native-overlay>
+        <template #default="{ label, message, expanded, triggerEvents }">
+          <Tooltip
+            :open="expanded"
+            :trigger="[]"
             :title="message"
-            :aria-expanded="expanded"
-            @click.stop="toggle"
-            @blur="dismiss"
-            >!</Button
+            :overlay-style="{ pointerEvents: 'none' }"
           >
+            <Button
+              v-bind="triggerEvents"
+              native-type="button"
+              type="text"
+              size="small"
+              :aria-label="label"
+              :aria-expanded="expanded"
+            >
+              <template #icon>
+                <component
+                  :is="severityIcon.component"
+                  :style="{ color: severityIcon.color }"
+                  aria-hidden="true"
+                />
+              </template>
+            </Button>
+          </Tooltip>
         </template>
       </FileCellFeedback>
     </Space>
@@ -82,7 +102,7 @@ import {
   useControlAppliedOptions,
   useControlOrCell,
   useControlOrCellWrapper,
-  useFileSelection,
+  useRendererFileSelection,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
@@ -93,13 +113,15 @@ import {
   determineClearValue,
   useAntdvControl,
 } from '@chobantonov/jsonforms-vue-antdv-renderers';
-import { Alert, Button, Space } from 'ant-design-vue';
-import { useTemplateRef } from 'vue';
+import { CloseCircleOutlined, WarningOutlined } from '@ant-design/icons-vue';
+import { Alert, Button, Space, Tooltip, theme } from 'ant-design-vue';
+import { computed, useTemplateRef } from 'vue';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
 const input = useTemplateRef<HTMLInputElement>('input');
 const choose = useTemplateRef<InstanceType<typeof Button>>('choose');
+const { token } = theme.useToken();
 const { binding, controlBinding, control } = useControlOrCell(props, useAntdvControl, useAntdvCell);
 const appliedOptions = useControlAppliedOptions({ control });
 const { wrapper, wrapperProps } = useControlOrCellWrapper(
@@ -108,11 +130,12 @@ const { wrapper, wrapperProps } = useControlOrCellWrapper(
   controlBinding,
   appliedOptions,
 );
-const { clearable } = binding;
+const { clearable, handleFocus, handleBlur } = binding;
 const {
   selectFromInput,
   clear,
   clearAndFocus,
+  abortAndFocus,
   removeAndFocus,
   showClear,
   canRemoveAt,
@@ -121,17 +144,26 @@ const {
   displayName,
   clearLabel,
   selectLabel,
+  selectAccessibleLabel,
+  chooserDescription,
+  chooserInvalid,
   reading,
+  readingLabel,
+  abortLabel,
   feedback,
   editable,
   inspectReadonly,
   accept,
-} = useFileSelection(
-  control,
-  appliedOptions,
-  (value) => binding.handleChange(control.value.path, value),
-  determineClearValue(''),
-  () => (choose.value?.$el as HTMLElement | undefined)?.focus(),
-  () => props.schema,
+} = useRendererFileSelection(control, appliedOptions, binding.handleChange, {
+  clearValue: determineClearValue(''),
+  focus: () => (choose.value?.$el as HTMLElement | undefined)?.focus(),
+  schema: () => props.schema,
+  inCell: () => props.asCell,
+  presentation: () => controlBinding?.controlWrapper.value,
+});
+const severityIcon = computed(() =>
+  feedback.value?.severity === 'error'
+    ? { component: CloseCircleOutlined, color: token.value.colorError }
+    : { component: WarningOutlined, color: token.value.colorWarning },
 );
 </script>

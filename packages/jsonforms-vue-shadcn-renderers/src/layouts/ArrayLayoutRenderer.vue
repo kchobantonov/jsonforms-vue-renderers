@@ -7,10 +7,13 @@
         type="button"
         size="icon"
         :class="styles.arrayList.addButton"
-        :disabled="collection.addDisabled"
-        :aria-label="control.translations.addAriaLabel"
-        :title="control.translations.addTooltip"
-        v-bind="shadcnProps('AddButton')"
+        v-bind="
+          arrayAddButtonProps(
+            control.translations,
+            collection.addDisabled,
+            shadcnProps('AddButton'),
+          )
+        "
         @click="collection.add"
       >
         <PlusIcon aria-hidden="true" />
@@ -87,7 +90,10 @@ import {
   ArrayPanelBody,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  arrayAddButtonProps,
+  useArrayPanelState,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { PlusIcon } from '@lucide/vue';
@@ -130,10 +136,7 @@ const collection = proxyRefs(model);
   padding: 1rem;
 }
 .jsonforms-shadcn-array-list-toolbar {
-  display: flex;
-  align-items: center;
   gap: 0.5rem;
-  justify-content: space-between;
 }
 .jsonforms-shadcn-array-list-title {
   flex: 1;

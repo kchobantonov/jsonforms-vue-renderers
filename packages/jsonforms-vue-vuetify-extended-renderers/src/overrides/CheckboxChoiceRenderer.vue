@@ -22,7 +22,7 @@
         <div
           v-bind="choice.groupAttrs.value"
           :aria-describedby="feedbackDescription(messagesId.value)"
-          :aria-invalid="invalid"
+          :aria-invalid="feedback.invalid.value"
         >
           <VCheckbox
             v-for="(option, index) in options"
@@ -46,8 +46,9 @@
     </ClearableField>
     <ArrayChoiceFeedback
       :buttons="arrayChoiceButtons"
-      :id="feedbackId"
-      :entries="entries"
+      :id="feedback.id.value"
+      :required-id="feedback.requiredId.value"
+      :entries="feedback.entries.value"
       :removable="choice.canRemoveAt"
       @remove="choice.removeImported"
     />
@@ -58,7 +59,7 @@
 import { useVuetifyControl } from '../util/controlFeedback';
 import { ArrayChoiceFeedback } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  useArrayChoiceFeedback,
+  useCheckboxChoiceFeedback,
   useCheckboxChoices,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
@@ -91,9 +92,9 @@ const options = computed(() =>
     props: vuetifyProps('v-checkbox[' + String(option.value) + ']'),
   })),
 );
-const { id: feedbackId, entries, describedBy, invalid } = useArrayChoiceFeedback(control, true);
+const feedback = useCheckboxChoiceFeedback(control);
 function feedbackDescription(messagesId?: string) {
-  return [messagesId, describedBy.value].filter(Boolean).join(' ') || undefined;
+  return [messagesId, feedback.describedBy.value].filter(Boolean).join(' ') || undefined;
 }
 </script>
 

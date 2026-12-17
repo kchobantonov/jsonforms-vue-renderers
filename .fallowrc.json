@@ -2,10 +2,6 @@
   "$schema": "./node_modules/fallow/schema.json",
   "minimumVersion": "3.49.0",
   "entry": ["scripts/*.mjs", "scripts/test/*.test.mjs"],
-  "ignorePatterns": [
-    "apps/jsonforms-vue-shadcn-demo/src/components/ui/**",
-    "packages/jsonforms-vue-shadcn-webcomponent/src/components/ui/**"
-  ],
   "ignoreUnresolvedImports": [
     "@chobantonov/jsonforms-vue-vuetify-extended-renderers/lib/jsonforms-vue-vuetify-extended.css",
     "@chobantonov/jsonforms-vue-extended-renderers/lib/jsonforms-vue-extended-renderers.css?inline"
@@ -28,7 +24,6 @@
     "@chobantonov/jsonforms-vue-vuetify-extended-renderers",
     "@chobantonov/jsonforms-vue-vuetify-webcomponent"
   ],
-  "supportEntry": ["apps/jsonforms-vue-vuetify-demo/src/examples/job/actions.js"],
   "workspaces": {
     "settings": {
       "apps/jsonforms-vue-shadcn-demo": {

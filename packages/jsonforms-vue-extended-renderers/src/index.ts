@@ -20,7 +20,11 @@ export { default as SharedDataProviderRenderer } from './renderers/SharedDataPro
 export { default as SharedColorPicker } from './components/SharedColorPicker.vue';
 export { default as CombinatorBranch } from './components/CombinatorBranch.vue';
 export { ExtendedDispatchRenderer } from './components/ExtendedDispatchRenderer';
-export { AllOfRenderer, allOfRendererEntry } from './renderers/AllOfRenderer.entry';
+export {
+  AllOfRenderer,
+  allOfRendererEntry,
+  createAllOfRendererEntry,
+} from './renderers/AllOfRenderer.entry';
 export { default as OneOfContent } from './components/OneOfContent.vue';
 export { useAnyOfBranches } from './util/useAnyOfBranches';
 export { scalarCompositionRendererEntry } from './renderers/ScalarCompositionRenderer.entry';
@@ -87,6 +91,7 @@ export { default as RowDetailActions } from './components/RowDetailActions.vue';
 export { default as RowDetailFrame } from './components/RowDetailFrame.vue';
 export type { RowDetailButtons } from './components/rowDetailButtons';
 export { default as ListDetailPanes } from './components/ListDetailPanes.vue';
+export { default as ListDetailItemLabel } from './components/ListDetailItemLabel.vue';
 export { default as ListItemDetail } from './components/ListItemDetail.vue';
 export { defaultDetailPaneSizes, type DetailPaneOptions } from './util/detailPaneOptions';
 export { default as CompositeDetailDialog } from './components/CompositeDetailDialog.vue';
@@ -101,7 +106,7 @@ export { default as CollectionFeedback } from './components/CollectionFeedback.v
 export { default as ArrayPanelBody } from './components/ArrayPanelBody.vue';
 
 export { withConditionalFields } from './util/conditionalRenderers';
-export { isConditionalObjectControl } from './util/useConditionalFields';
+export { isConditionalObjectControl, objectControlTester } from './util/useConditionalFields';
 export { useObjectDetail } from './util/useObjectDetail';
 export { default as AdditionalPropertyRejections } from './components/AdditionalPropertyRejections.vue';
 export { default as PropertyNameIndicator } from './components/PropertyNameIndicator.vue';
@@ -129,12 +134,21 @@ export { createRecursiveTreeRendererEntry } from './renderers/RecursiveTreeRende
 export type { RecursiveTreeItem, RecursiveTreeViewProps } from './util/recursiveTreeWidgets';
 
 export { withRecursiveObject } from './util/recursiveObject';
+export type { RecursiveObjectButton } from './util/recursiveObject';
 
 export { schemaResourceView } from './util/schemaResources';
 export { schemaPresentationRenderers } from './util/schemaPresentation';
 
 export { default as SignatureField } from './signature/SignatureField.vue';
 export { signatureControlTester } from './signature/signatureTester';
+export { useSignatureFeedbackId } from './signature/useSignatureFeedbackId';
 export { useMonacoControl, useMonacoField } from './monaco/useMonacoControl';
 export { captureMonacoInitialFocus } from './monaco/initialFocus';
 export { ensureMonacoWorkers } from './monaco/workers';
+
+export { useGridArrayControl } from './ag-grid/useGridArrayControl';
+export { resolveTableCellUiSchema } from './ag-grid/gridTableColumns';
+export { AsyncAgGridVue } from './ag-grid/AgGridVue';
+export { agGridArrayTester } from './ag-grid/agGridTester';
+export { createAgGridRendererEntry } from './ag-grid/createAgGridRendererEntry';
+export type { GridCollectionComponents } from './ag-grid/gridPresentation';

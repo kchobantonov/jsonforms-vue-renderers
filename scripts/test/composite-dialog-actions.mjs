@@ -176,12 +176,17 @@ async function testClear(page, tag, grid) {
   await clear.click();
   await button(confirm, 'Confirm').click();
   assert.deepEqual(await changes(form), before);
+  const after = await applySingleChange(dialog, form, before);
+  assert.deepEqual(after.at(-1).staff[0], { ...before.at(-1).staff[0], phoneNumbers: [] });
+  await cleanup(form);
+}
+
+async function applySingleChange(dialog, form, before) {
   await action(dialog, 'Apply').click();
   await dialog.waitFor({ state: 'hidden' });
   const after = await changes(form);
   assert.equal(after.length, before.length + 1);
-  assert.deepEqual(after.at(-1).staff[0], { ...before.at(-1).staff[0], phoneNumbers: [] });
-  await cleanup(form);
+  return after;
 }
 
 async function testRemove(page, tag) {
@@ -224,10 +229,7 @@ async function testRemove(page, tag) {
   await open(form, 'Address');
   await unset.click();
   await button(confirm, 'Confirm').click();
-  await action(dialog, 'Apply').click();
-  await dialog.waitFor({ state: 'hidden' });
-  const after = await changes(form);
-  assert.equal(after.length, before.length + 1);
+  const after = await applySingleChange(dialog, form, before);
   const { address: removed, ...remaining } = before.at(-1).staff[0];
   assert.deepEqual(removed, data.staff[0].address);
   assert.deepEqual(after.at(-1).staff, [remaining]);

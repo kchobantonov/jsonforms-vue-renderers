@@ -9,9 +9,9 @@
       v-if="!appliedOptions?.hideLabel"
       :class="styles?.control.label"
       :for="id ? id + '-input' : undefined"
-      :data-required="showRequiredMarker ? 'true' : undefined"
     >
       {{ displayLabel }}
+      <span v-if="showRequiredMarker" data-required-marker aria-hidden="true">*</span>
     </FieldLabel>
     <slot />
     <FieldError v-if="hasErrors" :id="errorMessageId" :class="styles?.control.error">{{

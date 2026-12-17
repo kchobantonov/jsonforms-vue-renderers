@@ -6,7 +6,15 @@ import { usePendingEdits } from '../interaction/pendingEdits';
 import { useTextInput, type TextFormat } from '../controls/textInput';
 import { watchUIDiagnostics } from '../validation/uiDiagnostics';
 
-import { parseTemporalText } from './temporalFormats';
+import { readClockPickerValue } from './clockPickerBounds';
+import {
+  formatClockPickerValue,
+  formatTemporalOffset,
+  literalClockOffset,
+  parseClockInputAtOffset,
+  parseTemporalText,
+  temporalFormatProfiles,
+} from './temporalFormats';
 
 type TemporalDraftOptions = {
   value: () => unknown;
@@ -70,9 +78,25 @@ export function useTemporalDraft(options: TemporalDraftOptions) {
     return translate?.value(`temporal.${mode}.invalidInput`, fallback) ?? fallback;
   });
 
+  const saveOffset = computed(() =>
+    options.mode() === 'date' ? undefined : literalClockOffset(options.saveFormat()),
+  );
+  const formattedOffset = computed(() => {
+    const value = options.value();
+    const save = options.saveFormat();
+    const display = options.displayFormat();
+    const formats = [save, display, ...temporalFormatProfiles[options.mode()].formats];
+    const offset = saveOffset.value;
+    if (!offset) return formatTemporalOffset(value, formats, display);
+    const wall = readClockPickerValue(value, save, offset, () =>
+      formats.map((format) => parseTemporalText(value, format)).find(Boolean),
+    );
+    if (wall) return formatClockPickerValue(wall, display, offset);
+  });
+
   const target = computed(() => ({
     data: options.value(),
-    display: draft.value ?? options.displayValue?.(),
+    display: draft.value ?? formattedOffset.value ?? options.displayValue?.(),
     path: options.path() ?? '',
     schema: {},
     enabled: options.editable(),
@@ -120,18 +144,24 @@ export function useTemporalDraft(options: TemporalDraftOptions) {
     if (!options.editable()) return;
     if (text.draftText.value !== undefined && value !== null) return;
     text.cancelComposition();
-    const parsed = parseTemporalText(value, options.displayFormat());
-    if (value && !parsed) {
+    const displayFormat = options.displayFormat();
+    const saveFormat = options.saveFormat();
+    const offset = saveOffset.value;
+    const saved = offset
+      ? parseClockInputAtOffset(value, displayFormat, offset)?.format(saveFormat)
+      : (formatTemporalOffset(value, [displayFormat], saveFormat) ??
+        parseTemporalText(value, displayFormat)?.format(saveFormat));
+    if (value && saved === undefined) {
       draft.value = value;
       return;
     }
     discard();
-    options.onChange(parsed?.format(options.saveFormat()));
+    options.onChange(saved);
   }
 
   return {
     draft,
-    inputOverride: computed(() => text.draftText.value ?? draft.value),
+    inputOverride: computed(() => text.draftText.value ?? draft.value ?? formattedOffset.value),
     error,
     change,
     discard,

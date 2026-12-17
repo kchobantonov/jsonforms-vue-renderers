@@ -181,12 +181,164 @@ export async function testSchemaEditorDrafts(page, origin, tag, webcomponent) {
   assert.equal(await original.inputValue(), form.data.name);
 }
 
+export async function testWorkspaceSchema(page, origin, tag, webcomponent) {
+  await page.addInitScript(() => {
+    self.MonacoEnvironment = { globalAPI: true };
+  });
+  const options = `?drawer=false&use-webcomponent=${webcomponent}`;
+  await page.goto(`${origin}#/examples/main${options}&active-tab=schema`);
+  const tab = (name) => page.getByRole('tab', { name, exact: true });
+  const schema = workspaceEditor(page, 'Schema');
+  const data = workspaceEditor(page, 'Data');
+  const required = 'workspaceRequired';
+  await replaceJson(
+    page,
+    schema,
+    JSON.stringify({
+      type: 'object',
+      required: [required],
+      properties: { [required]: { type: 'number' } },
+    }),
+  );
+  await page.evaluate(() => {
+    const defaults = self.monaco.languages.json.jsonDefaults;
+    const options = defaults.diagnosticsOptions;
+    defaults.setDiagnosticsOptions({
+      ...options,
+      allowComments: true,
+      schemas: [
+        ...(options.schemas ?? []),
+        {
+          uri: 'inmemory://unrelated-host-schema',
+          fileMatch: ['file:///unrelated.json'],
+          schema: {},
+        },
+      ],
+    });
+  });
+  await page.getByRole('button', { name: 'Apply Schema', exact: true }).click();
+  await tab('Data').click();
+  const resource = await data.getAttribute('data-uri');
+  assert.ok(resource);
+  await page.waitForFunction(
+    ({ resource, required }) =>
+      self.monaco.editor
+        .getModelMarkers({ resource: self.monaco.Uri.parse(resource) })
+        .some(({ message }) => message.includes(required)),
+    { resource, required },
+    { timeout: 5000 },
+  );
+
+  const original = await page.evaluate((uri) => {
+    const editor = self.monaco.editor
+      .getEditors()
+      .find((entry) => entry.getModel()?.uri.toString() === uri);
+    const model = editor.getModel();
+    const original = model.getValue();
+    // Keep this to one undo step. Paste formatting and auto-closing pairs add their own edits.
+    editor.pushUndoStop();
+    editor.executeEdits('workspace test', [
+      { range: model.getFullModelRange(), text: '{"workspaceDraft":' },
+    ]);
+    editor.pushUndoStop();
+    return original;
+  }, resource);
+  await data
+    .locator('.view-lines')
+    .getByText(/workspaceDraft/)
+    .waitFor();
+  await tab('Schema').click();
+  await tab('Data').click();
+  await data
+    .locator('.view-lines')
+    .getByText(/workspaceDraft/)
+    .waitFor();
+  assert.equal(await data.getAttribute('data-uri'), resource);
+  await data.locator('.view-lines').click();
+  const modifier = await page.evaluate(() =>
+    navigator.platform.includes('Mac') ? 'Meta' : 'Control',
+  );
+  await page.keyboard.press(`${modifier}+z`);
+  await page.waitForFunction(
+    ({ uri, text }) => self.monaco.editor.getModel(self.monaco.Uri.parse(uri))?.getValue() === text,
+    { uri: resource, text: original },
+  );
+
+  await page.evaluate(
+    (options) => (location.hash = `/examples/spec-input-adornments${options}`),
+    options,
+  );
+  await page.waitForFunction(
+    (resource) => !self.monaco.editor.getModel(self.monaco.Uri.parse(resource)),
+    resource,
+  );
+  const defaults = await page.evaluate(
+    () => self.monaco.languages.json.jsonDefaults.diagnosticsOptions,
+  );
+  assert.equal(defaults.allowComments, true);
+  assert.ok(defaults.schemas.some(({ uri }) => uri === 'inmemory://unrelated-host-schema'));
+  assert.ok(
+    defaults.schemas.every(({ fileMatch }) => !fileMatch?.some((path) => resource.endsWith(path))),
+  );
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  if (tag.endsWith('vuetify') && !webcomponent) {
+    await testVuetifyWorkspaceEditorModel(page, origin);
+  }
+}
+
+async function testVuetifyWorkspaceEditorModel(page, origin) {
+  await page.goto(
+    `${origin}#/examples/vue-template-layout?drawer=false&use-webcomponent=false&active-tab=uischema`,
+  );
+  const definition = {
+    type: 'TemplateLayout',
+    lang: 'vue',
+    template: `
+      <v-card>
+        <v-btn @click="context.appStore.jsonforms.readonly = !context.appStore.jsonforms.readonly">
+          Swap editor model
+        </v-btn>
+        <MonacoEditor class="model-ownership-probe" height="160px"
+          :model-value="context.appStore.jsonforms.readonly ? 'Local draft' : context.getMonacoDataModel()"
+          :language="context.appStore.jsonforms.readonly ? 'plaintext' : 'json'" />
+      </v-card>`,
+  };
+  await replaceJson(page, workspaceEditor(page, 'UI Schema'), JSON.stringify(definition));
+  await page.getByRole('button', { name: 'Apply UI Schema', exact: true }).click();
+  await page.getByRole('tab', { name: /^Demo(?:\s|$)/ }).click();
+
+  const editor = page.locator('.model-ownership-probe .monaco-editor');
+  await editor.waitFor();
+  const hostUri = await editor.getAttribute('data-uri');
+  assert.ok(hostUri?.includes('jsonforms-vuetify-workspace'));
+  const readModel = (uri) =>
+    page.evaluate((uri) => {
+      const model = self.monaco.editor.getModel(self.monaco.Uri.parse(uri));
+      return model && { text: model.getValue(), language: model.getLanguageId() };
+    }, uri);
+  const hostContent = await readModel(hostUri);
+  const swap = page.getByRole('button', { name: 'Swap editor model' });
+  await swap.click();
+  await editor.locator('.view-lines').getByText('Local draft').waitFor();
+  const localUri = await editor.getAttribute('data-uri');
+  assert.ok(localUri);
+  assert.notEqual(localUri, hostUri);
+  assert.deepEqual(await readModel(localUri), { text: 'Local draft', language: 'plaintext' });
+  assert.deepEqual(await readModel(hostUri), hostContent);
+
+  await swap.click();
+  assert.equal(await editor.getAttribute('data-uri'), hostUri);
+  assert.deepEqual(await readModel(hostUri), hostContent);
+  assert.equal(await readModel(localUri), null);
+}
+
 export async function testImportedConfigSettings(page) {
   const trigger = page.getByRole('button', { name: 'Settings', exact: true });
   const drawer = page.getByRole('dialog', { name: 'Settings' });
   const close = drawer.getByRole('button', { name: 'Close settings' });
   const option = (name) => drawer.getByRole('checkbox', { name, exact: true });
   const hint = page.getByText('A description from the imported form.', { exact: true });
+  const originalName = page.getByRole('textbox', { name: 'Imported name', exact: true });
   async function expectInitiallyCollapsed(expected) {
     await trigger.click();
     assert.equal(await option('Collapse arrays initially').isChecked(), expected);
@@ -196,6 +348,7 @@ export async function testImportedConfigSettings(page) {
 
   // Import and unrelated read-only changes must leave the authored preferences intact.
   await hint.waitFor();
+  const nameBeforeApplyingConfig = await originalName.inputValue();
   await trigger.click();
   assert.ok(await option('Collapse new array items').isChecked());
   assert.ok(await option('Show unfocused description').isChecked());
@@ -241,10 +394,7 @@ export async function testImportedConfigSettings(page) {
   await apply.click();
   await expectInitiallyCollapsed(false);
   await demo.click();
-  assert.equal(
-    await page.getByRole('textbox', { name: 'Imported name', exact: true }).inputValue(),
-    form.data.name,
-  );
+  assert.equal(await originalName.inputValue(), nameBeforeApplyingConfig);
 }
 
 export async function testAppliedTranslations(page, tag) {

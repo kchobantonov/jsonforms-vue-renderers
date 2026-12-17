@@ -4,6 +4,7 @@
     :placement="placement"
     :width="width"
     :closable="false"
+    :drawer-style="{ background: 'var(--surface-card)', color: 'var(--text)' }"
     destroy-on-close
     @after-open-change="afterOpenChange"
   >

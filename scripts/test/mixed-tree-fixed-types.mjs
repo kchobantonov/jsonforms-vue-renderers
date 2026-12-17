@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { waitForMixedTreePanesStacked } from './mixed-tree-viewports.mjs';
 import { selectOneOf } from './oneof-select.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 
@@ -46,6 +47,7 @@ export async function testMixedTreeFixedTypes(page, tag) {
     assert.equal(await city.inputValue(), 'Oslo');
 
     await page.setViewportSize({ ...viewport, width: 410 });
+    await waitForMixedTreePanesStacked(page, form);
     await assertFullWidthComplexType(type, 'object', city);
     await tree.getByText('waypoints', { exact: true }).click();
     await assertFullWidthComplexType(type, 'array', detail.locator('input[value="Bergen"]'));
@@ -75,11 +77,20 @@ export async function testMixedTreeFixedTypes(page, tag) {
 async function assertFullWidthComplexType(type, value, editor) {
   await type.getByText(value, { exact: true }).filter({ visible: true }).first().waitFor();
   await editor.waitFor();
-  const bounds = await type.locator('[data-mixed-type-select]').boundingBox();
-  const availableWidth = await type.evaluate((element) => element.parentElement.clientWidth);
+  const { width, availableWidth, bottom } = await type.evaluate((element) => {
+    const field = element.querySelector('[data-mixed-type-select]').getBoundingClientRect();
+    return {
+      width: field.width,
+      availableWidth: element.parentElement.clientWidth,
+      bottom: field.bottom,
+    };
+  });
   const editorBounds = await editor.boundingBox();
-  assert.ok(Math.abs(bounds.width - availableWidth) <= 1, 'Use the full width for complex types');
-  assert.ok(bounds.y + bounds.height <= editorBounds.y, 'Place the type above the complex editor');
+  assert.ok(
+    Math.abs(width - availableWidth) <= 1,
+    `Type selector width ${width} should fill ${availableWidth}`,
+  );
+  assert.ok(bottom <= editorBounds.y, 'Place the type above the complex editor');
 }
 
 export async function testMixedTreeArrayPositions(page, tag) {

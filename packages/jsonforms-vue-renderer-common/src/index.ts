@@ -14,7 +14,11 @@ export * from './collections/arrayChoiceFeedback';
 export { useArrayItemIdentity } from './collections/arrayItemIdentity';
 export { nearestArrayItem, nearestArrayItemPath } from './collections/arrayItemPath';
 export { useArrayItemLabel } from './collections/arrayItemLabel';
-export { useArrayTranslations } from './collections/arrayTranslations';
+export {
+  arrayAddButtonProps,
+  arrayRemoveButtonProps,
+  useArrayTranslations,
+} from './collections/arrayTranslations';
 export { createArrayItemValue } from './collections/arrayItemDefaults';
 export * from './collections/arrayTablePages';
 export { arrayTableTester, isArrayTableRequested } from './collections/arrayTableTester';
@@ -30,6 +34,7 @@ export * from './collections/collectionPages';
 export * from './collections/rowDetails';
 export * from './collections/tableColumnWidths';
 export * from './collections/tableSummaries';
+export * from './collections/tableColumnPresentation';
 export * from './composition/branchValidation';
 export { resolveBranchReference } from './composition/branchReference';
 export * from './composition/choiceCards';
@@ -39,6 +44,7 @@ export {
   arrayCellDispatchProps,
   combinatorRenderInfos,
   controlDispatchProps,
+  layoutChildDispatchProps,
 } from './composition/controlDispatch';
 export * from './composition/oneOfEnclosing';
 export { referencedRootTester } from './composition/referencedRootTester';
@@ -63,19 +69,23 @@ export {
   useCellFeedbackDescription,
 } from './collections/useCellFeedbackDescription';
 export { useTextCellInput } from './controls/useTextCellInput';
+export { provideTableCellLabel, useTableCellLabel } from './collections/tableCellLabel';
 export * from './formats/clockPickerBounds';
 export * from './formats/datePickerBounds';
 export { materializeIsolatedTemporalBounds } from './formats/temporalLimits';
 export * from './formats/temporalDraft';
 export {
   expandLocaleFormat,
+  formatClockPickerValue,
   parseTemporalText,
   retainDateTimeOccurrence,
+  storedClockPickerOffset,
   temporalFormatProfiles,
 } from './formats/temporalFormats';
 export { createTemporalInputMask, useTemporalInputMask } from './formats/temporalMask';
 export { setTemporalConjuncts, temporalLimitKeywords } from './formats/temporalLimits';
 export * from './formats/temporalViews';
+export * from './formats/temporalTesters';
 export * from './interaction/confirmation';
 export * from './interaction/detailDialogGeometry';
 export * from './interaction/pendingEdits';

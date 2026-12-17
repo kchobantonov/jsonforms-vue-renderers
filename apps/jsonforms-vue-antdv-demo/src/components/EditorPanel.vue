@@ -15,16 +15,15 @@
         </Tooltip>
       </Space>
     </div>
-    <MonacoEditor v-model="model" :dark="dark" />
+    <MonacoEditor :model="model" :dark="dark" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ReloadOutlined, SaveOutlined } from '@ant-design/icons-vue';
-import { MonacoEditor } from '@chobantonov/jsonforms-vue-demo-common';
+import { MonacoEditor, type MonacoTextModel } from '@chobantonov/jsonforms-vue-demo-common';
 import { Button, Space, Tooltip } from 'ant-design-vue';
 
-defineProps<{ title: string; dark?: boolean }>();
+defineProps<{ title: string; dark?: boolean; model: MonacoTextModel }>();
 const emit = defineEmits<{ reload: []; apply: [] }>();
-const model = defineModel<string>({ required: true });
 </script>

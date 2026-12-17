@@ -30,7 +30,9 @@
       </template>
       <SectionValidationSummary :layout="input.layout.value" :element="entry.category.uischema" />
       <DispatchRenderer
-        v-bind="dispatchProps(input.layout, entry.category.uischema, entry.originalIndex)"
+        v-bind="
+          layoutChildDispatchProps(input.layout, entry.category.uischema, entry.originalIndex)
+        "
         :key="entry.key"
       />
     </CollapsePanel>
@@ -43,7 +45,10 @@ import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  useCategorySelection,
+  layoutChildDispatchProps,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import type { Layout } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
 import { RightOutlined } from '@ant-design/icons-vue';
@@ -53,7 +58,6 @@ import { useAntdvLayout } from '../util';
 import {
   activateCollapseHeader,
   collapsePanelAccessibility as vCollapsePanelAccessibility,
-  dispatchProps,
 } from './common';
 
 const props = defineProps(rendererProps<Layout>());

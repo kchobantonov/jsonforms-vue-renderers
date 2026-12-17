@@ -45,15 +45,11 @@
                   </template>
                 </DurationPicker>
               </template>
-              <Button
+              <SchedulePickerTrigger
                 ref="pickerTrigger"
-                type="text"
-                size="small"
                 :disabled="!editable"
-                :aria-label="pickerLabel"
-              >
-                <span aria-hidden="true">◷</span>
-              </Button>
+                :label="pickerLabel"
+              />
             </Popover>
           </template>
         </Input>
@@ -66,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import SchedulePickerTrigger from '../components/SchedulePickerTrigger.vue';
 import {
   DurationPicker,
   InputAdornmentFrame,

@@ -12,10 +12,7 @@ const generated = [
   '**/stats.html',
   '**/CHANGELOG.md',
 ];
-const vendoredComponents = [
-  'apps/jsonforms-vue-shadcn-demo/src/components/ui/**',
-  'packages/jsonforms-vue-shadcn-webcomponent/src/components/ui/**',
-];
+const vendoredComponents = ['packages/jsonforms-vue-shadcn-ui/src/**'];
 
 export default defineConfig({
   plugins: [vue()],

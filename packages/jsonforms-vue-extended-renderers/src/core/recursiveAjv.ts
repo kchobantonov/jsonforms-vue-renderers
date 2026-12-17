@@ -1,5 +1,11 @@
 import type { Ajv, ValidateFunction } from 'ajv';
 
+function canRegisterAnonymousRoot(error: unknown, ajv: Ajv) {
+  return (
+    error instanceof Error && 'missingRef' in error && error.missingRef === '' && !ajv.getSchema('')
+  );
+}
+
 export function supportAnonymousRecursiveRoots(ajv: Ajv) {
   if (ajv.opts.addUsedSchema !== false) return;
   const compile = ajv.compile.bind(ajv);
@@ -23,9 +29,7 @@ export function supportAnonymousRecursiveRoots(ajv: Ajv) {
     try {
       return compile(schema);
     } catch (error) {
-      if (!(error instanceof Error && 'missingRef' in error && error.missingRef === ''))
-        throw error;
-      if (ajv.getSchema('')) throw error;
+      if (!canRegisterAnonymousRoot(error, ajv)) throw error;
     }
 
     // Ajv resolves a bare "#" through the anonymous root registration.

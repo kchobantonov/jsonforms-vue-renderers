@@ -1,7 +1,7 @@
 import { oneOfDropdownRendererEntry } from './OneOfDropdownRenderer.entry';
 import { choiceCardsRendererEntry } from './ChoiceCardsRenderer.entry';
 import {
-  allOfRendererEntry,
+  createAllOfRendererEntry,
   isBase64FileControl,
   isColorControl,
   isConditionalObjectControl,
@@ -17,6 +17,9 @@ import {
   isMultiSelectChoiceArray,
   isMixedControl,
   isPasswordControl,
+  isDateStringControl,
+  isDateTimeStringControl,
+  isTimeStringControl,
   labelCellSummary,
   oneOfBranchControlTester,
   referencedRootTester,
@@ -27,8 +30,6 @@ import {
   hasOption,
   isAnyOfControl,
   isBooleanControl,
-  isDateControl,
-  isDateTimeControl,
   isEnumControl,
   isOneOfEnumControl,
   isIntegerControl,
@@ -39,7 +40,6 @@ import {
   isPrimitiveArrayControl,
   isRangeControl,
   isStringControl,
-  isTimeControl,
   not,
   optionIs,
   or,
@@ -66,7 +66,7 @@ import {
 } from './EnumControlRenderers';
 import MixedRenderer from './MixedRenderer.vue';
 import NumericControlRenderer from './NumericControlRenderer.vue';
-import ObjectRenderer from './ObjectRenderer';
+import ObjectRenderer, { recursiveObjectButton } from './ObjectRenderer';
 import PasswordControlRenderer from './PasswordControlRenderer.vue';
 import SliderControlRenderer from './SliderControlRenderer.vue';
 import TextControlRenderer from './TextControlRenderer.vue';
@@ -90,6 +90,7 @@ const anyOfFallback = rankWith(4, anyOfControl);
 const composedTableCell = schemaMatches((schema) =>
   [schema.allOf, schema.anyOf, schema.oneOf].some((branches) => Boolean(branches?.length)),
 );
+export const vuetifyAllOfRendererEntry = createAllOfRendererEntry(recursiveObjectButton);
 
 export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
   choiceCardsRendererEntry,
@@ -97,7 +98,7 @@ export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
   { tester: rankWith(4, isBooleanControl), renderer: PrimitiveControlRenderer },
   oneOfDropdownRendererEntry,
   scalarCompositionRendererEntry,
-  allOfRendererEntry,
+  vuetifyAllOfRendererEntry,
   {
     tester: (...args) => {
       const fallback = anyOfFallback(...args);
@@ -172,9 +173,9 @@ export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
   { tester: rankWith(11, isEnumControl), renderer: EnumChoiceRenderer },
   { tester: rankWith(11, isOneOfEnumControl), renderer: OneOfEnumChoiceRenderer },
   { tester: rankWith(4, isPasswordControl), renderer: PasswordControlRenderer },
-  { tester: rankWith(3, isDateControl), renderer: DateControlRenderer },
-  { tester: rankWith(3, isDateTimeControl), renderer: DateTimeControlRenderer },
-  { tester: rankWith(3, isTimeControl), renderer: TimeControlRenderer },
+  { tester: rankWith(3, isDateStringControl), renderer: DateControlRenderer },
+  { tester: rankWith(3, isDateTimeStringControl), renderer: DateTimeControlRenderer },
+  { tester: rankWith(3, isTimeStringControl), renderer: TimeControlRenderer },
   {
     tester: rankWith(4, and(tableArray, not(isObjectArrayWithNesting))),
     renderer: ArrayTableRenderer,
@@ -192,9 +193,9 @@ export const vuetifyControlOverrides: JsonFormsRendererRegistryEntry[] = [
           or(
             isEnumControl,
             isAnyOfControl,
-            isDateControl,
-            isDateTimeControl,
-            isTimeControl,
+            isDateStringControl,
+            isDateTimeStringControl,
+            isTimeStringControl,
             isPasswordControl,
             optionIs('format', 'code'),
             isBase64FileControl,

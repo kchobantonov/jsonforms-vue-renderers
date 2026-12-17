@@ -7,32 +7,39 @@
           :id="inputId(control)"
           :aria-label="appliedOptions.hideLabel ? control.label : undefined"
           :class="styles.control.input"
-          :disabled="isControlDisabled(control)"
-          :readonly="control.readonly"
           :autofocus="appliedOptions.focus"
           :placeholder="appliedOptions.placeholder"
           :status="control.errors ? 'error' : undefined"
           :value="value"
           :options="options"
           v-bind="mergeProps(textInput, antdvProps('AutoComplete'))"
+          :disabled="isControlDisabled(control) || control.readonly"
+          :readonly="control.readonly"
           :allow-clear="false"
           @update:value="commitSuggestion"
           @focus="focusAutoComplete"
           @blur="handleBlur"
           @search="updateOptions"
-        />
+        >
+          <Input
+            :bordered="false"
+            :aria-required="control.required || undefined"
+            :aria-label="appliedOptions.hideLabel ? control.label : undefined"
+          />
+        </AutoComplete>
         <Input
           v-else
           :id="inputId(control)"
           :aria-label="appliedOptions.hideLabel ? control.label : undefined"
           :class="styles.control.input"
-          :disabled="isControlDisabled(control)"
-          :readonly="control.readonly"
           :autofocus="appliedOptions.focus"
           :placeholder="appliedOptions.placeholder ?? maskFormat?.placeholder"
           :status="control.errors ? 'error' : undefined"
           :value="value"
           v-bind="mergeProps(textInput, antdvProps('Input'))"
+          :disabled="isControlDisabled(control)"
+          :aria-required="control.required || undefined"
+          :readonly="control.readonly"
           :allow-clear="false"
           @update:value="updateText"
           @focus="handleFocus"
@@ -66,6 +73,11 @@ import ControlWrapper from './ControlWrapper.vue';
 import { inputId, isControlDisabled } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
+const suggestions = computed(() => {
+  const values = props.uischema.options?.suggestion;
+  return isArray(values) && every(values, isString) ? values : undefined;
+});
+
 const {
   control,
   appliedOptions,
@@ -81,13 +93,14 @@ const {
 } = useAntdvTextControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
   determineClearValue(''),
-  { mask: true, nativeComposition: true },
+  {
+    mask: true,
+    nativeComposition: true,
+    nativeProps: ({ antdvProps }, masked) =>
+      antdvProps(suggestions.value && !masked ? 'AutoComplete' : 'Input'),
+  },
 );
 
-const suggestions = computed(() => {
-  const values = control.value.uischema.options?.suggestion;
-  return isArray(values) && every(values, isString) ? values : undefined;
-});
 const options = ref<{ value: string }[]>([]);
 const updateOptions = (query = '') => {
   const source = suggestions.value ?? [];

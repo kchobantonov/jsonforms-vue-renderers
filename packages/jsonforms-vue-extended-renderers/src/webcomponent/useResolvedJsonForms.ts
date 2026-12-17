@@ -31,6 +31,7 @@ import {
   getCurrentInstance,
   inject,
   markRaw,
+  onMounted,
   provide,
   reactive,
   toRaw,
@@ -43,6 +44,7 @@ import {
 } from 'vue';
 import {
   type ActionEvent,
+  type FormContext,
   FormContextKey,
   HandleActionEmitterKey,
   type JsonFormsProps,
@@ -245,13 +247,19 @@ export const useResolvedJsonForms = <TContext = any>(
   const jsonformsCore = ref<any>(undefined);
   const formInstance = shallowRef<{ jsonforms: JsonFormsSubStates }>();
   if (onValidityChange) {
+    const mounted = ref(false);
+    onMounted(() => (mounted.value = true));
     const core = computed(() => formInstance.value?.jsonforms.core);
     const pendingEdits = observePendingEdits(() => formInstance.value?.jsonforms);
     const pending = computed(() => pendingEdits.value || pendingValidation.value);
-    const current = computed(() => !!core.value && core.value.validationMode !== 'NoValidation');
+    const mode = computed(() =>
+      core.value ? (core.value.validationMode ?? 'ValidateAndShow') : undefined,
+    );
     watch(
-      [current, () => core.value?.errors, additionalErrors, pending],
-      ([current, schemaErrors, additionalErrors, pending]) => {
+      [mounted, mode, () => core.value?.errors, additionalErrors, pending],
+      ([mounted, mode, schemaErrors, additionalErrors, pending]) => {
+        if (!mounted) return;
+        const current = mode !== undefined && mode !== 'NoValidation';
         const errors = schemaErrors ?? [];
         onValidityChange({
           current,
@@ -362,20 +370,21 @@ export const useResolvedJsonForms = <TContext = any>(
     data: formData,
     schema: computed(() => jsonformsCore.value?.schema),
     uischema: computed(() => jsonformsCore.value?.uischema),
-    errors: computed(() => [...(jsonformsCore.value?.errors ?? []), ...additionalErrors.value]),
-    additionalErrors: additionalErrors,
+    errors: computed(() => jsonformsCore.value?.errors ?? []),
+    additionalErrors,
 
     ...extraContext?.(),
 
-    fireActionEvent: async <TypeEl extends Element = any>(
+    async fireActionEvent<TypeEl extends Element = any>(
+      this: FormContext | undefined,
       action: string,
       params: any,
       el: TypeEl,
       element?: UISchemaElement,
-    ) => {
+    ) {
       const source: ActionEvent = {
         action: action,
-        context: context.value as any,
+        context: this ?? (context.value as FormContext),
         // the action parameters passed from the UI schema
         params: params ? { ...params } : {},
         $el: el ?? (currentInstance?.proxy?.$el as any),

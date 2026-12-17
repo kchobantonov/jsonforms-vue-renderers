@@ -9,6 +9,7 @@ specification defines portable behavior and UI Schema options.
 
 - Install the packages and configure registries, styles, validation, and Web Components. [Vue integration](vue-integration.md)
 - Look up controls, tables, file handling, editor options, and renderer-specific behavior. [Renderer features](renderer-features.md)
+- Compare supported controls, registry ranks, library options, and validator limits. [Runtime capabilities](runtime-capabilities.md)
 - Configure sizing, Group regions, template slots, and conditional fields. [Layouts and templates](layouts-and-templates.md)
 - Run the demos and share an embedded form file. [Demo examples](demo-examples.md)
 

@@ -91,6 +91,7 @@ export async function testValidatorProfileDemo(page, origin, tag, webcomponent) 
   });
 
   await page.getByRole('tab', { name: /^Demo/ }).click();
+  await checkEditableQueryDefault(page, exported.data.request);
   await page.getByRole('tab', { name: /^Messages in the schema/ }).click();
   const literal = page.getByText('A postcode is four digits, like 1010.', { exact: true });
   await page.getByText('Please choose a nickname.', { exact: true }).waitFor();
@@ -105,4 +106,27 @@ export async function testValidatorProfileDemo(page, origin, tag, webcomponent) 
   await page.getByText('не трябва да бъде по-късо от 3 символа', { exact: true }).waitFor();
   await page.getByRole('tab', { name: 'Data', exact: true }).click();
   assert.deepEqual((await downloadDemoForm(page)).document.data, exported.data);
+  await setDemoLocale(page, tag, 'en', 'English (en)');
+}
+
+async function checkEditableQueryDefault(page, initialRequest) {
+  await page.getByRole('tab', { name: /^Defaults/ }).click();
+  const source = page.getByRole('textbox', { name: /^source$/i });
+  assert.equal(await source.inputValue(), initialRequest.source);
+  await source.fill('manual');
+  await source.press('Tab');
+  const { document } = await downloadDemoForm(page);
+  assert.deepEqual(document.data.request, { ...initialRequest, source: 'manual' });
+
+  await source.fill('');
+  await source.press('Tab');
+  const field = await source.elementHandle();
+  try {
+    await page.waitForFunction(
+      ([input, original]) => input.value === original,
+      [field, initialRequest.source],
+    );
+  } finally {
+    await field.dispose();
+  }
 }

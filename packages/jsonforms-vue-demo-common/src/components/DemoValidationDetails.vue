@@ -10,6 +10,6 @@ defineProps<{ validation: DemoValidationSummary }>();
       <strong>{{ group.title }}</strong>
       <span v-for="(message, index) in group.messages" :key="index">{{ message }}</span>
     </template>
-    <strong v-if="validation.pending">Validation pending</strong>
+    <strong v-if="validation.statusText">{{ validation.statusText }}</strong>
   </div>
 </template>

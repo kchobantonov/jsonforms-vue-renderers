@@ -3,14 +3,16 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.vue",
+    "../../packages/jsonforms-vue-shadcn-ui/src/**/*",
     "vite.config.ts",
+    "../../scripts/workspace-demo-config.ts",
     "../../scripts/workspace-source-maps.ts"
   ],
   "compilerOptions": {
     "composite": true,
     "baseUrl": ".",
     "paths": {
-      "@jsonforms-vue-shadcn-ui/*": ["./src/components/ui/*"]
+      "@jsonforms-vue-shadcn-ui/*": ["../../packages/jsonforms-vue-shadcn-ui/src/*"]
     },
     "types": ["vite/client"]
   }

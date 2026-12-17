@@ -1,5 +1,9 @@
+// @vitest-environment jsdom
 import type { JsonSchema, TesterContext, UISchemaElement } from '@jsonforms/core';
-import { describe, expect, it } from 'vitest';
+import { mount } from '@vue/test-utils';
+import { defineComponent, h, ref } from 'vue';
+import { describe, expect, it, vi } from 'vitest';
+import { usePendingEdits } from '@chobantonov/jsonforms-vue-renderer-common';
 import {
   colorCellTester,
   colorControlTester,
@@ -11,6 +15,45 @@ import {
   toColorInputValue,
 } from '../src/core/color';
 import { createAjv } from '../src/core/validate';
+import { useColorInput } from '../src/util/useColorInput';
+
+it('settles a composed color that normalizes to the current value without a data write', async () => {
+  const target = ref({ path: 'ink', data: '#abc', enabled: true });
+  const commit = vi.fn();
+  let field!: ReturnType<typeof useColorInput>;
+  let pending!: ReturnType<typeof usePendingEdits>;
+  const view = mount(
+    defineComponent(() => {
+      field = useColorInput(target, ref({ colorSaveFormat: 'hex3' }), commit, undefined);
+      pending = usePendingEdits();
+      return () => h('input', { ...field.textEvents, value: field.text.value });
+    }),
+    {
+      global: {
+        provide: { jsonforms: { i18n: { translate: (_key: string, message: string) => message } } },
+      },
+    },
+  );
+  const input = view.get('input');
+  try {
+    expect(field.error.value).toBe('');
+    field.changeText('rgb(');
+    expect(await pending.resolve()).toBe(false);
+    expect(field.error.value).toBe('Enter a supported color.');
+    field.changeText('#aabbcc80');
+    expect(field.error.value).toMatch(/^Three-digit hex cannot store transparency/);
+    await input.trigger('compositionstart');
+    input.element.value = '#aabbcc';
+    await input.trigger('input');
+    expect(await pending.resolve()).toBe(false);
+    await input.trigger('compositionend');
+    expect(await pending.resolve()).toBe(true);
+    expect(field.text.value).toBe('#abc');
+    expect(commit).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+  }
+});
 
 const uischema = { type: 'Control', scope: '#/properties/color' } as UISchemaElement;
 const context = { rootSchema: {} } as TesterContext;

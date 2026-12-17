@@ -36,7 +36,10 @@ import { resolveBranchReference } from './branchReference';
 import { authoredReferenceSchema } from '../objects/schemaConjunction';
 import { useAuthoredReadonly } from '../controls/useAuthoredReadonly';
 
-export function useOneOfSelection(props: RendererProps<ControlElement>, restoreFocus: () => void) {
+export function useOneOfSelection(
+  props: RendererProps<ControlElement>,
+  restoreFocus = useOneOfSelectorFocus(),
+) {
   const source = useJsonFormsControl(props);
   const { handleChange } = source;
   const authored = () => authoredReferenceSchema(props.schema, props.uischema);
@@ -278,6 +281,7 @@ export function useOneOfSelection(props: RendererProps<ControlElement>, restoreF
     tabs,
     pending,
     requestChange,
+    restoreFocus,
     close,
     confirm,
     showTabs,

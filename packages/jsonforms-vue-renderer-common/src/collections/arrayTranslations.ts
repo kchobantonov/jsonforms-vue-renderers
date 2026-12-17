@@ -16,3 +16,43 @@ export function useArrayTranslations(
     return getArrayTranslations(translate, arrayDefaultTranslations, i18nKeyPrefix, label);
   });
 }
+
+export function arrayAddButtonProps(
+  translations: { addAriaLabel?: string; addTooltip?: string },
+  disabled: boolean,
+  nativeProps: Record<string, unknown>,
+) {
+  return arrayActionButtonProps(
+    translations.addAriaLabel,
+    translations.addTooltip,
+    disabled,
+    nativeProps,
+  );
+}
+
+export function arrayRemoveButtonProps(
+  translations: { removeAriaLabel?: string; removeTooltip?: string },
+  disabled: boolean,
+  nativeProps?: Record<string, unknown>,
+) {
+  return arrayActionButtonProps(
+    translations.removeAriaLabel,
+    translations.removeTooltip,
+    disabled,
+    nativeProps,
+  );
+}
+
+function arrayActionButtonProps(
+  label: string | undefined,
+  title: string | undefined,
+  disabled: boolean,
+  nativeProps: Record<string, unknown> = {},
+) {
+  return {
+    'aria-label': label,
+    title,
+    ...nativeProps,
+    disabled: disabled || nativeProps.disabled === true,
+  };
+}

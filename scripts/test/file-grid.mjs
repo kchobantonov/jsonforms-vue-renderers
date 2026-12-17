@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 
 export async function testFileGridOperations(page, tag) {
-  if (!tag.endsWith('vuetify')) return;
   const rows = [
     {
       title: 'first',

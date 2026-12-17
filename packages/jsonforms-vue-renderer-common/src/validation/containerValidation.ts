@@ -135,6 +135,10 @@ export function directValidationErrors(core: ValidationCore | undefined, path: s
   return validationIndex(core).direct.get(pathKey(path ? path.split('.') : [])) ?? [];
 }
 
+export function hasValidationAtOrBelow(core: ValidationCore | undefined, path: string[]) {
+  return validationIndex(core).present.has(pathKey(path));
+}
+
 export function trailingItemValidation(
   core: ValidationCore | undefined,
   element: UISchemaElement,

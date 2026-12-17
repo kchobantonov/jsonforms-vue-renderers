@@ -22,6 +22,8 @@ export default defineConfig({
         ...Object.keys(packageJson.peerDependencies),
         '@chobantonov/jsonforms-vue-renderer-common',
         '@vue/compiler-dom',
+        'ag-grid-community',
+        'ag-grid-vue3',
         /^ajv(?:-keywords)?\//,
         'ajv-formats',
         'monaco-editor/esm/vs/editor/common/languages.js',

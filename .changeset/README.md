@@ -17,6 +17,12 @@ The packing and consumer scripts use a temporary artifact directory by default.
 Set `JSONFORMS_PACKED_ARTIFACTS` to use a different directory for both steps.
 
 For a focused rerun, use `node scripts/pack-release.mjs` to pack the current
-build outputs, including generated declarations. Run `pnpm test:consumer
---types-only` to check downstream TypeScript resolution, or `pnpm test:packed
---tuples-only` to exercise packed tuple editing and dialog focus in Chromium.
+build outputs. A package's `build-only` command regenerates its bundles and
+styles. If a published declaration is missing, run the declaration step from
+that package's `build` script before packing. Run `pnpm test:consumer --types-only`
+to check downstream TypeScript resolution. For Chromium, `pnpm test:packed
+--tuples-only` checks tuple editing and dialog focus, and `pnpm test:packed
+--spec-1.3-only` checks sliders, signature capture, and embedded JSON.
+Use `pnpm test:packed --family=shadcn` to rerun the complete suite for one
+renderer after investigating a failure. The other family names are `antdv`
+and `vuetify`.

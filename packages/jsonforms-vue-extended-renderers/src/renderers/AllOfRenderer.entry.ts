@@ -12,7 +12,7 @@ import {
   type JsonSchema,
   type Tester,
 } from '@jsonforms/core';
-import { withRecursiveObject } from '../util/recursiveObject';
+import { withRecursiveObject, type RecursiveObjectButton } from '../util/recursiveObject';
 import AllOfContent from './AllOfRenderer.vue';
 
 export const AllOfRenderer = withRecursiveObject(AllOfContent);
@@ -34,3 +34,9 @@ export const allOfRendererEntry: JsonFormsRendererRegistryEntry = {
   renderer: AllOfRenderer,
   tester: rankWith(4, or(referencedRootTester(isAllOfControl), isAllOfAlongsideObjectReference)),
 };
+
+export function createAllOfRendererEntry(
+  button: RecursiveObjectButton,
+): JsonFormsRendererRegistryEntry {
+  return { ...allOfRendererEntry, renderer: withRecursiveObject(AllOfContent, button) };
+}

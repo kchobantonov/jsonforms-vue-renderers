@@ -16,6 +16,7 @@ class ControlledReader {
   onload?: () => void;
   onerror?: () => void;
   onabort?: () => void;
+  onprogress?: (event: { lengthComputable: boolean; loaded: number; total: number }) => void;
   abort = vi.fn();
   readAsDataURL() {
     ControlledReader.reads.push(this);
@@ -79,6 +80,7 @@ describe('single-file selection', () => {
       visible: true,
     });
     const options = ref<{
+      clearable?: boolean;
       restrict?: boolean;
       accept?: string;
       formatMaximum?: unknown;
@@ -105,6 +107,23 @@ describe('single-file selection', () => {
 
   const logo = () => new File(['logo'], 'logo.png', { type: 'image/png' });
   const dataUrl = 'data:image/png;base64,bG9nbw==';
+
+  it.each([true, false])('stops a read when clearable is %s', async (clearable) => {
+    const { selection, pending, control, options, onChange } = setup();
+    options.value.clearable = clearable;
+    selection.pick(logo());
+    const reader = ControlledReader.reads[0];
+    const complete = reader.onload;
+    expect(await pending.resolve()).toBe(false);
+    expect(selection.showClear.value).toBe(false);
+    selection.abortAndFocus();
+    expect(reader.abort).toHaveBeenCalledOnce();
+    reader.result = dataUrl;
+    complete?.();
+    expect(await pending.resolve()).toBe(true);
+    expect(control.value.data).toBe(clearable ? undefined : 'existing');
+    expect(onChange.mock.calls).toEqual(clearable ? [[undefined]] : []);
+  });
 
   it('runs file-picker-uri-selection and preserves the data URI', () => {
     const vector = behavior.find(({ id }) => id === 'file-picker-uri-selection') as {
@@ -225,6 +244,51 @@ describe('single-file selection', () => {
     expect(schema.items).toEqual({ $ref: '#/definitions/image' });
   });
 
+  it('leaves draft 2020-12 positional arrays to the tuple renderer', () => {
+    const schema = {
+      type: 'array',
+      prefixItems: [{ type: 'integer' }],
+      items: { $ref: '#/$defs/attachment' },
+      $defs: { attachment: { type: 'string', format: 'binary' } },
+    } satisfies JsonSchema;
+    const context = { rootSchema: schema, config: {} };
+    const ui: ControlElement = { type: 'Control', scope: '#' };
+    expect(fileControlTester(ui, schema, context)).toBe(-1);
+    expect(fileControlTester({ ...ui, options: { format: 'file' } }, schema, context)).toBe(-1);
+  });
+
+  it('cancels an accepted batch when the host edits the same array in place', async () => {
+    const { control, selection, onChange, pending } = setup(
+      'byte',
+      { type: 'array', items: { type: 'string', format: 'byte' } },
+      ['YQ=='],
+    );
+    selection.pick([logo(), logo()]);
+    ControlledReader.reads[0].finish(dataUrl);
+    const pendingRead = ControlledReader.reads[1];
+    const staleCompletion = pendingRead.onload;
+    (control.value.data as string[])[0] = 'Yg==';
+    pendingRead.result = dataUrl;
+    staleCompletion?.();
+    expect(pendingRead.abort).toHaveBeenCalledOnce();
+    expect(await pending.resolve()).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(control.value.data).toEqual(['Yg==']);
+  });
+
+  it('cancels when the target changes between single and multiple attachments', async () => {
+    const { control, selection, onChange, pending } = setup('byte', undefined, null);
+    selection.pick(logo());
+    const pendingRead = ControlledReader.reads[0];
+    const staleCompletion = pendingRead.onload;
+    control.value.schema = { type: 'array', items: { type: 'string', format: 'byte' } };
+    pendingRead.result = dataUrl;
+    staleCompletion?.();
+    expect(pendingRead.abort).toHaveBeenCalledOnce();
+    expect(await pending.resolve()).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('appends an entire batch once, in chooser order, with all reads pending until completion', async () => {
     const { selection, onChange, pending } = setup(
       'byte',
@@ -235,12 +299,18 @@ describe('single-file selection', () => {
       ['existing'],
     );
     selection.pick([logo(), new File(['second'], 'second.png')]);
+    ControlledReader.reads[0].onprogress?.({ lengthComputable: true, loaded: 2, total: 4 });
+    expect(selection.progress.value).toBe(25);
     ControlledReader.reads[0].finish(dataUrl);
+    ControlledReader.reads[1].onprogress?.({ lengthComputable: false, loaded: 3, total: 5 });
+    ControlledReader.reads[1].onprogress?.({ lengthComputable: true, loaded: 3, total: 6 });
+    expect(selection.progress.value).toBe(75);
     expect(onChange).not.toHaveBeenCalled();
     expect(await pending.resolve()).toBe(false);
     ControlledReader.reads[1].finish('data:image/png;base64,c2Vjb25k');
     expect(onChange.mock.calls).toEqual([[['existing', 'bG9nbw==', 'c2Vjb25k']]]);
     expect(selection.names.value).toEqual(['Attachment 1', 'logo.png', 'second.png']);
+    expect(selection.attachmentList.value.names).toEqual(selection.names.value);
     expect(await pending.resolve()).toBe(true);
   });
 

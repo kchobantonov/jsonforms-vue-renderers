@@ -1,5 +1,14 @@
 <template>
-  <ul v-if="entries.length" :id="id" class="jsonforms-choice-feedback" aria-live="polite">
+  <span v-if="requiredId" :id="requiredId" hidden>{{
+    t('control.required', 'Required field')
+  }}</span>
+  <ul
+    v-if="entries.length"
+    :id="id"
+    class="jsonforms-choice-feedback"
+    aria-live="polite"
+    v-bind="$attrs"
+  >
     <li
       v-for="item in entries"
       :key="item.index"
@@ -25,8 +34,10 @@ import { useTranslator } from '@jsonforms/vue';
 import ArrayChoiceAction from './ArrayChoiceAction.vue';
 import type { ArrayChoiceButtons } from './arrayChoiceButtons';
 
+defineOptions({ inheritAttrs: false });
 defineProps<{
   id: string;
+  requiredId?: string;
   buttons?: ArrayChoiceButtons;
   entries: {
     index: number;

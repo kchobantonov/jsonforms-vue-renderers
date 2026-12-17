@@ -2,7 +2,7 @@ import {
   clockCalendarBounds,
   datePickerView,
   isClockSelectionAllowed,
-  parseTemporalText,
+  parseClockPickerDateTime,
   retainDateTimeOccurrence,
   usePendingEdits,
   type ClockPickerBounds,
@@ -105,7 +105,11 @@ export function useDateTimeCalendar(
   }
 
   function isNonexistentTime(day: string, candidate: Dayjs) {
-    return !parseTemporalText(`${day}T${candidate.format('HH:mm:ss')}`, 'YYYY-MM-DD[T]HH:mm:ss');
+    return !parseClockPickerDateTime(
+      `${day}T${candidate.format('HH:mm:ss')}`,
+      'YYYY-MM-DD[T]HH:mm:ss',
+      clockBounds.value.offset,
+    );
   }
 
   function preserveSkippedClock(next: Dayjs) {

@@ -1,7 +1,7 @@
 <template>
   <div v-if="control.visible">
     <DispatchRenderer v-if="enclosing" v-bind="enclosing" />
-    <CombinatorBranch v-if="branches.length === 1" v-bind="branches[0].props" />
+    <CombinatorBranch v-if="branches.length === 1" v-bind="branches[0].props" direct />
     <Tabs
       v-else-if="branches.length > 1"
       v-model:active-key="selected"

@@ -162,6 +162,7 @@ export async function testPasswordControls(page, tag) {
     (el) => el.passwordResult?.data.verificationCode === '007',
     await form.elementHandle(),
   );
+  assert.equal(await code.getAttribute('aria-invalid'), 'true');
   await code.press('Home');
   await code.press('ArrowRight');
   assert.equal(await code.evaluate((el) => el.selectionStart), 1);
@@ -171,6 +172,35 @@ export async function testPasswordControls(page, tag) {
     (el) => el.passwordResult?.data.verificationCode === '001234',
     await form.elementHandle(),
   );
+  await form.evaluate((el) => {
+    el.config = { ...el.config, restrict: false };
+  });
+  await code.fill('0012345');
+  await page.waitForFunction(
+    (el) => el.passwordResult?.data.verificationCode === '0012345',
+    await form.elementHandle(),
+  );
+  await codeBoxes.first().waitFor({ state: 'detached' });
+  assert.equal(await code.inputValue(), '0012345');
+  assert.ok(await code.evaluate((input) => input.getRootNode().activeElement === input));
+  assert.equal(await code.evaluate((input) => input.selectionStart), 7);
+  await code.press('Backspace');
+  await codeBoxes.first().waitFor();
+  assert.equal(await code.inputValue(), '001234');
+  assert.ok(await code.evaluate((input) => input.getRootNode().activeElement === input));
+  assert.equal(await code.evaluate((input) => input.selectionStart), 6);
+  assert.notEqual(await code.getAttribute('aria-invalid'), 'true');
+
+  await form.evaluate((el) => {
+    el.readonly = true;
+  });
+  assert.ok(await code.evaluate((input) => input.readOnly || input.disabled));
+  assert.equal(await clearButton(code).count(), 0);
+  await code.press('Backspace');
+  assert.equal(await code.inputValue(), '001234');
+  await form.evaluate((el) => {
+    el.readonly = false;
+  });
 
   await form.getByText('Table cells', { exact: true }).click();
   assert.equal(await form.locator('tbody input[type="password"]').count(), 2);

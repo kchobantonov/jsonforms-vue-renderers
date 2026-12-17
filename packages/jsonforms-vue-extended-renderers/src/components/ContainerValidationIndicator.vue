@@ -16,6 +16,7 @@ import type { UISchemaElement } from '@jsonforms/core';
 import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import { computed } from 'vue';
 import { containerValidation } from '@chobantonov/jsonforms-vue-renderer-common';
+import { sectionValidationText } from './sectionValidationText';
 
 const props = defineProps<{
   element: UISchemaElement;
@@ -27,13 +28,6 @@ const t = useTranslator();
 const indicator = computed(() =>
   containerValidation(form.core, props.element, props.path, form.config, props.kind),
 );
-const label = computed(() => {
-  const count = indicator.value?.count;
-  if (count === undefined)
-    return t.value('validation.containerHasErrors', 'This section contains errors');
-  const key = count === 1 ? 'validation.containerError' : 'validation.containerErrors';
-  const fallback = count === 1 ? '1 error in this section' : `${count} errors in this section`;
-  return t.value(key, fallback, { count });
-});
+const label = computed(() => sectionValidationText(t.value, indicator.value?.count));
 </script>
 <style src="./containerValidation.css"></style>

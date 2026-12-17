@@ -1,8 +1,10 @@
-import type { JsonSchema } from '@jsonforms/core';
+import { defaultJsonFormsI18nState, type JsonSchema } from '@jsonforms/core';
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json';
 import { expect, it, vi } from 'vitest';
-import { createSSRApp, ref } from 'vue';
+import { createSSRApp, h, ref } from 'vue';
+import { renderToString } from 'vue/server-renderer';
 import { createAjv } from '../src/core/validate';
+import ArrayChoiceFeedback from '../src/components/ArrayChoiceFeedback.vue';
 import {
   isChipsChoiceArray,
   useCheckboxChoices,
@@ -10,6 +12,30 @@ import {
   stringEnumSuggestions,
   useChoiceOptions,
 } from '@chobantonov/jsonforms-vue-renderer-common';
+
+it('keeps host attributes on choice feedback when a required description is present', async () => {
+  const app = createSSRApp({
+    render: () =>
+      h(ArrayChoiceFeedback, {
+        id: 'feedback',
+        requiredId: 'required',
+        'data-host': 'feedback-list',
+        entries: [
+          {
+            index: 0,
+            value: 'old',
+            label: 'Old',
+            message: 'Unavailable',
+            invalid: true,
+            imported: true,
+          },
+        ],
+      }),
+  }).provide('jsonforms', { i18n: defaultJsonFormsI18nState });
+  const html = await renderToString(app);
+  expect(html).toMatch(/<span\b[^>]*id="required"[^>]*\bhidden\b[^>]*>Required field<\/span>/);
+  expect(html).toMatch(/<ul\b[^>]*data-host="feedback-list"/);
+});
 
 it('extracts string alternatives only when the schema also offers free text', () => {
   expect(stringEnumSuggestions({ anyOf: [{ type: 'string', enum: ['Alpha'] }] })).toBeUndefined();

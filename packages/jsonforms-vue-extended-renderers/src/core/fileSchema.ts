@@ -6,6 +6,7 @@ import {
   type JsonSchema,
   type Tester,
 } from '@jsonforms/core';
+import { positionalArrayDefinition } from '@chobantonov/jsonforms-vue-renderer-common';
 
 function isFileString(schema: JsonSchema) {
   return (
@@ -24,7 +25,8 @@ export function resolveFileItemSchema(
     schema.type !== 'array' ||
     !schema.items ||
     typeof schema.items !== 'object' ||
-    Array.isArray(schema.items)
+    Array.isArray(schema.items) ||
+    positionalArrayDefinition(schema)
   )
     return;
   const item = schema.items.$ref

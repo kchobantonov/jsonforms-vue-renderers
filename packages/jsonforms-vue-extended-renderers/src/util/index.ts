@@ -55,7 +55,11 @@ export {
   createTemporalMaskFormat,
   isMaskPattern,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-export { getEncodedFileNames, useFileSelection } from './useFileSelection';
+export {
+  getEncodedFileNames,
+  useFileSelection,
+  useRendererFileSelection,
+} from './useFileSelection';
 export { provideAdditionalErrors } from '@chobantonov/jsonforms-vue-renderer-common';
 export {
   useDataProviderChoice,
@@ -63,7 +67,8 @@ export {
   useDataProviderSelect,
 } from './dataProvider';
 export { nativeActionButtonOptions, useButtonAction } from './useButtonAction';
-export { useColorInput } from './useColorInput';
+export { useColorCellInput, useColorControl, useColorInput } from './useColorInput';
+export { useColorPicker, type ColorPickerEvents, type ColorPickerProps } from './useColorPicker';
 export { useMixedSelection } from '@chobantonov/jsonforms-vue-renderer-common';
 export { useMixedJsonDraft } from '@chobantonov/jsonforms-vue-renderer-common';
 export { useMonacoJsonSchema } from './monacoJsonSchema';

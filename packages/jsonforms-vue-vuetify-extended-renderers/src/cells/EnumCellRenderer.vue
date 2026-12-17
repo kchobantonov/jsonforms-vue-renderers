@@ -3,6 +3,7 @@
     <ClearableField
       :editor="searchable ? VAutocomplete : VSelect"
       :id="inputId(cell)"
+      :aria-label="tableCellLabel() ?? cell.schema.title"
       :model-value="choice.selected.value"
       :items="choice.indexed.value"
       item-title="label"
@@ -25,6 +26,7 @@ import ClearableField from '../components/ClearableField.vue';
 import {
   choicePermissions,
   useCellFeedbackDescription,
+  useTableCellLabel,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import {
@@ -44,6 +46,7 @@ const { cell, appliedOptions, clearable, onChange, vuetifyProps } = useVuetifyEx
   bindCell(props as RendererProps<ControlElement>),
 );
 const { errorId, feedbackProps } = useCellFeedbackDescription(cell);
+const tableCellLabel = useTableCellLabel();
 const search = useVuetifyChoiceSearch();
 const searchable = computed(() => appliedOptions.value.autocomplete === true);
 const native = computed(() => vuetifyProps(searchable.value ? 'v-autocomplete' : 'v-select'));

@@ -62,36 +62,19 @@
 </template>
 
 <script setup lang="ts">
-import { useVuetifyControl, useVuetifyFieldPresentation } from '../util/controlFeedback';
+import { useVuetifyControlOrCell, useVuetifyFieldPresentation } from '../util/controlFeedback';
 import { DurationPicker, useDurationField } from '@chobantonov/jsonforms-vue-extended-renderers';
-import {
-  useControlAppliedOptions,
-  useControlOrCell,
-  useControlOrCellWrapper,
-} from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
-import { ControlWrapper, determineClearValue } from '@jsonforms/vue-vuetify';
+import { determineClearValue } from '@jsonforms/vue-vuetify';
 import { VBtn, VSelect, VTextField } from 'vuetify/components';
 import ClearableField from '../components/ClearableField.vue';
 import SchedulePickerMenu from '../components/SchedulePickerMenu.vue';
-import CellContent from '../cells/CellContent.vue';
-import { useVuetifyExtendedCell } from '../cells/common';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
-const { binding, controlBinding, control } = useControlOrCell(
-  props,
-  useVuetifyControl,
-  useVuetifyExtendedCell,
-);
-const appliedOptions = useControlAppliedOptions({ control });
-const { compact, wrapper, wrapperProps } = useControlOrCellWrapper(
-  props,
-  { control: ControlWrapper, cell: CellContent, compactTable: true },
-  controlBinding,
-  appliedOptions,
-);
+const { binding, controlBinding, control, appliedOptions, compact, wrapper, wrapperProps } =
+  useVuetifyControlOrCell(props);
 const { handleFocus, handleBlur, vuetifyProps } = binding;
 const { editor, inputProps, errors, suggestionsId } = useDurationField(
   control,

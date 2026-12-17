@@ -40,6 +40,32 @@ export interface MonacoRendererOptions {
   initActions?: string[];
 }
 
+type MonacoInteractionOptions = Pick<
+  editor.IEditorOptions,
+  'readOnly' | 'domReadOnly' | 'tabIndex'
+>;
+
+export function resolveMonacoInteraction(
+  disabled: boolean,
+  readonly: boolean,
+  options: MonacoInteractionOptions = {},
+) {
+  return {
+    readOnly: disabled || readonly || Boolean(options.readOnly),
+    domReadOnly: disabled || Boolean(options.domReadOnly),
+    tabIndex: disabled ? -1 : (options.tabIndex ?? 0),
+  };
+}
+
+export function setMonacoValuePreservingView(
+  instance: editor.IStandaloneCodeEditor,
+  value: string,
+) {
+  const view = instance.saveViewState();
+  instance.setValue(value);
+  if (view) instance.restoreViewState(view);
+}
+
 function positiveRows(value: number | undefined, fallback: number): number {
   return value !== undefined && Number.isSafeInteger(value) && value > 0 ? value : fallback;
 }

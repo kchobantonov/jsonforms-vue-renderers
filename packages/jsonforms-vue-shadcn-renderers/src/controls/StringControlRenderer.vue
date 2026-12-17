@@ -6,14 +6,15 @@
           :id="inputId(control)"
           :aria-label="appliedOptions.hideLabel ? control.label : undefined"
           :class="styles.control.input"
+          :list="suggestions && !maskFormat ? control.id + '-suggestions' : undefined"
+          v-bind="mergeProps(textInput, shadcnProps('Input'))"
           :disabled="!control.enabled"
+          :aria-required="control.required || undefined"
           :readonly="control.readonly"
           :autofocus="appliedOptions.focus"
           :placeholder="appliedOptions.placeholder ?? maskFormat?.placeholder"
           :aria-invalid="!!control.errors"
           :value="value"
-          :list="suggestions && !maskFormat ? control.id + '-suggestions' : undefined"
-          v-bind="mergeProps(textInput, shadcnProps('Input'))"
           @input="commitText(($event.target as HTMLInputElement).value)"
           @focus="handleFocus"
           @blur="handleBlur"
@@ -63,7 +64,7 @@ const {
 } = useShadcnTextControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
   determineClearValue(''),
-  { mask: true },
+  { mask: true, nativeProps: ({ shadcnProps }) => shadcnProps('Input') },
 );
 
 const suggestions = computed(() => {

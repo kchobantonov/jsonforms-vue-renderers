@@ -48,14 +48,6 @@
   flex-direction: column;
 }
 
-.jsonforms-shadcn-field-content {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.125rem;
-}
-
 .jsonforms-shadcn-field-group,
 .jsonforms-shadcn-field-set {
   display: flex;
@@ -72,7 +64,6 @@
 }
 
 .jsonforms-shadcn-field-label,
-.jsonforms-shadcn-field-title,
 .jsonforms-shadcn-field-legend {
   width: fit-content;
   color: var(--jsonforms-shadcn-label-color);
@@ -132,26 +123,6 @@
 .jsonforms-shadcn-alert-description {
   color: inherit;
   line-height: 1.5;
-}
-
-.jsonforms-shadcn-field-separator {
-  display: flex;
-  align-items: center;
-  min-height: 1.25rem;
-  color: var(--jsonforms-shadcn-muted);
-  font-size: 0.82rem;
-}
-
-.jsonforms-shadcn-field-separator::before,
-.jsonforms-shadcn-field-separator::after {
-  height: 1px;
-  flex: 1;
-  background: var(--jsonforms-shadcn-border);
-  content: '';
-}
-
-.jsonforms-shadcn-field-separator > span {
-  padding-inline: 0.5rem;
 }
 
 .jsonforms-shadcn-accordion {
@@ -235,7 +206,7 @@
   position: fixed;
   z-index: 1001;
   inset-block-start: 50%;
-  inset-inline-start: 50%;
+  left: 50%;
   display: grid;
   gap: 1rem;
   width: min(32rem, calc(100vw - 2rem));
@@ -304,6 +275,10 @@
 
 .jsonforms-shadcn-control-label[data-required='true']::after {
   content: ' *';
+}
+
+.jsonforms-shadcn-control-label[data-required='true']::after,
+.jsonforms-shadcn-control-label > [data-required-marker] {
   color: var(--jsonforms-shadcn-danger, #dc2626);
 }
 
@@ -622,7 +597,7 @@
 
 .jsonforms-shadcn-time-picker-part > span {
   color: var(--jsonforms-shadcn-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .jsonforms-shadcn-time-picker-period {
@@ -707,16 +682,18 @@
   font-weight: 750;
 }
 
-.jsonforms-shadcn-array-list,
-.jsonforms-shadcn-additional-properties {
+.jsonforms-shadcn-array-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   margin-block: 0.75rem;
   min-width: 0;
 }
 
-.jsonforms-shadcn-array-list {
-  grid-template-columns: minmax(0, 1fr);
+.jsonforms-shadcn-additional-properties {
+  width: auto;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
 }
 
 .jsonforms-shadcn-additional-properties:not([data-embedded='true']) {
@@ -776,8 +753,7 @@
   gap: 0.75rem;
 }
 
-.jsonforms-shadcn-additional-properties-add,
-.jsonforms-shadcn-additional-properties-remove {
+.jsonforms-shadcn-additional-properties-add {
   flex: 0 0 auto;
   min-width: 2.5rem;
   padding-inline: 0.65rem;
@@ -817,20 +793,20 @@
 
 .jsonforms-shadcn-array-table th {
   color: var(--jsonforms-shadcn-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 650;
 }
 
-.jsonforms-shadcn-array-table tbody tr:last-child td {
+[data-array-table-last-row] > td {
   border-bottom: 0;
 }
 .jsonforms-shadcn-array-table .jsonforms-shadcn-control {
   margin-block: 0;
 }
-.jsonforms-shadcn-array-actions-column {
+.jsonforms-shadcn-array-table .jsonforms-shadcn-array-actions-column {
   width: 1%;
   white-space: nowrap;
-  text-align: center !important;
+  text-align: center;
 }
 .jsonforms-shadcn-array-actions {
   display: flex;
@@ -884,7 +860,6 @@
 }
 
 .jsonforms-shadcn-mixed-tree-panel {
-  container: jsonforms-shadcn-mixed-tree / inline-size;
   display: block;
   overflow: hidden;
   border: 1px solid var(--jsonforms-shadcn-border);
@@ -901,13 +876,6 @@
 
 .jsonforms-shadcn-mixed-tree-panel[data-state='open'] > .jsonforms-shadcn-mixed-tree-summary {
   border-block-end: 1px solid var(--jsonforms-shadcn-border);
-}
-
-.jsonforms-shadcn-mixed-tree-panel
-  > [data-slot='accordion-content']
-  > .jsonforms-shadcn-accordion-content-inner
-  > .jsonforms-shadcn-mixed-tree-layout {
-  padding: 0.75rem;
 }
 
 .jsonforms-shadcn-mixed-tree-panel-trigger {
@@ -935,10 +903,15 @@
 }
 
 .jsonforms-shadcn-mixed-tree-layout {
-  display: flex;
-  flex-direction: row;
   min-height: 18rem;
   min-width: 0;
+  padding: 0.75rem;
+}
+
+.jsonforms-shadcn-mixed-tree-layout[data-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  min-height: 0;
 }
 
 .jsonforms-shadcn-mixed-tree-pane,
@@ -995,7 +968,7 @@
   flex: 1 1 auto;
   align-items: center;
   gap: 0.4rem;
-  min-width: 0;
+  min-inline-size: 4rem;
   border: 0;
   background: transparent;
   color: var(--jsonforms-shadcn-text);
@@ -1009,19 +982,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-@container jsonforms-shadcn-mixed-tree (max-width: 38rem) {
-  .jsonforms-shadcn-mixed-tree-layout {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    min-height: 0;
-  }
-
-  .jsonforms-shadcn-mixed-splitter {
-    display: none;
-  }
 }
 
 .jsonforms-shadcn-mixed-tree-type {
@@ -1085,10 +1045,6 @@
     linear-gradient(var(--jsonforms-shadcn-primary), var(--jsonforms-shadcn-primary)) center / 2px
       100% no-repeat,
     color-mix(in srgb, var(--jsonforms-shadcn-primary) 8%, transparent);
-}
-
-.jsonforms-shadcn-mixed-view-button {
-  justify-self: start;
 }
 
 .jsonforms-shadcn-array-list-toolbar,
@@ -1170,18 +1126,6 @@
 .jsonforms-shadcn-button-outline {
   background: var(--jsonforms-shadcn-background);
   color: var(--jsonforms-shadcn-text);
-}
-
-.jsonforms-shadcn-button-success {
-  border-color: transparent;
-  background: #059669;
-  color: #fff;
-}
-
-.jsonforms-shadcn-button-warning {
-  border-color: transparent;
-  background: #f59e0b;
-  color: #000;
 }
 
 .jsonforms-shadcn-button-danger {
@@ -1404,8 +1348,7 @@
   border-inline-end: 1px solid var(--jsonforms-shadcn-border);
 }
 
-.jsonforms-shadcn-categorization[data-slot='tabs'][data-orientation='vertical']
-  > [data-slot='tabs-content'] {
+.jsonforms-shadcn-category-content[data-orientation='vertical'] {
   grid-column: 2;
   grid-row: 1;
   min-inline-size: 0;

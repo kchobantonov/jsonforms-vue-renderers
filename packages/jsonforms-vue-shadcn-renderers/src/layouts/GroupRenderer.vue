@@ -32,7 +32,7 @@
         :toggle="group.toggle"
       />
     </FieldLegend>
-    <SectionValidationSummary :layout="input.layout.value" />
+    <SectionValidationSummary v-if="showLegend" :layout="input.layout.value" />
     <div :id="group.contentId" :hidden="group.collapsed.value">
       <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
     </div>

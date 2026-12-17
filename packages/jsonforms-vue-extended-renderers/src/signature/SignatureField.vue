@@ -4,7 +4,8 @@
     data-signature-control
     role="group"
     :aria-label="control.label"
-    :aria-describedby="inspectable ? previewId : undefined"
+    :aria-describedby="inspectionDescription"
+    :aria-invalid="invalidAttribute"
     :tabindex="inspectable ? 0 : -1"
     @keydown.esc="dismiss"
   >
@@ -26,7 +27,7 @@
         :height="session.size.height"
         :class="{ 'themed-ink': session.pen.themedInk }"
         :style="{
-          width: `${(session.size.width * signatureHeight) / session.size.height}px`,
+          '--signature-aspect-ratio': session.size.width / session.size.height,
           backgroundColor: session.pen.background,
         }"
       />
@@ -109,6 +110,7 @@ const props = defineProps<{
     'id' | 'path' | 'label' | 'data' | 'enabled' | 'readonly' | 'errors' | 'config' | 'visible'
   >;
   clearable: boolean;
+  feedbackId?: string;
   options: Record<string, unknown>;
 }>();
 defineSlots<{
@@ -120,6 +122,8 @@ defineSlots<{
       title?: string;
       disabled?: boolean;
       'aria-label'?: string;
+      'aria-describedby'?: string;
+      'aria-invalid'?: boolean;
       'data-signature-action'?: string;
       onClick(): void;
     };
@@ -194,6 +198,10 @@ const showPreviewStatus = computed(() => hasValue.value || !editable.value);
 const canReplace = computed(() => editable.value && hasValue.value);
 const activeAttribute = computed(() => (session.value ? true : undefined));
 const invalidAttribute = computed(() => (props.control.errors ? true : undefined));
+const inspectionDescription = computed(() => {
+  const previewDescription = inspectable.value ? previewId.value : undefined;
+  return [props.feedbackId, previewDescription].filter(Boolean).join(' ') || undefined;
+});
 const startAction = computed(() => {
   const text = message(hasValue.value ? 'replace' : 'sign');
   return {
@@ -201,6 +209,8 @@ const startAction = computed(() => {
     attrs: {
       id: `${props.control.id}-input`,
       'aria-label': text,
+      'aria-describedby': props.feedbackId,
+      'aria-invalid': invalidAttribute.value,
       'data-signature-action': 'start',
       onClick: start,
     },
@@ -360,6 +370,7 @@ watch(
 <style scoped>
 .frame {
   display: grid;
+  container-type: size;
   place-items: center;
   position: relative;
   isolation: isolate;
@@ -379,7 +390,7 @@ canvas {
   position: absolute;
   inset: 0;
   margin: auto;
-  max-width: 100%;
+  width: min(100%, calc(100cqh * var(--signature-aspect-ratio)));
   height: auto;
   cursor: crosshair;
   touch-action: none;

@@ -14,6 +14,70 @@ const frame = (field) => field.locator('[data-signature-frame]');
 const button = (field, name) => field.getByRole('button', { name, exact: true });
 const preview = (field) => field.getByRole('img', { name: 'Saved signature' });
 
+function describedBy(locator) {
+  return locator.evaluate((element) => {
+    const root = element.getRootNode();
+    const ids = element.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
+    return ids.map((id) => root.getElementById(id)?.textContent?.trim()).join(' ');
+  });
+}
+
+export async function expectRequiredSignatureFeedback(field, expected = /required/i) {
+  const sign = button(field, 'Tap to sign');
+  await sign.and(field.locator('[aria-invalid="true"]')).waitFor();
+  const description = await describedBy(sign);
+  assert.match(description, expected);
+  assert.equal(await describedBy(field), description);
+  return sign;
+}
+
+async function previewCorner(image) {
+  return image.evaluate(async (element) => {
+    await element.decode();
+    const canvas = element.ownerDocument.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext('2d');
+    context.drawImage(element, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data];
+  });
+}
+
+async function fittedPreview(image) {
+  return image.evaluate(async (element) => {
+    await element.decode();
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const frame = element.parentElement.getBoundingClientRect();
+    const scale = Math.min(width / element.naturalWidth, height / element.naturalHeight);
+    const fittedWidth = element.naturalWidth * scale;
+    const fittedHeight = element.naturalHeight * scale;
+    return {
+      x: x - frame.x + (width - fittedWidth) / 2,
+      y: y - frame.y + (height - fittedHeight) / 2,
+      width: fittedWidth,
+      height: fittedHeight,
+    };
+  });
+}
+
+function assertSamePlacement(before, after) {
+  for (const key of ['x', 'y', 'width', 'height']) {
+    assert.ok(
+      Math.abs(before[key] - after[key]) <= 2,
+      `${key}: ${before[key]} versus ${after[key]}`,
+    );
+  }
+}
+
+async function expectAvailableWidth(field) {
+  const { width, available } = await frame(field).evaluate((element) => ({
+    width: element.getBoundingClientRect().width,
+    available: element.parentElement.clientWidth,
+  }));
+  assert.ok(Math.abs(width - available) <= 2);
+  return width;
+}
+
 async function expectInk(field, { color, nominalWidth }) {
   const ink = await field.locator('canvas').evaluate((element) => {
     const context = element.getContext('2d');
@@ -57,7 +121,9 @@ async function testSignatureTheme(page, form, field) {
   await button(field, 'Accept').click();
   const saved = preview(field);
   await saved.waitFor();
-  await saved.evaluate((image) => image.decode());
+  assert.equal(await field.getAttribute('aria-invalid'), null);
+  assert.equal(await button(field, 'Sign again').getAttribute('aria-invalid'), null);
+  assert.deepEqual(await previewCorner(saved), [0, 0, 0, 0]);
   const savedValue = await saved.getAttribute('src');
   assert.equal(await saved.evaluate((image) => getComputedStyle(image).mixBlendMode), 'difference');
 
@@ -206,7 +272,7 @@ export async function testSignatureCapture(page, tag) {
     schema,
     uischema,
     data,
-    config: { ...config, separateReadonlyFromDisabled: true },
+    config: { ...config, separateReadonlyFromDisabled: true, showUnfocusedDescription: true },
     mode: 'light',
   });
   const key = vector('session').scope.split('/').at(-1);
@@ -216,21 +282,39 @@ export async function testSignatureCapture(page, tag) {
   const limited = field(form, vector('layout-width').limitedScope.split('/').at(-1));
   const stored = () => form.evaluate((element, key) => element.latestData[key], key);
   await preview(saved).waitFor();
+  await expectRequiredSignatureFeedback(fresh);
+  assert.equal(await describedBy(button(saved, 'Sign again')), schema.properties[key].description);
   assert.equal(await preview(saved).getAttribute('src'), data[key]);
   assert.equal(
     await preview(saved).evaluate((image) => getComputedStyle(image).objectFit),
     'contain',
   );
-  assert.ok((await frame(fresh).boundingBox()).width > 640);
-  assert.ok((await frame(limited).boundingBox()).width <= 641);
+  const wide = await frame(fresh).boundingBox();
+  const limitedWide = await expectAvailableWidth(limited);
+  assert.ok((await expectAvailableWidth(fresh)) > 640);
+  assert.ok(limitedWide <= 641);
+  await form.evaluate((element) => (element.locale = 'bg'));
+  await frame(fresh)
+    .getByRole('button', { name: 'Натиснете, за да подпишете', exact: true })
+    .waitFor();
+  await form.evaluate((element) => (element.locale = 'en'));
   await testSignatureTheme(page, form, fresh);
 
   const start = button(saved, 'Sign again');
   const accept = button(saved, 'Accept');
+  const idle = await frame(saved).boundingBox();
   await start.click();
   await expectInk(saved, ink.expected.inkVariants[0]);
   assert.ok(await accept.isDisabled());
   const before = await frame(saved).boundingBox();
+  assert.equal(before.height, idle.height);
+  await form.evaluate((element, mode) => (element.mode = mode), ink.input.themes[1]);
+  await expectInk(saved, ink.expected.inkVariants[0]);
+  assert.equal(
+    await saved.locator('canvas').evaluate((el) => getComputedStyle(el).backgroundColor),
+    'rgb(255, 248, 225)',
+  );
+  await form.evaluate((element, mode) => (element.mode = mode), ink.input.themes[0]);
   await draw(page, saved);
   assert.ok(await accept.isEnabled());
   const originalCanvas = await saved.locator('canvas').evaluate((element) => element.toDataURL());
@@ -243,7 +327,11 @@ export async function testSignatureCapture(page, tag) {
   assert.ok(narrowed.width < widened.width);
   assert.equal(widened.height, before.height);
   assert.equal(narrowed.height, before.height);
-  await page.setViewportSize({ width: 660, height: 1050 });
+  await page.setViewportSize({ width: 620, height: 1050 });
+  const narrow = await frame(fresh).boundingBox();
+  assert.ok((await expectAvailableWidth(fresh)) < 640);
+  assert.ok((await expectAvailableWidth(limited)) < limitedWide);
+  assert.equal(narrow.height, wide.height);
   assert.equal((await frame(saved).boundingBox()).height, before.height);
   assert.equal(
     await saved.locator('canvas').evaluate((element) => element.toDataURL()),
@@ -277,21 +365,20 @@ export async function testSignatureCapture(page, tag) {
   } finally {
     await form.evaluate((element) => element.restoreExport());
   }
+  const draftPlacement = await saved.locator('canvas').evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const frame = element.parentElement.getBoundingClientRect();
+    return { x: x - frame.x, y: y - frame.y, width, height };
+  });
   await accept.click();
   await preview(saved).waitFor();
   const captured = await stored();
   assert.match(captured, /^data:image\/png;base64,/);
   assert.notEqual(captured, data[key]);
   assert.equal(await preview(saved).getAttribute('src'), captured);
-  const paper = await preview(saved).evaluate(async (image) => {
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext('2d');
-    context.drawImage(image, 0, 0);
-    return [...context.getImageData(0, 0, 1, 1).data];
-  });
+  assert.equal((await frame(saved).boundingBox()).height, idle.height);
+  assertSamePlacement(draftPlacement, await fittedPreview(preview(saved)));
+  const paper = await previewCorner(preview(saved));
   const rgb = ink.expected.inkVariants[0].exportedBackground;
   assert.deepEqual(paper, [
     ...rgb
@@ -328,9 +415,10 @@ export async function testSignatureCapture(page, tag) {
   await finishPendingExport(form);
   await saved.and(page.locator(':focus')).waitFor();
   assert.equal(await saved.getAttribute('tabindex'), '0');
-  assert.equal(
-    await saved.getAttribute('aria-describedby'),
-    await preview(saved).getAttribute('id'),
+  assert.ok(
+    (await saved.getAttribute('aria-describedby'))
+      .split(/\s+/)
+      .includes(await preview(saved).getAttribute('id')),
   );
   assert.equal(await start.count(), 0);
   assert.equal(await accept.count(), 0);
@@ -343,7 +431,11 @@ export async function testSignatureCapture(page, tag) {
     .getByRole('status')
     .filter({ hasText: 'Signature preview unavailable.' });
   await unavailable.waitFor();
-  assert.equal(await saved.getAttribute('aria-describedby'), await unavailable.getAttribute('id'));
+  assert.ok(
+    (await saved.getAttribute('aria-describedby'))
+      .split(/\s+/)
+      .includes(await unavailable.getAttribute('id')),
+  );
   assert.equal(await preview(saved).count(), 0);
   assert.equal(await stored(), data[key]);
 

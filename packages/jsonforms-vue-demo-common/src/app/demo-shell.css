@@ -1,3 +1,96 @@
+:root {
+  --sidebar-width: var(--demo-sidebar-width);
+}
+
+.hero {
+  min-height: calc(100vh - var(--topbar-height) - 3.5rem);
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) minmax(0, 46rem);
+  place-content: center;
+  align-items: center;
+  gap: clamp(2rem, 7vw, 6rem);
+  border: 1px solid var(--border);
+  background: var(--surface-card);
+}
+
+.hero h1 {
+  margin: 0.2rem 0 1rem;
+  font-size: clamp(2.6rem, 6vw, 5.25rem);
+  line-height: 0.98;
+  letter-spacing: 0;
+}
+
+.hero p {
+  max-width: 58ch;
+  color: var(--text-muted);
+  font-size: 1.08rem;
+  line-height: 1.7;
+}
+
+.workspace {
+  width: 100%;
+}
+
+.demo-tabs,
+.form-card,
+.panel {
+  min-width: 0;
+}
+
+.demo-validation-tooltip strong {
+  font-size: 0.8125rem;
+}
+
+.jsonform-toolbar h2,
+.editor-heading h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.editor-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.editor-panel {
+  min-height: calc(100vh - 13rem);
+  display: flex;
+  flex-direction: column;
+}
+
+.monaco-host {
+  flex: 1;
+  min-height: 32rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.workspace-title {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.workspace-title h1 {
+  overflow-wrap: anywhere;
+}
+
+.demo-validation-tooltip {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 20rem;
+}
+
+.jsonform-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .app-dark .form-card {
   box-shadow: 0 18px 40px rgb(0 0 0 / 0.22);
 }
@@ -7,7 +100,7 @@
   margin: auto;
 }
 
-.workspace[data-form-only] :is(.jsonform-toolbar, .webcomponent-form-header) {
+.workspace[data-form-only] .webcomponent-form-header {
   display: none;
 }
 
@@ -16,4 +109,29 @@
   justify-content: flex-end;
   padding: 0.15rem 0.15rem 0.8rem;
   color: var(--brand);
+}
+
+@media (max-width: 900px) {
+  :root {
+    --sidebar-width: 14rem;
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding: 2rem;
+  }
+
+  .hero .hero-logo {
+    width: min(15rem, 60vw);
+    margin: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace-title,
+  .jsonform-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }

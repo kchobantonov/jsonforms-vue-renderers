@@ -6,7 +6,7 @@
     "noEmit": true,
     "baseUrl": ".",
     "paths": {
-      "@jsonforms-vue-shadcn-ui/*": ["../../apps/jsonforms-vue-shadcn-demo/src/components/ui/*"]
+      "@jsonforms-vue-shadcn-ui/*": ["../../packages/jsonforms-vue-shadcn-ui/src/*"]
     },
     "types": ["vite/client"]
   }

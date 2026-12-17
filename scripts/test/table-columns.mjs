@@ -4,6 +4,7 @@ import data from '@chobantonov/jsonforms-extended-spec/examples/ag-grid/data.jso
 import schema from '@chobantonov/jsonforms-extended-spec/examples/ag-grid/schema.json' with { type: 'json' };
 import fixture from '@chobantonov/jsonforms-extended-spec/examples/ag-grid/uischema.json' with { type: 'json' };
 import { mountTemplateForm } from './template-composition.mjs';
+import { selectOneOf } from './oneof-select.mjs';
 
 async function mount(page, tag, category, additions = {}) {
   const uischema = fixture.elements.find(({ label }) => label === category).elements.at(-1);
@@ -37,6 +38,97 @@ const measure = (form, field) =>
   form
     .locator(`[data-table-column="${field}"]`)
     .evaluate((cell) => cell.getBoundingClientRect().width);
+
+export async function testTableColumnLabels(page, tag) {
+  for (const grid of [false, true]) {
+    const form = await mountTemplateForm(page, tag, {
+      schema: {
+        type: 'object',
+        required: ['rows'],
+        properties: {
+          rows: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['name', 'code'],
+              properties: {
+                name: { $ref: '#/definitions/name' },
+                code: { type: 'string' },
+                note: { type: 'string' },
+              },
+            },
+          },
+        },
+        definitions: { name: { type: 'string', title: 'Name', i18n: 'table.name' } },
+      },
+      uischema: {
+        type: 'Control',
+        scope: '#/properties/rows',
+        options: {
+          ...(grid ? { variant: 'ag-grid' } : { table: true }),
+          columnDefs: [
+            { field: 'name' },
+            { field: 'code', headerName: 'Native code' },
+            { field: 'note' },
+          ],
+          hideRequiredAsterisk: false,
+          cells: { code: { hideRequiredAsterisk: true }, note: { hideRequiredAsterisk: false } },
+        },
+      },
+      config: { hideRequiredAsterisk: true },
+      translations: { bg: { 'table.name.label': 'Име' } },
+      data: { rows: [{ name: 'Grace', code: 'A', note: 'Kept' }] },
+    });
+    const header = (name) => form.getByRole('columnheader', { name, exact: grid });
+    const marker = (name) => header(name).locator('[data-jsonforms-required-column]');
+    try {
+      await marker('Name').waitFor();
+      await header('Native code').waitFor();
+      await header('Note').waitFor();
+      assert.equal(await marker('Native code').count(), 0);
+      assert.equal(await marker('Note').count(), 0);
+      await form.evaluate((el) => {
+        el.locale = 'bg';
+        el.uischema = {
+          ...el.uischema,
+          options: {
+            ...el.uischema.options,
+            hideRequiredAsterisk: true,
+            cells: { code: { hideRequiredAsterisk: false } },
+          },
+        };
+      });
+      await header('Име').waitFor();
+      await marker('Native code').waitFor();
+      assert.equal(await marker('Име').count(), 0);
+      assert.equal(await marker('Note').count(), 0);
+      await form.evaluate((el) => {
+        el.config = { hideRequiredAsterisk: false };
+        el.uischema = {
+          ...el.uischema,
+          options: {
+            ...el.uischema.options,
+            hideRequiredAsterisk: undefined,
+            cells: {},
+            columnDefs: [
+              { field: 'name' },
+              { field: 'code', scope: '#', headerName: 'Whole row' },
+              { field: 'note' },
+            ],
+          },
+        };
+      });
+      await marker('Име').waitFor();
+      await header('Whole row').waitFor();
+      assert.equal(await marker('Whole row').count(), 0);
+      assert.deepEqual(await form.evaluate((el) => el.latestData), {
+        rows: [{ name: 'Grace', code: 'A', note: 'Kept' }],
+      });
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
+  }
+}
 
 async function waitWidth(handle, width) {
   await handle.and(handle.page().locator(`[aria-valuenow="${width}"]`)).waitFor();
@@ -136,6 +228,11 @@ async function testOrdinaryColumns(page, tag) {
   await waitWidth(automaticName, 48);
   assert.equal(await measure(automatic, 'name'), 48);
   await automatic.evaluate((el) => el.remove());
+}
+
+export async function testGridColumnVariants(page, tag) {
+  await testGridColumns(page, tag);
+  await testGridArrayVariants(page, tag);
 }
 
 async function testGridColumns(page, tag) {
@@ -273,9 +370,12 @@ async function testGridArrayVariants(page, tag) {
     const grids = form.locator('.ag-root');
     await grids.nth(1).waitFor();
     assert.equal(await grids.count(), 2);
-    const choice = grids.first().locator('.ag-center-cols-container .v-select .v-field');
-    await choice.click();
-    await form.getByRole('option', { name: 'Two', exact: true }).click();
+    const choice = grids.first().locator('.ag-center-cols-container').getByRole('combobox').first();
+    if (await choice.evaluate((element) => element instanceof HTMLSelectElement)) {
+      await choice.selectOption({ label: 'Two' });
+    } else {
+      await selectOneOf(page, choice, 'Two');
+    }
     await page.waitForFunction(
       (tag) => [...document.querySelectorAll(tag)].at(-1)?.latestData?.choices?.[0] === 'Two',
       tag,
@@ -284,7 +384,13 @@ async function testGridArrayVariants(page, tag) {
     await grids.last().getByRole('button', { name: 'Edit Flexible item', exact: true }).click();
     const dialog = form.getByRole('dialog', { name: 'Edit Flexible item' });
     await dialog.getByRole('button', { name: 'Show primitive values' }).click();
-    await dialog.getByText('note', { exact: true }).first().click();
+    await dialog.getByRole('textbox', { name: 'Search tree...', exact: true }).fill('note');
+    await dialog.getByText('note', { exact: true }).filter({ visible: true }).first().waitFor();
+    if (tag.endsWith('shadcn')) {
+      await dialog.getByRole('treeitem', { name: 'note', exact: true }).press('Enter');
+    } else {
+      await dialog.getByText('note', { exact: true }).filter({ visible: true }).first().click();
+    }
     const note = dialog.getByRole('textbox', { name: 'note', exact: true });
     await note.fill('Edited');
     await note.press('Tab');
@@ -301,9 +407,7 @@ async function testGridArrayVariants(page, tag) {
 }
 
 export async function testTableColumns(page, tag) {
+  await testTableColumnLabels(page, tag);
   await testOrdinaryColumns(page, tag);
-  if (tag === 'jsonforms-vue-vuetify') {
-    await testGridColumns(page, tag);
-    await testGridArrayVariants(page, tag);
-  }
+  await testGridColumnVariants(page, tag);
 }

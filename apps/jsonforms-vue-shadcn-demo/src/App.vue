@@ -20,7 +20,7 @@
         v-if="!formOnly"
         v-model:open="sidebarOpen"
         :examples="examples"
-        :active-example="exampleName"
+        :active-example="currentExample?.name ?? ''"
         @select="openExample"
         @restore-focus="header?.focusNavigation()"
       />
@@ -36,6 +36,9 @@
         </section>
 
         <DemoWorkspaceView v-else-if="currentExample" v-model="activeTab" v-bind="workspaceView">
+          <template #remove-font-form="{ remove }">
+            <Button variant="outline" type="button" @click="remove">Remove first form</Button>
+          </template>
           <template #actions>
             <div class="action-row">
               <Button
@@ -52,16 +55,9 @@
         </DemoWorkspaceView>
       </main>
 
-      <DemoSettings
+      <DemoSettingsPanel
         v-if="!formOnly"
-        v-model:open="settingsOpen"
-        v-model:mode="mode"
-        v-model:layout="layout"
-        v-model:rtl="rtl"
-        v-model:locale="locale"
-        v-model:validation-mode="validationMode"
-        v-model:readonly="readonly"
-        v-model:filter-keywords="filterKeywords"
+        :state="settingsState"
         :settings="settings"
         @update-setting="updateSetting"
         @restore-focus="header?.focusSettings()"
@@ -86,6 +82,8 @@ import {
   WebComponentLogo,
   useDemoWorkspaceProps,
   DemoWorkspaceView,
+  fontExampleName,
+  useDemoSettings,
   useDemoNavigation,
   demoEditorTabs,
   useDemoWorkspaceForm,
@@ -111,15 +109,15 @@ import {
 } from '@jsonforms-vue-shadcn-ui/dialog';
 import type { ValidationMode } from '@jsonforms/core';
 import { ConfigProvider } from 'reka-ui';
-import { computed, reactive, ref, useTemplateRef, watch } from 'vue';
+import { computed, h, reactive, ref, useTemplateRef, watch } from 'vue';
 import ShadcnVueLogo from './assets/ShadcnVueLogo.vue';
 import DemoHeader from './components/DemoHeader.vue';
-import DemoSettings from './components/DemoSettings.vue';
+import DemoSettingsPanel from './components/DemoSettingsPanel.vue';
 import DemoSidebar from './components/DemoSidebar.vue';
 import DemoWorkspace from './components/DemoWorkspace.vue';
 import EditorPanel from './components/EditorPanel.vue';
 
-const { locale, mode, layout } = useDemoViewPreferences('shadcn');
+const { locale, localePreference, mode, layout } = useDemoViewPreferences('shadcn');
 const rtl = ref(false);
 const {
   readonly,
@@ -136,10 +134,6 @@ const {
   importExample,
 } = useDemoNavigation('shadcn', locale);
 const validationMode = ref<ValidationMode>('ValidateAndShow');
-const settingsOpen = ref(false);
-watch(formOnly, (value) => {
-  if (value) settingsOpen.value = false;
-});
 const header = useTemplateRef<InstanceType<typeof DemoHeader>>('header');
 const formDocumentError = ref('');
 const dark = useDemoColorMode(mode);
@@ -161,6 +155,7 @@ const webComponentCustomStyle = `
 `;
 const {
   models,
+  appliedSchema,
   originals,
   validation,
   settings,
@@ -183,12 +178,24 @@ const {
   renderers: [...shadcnRenderers, ...shadcnExtendedRenderers],
   cells: [...shadcnExtendedCells, ...shadcnCells],
   directForm: ResolvedJsonForms,
+  wrapForm: (form, dark, lang) =>
+    h('div', { lang, class: dark ? 'demo-form-dark' : 'demo-form-light' }, [form]),
   webComponent: {
     enabled: useWebComponent,
     tag: 'jsonforms-vue-shadcn',
     header: WebComponentLogo,
     customStyle: webComponentCustomStyle,
   },
+});
+
+const { settingsOpen, settingsState } = useDemoSettings(formOnly, {
+  mode,
+  layout,
+  rtl,
+  locale: localePreference,
+  validationMode,
+  readonly,
+  filterKeywords,
 });
 
 const workspaceProps = useDemoWorkspaceProps({ activeTab, layout, formOnly, rtl, validation });
@@ -241,8 +248,10 @@ const workspaceView = computed(() => ({
     editor: EditorPanel,
   },
   formKey: formHostKey.value,
+  fontExample: currentExample.value?.name === fontExampleName,
   dark: dark.value,
   editor: {
+    schema: appliedSchema.value,
     errors: editorErrors,
     read: readModel,
     update: updateModel,

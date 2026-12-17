@@ -11,7 +11,7 @@
 
 <script setup lang="ts" generic="T extends string">
 import { useId } from 'vue';
-import { NativeSelect } from './ui/native-select';
+import { NativeSelect } from '@jsonforms-vue-shadcn-ui/native-select';
 
 const props = defineProps<{ label: string; options: ReadonlyArray<{ label: string; value: T }> }>();
 const model = defineModel<T>({ required: true });

@@ -37,11 +37,7 @@ export const enhanceAjv = (
   return markRaw(ajv);
 };
 
-/**
- * Framework-agnostic default Ajv factory shared by renderer sets that do not
- * provide their own. Vuetify keeps its own factory based on
- * `@jsonforms/vue-vuetify`'s Ajv so it picks up Vuetify-specific formats.
- */
+/** Default validator for the extended renderer sets. */
 export const createAjv = (
   i18n?: Ref<JsonFormsI18nState | undefined> | ComputedRef<JsonFormsI18nState | undefined>,
   options?: Options,
@@ -54,11 +50,12 @@ export const createAjv = (
     ...options,
   };
 
-  if (dialect === 'draft-07')
-    return enhanceAjv(
-      createCoreAjv(ajvOptions).addFormat('color', isColor).addFormat('cron', isCron),
-      i18n,
-    );
+  if (dialect === 'draft-07') {
+    const ajv = createCoreAjv(ajvOptions);
+    // Upgrade the temporal formats to the offset-aware comparison used by draft 2020-12.
+    addFormats(ajv, ['time', 'date-time']);
+    return enhanceAjv(ajv.addFormat('color', isColor).addFormat('cron', isCron), i18n);
+  }
 
   const ajv = new Ajv2020({
     allErrors: true,

@@ -1,9 +1,11 @@
 import type { JsonFormsSubStates, JsonSchema, Translator } from '@jsonforms/core';
 import { useTranslator } from '@jsonforms/vue';
 import { useScopedCellId } from '../collections/useCellFeedbackDescription';
+import { useTableCellLabel } from '../collections/tableCellLabel';
 import { usePendingEdits } from '../interaction/pendingEdits';
 import { useRetainedMixedTreeValue } from '../mixed/mixedTreeValue';
 import { computed, inject, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
+import { nativeInputPermissions, type NativeInputPermissions } from './controlOptions';
 import {
   numericBoundViolation,
   numericStep,
@@ -38,6 +40,7 @@ type NumericControl = {
   enabled: boolean;
   readonly?: boolean;
   visible?: boolean;
+  config?: { separateReadonlyFromDisabled?: boolean };
 };
 
 type NumericOptions = Readonly<Ref<{ restrict?: boolean; step?: unknown }>>;
@@ -191,11 +194,24 @@ export function useNumberControlInput(
   commit: (value: number | undefined) => void,
   clearValue: number | undefined,
   inCell: MaybeRefOrGetter<boolean> = false,
+  nativeProps: MaybeRefOrGetter<NativeInputPermissions> = {},
 ) {
   const integer = computed(() => control.value.schema.type === 'integer');
-  const input = useNumericInput(control, options, integer, commit, clearValue);
+  const permissions = computed(() => nativeInputPermissions(control.value, toValue(nativeProps)));
+  const disabled = computed(() => permissions.value.disabled);
+  const readonly = computed(() => permissions.value.readonly);
+  const target = computed(() => ({
+    ...control.value,
+    enabled: !disabled.value,
+    readonly: readonly.value,
+  }));
+  const input = useNumericInput(target, options, integer, commit, clearValue);
   const errors = computed(() => input.error.value || control.value.errors);
   const id = useScopedCellId('error');
   const cellErrorId = computed(() => (toValue(inCell) && errors.value ? id : undefined));
-  return { ...input, integer, errors, cellErrorId };
+  const tableCellLabel = useTableCellLabel();
+  const cellLabel = computed(() =>
+    toValue(inCell) ? (tableCellLabel() ?? control.value.schema.title) : undefined,
+  );
+  return { ...input, integer, errors, cellErrorId, cellLabel, disabled, readonly };
 }

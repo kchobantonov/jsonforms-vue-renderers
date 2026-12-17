@@ -1,8 +1,10 @@
 import {
   isObjectControl,
+  rankWith,
   resolveData,
   schemaMatches,
   type LayoutProps,
+  type RankedTester,
   type Tester,
   type UISchemaElement,
 } from '@jsonforms/core';
@@ -15,6 +17,7 @@ import {
   isWholeValueControl,
   type ConditionalProjection,
   presentationWarning,
+  referencedRootTester,
   UIDiagnosticKey,
   watchUIDiagnostics,
 } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -60,6 +63,10 @@ export const isConditionalObjectControl: Tester = (ui, schema, context) => {
     hasProjectedObjectFields(ui, schema, context)
   );
 };
+
+const ordinaryObjectTester = rankWith(2, referencedRootTester(isObjectControl));
+export const objectControlTester: RankedTester = (ui, schema, context) =>
+  isConditionalObjectControl(ui, schema, context) ? 5 : ordinaryObjectTester(ui, schema, context);
 
 export function useCurrentConditionalBoundary(path: () => string) {
   const form = inject<Boundary['form']>('jsonforms');

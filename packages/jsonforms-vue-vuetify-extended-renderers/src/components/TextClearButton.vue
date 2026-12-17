@@ -22,12 +22,14 @@ defineProps<{
   compact?: boolean;
   label?: string;
 }>();
-const emit = defineEmits<{ clear: [HTMLInputElement | HTMLTextAreaElement | null] }>();
+const emit = defineEmits<{
+  clear: [HTMLInputElement | HTMLTextAreaElement | null, HTMLElement | null];
+}>();
 const t = useTranslator();
 
 function clear(event: MouseEvent) {
   const button = event.currentTarget as HTMLElement;
-  const field = button.closest('.v-field') ?? button.closest('.v-input');
+  const field = button.closest<HTMLElement>('.v-field') ?? button.closest<HTMLElement>('.v-input');
   emit(
     'clear',
     field?.querySelector<HTMLInputElement>(
@@ -35,6 +37,7 @@ function clear(event: MouseEvent) {
     ) ??
       field?.querySelector('input:not([type="hidden"], :disabled), textarea:not(:disabled)') ??
       null,
+    field,
   );
 }
 </script>

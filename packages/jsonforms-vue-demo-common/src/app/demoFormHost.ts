@@ -4,14 +4,28 @@ import type {
   JsonFormsValidityEvent,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
-import { computed, defineComponent, h, type Component, type Ref } from 'vue';
-import { demoFormElementInputs } from './formElementInputs';
+import {
+  computed,
+  defineComponent,
+  h,
+  type Component,
+  type PropType,
+  type Ref,
+  type VNode,
+} from 'vue';
+import { useDemoFormElementInputs } from './formElementInputs';
 
 export type DemoMode = 'system' | 'light' | 'dark';
+
+export interface DemoFormPeer {
+  data: JsonFormsProps['data'];
+  change: (event: JsonFormsChangeEvent) => void;
+}
 
 interface DemoFormHostOptions {
   form: Readonly<Ref<JsonFormsProps>>;
   directForm: Component;
+  wrapForm?: (form: VNode) => VNode;
   webComponent: {
     tag: string;
     enabled: Readonly<Ref<boolean>>;
@@ -34,24 +48,27 @@ export function createDemoFormHost(options: DemoFormHostOptions) {
   const { form, webComponent } = options;
   return defineComponent({
     name: 'DemoFormHost',
-    setup() {
+    props: {
+      peer: { type: Object as PropType<DemoFormPeer> },
+      customStyle: { type: String, default: '' },
+    },
+    setup(props) {
       const i18n = computed(() => form.value.i18n);
+      const data = computed(() => (props.peer ? props.peer.data : form.value.data));
+      const elementInputs = useDemoFormElementInputs(() => data.value);
+      const onChange = (event: JsonFormsChangeEvent) =>
+        (props.peer?.change ?? options.onChange)(event);
+      const onValidityChange = (event: JsonFormsValidityEvent) => {
+        if (!props.peer) options.onValidityChange(event);
+      };
 
       function renderElement() {
-        const {
-          data,
-          schema,
-          uischema,
-          uischemas,
-          config,
-          readonly,
-          validationMode,
-          additionalErrors,
-        } = form.value;
+        const { schema, uischema, uischemas, config, readonly, validationMode, additionalErrors } =
+          form.value;
         return h(
           webComponent.tag,
           {
-            ...demoFormElementInputs(data, schema),
+            ...elementInputs(schema),
             uischema,
             uischemas,
             config,
@@ -60,15 +77,18 @@ export function createDemoFormHost(options: DemoFormHostOptions) {
             locale: i18n.value?.locale,
             translations: i18n.value?.translations,
             additionalErrors,
-            customStyle: webComponent.customStyle,
+            customStyle: webComponent.customStyle + props.customStyle,
             dark: options.dark.value,
             mode: options.mode.value,
             rtl: options.rtl.value,
-            onChange: (event: CustomEvent<JsonFormsChangeEvent | [JsonFormsChangeEvent]>) =>
-              options.onChange(unwrapDetail(event)),
+            onChange: (event: CustomEvent<JsonFormsChangeEvent | [JsonFormsChangeEvent]>) => {
+              if (!(event instanceof CustomEvent)) return;
+              const change = unwrapDetail(event);
+              if (change) onChange(change);
+            },
             onValidityChange: (
               event: CustomEvent<JsonFormsValidityEvent | [JsonFormsValidityEvent]>,
-            ) => options.onValidityChange(unwrapDetail(event)),
+            ) => onValidityChange(unwrapDetail(event)),
             onHandleAction: (event: CustomEvent<ActionEvent | [ActionEvent]>) =>
               options.onElementAction(unwrapDetail(event)),
           },
@@ -80,14 +100,16 @@ export function createDemoFormHost(options: DemoFormHostOptions) {
         );
       }
 
-      return () =>
-        webComponent.enabled.value
+      return () => {
+        const content = webComponent.enabled.value
           ? renderElement()
           : h(options.directForm, {
-              state: form.value,
-              onChange: options.onChange,
-              onValidityChange: options.onValidityChange,
+              state: props.peer ? { ...form.value, data: data.value } : form.value,
+              onChange,
+              onValidityChange,
             });
+        return options.wrapForm?.(content) ?? content;
+      };
     },
   });
 }

@@ -6,6 +6,7 @@ import {
   not,
   optionIs,
   or,
+  rankWith,
   Resolve,
   type JsonSchema,
   type Tester,
@@ -76,6 +77,10 @@ export const isCheckboxChoiceGroup = and(
   not(hasExplicitArrayTable),
   not(or(isMultiSelectChoiceArray, isChipsChoiceArray)),
 );
+
+export const checkboxChoiceTester = rankWith(6, isCheckboxChoiceGroup);
+export const multiSelectChoiceTester = rankWith(10, isMultiSelectChoiceArray);
+export const chipsChoiceTester = rankWith(11, isChipsChoiceArray);
 
 export type ArrayChoiceTarget = {
   data: unknown;

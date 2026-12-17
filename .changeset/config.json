@@ -22,6 +22,7 @@
   "updateInternalDependencies": "patch",
   "ignore": [
     "@chobantonov/jsonforms-vue-demo-common",
+    "@chobantonov/jsonforms-vue-shadcn-ui",
     "jsonforms-vue-antdv-demo",
     "jsonforms-vue-pages-shell",
     "jsonforms-vue-shadcn-demo",

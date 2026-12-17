@@ -139,7 +139,7 @@ export async function testReadonlyTemporal(page, tag) {
     showActions: true,
     okLabel: 'Apply temporal draft',
   });
-  for (const presentation of vuetify ? ['control', 'table', 'grid'] : ['control', 'table']) {
+  for (const presentation of ['control', 'table', 'grid']) {
     const table = presentation !== 'control';
     const data = table ? [samples] : samples;
     const form = await mountTemplateForm(page, tag, {
@@ -183,6 +183,11 @@ export async function testReadonlyTemporal(page, tag) {
       for (const format of fields) {
         const field = form.getByPlaceholder(`Inspect ${format}`, { exact: true });
         await inspectReadonlyField(field, `${tag} ${presentation} ${format}`);
+      }
+      if (vuetify && presentation === 'grid') {
+        assert.ok(
+          await form.getByRole('button', { name: 'Choose date', exact: true }).isDisabled(),
+        );
       }
       assert.equal(await apply.isVisible(), false);
       await form.getByRole('button', { name: 'Clear value' }).waitFor({ state: 'detached' });

@@ -1,0 +1,13 @@
+{
+  "name": "@chobantonov/jsonforms-vue-shadcn-ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared shadcn-vue components for the Vue demo and Web Component",
+  "dependencies": {
+    "@internationalized/date": "catalog:",
+    "@lucide/vue": "catalog:",
+    "reka-ui": "catalog:",
+    "vue": "catalog:"
+  }
+}

@@ -30,10 +30,13 @@
         type="button"
         variant="destructive"
         size="icon-xs"
-        :disabled="!table.removal.canRemove([index])"
-        :aria-label="table.translations.value.removeAriaLabel"
-        :title="table.translations.value.removeTooltip"
-        v-bind="removeButtonProps"
+        v-bind="
+          arrayRemoveButtonProps(
+            table.translations.value,
+            !table.removal.canRemove([index]),
+            removeButtonProps,
+          )
+        "
         @click="table.remove(index, $event)"
       >
         <Trash2Icon aria-hidden="true" />
@@ -44,7 +47,10 @@
 
 <script setup lang="ts">
 import { RowDetailActions } from '@chobantonov/jsonforms-vue-extended-renderers';
-import type { useArrayTableControl } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  arrayRemoveButtonProps,
+  type useArrayTableControl,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { detailButtons } from '../../components/rowDetailButtons';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import { ChevronDownIcon, ChevronUpIcon, Trash2Icon } from '@lucide/vue';

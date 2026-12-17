@@ -6,10 +6,11 @@ import {
   useChoiceOptions,
   useDeferredChange,
   useControlAppliedOptions,
+  useTableCellLabel,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import get from 'lodash/get';
 import isPlainObject from 'lodash/isPlainObject';
-import { computed, ref, type ComputedRef } from 'vue';
+import { computed, mergeProps, ref, type ComputedRef } from 'vue';
 import { useVuetifyTemporalCellInput } from '../util/temporalInput';
 
 export function useVuetifyTemporalCell(
@@ -22,7 +23,31 @@ export function useVuetifyTemporalCell(
     useJsonFormsCell(props),
     date ? undefined : (value) => value || '',
   );
-  return { ...binding, ...useVuetifyTemporalCellInput(binding, mode, clearValue) };
+  const draft = useVuetifyTemporalCellInput(binding, mode, clearValue);
+  const tableCellLabel = useTableCellLabel();
+  const fieldProps = computed(() =>
+    mergeProps(
+      {
+        id: inputId(binding.cell.value),
+        'aria-label': tableCellLabel() ?? binding.cell.value.schema.title,
+        disabled: !binding.cell.value.enabled,
+        readonly: binding.cell.value.readonly,
+        autofocus: binding.appliedOptions.value.focus,
+        placeholder: binding.appliedOptions.value.placeholder ?? draft.display.value,
+        modelValue: draft.inputValue.value,
+        clearable: binding.clearable.value,
+      },
+      draft.inputEvents,
+      binding.vuetifyProps('v-text-field'),
+      {
+        'aria-invalid': !!(draft.error.value || binding.cell.value.errors),
+        'onUpdate:modelValue': draft.change,
+        onFocus: binding.handleFocus,
+        onBlur: binding.handleBlur,
+      },
+    ),
+  );
+  return { ...binding, ...draft, fieldProps };
 }
 
 export const inputId = (cell: { id?: string }) => (cell.id ? `${cell.id}-input` : undefined);
@@ -69,6 +94,7 @@ export const useVuetifyExtendedCell = <
   const {
     change: changeEmitter,
     flush,
+    cancel,
     pendingValue,
   } = useDeferredChange(input.cell, input.handleChange, debounceWait);
 
@@ -94,6 +120,7 @@ export const useVuetifyExtendedCell = <
     clearable,
     handleBlur,
     flushTextChange: flush,
+    cancelTextChange: cancel,
     handleFocus,
     isFocused,
     onChange,

@@ -1,6 +1,6 @@
 import type { ExampleInputDescription } from '@/core/types';
 import { registerExamples } from '../register';
-import { onHandleAction } from './actions';
+import { handleTemplateLayoutAction } from '@chobantonov/jsonforms-vue-demo-common';
 import data from './data.json';
 import i18n from './i18n.json';
 import schema from './schema.json';
@@ -12,7 +12,7 @@ const input: ExampleInputDescription = {
   uischema,
   data,
   i18n,
-  onHandleAction,
+  onHandleAction: handleTemplateLayoutAction,
   config,
 };
 

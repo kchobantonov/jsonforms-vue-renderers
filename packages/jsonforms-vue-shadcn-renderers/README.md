@@ -68,6 +68,8 @@ The mapped directory must expose the normal Shadcn barrel subpaths, for example
 `@jsonforms-vue-shadcn-ui/select`. Configure the equivalent alias and TypeScript mapping when
 using another bundler.
 
+The repository's demo and Web Component share the [workspace UI components](../jsonforms-vue-shadcn-ui/src).
+
 The renderer library is published as ESM and CommonJS so this client-owned alias can be resolved
 by the consuming build. Use `@chobantonov/jsonforms-vue-shadcn-webcomponent` when a self-contained
 browser bundle is needed.

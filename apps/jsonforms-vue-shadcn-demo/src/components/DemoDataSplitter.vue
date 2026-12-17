@@ -1,5 +1,6 @@
 <template>
   <ResizablePanelGroup
+    ref="splitter"
     class="demo-splitter"
     :data-split="showData ? '' : undefined"
     :direction="compact ? 'vertical' : 'horizontal'"
@@ -29,13 +30,18 @@
 </template>
 
 <script setup lang="ts">
-import { useDemoMediaQuery } from '@chobantonov/jsonforms-vue-demo-common';
+import { useDemoWorkspaceStacking } from '@chobantonov/jsonforms-vue-demo-common';
 import { SplitterPanel } from 'reka-ui';
-import { nextTick, useTemplateRef, watch } from 'vue';
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './ui/resizable';
+import { computed, nextTick, useTemplateRef, watch } from 'vue';
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from '@jsonforms-vue-shadcn-ui/resizable';
 
 const props = defineProps<{ rtl: boolean; showData: boolean }>();
-const compact = useDemoMediaQuery('(max-width: 700px)');
+const splitter = useTemplateRef<InstanceType<typeof ResizablePanelGroup>>('splitter');
+const compact = useDemoWorkspaceStacking(computed(() => splitter.value?.$el));
 const mainPane = useTemplateRef<InstanceType<typeof SplitterPanel>>('mainPane');
 let mainSize = 75;
 

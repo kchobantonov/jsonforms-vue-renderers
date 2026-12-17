@@ -1,71 +1,50 @@
 <template>
   <CellContent :errors="error || cell.errors">
-    <ClearableField
-      :id="inputId(cell)"
-      :disabled="!cell.enabled"
-      :readonly="cell.readonly"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder ?? dateFormat"
-      :model-value="inputModel"
-      :clearable="clearable"
-      density="compact"
-      hide-details
-      v-bind="mergeProps(inputEvents, vuetifyProps('v-text-field'))"
-      :aria-invalid="!!(error || cell.errors)"
-      @update:model-value="change"
-      @focus="handleFocus"
-      @blur="handleBlur"
+    <TemporalCellField
+      v-model:open="showMenu"
+      :field-props="fieldProps"
+      :menu-props="{ minWidth: '290px', disabled: !editable, ...vuetifyProps('v-menu') }"
     >
-      <template #prepend-inner>
-        <v-menu
-          v-model="showMenu"
-          :close-on-content-click="false"
-          transition="scale-transition"
-          min-width="290px"
+      <template #activator="{ props: activatorProps }">
+        <VBtn
+          v-bind="activatorProps"
+          :icon="pickerIcon"
           :disabled="!editable"
-          v-bind="vuetifyProps('v-menu')"
-        >
-          <template #activator="{ props: activatorProps }">
-            <VBtn
-              v-bind="activatorProps"
-              :icon="pickerIcon"
-              variant="text"
-              size="small"
-              :aria-label="translate('date.choose', 'Choose date')"
-            />
-          </template>
-          <DateConfirmEdit
-            v-if="showMenu"
-            v-slot="{ model, actions, describedBy }"
-            :model-value="pickerValue"
-            :ok-text="translate(okLabel, okLabel)"
-            :cancel-text="translate(cancelLabel, cancelLabel)"
-            @save="updatePicker"
-            @cancel="showMenu = false"
-          >
-            <CalendarViewPicker
-              :model-value="showActions ? model.value : pickerValue"
-              :view="calendarView"
-              title=""
-              v-bind="vuetifyProps('v-date-picker')"
-              :min="bounds.min"
-              :max="bounds.max"
-              :aria-describedby="describedBy"
-              @update:model-value="(value) => choosePickerDate(value, model)"
-            >
-              <template v-if="showActions" #actions>
-                <component :is="actions" />
-              </template>
-            </CalendarViewPicker>
-          </DateConfirmEdit>
-        </v-menu>
+          variant="text"
+          size="small"
+          :aria-label="translate('date.choose', 'Choose date')"
+        />
       </template>
-    </ClearableField>
+      <DateConfirmEdit
+        v-if="showMenu"
+        v-slot="{ model, actions, describedBy }"
+        :model-value="pickerValue"
+        :ok-text="translate(okLabel, okLabel)"
+        :cancel-text="translate(cancelLabel, cancelLabel)"
+        @save="updatePicker"
+        @cancel="showMenu = false"
+      >
+        <CalendarViewPicker
+          :model-value="showActions ? model.value : pickerValue"
+          :view="calendarView"
+          title=""
+          v-bind="vuetifyProps('v-date-picker')"
+          :min="bounds.min"
+          :max="bounds.max"
+          :aria-describedby="describedBy"
+          @update:model-value="(value) => choosePickerDate(value, model)"
+        >
+          <template v-if="showActions" #actions>
+            <component :is="actions" />
+          </template>
+        </CalendarViewPicker>
+      </DateConfirmEdit>
+    </TemporalCellField>
   </CellContent>
 </template>
 
 <script setup lang="ts">
-import ClearableField from '../components/ClearableField.vue';
+import TemporalCellField from './TemporalCellField.vue';
 import type { ControlElement } from '@jsonforms/core';
 import {
   intersectDatePickerBounds,
@@ -74,27 +53,22 @@ import {
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { rendererProps, useTranslator, type RendererProps } from '@jsonforms/vue';
 import { parseDateTime } from '@jsonforms/vue-vuetify';
-import { computed, mergeProps, ref, type Ref } from 'vue';
-import { VBtn, VMenu } from 'vuetify/components';
+import { computed, ref, type Ref } from 'vue';
+import { VBtn } from 'vuetify/components';
 import CalendarViewPicker from '../components/CalendarViewPicker.vue';
 import { DateConfirmEdit, provideDateConfirmation } from '../components/DateConfirmEdit';
 import CellContent from './CellContent.vue';
-import { inputId, useVuetifyTemporalCell } from './common';
+import { useVuetifyTemporalCell } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const showMenu = ref(false);
 const {
   cell,
+  fieldProps,
   appliedOptions,
-  clearable,
-  handleBlur,
-  handleFocus,
   onChange,
   vuetifyProps,
-  inputValue: inputModel,
-  inputEvents,
   error,
-  change,
   discard,
   display: dateFormat,
   save: dateSaveFormat,

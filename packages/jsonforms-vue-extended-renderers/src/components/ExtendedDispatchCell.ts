@@ -15,6 +15,7 @@ import {
 import { computed, defineComponent, inject, provide, type PropType } from 'vue';
 import {
   MixedTreeValueScope,
+  provideTableCellLabel,
   retainMixedTreeValueOnUpdate,
   schemaIsReadonly,
 } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -37,9 +38,11 @@ export const ExtendedDispatchCell = defineComponent({
   props: {
     ...rendererProps<ControlElement>(),
     arrayItemPath: String,
+    tableCellLabel: String,
     authoredSchema: Object as PropType<JsonSchema>,
   },
   setup(props) {
+    if (props.tableCellLabel !== undefined) provideTableCellLabel(() => props.tableCellLabel);
     const input = useJsonFormsDispatchCell(props);
     const form = useJsonForms();
     const dispatch = useArrayCellEditScope(() => props.arrayItemPath);

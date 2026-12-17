@@ -59,5 +59,6 @@ const sourceOptions = [...exampleSourceOptions];
   padding-block: 0.55rem;
   text-align: start;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>

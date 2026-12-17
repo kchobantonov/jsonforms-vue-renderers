@@ -12,6 +12,7 @@
         :value="model.selectedText.value"
         :placeholder="appliedOptions.placeholder"
         :aria-label="control.label"
+        :aria-required="control.required || undefined"
         :aria-invalid="invalid"
         :aria-describedby="describedBy"
         :autofocus="appliedOptions.focus"
@@ -31,7 +32,6 @@
         :status="invalid ? 'error' : undefined"
         :value="model.selected.value"
         :options="model.options.value"
-        :aria-label="control.label"
         :show-search="appliedOptions.autocomplete === true"
         :filter-option="filterOption"
         :not-found-content="empty"
@@ -84,6 +84,10 @@ useSelectFeedback(
   useTemplateRef('select'),
   () => invalid.value,
   () => describedBy.value,
+  () => ({
+    required: control.value.required,
+    label: antdvProps('Select')['aria-label'] ?? control.value.label,
+  }),
 );
 const { empty, filterOption } = useAntdvChoiceSearch();
 </script>

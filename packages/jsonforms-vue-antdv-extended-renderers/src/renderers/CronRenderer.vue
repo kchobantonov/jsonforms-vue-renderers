@@ -62,9 +62,7 @@
                   </template>
                 </CronPicker>
               </template>
-              <Button type="text" size="small" :disabled="!editable" :aria-label="pickerLabel">
-                <span aria-hidden="true">◷</span>
-              </Button>
+              <SchedulePickerTrigger :disabled="!editable" :label="pickerLabel" />
             </Popover>
           </template>
         </Input>
@@ -74,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import SchedulePickerTrigger from '../components/SchedulePickerTrigger.vue';
 import {
   ClearableTextField,
   ControlWrapper,

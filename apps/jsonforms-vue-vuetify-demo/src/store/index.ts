@@ -4,7 +4,7 @@ import { themes } from '@/plugins/themes';
 import {
   createDemoExamples,
   mergeDemoExamples,
-  isDemoLocale,
+  useDemoLocalePreference,
   useDemoPreference,
   useDemoActiveTab,
   useDemoDrawer,
@@ -21,7 +21,7 @@ export type AppstoreLayouts = (typeof appstoreLayouts)[number];
 
 // Earlier Vuetify demos wrote string preferences directly to localStorage.
 const legacyText = { legacyText: true };
-const locale = useDemoPreference<string>('vuetify-example-locale', 'en', isDemoLocale, legacyText);
+const { locale, localePreference } = useDemoLocalePreference('vuetify', legacyText);
 const toExampleDescription = (example: DemoExample): ExampleDescription => ({
   name: example.name,
   label: example.label,
@@ -75,6 +75,7 @@ const appstore = reactive({
   ),
   drawer: useDemoDrawer(),
   settings: false,
+  localePreference,
   variant: useDemoPreference<string>(
     'vuetify-example-variant',
     '',

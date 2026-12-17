@@ -1,9 +1,15 @@
 <template>
-  <component v-if="layout.visible" :is="element" v-bind="attributes">{{ label }}</component>
+  <component
+    v-if="layout.visible"
+    :is="element"
+    :data-link-inert="href ? undefined : ''"
+    v-bind="attributes"
+    >{{ label }}</component
+  >
 </template>
 
 <script setup lang="ts">
-import type { Layout } from '@jsonforms/core';
+import { deriveLabelForUISchemaElement, type Layout } from '@jsonforms/core';
 import {
   rendererProps,
   useJsonFormsLayout,
@@ -15,7 +21,6 @@ import {
   presentationUrl,
   presentationWarning,
   watchUIDiagnostics,
-  type UIDiagnostic,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { linkRelations } from '../util/linkRelations';
 
@@ -32,13 +37,10 @@ const link = computed(
       i18n?: string;
     },
 );
-const label = computed(() => {
-  const { i18n, label, href } = link.value;
-  const fallback = label ?? href ?? '';
-  return i18n
-    ? (t.value(`${i18n}.label`, fallback, { uischema: link.value }) ?? fallback)
-    : fallback;
-});
+const label = computed(
+  () =>
+    deriveLabelForUISchemaElement(link.value, t.value) ?? link.value.label ?? link.value.href ?? '',
+);
 const href = computed(() =>
   presentationUrl(link.value.href, layout.value.config?.jsonformsExtended?.security?.urlPolicy),
 );
@@ -53,16 +55,18 @@ const attributes = computed(() => {
   return { href: href.value, target: safeTarget, rel: linkRelations(rel, safeTarget === '_blank') };
 });
 
-watchUIDiagnostics(() => {
-  if (!layout.value.visible) return [];
-  const diagnostics: UIDiagnostic[] = [];
-  const { href: source, rel } = link.value;
-  if (source && !href.value)
-    diagnostics.push(
-      presentationWarning('link.urlPolicy', 'The link was blocked by the URL policy.'),
-    );
-  if (rel !== undefined && typeof rel !== 'string')
-    diagnostics.push(presentationWarning('link.relType', 'Link rel must be a string.'));
-  return diagnostics;
+const urlDiagnostic = computed(() => {
+  if (link.value.href && !href.value)
+    return presentationWarning('link.urlPolicy', 'The link was blocked by the URL policy.');
 });
+const relationDiagnostic = computed(() => {
+  const { rel } = link.value;
+  if (rel !== undefined && typeof rel !== 'string')
+    return presentationWarning('link.relType', 'Link rel must be a string.');
+});
+watchUIDiagnostics(() =>
+  layout.value.visible
+    ? [urlDiagnostic.value, relationDiagnostic.value].filter((warning) => warning !== undefined)
+    : [],
+);
 </script>

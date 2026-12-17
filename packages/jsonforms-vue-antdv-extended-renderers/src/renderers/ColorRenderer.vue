@@ -1,6 +1,7 @@
 <template>
   <ControlWrapper
-    v-bind="{ ...controlWrapper, errors: colorInput.error || controlWrapper.errors }"
+    v-bind="{ ...controlWrapper, errors }"
+    :feedback-id="feedbackId"
     :styles="styles"
     :applied-options="appliedOptions"
   >
@@ -10,16 +11,7 @@
       :invalid="!!colorInput.error || !!control.errors"
     >
       <div class="jsonforms-color-field">
-        <SharedColorPicker
-          :label="control.label"
-          :id="colorInput.textEntry ? undefined : `${control.id}-input`"
-          v-bind="colorInput.picker"
-          :clearable="clearable && !!colorInput.text"
-          @change="colorInput.changeColor"
-          @clear="colorInput.clear"
-          @focus="handleFocus"
-          @blur="handleBlur"
-        />
+        <ColorPicker v-bind="pickerProps" v-on="pickerEvents" />
         <Input
           v-if="colorInput.textEntry"
           :id="`${control.id}-input`"
@@ -28,8 +20,11 @@
           :disabled="colorInput.inputDisabled"
           :readonly="control.readonly"
           :placeholder="colorInput.placeholder"
-          v-bind="antdvProps('Input')"
-          :status="colorInput.error || control.errors ? 'error' : undefined"
+          :autofocus="colorInput.focusText"
+          v-bind="mergeProps(antdvProps('Input'), colorInput.textEvents)"
+          :status="errors ? 'error' : undefined"
+          :aria-invalid="!!errors"
+          :aria-describedby="feedbackId"
           :class="styles.control.input"
           :required="control.required"
           :allow-clear="clearable && colorInput.editable"
@@ -43,11 +38,11 @@
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue';
+import { mergeProps } from 'vue';
+import ColorPicker from '../components/ColorPicker.vue';
 import {
   InputAdornmentFrame,
-  SharedColorPicker,
-  useColorInput,
+  useColorControl,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
   ControlWrapper,
@@ -60,20 +55,11 @@ import { Input } from 'ant-design-vue';
 
 const props = defineProps(rendererProps<ControlElement>());
 const clearValue = determineClearValue('');
-const {
-  control,
-  controlWrapper,
-  styles,
-  appliedOptions,
-  clearable,
-  antdvProps,
-  onChange,
-  handleFocus,
-  handleBlur,
-} = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
-const colorInput = reactive(useColorInput(control, appliedOptions, onChange, clearValue));
-function flushAndBlur() {
-  colorInput.flush();
-  handleBlur();
-}
+const binding = useAntdvControl(useJsonFormsControl(props as RendererProps<ControlElement>));
+const { control, controlWrapper, styles, appliedOptions, clearable, antdvProps, handleFocus } =
+  binding;
+const { colorInput, errors, feedbackId, pickerProps, pickerEvents, flushAndBlur } = useColorControl(
+  binding,
+  clearValue,
+);
 </script>

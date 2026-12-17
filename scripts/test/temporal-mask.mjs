@@ -32,9 +32,7 @@ const profiles = {
 };
 
 export async function testTemporalMask(page, tag) {
-  const presentations = tag.endsWith('vuetify')
-    ? ['control', 'table', 'ag-grid']
-    : ['control', 'table'];
+  const presentations = ['control', 'table', 'ag-grid'];
   for (const [format, profile] of Object.entries(profiles)) {
     for (const presentation of presentations) {
       await verifyMask(page, tag, format, profile, presentation);
@@ -46,7 +44,10 @@ async function verifyMask(page, tag, format, profile, presentation) {
   const table = presentation !== 'control';
   const schema = {
     type: 'object',
-    properties: { guided: { type: 'string', format }, raw: { type: 'string', format } },
+    properties: {
+      guided: { type: 'string', format, i18n: 'schedule.guided' },
+      raw: { type: 'string', format },
+    },
   };
   const initial = { guided: profile.initial, raw: profile.initial };
   const options = {
@@ -56,6 +57,8 @@ async function verifyMask(page, tag, format, profile, presentation) {
   const form = await mountTemplateForm(page, tag, {
     schema: table ? { type: 'array', items: schema } : schema,
     data: table ? [initial] : initial,
+    locale: 'en',
+    translations: { bg: { 'schedule.guided.label': 'Планиран час' } },
     uischema: table
       ? {
           type: 'Control',
@@ -63,6 +66,7 @@ async function verifyMask(page, tag, format, profile, presentation) {
           options: {
             table: true,
             variant: presentation === 'ag-grid' ? presentation : undefined,
+            columnDefs: [{ field: 'guided' }, { field: 'raw', headerName: 'Raw schedule' }],
             cells: options,
           },
         }
@@ -79,6 +83,13 @@ async function verifyMask(page, tag, format, profile, presentation) {
     form.evaluate((el, table) => (table ? el.latestData[0] : el.latestData), table);
   try {
     const guided = form.getByPlaceholder(options.guided.placeholder, { exact: true });
+    if (table) {
+      await guided.and(form.getByLabel('Guided', { exact: true })).waitFor({ timeout: 8000 });
+      await form.evaluate((el) => (el.locale = 'bg'));
+      await guided.and(form.getByLabel('Планиран час', { exact: true })).waitFor({ timeout: 8000 });
+      await form.getByLabel('Raw schedule', { exact: true }).waitFor({ timeout: 8000 });
+      await form.evaluate((el) => (el.locale = 'en'));
+    }
     await guided.click();
     await guided.fill(profile.partial);
     assert.equal(

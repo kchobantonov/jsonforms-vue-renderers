@@ -1,5 +1,9 @@
 <template>
-  <section tabindex="-1" class="jsonforms-shadcn-additional-properties" :data-embedded="embedded">
+  <FieldGroup
+    tabindex="-1"
+    class="jsonforms-shadcn-additional-properties"
+    :data-embedded="embedded"
+  >
     <Alert v-if="editor.rejectedProperties.length" variant="destructive">
       <AlertTitle>
         <CircleAlertIcon :size="16" aria-hidden="true" />
@@ -37,7 +41,7 @@
       </Field>
       <Button
         type="button"
-        class="jsonforms-shadcn-button jsonforms-shadcn-button-primary jsonforms-shadcn-additional-properties-add"
+        class="jsonforms-shadcn-additional-properties-add"
         :disabled="editor.addPropertyDisabled"
         :aria-label="t('additionalProperties.add', 'Add property')"
         title="Add property"
@@ -68,7 +72,8 @@
         <div v-if="control.enabled" class="jsonforms-shadcn-additional-properties-actions">
           <Button
             type="button"
-            class="jsonforms-shadcn-button jsonforms-shadcn-button-ghost jsonforms-shadcn-button-icon jsonforms-shadcn-button-icon-xs"
+            variant="ghost"
+            size="icon-xs"
             :aria-label="t('additionalProperties.rename', 'Rename property')"
             :disabled="!editor.canRename(element.name)"
             title="Rename property"
@@ -78,7 +83,8 @@
           </Button>
           <Button
             type="button"
-            class="jsonforms-shadcn-button jsonforms-shadcn-button-danger jsonforms-shadcn-button-icon jsonforms-shadcn-button-icon-xs"
+            variant="destructive"
+            size="icon-xs"
             :disabled="!editor.canDelete(element.name)"
             :aria-label="t('additionalProperties.delete', 'Remove property')"
             title="Remove property"
@@ -135,7 +141,7 @@
       </DialogContent>
     </Dialog>
     <CollectionRemoveDialog :removal="editor.deleteDialog" />
-  </section>
+  </FieldGroup>
 </template>
 
 <script setup lang="ts">
@@ -158,7 +164,7 @@ import {
   DialogTitle,
 } from '@jsonforms-vue-shadcn-ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@jsonforms-vue-shadcn-ui/alert';
-import { Field, FieldError, FieldLabel } from '@jsonforms-vue-shadcn-ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@jsonforms-vue-shadcn-ui/field';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { IsDynamicPropertyContext } from '../../util';
 

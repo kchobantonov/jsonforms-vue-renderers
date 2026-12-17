@@ -13,10 +13,13 @@
         <Button
           type="primary"
           :class="styles.arrayList.addButton"
-          :disabled="collection.addDisabled"
-          :aria-label="control.translations.addAriaLabel"
-          :title="control.translations.addTooltip"
-          v-bind="antdvProps('AddButton')"
+          v-bind="
+            arrayAddButtonProps(
+              control.translations,
+              collection.addDisabled,
+              antdvProps('AddButton'),
+            )
+          "
           @click="collection.add"
           ><PlusOutlined
         /></Button>
@@ -41,7 +44,9 @@
               <Avatar v-if="!appliedOptions.hideAvatar" :size="28" data-array-item-avatar>
                 {{ index + 1 }}
               </Avatar>
-              <span :class="styles.arrayList.itemLabel">{{ childLabelForIndex(index) }}</span>
+              <Typography.Text :class="styles.arrayList.itemLabel" ellipsis style="min-width: 0">
+                {{ childLabelForIndex(index) }}
+              </Typography.Text>
               <ContainerValidationIndicator
                 :element="collection.foundUISchema"
                 :path="composePaths(control.path, String(index))"
@@ -57,7 +62,7 @@
               @click.stop
             />
           </template>
-          <div :class="styles.arrayList.itemContent">
+          <div :class="styles.arrayList.itemContent" data-array-item-content>
             <ListItemDetail
               :control="control"
               :schema="collection.itemEditorSchema"
@@ -68,7 +73,12 @@
           </div>
         </CollapsePanel>
       </Collapse>
-      <Empty v-else :class="styles.arrayList.noData" :image="Empty.PRESENTED_IMAGE_SIMPLE" />
+      <Empty
+        v-else
+        :class="styles.arrayList.noData"
+        :image="Empty.PRESENTED_IMAGE_SIMPLE"
+        :description="control.translations.noDataMessage"
+      />
       <CollectionPager
         v-bind="collection.pagerProps"
         @page="collection.goToPage"
@@ -93,11 +103,23 @@ import {
   ArrayPanelBody,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  arrayAddButtonProps,
+  useArrayPanelState,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { composePaths, type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { PlusOutlined } from '@ant-design/icons-vue';
-import { Avatar, Button, Card, Collapse, CollapsePanel, Empty, Space } from 'ant-design-vue';
+import {
+  Avatar,
+  Button,
+  Card,
+  Collapse,
+  CollapsePanel,
+  Empty,
+  Space,
+  Typography,
+} from 'ant-design-vue';
 import { computed, proxyRefs, ref, type ComponentPublicInstance } from 'vue';
 import { useAntdvArrayControl } from '../util';
 
@@ -131,18 +153,13 @@ const collection = proxyRefs(model);
 </script>
 
 <style scoped>
-.array-list-item-header {
+[data-array-item] {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
 }
-.array-list-item-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.array-list-item-content {
+[data-array-item-content] {
   padding-block: 0.5rem;
 }
 </style>

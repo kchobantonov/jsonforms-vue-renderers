@@ -19,11 +19,11 @@
             ref="input"
             :id="inputId(control)"
             :class="controlBinding?.styles.control.input"
-            :disabled="isReadonlyInputDisabled(control)"
-            :readonly="control.readonly"
             :autofocus="appliedOptions.focus"
             :placeholder="appliedOptions.placeholder"
             v-bind="shadcnProps('NumberInput')"
+            :disabled="disabled"
+            :readonly="readonly"
             type="text"
             role="spinbutton"
             :inputmode="integer ? 'numeric' : 'decimal'"
@@ -35,7 +35,11 @@
                 errors && !asCell ? control.id + '-error' : undefined,
               )
             "
-            :aria-label="appliedOptions.hideLabel ? controlBinding?.control.value.label : undefined"
+            :aria-label="
+              shadcnProps('NumberInput')['aria-label'] ??
+              cellLabel ??
+              (appliedOptions.hideLabel ? controlBinding?.control.value.label : undefined)
+            "
             :aria-required="controlBinding?.controlWrapper.value.required"
             :aria-valuenow="valueNow"
             :aria-valuetext="error ? text : undefined"
@@ -94,8 +98,8 @@
 <script setup lang="ts">
 import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  isReadonlyInputDisabled,
   useControlOrCell,
+  useControlOrCellWrapper,
   useNumberControlInput,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { type ControlElement } from '@jsonforms/core';
@@ -106,7 +110,7 @@ import { ChevronDownIcon, ChevronUpIcon, InfoIcon } from '@lucide/vue';
 import ActionTooltip from '../components/ActionTooltip.vue';
 import CellContent from '../cells/CellContent.vue';
 import { useShadcnCell } from '../cells/common';
-import { computed, useTemplateRef } from 'vue';
+import { useTemplateRef } from 'vue';
 import { determineClearValue, useShadcnControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import ClearableField from './ClearableField.vue';
@@ -119,15 +123,11 @@ const { binding, controlBinding, control } = useControlOrCell(
   useShadcnControl,
   useShadcnCell,
 );
-const wrapper = props.asCell ? CellContent : ControlWrapper;
-const wrapperProps = computed(() =>
-  controlBinding
-    ? {
-        ...controlBinding.controlWrapper.value,
-        styles: controlBinding.styles,
-        appliedOptions: controlBinding.appliedOptions.value,
-      }
-    : {},
+const { wrapper, wrapperProps } = useControlOrCellWrapper(
+  props,
+  { control: ControlWrapper, cell: CellContent, passFocus: false },
+  controlBinding,
+  binding.appliedOptions,
 );
 const { clearable, appliedOptions, shadcnProps, onChange, handleFocus, handleBlur } = binding;
 const input = useTemplateRef<InstanceType<typeof Input>>('input');
@@ -136,8 +136,11 @@ const {
   error,
   errors,
   cellErrorId,
+  cellLabel,
   integer,
   editable,
+  disabled,
+  readonly,
   valueNow,
   step,
   change,
@@ -150,6 +153,7 @@ const {
   onChange,
   determineClearValue(0),
   () => props.asCell,
+  () => shadcnProps('NumberInput'),
 );
 
 function clearAndFocus() {

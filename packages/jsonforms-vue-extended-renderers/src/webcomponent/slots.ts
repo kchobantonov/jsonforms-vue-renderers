@@ -49,6 +49,17 @@ export const defaultSlotRules: SlotRules = {
   },
 };
 
+function slotViolation(tagName: string, slotName: string, { allow, deny }: SlotRule) {
+  const tag = tagName.toLowerCase();
+  if (DANGEROUS_TAGS.includes(tagName)) {
+    return `Security violation: <${tag}> is not allowed in any slot. Element removed.`;
+  }
+  if (deny?.includes(tagName)) return `Denied: <${tag}> removed from "${slotName}".`;
+  if (allow && !allow.includes(tagName)) {
+    return `Consider using ${allow.join(', ')} tags for ${slotName} slot`;
+  }
+}
+
 /**
  * Validate the elements currently assigned to a slot, removing any that violate
  * the global dangerous-tag list or the slot's allow/deny rules. Exported so it
@@ -61,28 +72,12 @@ export const enforceSlotRules = (
   const rule = rules[slot.name];
   if (!rule) return;
 
-  slot.assignedElements().forEach((el) => {
-    if (DANGEROUS_TAGS.includes(el.tagName)) {
-      console.error(
-        `Security violation: <${el.tagName.toLowerCase()}> is not allowed in any slot. Element removed.`,
-      );
-      el.remove();
-      return;
-    }
-
-    // Deny list check (highest priority)
-    if (rule.deny && rule.deny.includes(el.tagName)) {
-      console.error(`Denied: <${el.tagName.toLowerCase()}> removed from "${slot.name}".`);
-      el.remove();
-      return;
-    }
-
-    if (rule.allow && !rule.allow.includes(el.tagName)) {
-      console.error(`Consider using ${rule.allow.join(', ')} tags for ${slot.name} slot`);
-      el.remove();
-      return;
-    }
-  });
+  for (const element of slot.assignedElements()) {
+    const violation = slotViolation(element.tagName, slot.name, rule);
+    if (!violation) continue;
+    console.error(violation);
+    element.remove();
+  }
 };
 
 /**

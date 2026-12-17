@@ -37,6 +37,7 @@ export const useAntdvCell = <
   const {
     change: changeEmitter,
     flush,
+    cancel,
     pendingValue,
   } = useDeferredChange(input.cell, input.handleChange, debounceWait);
 
@@ -74,6 +75,7 @@ export const useAntdvCell = <
     clearable,
     handleBlur,
     flushTextChange: flush,
+    cancelTextChange: cancel,
     pendingValue,
     handleFocus,
     isFocused,

@@ -245,12 +245,68 @@ async function testValidityWithoutDataChange(page, tag) {
 }
 
 export async function testReadonlyValidity(page, tag) {
+  await testNativeTextPermissions(page, tag);
   await testVuetifyTextReplacement(page, tag);
   await testInheritedObjectReadonly(page, tag);
   await testReadonlySources(page, tag, false);
   await testReadonlySources(page, tag, true);
   await testQueuedPermission(page, tag);
   await testValidityWithoutDataChange(page, tag);
+}
+
+export async function testNativeTextPermissions(page, tag) {
+  for (const presentation of [{}, { multi: true }, { suggestion: ['Initial', 'Other'] }]) {
+    const uischema = { ...control, options: presentation };
+    const form = await mountTemplateForm(page, tag, {
+      schema,
+      uischema,
+      data: { note: 'Initial' },
+    });
+    const field = form.locator('input:not([type="hidden"]), textarea');
+    const setPermissions = (native, readonly = false, queuedText) =>
+      form.evaluate(
+        (el, { native, readonly, uischema, queuedText }) => {
+          if (queuedText !== undefined) {
+            const input = el.shadowRoot.querySelector('input:not([type="hidden"]), textarea');
+            input.focus();
+            input.value = queuedText;
+            input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+          }
+          el.readonly = readonly;
+          el.uischema = {
+            ...uischema,
+            options: {
+              ...uischema.options,
+              antdv: { Input: native, TextArea: native, AutoComplete: native },
+              shadcn: { Input: native, Textarea: native },
+              vuetify: { 'v-text-field': native, 'v-textarea': native, 'v-combobox': native },
+            },
+          };
+        },
+        { native, readonly, uischema, queuedText },
+      );
+    try {
+      await field.waitFor();
+      await setPermissions({ readonly: false, disabled: false }, true);
+      const noneditable = field.and(form.locator('[readonly], :disabled'));
+      await noneditable.waitFor({ timeout: 5000 });
+      assert.equal(await form.getByRole('button', { name: 'Clear value' }).count(), 0);
+
+      await setPermissions({});
+      await field.and(form.locator(':enabled:not([readonly])')).waitFor({ timeout: 5000 });
+      await setPermissions({ disabled: true }, false, 'Queued edit');
+      await field.and(form.locator(':disabled')).waitFor({ timeout: 5000 });
+      assert.equal(await field.inputValue(), 'Initial');
+      assert.equal(await form.getByRole('button', { name: 'Clear value' }).count(), 0);
+      assert.deepEqual(await form.evaluate((el) => el.latestData), { note: 'Initial' });
+      await setPermissions({ readonly: true });
+      await noneditable.waitFor({ timeout: 5000 });
+      assert.equal(await form.getByRole('button', { name: 'Clear value' }).count(), 0);
+      assert.equal(await field.inputValue(), 'Initial');
+    } finally {
+      await form.evaluate((el) => el.remove());
+    }
+  }
 }
 
 async function testInheritedObjectReadonly(page, tag) {

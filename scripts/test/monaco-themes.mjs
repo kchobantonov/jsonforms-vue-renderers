@@ -422,7 +422,11 @@ export async function testMonacoSizing(page, tag) {
         {
           type: 'Control',
           scope: '#/properties/dynamic',
-          options: { format: 'code', monaco: { autoGrow: true, minRows: 3, maxRows: 6, options } },
+          options: {
+            format: 'code',
+            vuetify: { 'v-monaco-editor': { counter: 20, persistentCounter: true } },
+            monaco: { autoGrow: true, minRows: 3, maxRows: 6, options },
+          },
         },
         {
           type: 'Control',
@@ -454,6 +458,13 @@ export async function testMonacoSizing(page, tag) {
   };
   await waitForRows(dynamic, 3);
   await waitForRows(fixed, 2);
+  const checkCounter = async (text, overLimit) => {
+    if (!tag.endsWith('vuetify')) return;
+    const counter = form.locator('.v-counter').filter({ hasText: `${text.length} / 20` });
+    await counter.waitFor();
+    assert.equal(await counter.evaluate((el) => el.classList.contains('text-error')), overLimit);
+  };
+  await checkCounter(data.dynamic, false);
   await page.waitForFunction(
     (name) =>
       [...document.querySelectorAll(name)].at(-1)?.latestData?.fixed?.includes('"enabled": true'),
@@ -463,9 +474,11 @@ export async function testMonacoSizing(page, tag) {
   const lines = Array.from({ length: 10 }, (_, index) => `line ${index + 1}`).join('\n');
   await replaceJson(page, dynamic, lines);
   await waitForRows(dynamic, 6);
+  await checkCounter(lines, true);
   assert.equal(await fixed.evaluate(height), fixedHeight);
   await replaceJson(page, dynamic, 'one short line');
   await waitForRows(dynamic, 3);
+  await checkCounter('one short line', false);
   assert.equal(await fixed.evaluate(height), fixedHeight);
 
   const maximize = form.getByRole('button', { name: 'Maximize code editor' }).first();
@@ -552,9 +565,10 @@ export async function testMonacoFullscreen(page, tag) {
     await input.elementHandle(),
   );
 
-  await input.press('Escape');
+  await restore.press('Escape');
   await restore.waitFor({ state: 'hidden' });
   await expand.waitFor();
+  await input.and(page.locator(':focus')).waitFor({ timeout: 3500 });
   assert.equal(await editor.getAttribute('data-jsonforms-monaco-palette'), instance);
   assert.equal((await lines.textContent()).trim(), invalidDraft);
   assert.deepEqual(await form.evaluate((el) => el.latestData), initial);
@@ -564,6 +578,7 @@ export async function testMonacoFullscreen(page, tag) {
 }
 
 export async function testVuetifyMonacoUnavailable(page, tag, baseUrl) {
+  if (!tag.endsWith('-vuetify')) return;
   let blocked = false;
   await page.route(/\/chunks\/VMonacoEditor-[^/]+\.js$/, async (route) => {
     blocked = true;
@@ -583,8 +598,13 @@ export async function testVuetifyMonacoUnavailable(page, tag, baseUrl) {
     data: initial,
     translations: { bg: { 'editor.loadError': 'Редакторът не е зареден' } },
   });
-  await form.getByRole('alert').filter({ hasText: 'Редакторът не е зареден' }).waitFor();
+  const alert = form.getByRole('alert').and(form.locator('.v-alert'));
+  await alert.filter({ hasText: 'Редакторът не е зареден' }).waitFor();
   assert.equal(blocked, true);
   assert.equal(await form.locator('.monaco-editor').count(), 0);
+  assert.equal(await form.getByRole('button', { name: /maximize/i }).count(), 0);
+  assert.deepEqual(await form.evaluate((el) => el.latestData), initial);
+  await form.evaluate((el) => (el.locale = 'en'));
+  await alert.filter({ hasText: 'Code editor could not be loaded.' }).waitFor();
   assert.deepEqual(await form.evaluate((el) => el.latestData), initial);
 }

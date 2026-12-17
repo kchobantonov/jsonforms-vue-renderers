@@ -82,6 +82,8 @@
     "@chobantonov/jsonforms-vue-renderer-common": "workspace:*",
     "@types/lodash": "catalog:",
     "@vue/compiler-dom": "catalog:",
+    "ag-grid-community": "catalog:",
+    "ag-grid-vue3": "catalog:",
     "ajv-formats": "catalog:"
   }
 }

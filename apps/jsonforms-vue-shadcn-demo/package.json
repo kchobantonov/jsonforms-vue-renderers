@@ -23,7 +23,6 @@
     "@chobantonov/jsonforms-vue-shadcn-webcomponent": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
-    "@internationalized/date": "catalog:",
     "@lucide/vue": "catalog:",
     "ajv": "catalog:",
     "ajv-keywords": "catalog:",
@@ -31,6 +30,7 @@
     "vue": "catalog:"
   },
   "devDependencies": {
+    "@chobantonov/jsonforms-vue-shadcn-ui": "workspace:*",
     "vite-plugin-node-polyfills": "catalog:"
   }
 }

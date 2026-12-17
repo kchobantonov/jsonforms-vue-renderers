@@ -11,8 +11,16 @@ dayjs.extend(utcPlugin);
 dayjs.extend(timezonePlugin);
 dayjs.extend(durationPlugin);
 
+type Provider = (input: Record<string, unknown>) => unknown;
+
+function runSynchronousProvider(evaluate: Provider, args: Record<string, unknown>) {
+  const result = evaluate(args);
+  if (!(result instanceof Promise)) return result;
+  void result.catch(() => undefined);
+  throw new Error('The dynamic default must return a value synchronously.');
+}
+
 export const dynamic = (args: Record<string, unknown> | undefined) => {
-  type Provider = (input: Record<string, unknown>) => unknown;
   let evaluate: Provider | undefined;
   return () => {
     if (!allowsValidatorScript()) {
@@ -27,12 +35,7 @@ export const dynamic = (args: Record<string, unknown> | undefined) => {
       if (!args || typeof source !== 'string' || !source.trim())
         throw new Error('The dynamic default requires a function expression.');
       evaluate ??= new Function('args', `return (${source}\n)(args);`) as Provider;
-      const result = evaluate(args);
-      if (result instanceof Promise) {
-        void result.catch(() => undefined);
-        throw new Error('The dynamic default must return a value synchronously.');
-      }
-      return result;
+      return runSynchronousProvider(evaluate, args);
     } catch (error) {
       reportProviderIssue(
         'validator.providerFailed',

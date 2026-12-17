@@ -40,6 +40,7 @@ export const useShadcnCell = <
   const {
     change: changeEmitter,
     flush,
+    cancel,
     pendingValue,
   } = useDeferredChange(input.cell, input.handleChange, debounceWait);
 
@@ -66,6 +67,7 @@ export const useShadcnCell = <
     clearable,
     handleBlur,
     flushTextChange: flush,
+    cancelTextChange: cancel,
     pendingValue,
     handleFocus,
     isFocused,

@@ -30,10 +30,13 @@ function asSeconds(clock: string | undefined, fallback: number) {
 
 export function useAntdvClockPicker(
   control: Readonly<Ref<{ path: string; schema: JsonSchema }>>,
-  options: Readonly<Ref<{ ampm?: boolean; restrict?: boolean; views?: unknown }>>,
+  options: Readonly<
+    Ref<{ ampm?: boolean; restrict?: boolean; views?: unknown; timeSaveFormat?: string }>
+  >,
   formats: Readonly<Ref<string>>,
   mode: ClockPickerMode,
   nativeOptions: () => NativeOptions,
+  saveFormat?: Readonly<Ref<string>>,
 ) {
   const views = computed(() => explicitClockViews(options.value.views));
   const columns = computed(() => ({
@@ -47,6 +50,8 @@ export function useAntdvClockPicker(
     options,
     mode,
     () => !!views.value || columns.value.showSecond,
+    saveFormat,
+    formats,
   );
   function disabledDate(date: Dayjs) {
     return (

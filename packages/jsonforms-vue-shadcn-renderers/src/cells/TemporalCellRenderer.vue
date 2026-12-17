@@ -7,7 +7,7 @@
       :schema="cell.schema"
       :id="inputId(cell)"
       :path="cell.path"
-      :input-props="shadcnProps('Input')"
+      :input-props="inputProps"
       :disabled="isReadonlyInputDisabled(cell)"
       :readonly="cell.readonly"
       :clearable="clearable"
@@ -19,7 +19,10 @@
   </CellContent>
 </template>
 <script setup lang="ts">
-import { isReadonlyInputDisabled } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  isReadonlyInputDisabled,
+  useTableCellLabel,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
 import TemporalPicker from '../components/TemporalPicker.vue';
@@ -31,6 +34,7 @@ import { determineClearValue } from '../util';
 import CellContent from './CellContent.vue';
 import { inputId, useShadcnCell } from './common';
 import type { PropType } from 'vue';
+import { computed } from 'vue';
 
 const props = defineProps({
   ...rendererProps<ControlElement>(),
@@ -43,4 +47,9 @@ const { cell, appliedOptions, clearable, handleBlur, handleFocus, onChange, shad
     (value) => value || clearValue,
   );
 const pickerOptions = useTemporalPickerOptions(props.mode, appliedOptions);
+const tableCellLabel = useTableCellLabel();
+const inputProps = computed(() => ({
+  'aria-label': tableCellLabel() ?? cell.value.schema.title,
+  ...shadcnProps('Input'),
+}));
 </script>

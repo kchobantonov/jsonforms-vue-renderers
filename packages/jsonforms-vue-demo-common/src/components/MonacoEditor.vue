@@ -1,24 +1,21 @@
-<template><div ref="container" class="monaco-host" /></template>
+<template><div ref="container" class="monaco-host" dir="ltr" /></template>
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import monaco from '../app/monaco';
+import { useDemoMonacoPalette } from '../app/useDemoMonacoPalette';
 
-const props = withDefaults(
-  defineProps<{ modelValue: string; language?: string; dark?: boolean }>(),
-  { language: 'json', dark: false },
-);
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
+const props = withDefaults(defineProps<{ model: monaco.editor.ITextModel; dark?: boolean }>(), {
+  dark: false,
+});
 const container = ref<HTMLElement>();
+const attachPalette = useDemoMonacoPalette(() => props.dark);
 let editor: monaco.editor.IStandaloneCodeEditor | undefined;
-let subscription: monaco.IDisposable | undefined;
 let observer: ResizeObserver | undefined;
 
 onMounted(() => {
   editor = monaco.editor.create(container.value!, {
-    value: props.modelValue,
-    language: props.language,
-    theme: props.dark ? 'vs-dark' : 'vs',
+    model: props.model,
     automaticLayout: true,
     minimap: { enabled: false },
     formatOnPaste: true,
@@ -27,25 +24,16 @@ onMounted(() => {
     fontSize: 13,
     scrollBeyondLastLine: false,
   });
-  subscription = editor.onDidChangeModelContent(() =>
-    emit('update:modelValue', editor!.getValue()),
-  );
+  attachPalette(editor.getDomNode());
   observer = new ResizeObserver(() => nextTick(() => editor?.layout()));
   observer.observe(container.value!);
 });
 
 watch(
-  () => props.modelValue,
-  (value) => {
-    if (editor && editor.getValue() !== value) editor.setValue(value);
-  },
-);
-watch(
-  () => props.dark,
-  (dark) => monaco.editor.setTheme(dark ? 'vs-dark' : 'vs'),
+  () => props.model,
+  (model) => editor?.setModel(model),
 );
 onBeforeUnmount(() => {
-  subscription?.dispose();
   editor?.dispose();
   editor = undefined;
   observer?.disconnect();

@@ -15,6 +15,7 @@
       v-else
       ref="container"
       class="jsonforms-monaco-editor__surface"
+      dir="ltr"
       :aria-disabled="disabled || undefined"
     />
     <p v-if="operationFailed" role="alert" class="jsonforms-monaco-editor__message">
@@ -57,7 +58,9 @@ import type * as Monaco from 'monaco-editor';
 import { captureMonacoInitialFocus } from '../monaco/initialFocus';
 import {
   observeMonacoRowMetrics,
+  resolveMonacoInteraction,
   resolveMonacoRowCount,
+  setMonacoValuePreservingView,
   runMonacoInitActions,
 } from '../renderers/monaco';
 import { useMonacoJsonSchema } from '../util/monacoJsonSchema';
@@ -183,16 +186,20 @@ const findDarkAncestor = (element: Element): boolean => {
   return false;
 };
 
+const prefersDarkColorScheme = (colorScheme: string, preferredDark: boolean) => {
+  const schemes = colorScheme.trim().split(/\s+/);
+  if (schemes.includes('light')) return schemes.includes('dark') && preferredDark;
+  if (schemes.includes('dark')) return true;
+};
+
 const isDark = () => {
-  const preferredDark = mediaQuery?.matches ?? false;
+  const preferredDark = Boolean(mediaQuery?.matches);
   const element = root.value;
   if (!element) return preferredDark;
-  const schemes = getComputedStyle(element).colorScheme.trim().split(/\s+/);
-  const light = schemes.includes('light');
-  const dark = schemes.includes('dark');
-  if (light && dark) return preferredDark;
-  if (light || dark) return dark;
-  return findDarkAncestor(element) || preferredDark;
+  return (
+    prefersDarkColorScheme(getComputedStyle(element).colorScheme, preferredDark) ??
+    (findDarkAncestor(element) || preferredDark)
+  );
 };
 
 const syncTheme = () => {
@@ -211,6 +218,7 @@ const observeThemeSources = () => {
 };
 
 const toggleMaximized = () => {
+  if (props.disabled && !maximized.value) return;
   maximized.value = !maximized.value;
   void nextTick(() => {
     editor?.layout();
@@ -222,8 +230,7 @@ const handleKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && maximized.value) {
     event.preventDefault();
     event.stopPropagation();
-    maximized.value = false;
-    void nextTick(() => editor?.layout());
+    toggleMaximized();
   }
 };
 
@@ -232,9 +239,7 @@ function currentEditorOptions() {
     placeholder: props.placeholder || undefined,
     ...props.options,
     automaticLayout: true,
-    readOnly: props.readonly || props.disabled || props.options.readOnly,
-    domReadOnly: props.disabled || props.options.domReadOnly,
-    tabIndex: props.disabled ? -1 : (props.options.tabIndex ?? 0),
+    ...resolveMonacoInteraction(props.disabled, props.readonly, props.options),
     ariaLabel: props.options.ariaLabel || messages.value.label,
   };
 }
@@ -315,7 +320,7 @@ watch(
     if (!editor || editor.getValue() === value) return;
     syncingModel = true;
     try {
-      editor.setValue(value);
+      setMonacoValuePreservingView(editor, value);
     } finally {
       syncingModel = false;
     }

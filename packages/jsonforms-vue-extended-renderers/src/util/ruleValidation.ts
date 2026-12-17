@@ -7,16 +7,30 @@ import type {
   UISchemaElement,
   ValidateFunctionCondition,
 } from '@jsonforms/core';
-import { evalEnablement, evalReadonly, evalVisibility, RuleEffect } from '@jsonforms/core';
+import {
+  evalEnablement,
+  evalReadonly,
+  evalVisibility,
+  resolveData,
+  RuleEffect,
+  toDataPathSegments,
+  type ValidateFunctionContext,
+} from '@jsonforms/core';
 import { useJsonForms } from '@jsonforms/vue';
 import cloneDeep from 'lodash/cloneDeep';
 import { inject, toRaw } from 'vue';
 import {
-  presentationWarning,
+  readSegments,
   UIDiagnosticKey,
   type UIDiagnostic,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import { detachedRuleData, guardSerializedRule, serializedRuleScript } from './serializedRule';
+import {
+  detachedRuleData,
+  guardRulePredicate,
+  requireBooleanRuleResult,
+  RuleSchemaError,
+  serializedRuleScript,
+} from './rulePredicate';
 import { runWithValidatorPolicy } from '../core/validatorPolicy';
 import { formRuleValidator } from './ruleValidator';
 
@@ -45,10 +59,32 @@ function hasSerializedCondition(condition: Condition): boolean {
     : 'validate' in condition && typeof condition.validate === 'string';
 }
 
+function preserveLiteralScope(condition: Condition): Condition {
+  if (!('scope' in condition) || typeof condition.scope !== 'string') return condition;
+  const segments = toDataPathSegments(condition.scope);
+  if (!segments[0]?.startsWith('[') && !segments.some((key) => key === '' || key.includes('.')))
+    return condition;
+
+  // Core flattens the authored scope into a dotted data path. Read the exact
+  // pointer members relative to the current renderer path for these scopes.
+  const scopedValue = ({ fullData, path }: ValidateFunctionContext) =>
+    readSegments(resolveData(fullData, path ?? ''), segments);
+  if (condition.type === 'LEAF' && 'expectedValue' in condition) {
+    return { scope: '#', validate: (context) => scopedValue(context) === condition.expectedValue };
+  }
+  if ('validate' in condition && typeof condition.validate === 'function') {
+    return {
+      ...condition,
+      scope: '#',
+      validate: (context) => condition.validate({ ...context, data: scopedValue(context) }),
+    };
+  }
+  return condition;
+}
+
 function createRuleResolver(form: JsonFormsSubStates, report: Report) {
   const preparedNodes = new WeakSet<UISchemaElement>();
   const preparedConditions = new WeakSet<Condition>();
-  const failures = new WeakMap<Condition, string>();
   const validateRule = formRuleValidator(form);
 
   function protectSchema(condition: SchemaBasedCondition): ValidateFunctionCondition {
@@ -58,29 +94,26 @@ function createRuleResolver(form: JsonFormsSubStates, report: Report) {
       validate: ({ data, config }) => {
         if (data === undefined && failWhenUndefined) return false;
         try {
-          const valid = runWithValidatorPolicy(
+          return runWithValidatorPolicy(
             config,
             () => validateRule(schema, cloneDeep(data)),
             report,
           );
-          failures.delete(condition);
-          return valid;
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          if (failures.get(condition) !== message) {
-            failures.set(condition, message);
-            report(presentationWarning('rule.validationFailed', message));
-          }
-          return false;
+          throw new RuleSchemaError(error instanceof Error ? error.message : String(error));
         }
       },
     };
   }
 
-  function protectFunction(condition: ValidateFunctionCondition): ValidateFunctionCondition {
+  function protectFunction(
+    condition: ValidateFunctionCondition,
+    evaluate: (context: Parameters<ValidateFunctionCondition['validate']>[0]) => unknown,
+  ): ValidateFunctionCondition {
     return {
       ...condition,
-      validate: (context) => condition.validate(detachedRuleData(context)),
+      validate: (context) =>
+        requireBooleanRuleResult(evaluate.call(condition, detachedRuleData(context))),
     };
   }
 
@@ -88,7 +121,7 @@ function createRuleResolver(form: JsonFormsSubStates, report: Report) {
     const raw = toRaw(condition);
     if (preparedConditions.has(raw)) return condition;
     const original = originalConditions.get(raw) ?? condition;
-    const protectedCondition = isolateCondition(original);
+    const protectedCondition = preserveLiteralScope(isolateCondition(original));
     if (protectedCondition !== original) {
       preparedConditions.add(protectedCondition);
       originalConditions.set(protectedCondition, original);
@@ -106,9 +139,9 @@ function createRuleResolver(form: JsonFormsSubStates, report: Report) {
     if (condition.type === 'LEAF') return condition;
     if ('schema' in condition) return protectSchema(condition);
     if ('validate' in condition && typeof condition.validate === 'function')
-      return protectFunction(condition);
+      return protectFunction(condition, condition.validate);
     if ('validate' in condition && typeof condition.validate === 'string') {
-      return protectFunction({ ...condition, validate: serializedRuleScript(condition.validate) });
+      return protectFunction(condition, serializedRuleScript(condition.validate));
     }
     return condition;
   }
@@ -118,13 +151,11 @@ function createRuleResolver(form: JsonFormsSubStates, report: Report) {
     if (!rule) return undefined;
     const authored = originalConditions.get(toRaw(rule.condition)) ?? rule.condition;
     const condition = transformCondition(authored);
-    if (!hasSerializedCondition(authored)) {
-      return condition === rule.condition ? rule : { ...rule, condition };
-    }
+    if (condition === rule.condition) return rule;
     // Let JSON Forms evaluate the original scopes and group short-circuiting.
     // Guard the entire rule so a blocked predicate cannot enable an inverse rule.
     const predicate = { ...node, rule: { ...rule, condition } };
-    const validate = guardSerializedRule(
+    const validate = guardRulePredicate(
       rule.effect,
       ({ fullData, path, config }) => {
         const ajv = form.core?.ajv;
@@ -132,6 +163,7 @@ function createRuleResolver(form: JsonFormsSubStates, report: Report) {
         return evaluateRule[rule.effect](predicate, fullData, path ?? '', ajv, config);
       },
       report,
+      hasSerializedCondition(authored),
     );
     const guarded = { scope: '#', validate };
     originalConditions.set(guarded, authored);

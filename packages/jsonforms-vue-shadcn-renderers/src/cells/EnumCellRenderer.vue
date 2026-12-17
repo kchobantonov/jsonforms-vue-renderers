@@ -10,6 +10,7 @@
         v-if="permission.readonly && !permission.disabled"
         :id="inputId(cell)"
         :model-value="choice.selectedText.value"
+        :aria-label="accessibleLabel"
         :placeholder="appliedOptions.placeholder"
         v-bind="feedbackProps({})"
         :autofocus="appliedOptions.focus"
@@ -20,6 +21,7 @@
         :id="inputId(cell)"
         :disabled="permission.disabled"
         :invalid="!!cell.errors"
+        :label="accessibleLabel"
         :described-by="feedbackProps({})['aria-describedby']"
         :autofocus="appliedOptions.focus"
         :placeholder="appliedOptions.placeholder"
@@ -31,6 +33,7 @@
         v-else
         :id="inputId(cell)"
         class="jsonforms-shadcn-native-select"
+        :aria-label="accessibleLabel"
         :value="choice.selected.value ?? ''"
         v-bind="nativeSelectProps"
         :disabled="permission.disabled"
@@ -52,6 +55,7 @@
 import {
   useCellFeedbackDescription,
   useDropdownChoice,
+  useTableCellLabel,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import type { ControlElement } from '@jsonforms/core';
@@ -80,6 +84,10 @@ const change = (event: Event) => {
 };
 const searchable = computed(() => appliedOptions.value.autocomplete === true);
 const native = computed(() => shadcnProps(searchable.value ? 'ComboboxRoot' : 'NativeSelect'));
+const tableCellLabel = useTableCellLabel();
+const accessibleLabel = computed(
+  () => native.value['aria-label'] ?? tableCellLabel() ?? cell.value.schema.title,
+);
 const { choice, permission } = useDropdownChoice(cell, () => [native.value], onChange, clearValue);
 const { errorId, feedbackProps } = useCellFeedbackDescription(cell);
 const nativeSelectProps = computed(() => {

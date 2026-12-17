@@ -7,16 +7,19 @@ export const exampleSourceOptions = [
 ] as const;
 
 export type ExampleSourceFilter = (typeof exampleSourceOptions)[number]['value'];
+export const originalExamplePrefix = 'jsonforms-';
 
 export type ExampleLink = {
   name: string;
   label: string;
-  source?: 'jsonforms';
+  source?: 'jsonforms' | 'spec';
 };
 
 export function useExampleFilter<T extends ExampleLink>(examples: () => readonly T[]) {
   const search = ref('');
-  const source = ref<ExampleSourceFilter>('all');
+  const source = ref<ExampleSourceFilter>(
+    examples().some((example) => example.source === 'spec') ? 'spec' : 'all',
+  );
   const matches = computed(() => {
     const term = search.value.trim().toLowerCase();
     return examples().filter(
@@ -28,9 +31,7 @@ export function useExampleFilter<T extends ExampleLink>(examples: () => readonly
 }
 
 function matchesSource(example: ExampleLink, source: ExampleSourceFilter) {
-  if (source === 'spec') return example.name.startsWith('spec-');
-  if (source === 'jsonforms') return example.source === 'jsonforms';
-  return true;
+  return source === 'all' || example.source === source;
 }
 
 export function mergeDemoExamples<T extends ExampleLink>(
@@ -38,13 +39,15 @@ export function mergeDemoExamples<T extends ExampleLink>(
   overrides: readonly T[],
 ) {
   const byName = new Map(base.map((example) => [example.name, example]));
-  for (const example of overrides) {
-    const original = byName.get(example.name);
-    if (original?.source === 'jsonforms') {
-      const name = `jsonforms-${original.name}`;
-      byName.set(name, { ...original, name, label: `JSON Forms: ${original.label}` });
-    }
-    byName.set(example.name, example);
-  }
+  for (const example of overrides) byName.set(example.name, example);
   return Array.from(byName.values()).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export function findDemoExample<T extends ExampleLink>(examples: readonly T[], name: string) {
+  return (
+    examples.find((example) => example.name === name) ??
+    examples.find(
+      (example) => example.source === 'jsonforms' && example.name === originalExamplePrefix + name,
+    )
+  );
 }

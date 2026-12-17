@@ -2,7 +2,7 @@ import type { ControlElement } from '@jsonforms/core';
 import type { Ref } from 'vue';
 import { useArrayCollectionPages } from './arrayCollectionPages';
 import { useArrayPanelState } from './arrayPanel';
-import { useRowDetails } from './rowDetails';
+import { useRowDetails, type RowDetailState } from './rowDetails';
 
 interface TableControl {
   data?: unknown;
@@ -16,6 +16,7 @@ export function useArrayTablePages(
   tableRoot: () => HTMLElement | undefined,
   openDetails?: (index: number, trigger?: HTMLElement) => void,
   expand?: () => void,
+  trackRow?: RowDetailState['trackRow'],
 ) {
   const focusRow = (name: string) => {
     const row = tableRoot()?.querySelector<HTMLElement>(`[data-array-table-row="${name}"]`);
@@ -27,6 +28,7 @@ export function useArrayTablePages(
     true,
     focusRow,
     expand,
+    trackRow,
   );
   return { ...pages, visibleRows };
 }
@@ -42,6 +44,7 @@ export function useArrayTableRows(
     tableRoot,
     (index, trigger) => detail.select(index, true, trigger),
     panel.expand,
+    detail.trackRow,
   );
   const isCurrentRow = (index: number) =>
     detail.visible.value && detail.selectedIndex.value === index;

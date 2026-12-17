@@ -2,7 +2,7 @@ const rendererDefaults = {
   restrict: true,
   trim: false,
   showUnfocusedDescription: false,
-  hideRequiredAsterisk: true,
+  hideRequiredAsterisk: false,
   collapseNewItems: false,
   breakHorizontal: false,
   initCollapsed: false,

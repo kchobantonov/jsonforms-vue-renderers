@@ -5,7 +5,7 @@ The extended registries include shared layout and presentation renderers. The de
 ## Presentation and layout sizing
 
 All Vue demos include **Presentation Renderers**, **Horizontal Layout Sizing**,
-**Collapsible Groups**, and **Split Layout**. **Spec · Layout Sizing** loads the
+**Collapsible Groups**, and **Split Layout**. **Spec: Layout sizing** loads the
 published fixture shared with Svelte and React.
 The shared extended renderer package exports `SpacerRenderer`, `ImageViewRenderer`,
 and `SeparatorRenderer`. Every themed extended registry includes them.
@@ -63,13 +63,13 @@ UI Schema options override form configuration defaults.
 
 ## Groups and categories
 
-The **Spec · Categorization** demo includes tabs, steppers, and accordions in
+The **Spec: Categorization: tabs, stepper, accordion** demo includes tabs, steppers, and accordions in
 all three renderer families. Use `options.initial` to select a named Category.
 Accordion headers toggle one section at a time and allow every section to be
 closed. Stepper navigation follows visible categories. Conditional field changes
 update the active category while preserving retained editors.
 
-The **Spec · Group Layout** demo shows cover, header, and footer placement.
+The **Spec: Group layout** demo shows cover, header, and footer placement.
 Assign a region with a direct Group child's `slot` property. The first
 assignment owns the region, and later assignments stay in the body. In a
 collapsible Group, the cover and heading stay visible while the body and footer
@@ -88,11 +88,11 @@ The basic profile includes inline formatting, links, and lists. The extended
 profile also includes headings, tables, blockquotes, and code blocks.
 Markdown images and raw HTML each require host opt-in. Links and images use
 the shared URL policy, and blocked links keep their labels visible.
-The **Spec · Label Markup** and **Spec · Presentation** demos cover these
+The **Spec: Markup labels** and **Spec: Presentation elements** demos cover these
 behaviors. Custom elements emit `ui-diagnostic` for unsupported or disabled
 markup and blocked URLs. In a Vue app, provide a handler with `UIDiagnosticKey`.
 
-The **Spec · Label Interpolation** demo uses `MarkupLabelRenderer` for
+The **Spec: Label interpolation** demo uses `MarkupLabelRenderer` for
 translated Labels, following the same CEL interpolation contract as React
 and Svelte.
 Set `options.interpolate` to evaluate placeholders from declared
@@ -121,7 +121,7 @@ element, style these attributes inside the shadow root.
 
 ## Container validation
 
-The **Spec · Container Validation Indicator** demo shows localized error markers
+The **Spec: Container validation indicator** demo shows localized error markers
 on Groups, tabs, steps, and collection toolbars. Opt in with
 `options.showValidationIndicator` or `config.jsonformsExtended.showValidationIndicator`.
 Use `showValidationIndicatorCount` to display a count. Markers include errors in
@@ -154,7 +154,7 @@ objects, and a standalone VerticalLayout stays unframed.
 
 ## Templates, slots, and conditional fields
 
-The **Spec · Templates and Slots** demo uses the same named UI-schema
+The **Spec: Templates and slots: named UI schema reuse** demo uses the same named UI-schema
 registry in all three renderer families. A Template uses the first exact
 registry name match. Named caller children fill matching slots, and an
 unfilled slot uses its first fallback child. Nested templates reuse the
@@ -162,12 +162,12 @@ caller's data path. The form emits UI diagnostics for missing names,
 duplicate names, and cycles. The shared Ractive layout keeps existing
 controls mounted when form data changes or another occurrence of a slot appears.
 
-The **Spec · Conditional Fields** demo shows active fields in generated object
+The **Spec: Conditional fields: generated and authored layouts** demo shows active fields in generated object
 details, authored details, and direct layouts. Set `options.conditionalFields`
 on the owning layout or object control to override the form default at
 `config.jsonformsExtended.conditionalFields`. Inactive fields keep their data
 and their names remain reserved in the additional-properties editor. Validation
-continues to use the authored schema. The **Spec · Conditional Template Slots**
+continues to use the authored schema. The **Spec: Conditional template slots**
 demo shows how an inactive field leaves its authored slot empty, including when
 the slot declares fallback content.
 
@@ -183,7 +183,7 @@ independently, including forms that use the same Ajv instance.
 
 ## Template languages and URL policy
 
-The **Spec · Template Languages** demo shows the portable Ractive profile,
+The **Spec: Template layout: string and native profiles** demo shows the portable Ractive profile,
 host defaults, and unsupported-language diagnostics. A `TemplateLayout`
 uses its explicit `lang`, then `config.jsonformsExtended.defaultTemplateLang`,
 then Ractive. The legacy top-level `defaultTemplateLang` remains a fallback

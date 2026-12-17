@@ -50,14 +50,13 @@
     "@chobantonov/jsonforms-vue-shadcn-renderers": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
-    "@internationalized/date": "catalog:",
-    "@lucide/vue": "catalog:",
     "ajv": "catalog:",
     "lodash": "catalog:",
     "reka-ui": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {
+    "@chobantonov/jsonforms-vue-shadcn-ui": "workspace:*",
     "@types/lodash": "catalog:",
     "jsdom": "catalog:",
     "vite-plugin-node-polyfills": "catalog:",

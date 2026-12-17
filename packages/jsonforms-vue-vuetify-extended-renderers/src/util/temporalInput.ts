@@ -3,8 +3,9 @@ import {
   createTemporalMaskFormat,
   parseTemporalText,
   useTemporalDraft,
+  useTableCellLabel,
 } from '@chobantonov/jsonforms-vue-renderer-common';
-import type { JsonSchema } from '@jsonforms/core';
+import type { ControlElement, JsonSchema } from '@jsonforms/core';
 import { expandLocaleFormat, parseDateTime } from '@jsonforms/vue-vuetify';
 import { computed, mergeProps, type Ref } from 'vue';
 
@@ -41,6 +42,8 @@ type TemporalTarget = Readonly<
   Ref<{
     path: string;
     schema: JsonSchema;
+    uischema?: ControlElement;
+    label?: string;
     data?: unknown;
     errors?: string;
     enabled: boolean;
@@ -148,6 +151,11 @@ export function useVuetifyTemporalInput(
   displayFormat: () => string,
 ) {
   const profile = profiles[mode];
+  const tableCellLabel = useTableCellLabel();
+  const accessibleLabel = computed(() => {
+    const { label, uischema } = binding.control.value;
+    return (uischema?.options?.tableCell === true ? tableCellLabel() : undefined) ?? label;
+  });
   const saveFormat = () => {
     const configured = binding.appliedOptions.value[profile.option];
     return typeof configured === 'string' ? configured : profile.fallback;
@@ -191,11 +199,19 @@ export function useVuetifyTemporalInput(
       const props = binding.vuetifyProps(path);
       if (path !== 'v-text-field') return props;
       const error = draft.error.value || binding.control.value.errors;
-      return mergeProps(draft.inputEvents, props, {
-        adornments: binding.appliedOptions.value,
-        'aria-invalid': error ? 'true' : undefined,
-        'error-messages': error,
-      });
+      return mergeProps(
+        draft.inputEvents,
+        {
+          'aria-label': props.label ?? accessibleLabel.value,
+          'aria-labelledby': props.label || accessibleLabel.value ? null : undefined,
+        },
+        props,
+        {
+          adornments: binding.appliedOptions.value,
+          'aria-invalid': error ? 'true' : undefined,
+          'error-messages': error,
+        },
+      );
     },
   };
 }

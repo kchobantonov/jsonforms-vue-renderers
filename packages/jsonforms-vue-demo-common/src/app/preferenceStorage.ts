@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue';
+import { computed, getCurrentScope, onScopeDispose, ref, watch, type Ref } from 'vue';
 import type { DemoMode } from './demoFormHost';
 
 export interface DemoPreferenceStorage {
@@ -96,10 +96,38 @@ export function isDemoLocale(value: unknown): value is string {
   }
 }
 
+export const demoBrowserLocale = 'browser';
+
+export function useDemoLocalePreference(renderer: string, options?: PreferenceOptions) {
+  const localePreference = useDemoPreference<string>(
+    `${renderer}-example-locale`,
+    'en',
+    (value) => value === demoBrowserLocale || isDemoLocale(value),
+    options,
+  );
+  const readBrowserLocale = () => {
+    const language = typeof navigator === 'undefined' ? undefined : navigator.language;
+    return isDemoLocale(language) ? language : 'en';
+  };
+  const browserLocale = ref(readBrowserLocale());
+  const target = typeof window === 'undefined' ? undefined : window;
+  const onLanguageChange = () => (browserLocale.value = readBrowserLocale());
+  target?.addEventListener('languagechange', onLanguageChange);
+  if (getCurrentScope())
+    onScopeDispose(() => target?.removeEventListener('languagechange', onLanguageChange));
+
+  const locale = computed({
+    get: () =>
+      localePreference.value === demoBrowserLocale ? browserLocale.value : localePreference.value,
+    set: (value: string) => (localePreference.value = value),
+  });
+  return { locale, localePreference };
+}
+
 export function useDemoViewPreferences(renderer: string) {
   const prefix = `${renderer}-example-`;
   return {
-    locale: useDemoPreference<string>(prefix + 'locale', 'en', isDemoLocale),
+    ...useDemoLocalePreference(renderer),
     mode: useDemoPreference<DemoMode>(
       prefix + 'mode',
       'system',

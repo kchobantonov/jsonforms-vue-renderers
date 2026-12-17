@@ -6,13 +6,13 @@ import translations from '@chobantonov/jsonforms-extended-spec/examples/ag-grid/
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/ag-grid/uischema.json';
 import { createLocalizedExample } from '../definitions';
 
-export const createSpecTableColumns = (getLocale: () => string, includeGrid: boolean) =>
+export const createSpecTableColumns = (getLocale: () => string) =>
   createLocalizedExample(
     {
       name: 'spec-table-columns',
-      label: 'Spec · Table Columns',
+      label: 'Vue: Table Columns',
       schema: schema as unknown as JsonSchema,
-      uischema: (includeGrid ? uischema : uischema.elements[0]) as Layout,
+      uischema: uischema as Layout,
       data,
       config,
     },

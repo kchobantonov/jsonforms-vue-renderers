@@ -1,96 +1,80 @@
 <template>
   <CellContent :errors="error || cell.errors">
-    <ClearableField
-      :id="inputId(cell)"
-      :disabled="!cell.enabled"
-      :readonly="cell.readonly"
-      :autofocus="appliedOptions.focus"
-      :placeholder="appliedOptions.placeholder ?? timeFormat"
-      :model-value="inputModel"
-      :clearable="clearable"
-      :aria-invalid="!!(error || cell.errors)"
-      density="compact"
-      hide-details
-      v-bind="mergeProps(inputEvents, vuetifyProps('v-text-field'))"
-      @update:model-value="change"
-      @focus="handleFocus"
-      @blur="handleBlur"
+    <TemporalCellField
+      v-model:open="showMenu"
+      :field-props="fieldProps"
+      :menu-props="{
+        minWidth: ampm && useSeconds ? '340px' : '290px',
+        disabled: !editable,
+        ...vuetifyProps('v-menu'),
+      }"
     >
-      <template #prepend-inner>
-        <v-menu
-          v-model="showMenu"
-          :close-on-content-click="false"
-          transition="scale-transition"
-          :min-width="ampm && useSeconds ? '340px' : '290px'"
+      <template #activator="{ props: activatorProps }">
+        <VBtn
+          v-bind="activatorProps"
+          :icon="pickerIcon"
           :disabled="!editable"
-          v-bind="vuetifyProps('v-menu')"
-        >
-          <template #activator="{ props: activatorProps }">
-            <VBtn
-              v-bind="activatorProps"
-              :icon="pickerIcon"
-              :disabled="!editable"
-              variant="text"
-              size="small"
-              :aria-label="t('time.choose', 'Choose time')"
-            />
-          </template>
-          <TimeConfirmEdit
-            v-if="showMenu"
-            v-slot="{ model, actions }"
-            :model-value="pickerValue"
-            :hide-actions="!showActions"
-            :ok-text="t(okLabel, okLabel)"
-            :cancel-text="t(cancelLabel, cancelLabel)"
-            @save="applyPicker"
-            @cancel="showMenu = false"
-          >
-            <ClockViewPicker
-              :model-value="showActions ? model.value : pickerValue"
-              :use-seconds="useSeconds"
-              :views="clockViews"
-              :format="ampm ? 'ampm' : '24hr'"
-              :ampm-in-title="ampm"
-              title=""
-              v-bind="vuetifyProps('v-time-picker')"
-              :min="clockWindow.min"
-              :max="clockWindow.max"
-              @update:model-value="
-                (value) => {
-                  if (showActions) model.value = value;
-                  else updatePicker(value);
-                }
-              "
-              @update:minute="closeAfterSelection(false)"
-              @update:second="closeAfterSelection(true)"
-            >
-              <template v-if="showActions" #actions>
-                <component :is="actions" />
-              </template>
-            </ClockViewPicker>
-          </TimeConfirmEdit>
-        </v-menu>
+          variant="text"
+          size="small"
+          :aria-label="t('time.choose', 'Choose time')"
+        />
       </template>
-    </ClearableField>
+      <TimeConfirmEdit
+        v-if="showMenu"
+        v-slot="{ model, actions }"
+        :model-value="pickerValue"
+        :hide-actions="!showActions"
+        :ok-text="t(okLabel, okLabel)"
+        :cancel-text="t(cancelLabel, cancelLabel)"
+        @save="applyPicker"
+        @cancel="showMenu = false"
+      >
+        <ClockViewPicker
+          :model-value="showActions ? model.value : pickerValue"
+          :use-seconds="useSeconds"
+          :views="clockViews"
+          :format="ampm ? 'ampm' : '24hr'"
+          :ampm-in-title="ampm"
+          title=""
+          v-bind="vuetifyProps('v-time-picker')"
+          :min="clockWindow.min"
+          :max="clockWindow.max"
+          @update:model-value="
+            (value) => {
+              if (showActions) model.value = value;
+              else updatePicker(value);
+            }
+          "
+          @update:minute="closeAfterSelection(false)"
+          @update:second="closeAfterSelection(true)"
+        >
+          <template v-if="showActions" #actions>
+            <component :is="actions" />
+          </template>
+        </ClockViewPicker>
+      </TimeConfirmEdit>
+    </TemporalCellField>
   </CellContent>
 </template>
 
 <script setup lang="ts">
-import ClearableField from '../components/ClearableField.vue';
+import TemporalCellField from './TemporalCellField.vue';
 import type { ControlElement } from '@jsonforms/core';
 import {
+  readClockPickerValue,
+  formatClockPickerValue,
   useClockPickerBounds,
-  explicitClockViews,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import ClockViewPicker from '../components/ClockViewPicker.vue';
 import { provideTimeConfirmation, TimeConfirmEdit } from '../components/TimeConfirmEdit';
-import { vuetifyClockWindow } from '../util/clockPicker';
+import { parseAllowedClockSelection, vuetifyClockWindow } from '../util/clockPicker';
+import { useClockPickerViews } from '../util/clockViews';
 import { rendererProps, useTranslator, type RendererProps } from '@jsonforms/vue';
-import { parseDateTime, useIcons } from '@jsonforms/vue-vuetify';
-import { computed, mergeProps, ref } from 'vue';
-import { VBtn, VMenu } from 'vuetify/components';
+import { useIcons } from '@jsonforms/vue-vuetify';
+import { computed, ref } from 'vue';
+import { VBtn } from 'vuetify/components';
 import CellContent from './CellContent.vue';
-import { inputId, useVuetifyTemporalCell } from './common';
+import { useVuetifyTemporalCell } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
 const showMenu = ref(false);
@@ -98,16 +82,11 @@ const t = useTranslator();
 const icons = useIcons();
 const {
   cell,
+  fieldProps,
   appliedOptions,
-  clearable,
-  handleBlur,
-  handleFocus,
   onChange,
   vuetifyProps,
-  inputValue: inputModel,
-  inputEvents,
   error,
-  change,
   discard,
   display: timeFormat,
   save: timeSaveFormat,
@@ -115,17 +94,30 @@ const {
   parsedValue,
 } = useVuetifyTemporalCell(props as RendererProps<ControlElement>, 'time');
 const ampm = computed(() => appliedOptions.value.ampm === true);
-const clockViews = computed(() => explicitClockViews(appliedOptions.value.views));
-const useSeconds = computed(() => !!clockViews.value || timeFormat.value.includes('s'));
+const { clockViews, useSeconds } = useClockPickerViews(appliedOptions, timeFormat);
 const showActions = computed(() => appliedOptions.value.showActions === true);
 const okLabel = computed(() => appliedOptions.value.okLabel ?? 'OK');
 const cancelLabel = computed(() => appliedOptions.value.cancelLabel ?? 'Cancel');
 const pickerIcon = computed(() => appliedOptions.value.pickerIcon ?? icons.current.value.clock);
+const clockFormat = computed(() => (useSeconds.value ? 'HH:mm:ss' : 'HH:mm'));
 const pickerValue = computed(
-  () => parsedValue.value?.format(useSeconds.value ? 'HH:mm:ss' : 'HH:mm') ?? null,
+  () =>
+    readClockPickerValue(
+      cell.value.data,
+      timeSaveFormat.value,
+      clockBounds.value.offset,
+      () => parsedValue.value,
+    )?.format(clockFormat.value) ?? null,
 );
 
-const clockBounds = useClockPickerBounds(cell, appliedOptions, 'time', useSeconds);
+const clockBounds = useClockPickerBounds(
+  cell,
+  appliedOptions,
+  'time',
+  useSeconds,
+  timeSaveFormat,
+  timeFormat,
+);
 const { pending: clockDraftPending, allows } = provideTimeConfirmation(
   showActions,
   clockBounds,
@@ -136,11 +128,17 @@ const clockWindow = computed(() =>
 );
 
 const updatePicker = (value: string | null) => {
-  if (!editable.value || !value || !allows(value)) return false;
-  const parsed = parseDateTime(value, useSeconds.value ? 'HH:mm:ss' : 'HH:mm');
+  if (!editable.value) return false;
+  const parsed = parseAllowedClockSelection(
+    value,
+    clockFormat.value,
+    allows,
+    clockBounds.value.millisecond ?? 0,
+    clockBounds.value.offset,
+  );
   if (!parsed) return false;
   discard();
-  onChange(parsed.format(timeSaveFormat.value));
+  onChange(formatClockPickerValue(parsed, timeSaveFormat.value, clockBounds.value.offset));
   return true;
 };
 const applyPicker = (value: string | null) => {

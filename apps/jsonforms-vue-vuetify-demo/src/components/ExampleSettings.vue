@@ -2,7 +2,7 @@
 import { computed, useTemplateRef, watch } from 'vue';
 import type { VBtn } from 'vuetify/components';
 import { appstoreLayouts, useAppStore, type AppstoreLayouts } from '../store';
-import type { DemoRendererConfig } from '@chobantonov/jsonforms-vue-demo-common';
+import { demoLocaleOptions, type DemoRendererConfig } from '@chobantonov/jsonforms-vue-demo-common';
 
 defineProps<{ config: DemoRendererConfig }>();
 const appStore = useAppStore();
@@ -75,13 +75,6 @@ const validationModes = [
   { text: 'Validate And Show', value: 'ValidateAndShow' },
   { text: 'Validate And Hide', value: 'ValidateAndHide' },
   { text: 'No Validation', value: 'NoValidation' },
-];
-
-const locales = [
-  { text: 'English (en)', value: 'en' },
-  { text: 'German (de)', value: 'de' },
-  { text: 'Bulgarian (bg)', value: 'bg' },
-  { text: 'Browser Language', value: navigator.language },
 ];
 
 const blueprints = [
@@ -272,10 +265,10 @@ const darkModeValue = computed({
             outlined
             persistent-hint
             dense
-            v-model="appStore.jsonforms.locale"
+            v-model="appStore.localePreference"
             aria-label="Locale"
-            :items="locales"
-            item-title="text"
+            :items="demoLocaleOptions"
+            item-title="label"
             item-value="value"
           ></v-select>
         </v-col>

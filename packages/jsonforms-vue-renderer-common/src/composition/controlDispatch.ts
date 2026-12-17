@@ -4,6 +4,7 @@ import {
   Resolve,
   type CombinatorSubSchemaRenderInfo,
   type ControlElement,
+  type LayoutProps,
   type UISchemaElement,
 } from '@jsonforms/core';
 import type { ComputedRef } from 'vue';
@@ -26,6 +27,15 @@ export const controlDispatchProps = (
   renderers: control.value.renderers,
   cells: control.value.cells,
 });
+
+export function layoutChildDispatchProps(
+  layout: ComputedRef<LayoutProps>,
+  element: UISchemaElement,
+  index: number,
+) {
+  const { schema, path } = layout.value;
+  return controlDispatchProps(layout, schema, element, path, `${path}-${index}`);
+}
 
 const arrayItemUiSchema = (schema: any, propName?: string): ControlElement => ({
   type: 'Control',

@@ -1,7 +1,11 @@
 <template>
   <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
     <ClearableTextField :show="choice.canClear.value" restore-focus multiline @clear="choice.clear">
-      <div v-bind="choice.groupAttrs.value" :aria-describedby="describedBy" :aria-invalid="invalid">
+      <div
+        v-bind="choice.groupAttrs.value"
+        :aria-describedby="feedback.describedBy.value"
+        :aria-invalid="feedback.invalid.value"
+      >
         <Checkbox
           v-for="(option, index) in choice.options.value"
           :id="index === 0 ? inputId(control) : undefined"
@@ -21,8 +25,9 @@
     </ClearableTextField>
     <ArrayChoiceFeedback
       :buttons="arrayChoiceButtons"
-      :id="feedbackId"
-      :entries="entries"
+      :id="feedback.id.value"
+      :required-id="feedback.requiredId.value"
+      :entries="feedback.entries.value"
       :removable="choice.canRemoveAt"
       @remove="choice.removeImported"
     />
@@ -32,7 +37,7 @@
 <script setup lang="ts">
 import { ArrayChoiceFeedback } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  useArrayChoiceFeedback,
+  useCheckboxChoiceFeedback,
   useCheckboxChoices,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
@@ -57,5 +62,5 @@ const {
   styles,
 } = useAntdvControl(useJsonFormsMultiEnumControl(props as RendererProps<ControlElement>));
 const choice = useCheckboxChoices(control, appliedOptions, onChange, () => props.schema);
-const { id: feedbackId, entries, describedBy, invalid } = useArrayChoiceFeedback(control, true);
+const feedback = useCheckboxChoiceFeedback(control);
 </script>

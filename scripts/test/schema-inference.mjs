@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import uischema from '@chobantonov/jsonforms-extended-spec/examples/json-inference/uischema.json' with { type: 'json' };
 import translations from '@chobantonov/jsonforms-extended-spec/examples/json-inference/translations.json' with { type: 'json' };
-import { mountTemplateForm } from './template-composition.mjs';
+import { assertValidFormData, mountTemplateForm } from './template-composition.mjs';
 
 const selector = (form) => form.locator('[id$="-input-selector"], [id$="-type"]');
 
@@ -241,11 +241,10 @@ async function checkInferredLiteralProperties(page, tag) {
     } finally {
       await host.dispose();
     }
-    assert.deepEqual(await form.evaluate((el) => el.latestData), {
+    await assertValidFormData(form, {
       ...data,
       'a.b': 'Edited literal',
     });
-    assert.deepEqual(await form.evaluate((el) => el.latestErrors), []);
   } finally {
     await form.evaluate((el) => el.remove());
   }

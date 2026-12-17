@@ -128,7 +128,8 @@ export async function testTupleControls(page, tag) {
       };
       form.tupleChanges = 0;
       form.addEventListener('change', ({ detail }) => {
-        [form.tupleResult] = Array.isArray(detail) ? detail : [detail];
+        const event = Array.isArray(detail) ? detail[0] : detail;
+        form.latestData = event.data;
         form.tupleChanges++;
       });
       document.body.append(form);
@@ -159,7 +160,7 @@ export async function testTupleControls(page, tag) {
   await quantity.press('Tab');
   await coordinates.getByText('Enter a value for this position.', { exact: true }).waitFor();
   assert.deepEqual(
-    await form.evaluate((el) => el.tupleResult.data.coordinates),
+    await form.evaluate((el) => el.latestData.coordinates),
     fillPrefix.expected.data,
   );
   await quantity.fill('9');
@@ -201,7 +202,7 @@ export async function testTupleControls(page, tag) {
   assert.notEqual(await dialog.evaluate((element) => element.tagName), 'DIALOG');
   await dialog.getByText('Delete the selected item?', { exact: true }).waitFor();
   await form.evaluate((el) => {
-    el.data = { ...el.tupleResult.data, inspection: ['Jules', 'First', 'Replacement'] };
+    el.data = { ...el.latestData, inspection: ['Jules', 'First', 'Replacement'] };
   });
   await dialog.waitFor({ state: 'hidden' });
   await waitForTuple(page, tag, 'inspection', ['Jules', 'First', 'Replacement']);
@@ -212,7 +213,7 @@ export async function testTupleControls(page, tag) {
 
   // Existing extra values in a closed tuple are left in place for corrective removal.
   await form.evaluate((el) => {
-    el.data = { ...el.tupleResult.data, coordinates: ['', 9, true] };
+    el.data = { ...el.latestData, coordinates: ['', 9, true] };
   });
   await waitForTuple(page, tag, 'coordinates', ['', 9, true]);
   await coordinates
@@ -465,16 +466,15 @@ async function testTupleTemporalInitialization(page, tag) {
 async function waitForTuple(page, tag, field, expected) {
   await page.waitForFunction(
     ({ tag, field, expected }) =>
-      JSON.stringify([...document.querySelectorAll(tag)].at(-1)?.tupleResult?.data?.[field]) ===
+      JSON.stringify([...document.querySelectorAll(tag)].at(-1)?.latestData?.[field]) ===
       JSON.stringify(expected),
     { tag, field, expected },
   );
 }
 
 export async function testTupleDialect(page, tag) {
-  await page.evaluate((tag) => {
-    const form = document.createElement(tag);
-    const schema = {
+  const input = await page.evaluateHandle(() => {
+    const modernSchema = Object.freeze({
       $schema: 'https://json-schema.org/draft/2020-12/schema',
       type: 'object',
       properties: {
@@ -489,24 +489,21 @@ export async function testTupleDialect(page, tag) {
           minItems: 2,
         },
       },
-    };
-    form.modernSchema = Object.freeze(schema);
-    form.schema = form.modernSchema;
-    form.data = { booking: ['bad email', 2, true] };
-    form.uischema = { type: 'Control', scope: '#/properties/booking' };
-    form.translations = {
-      en: {
-        'error.items': 'Remove the forbidden extra item.',
-        'error.additionalItems': 'This tuple has no trailing items.',
+    });
+    return {
+      schema: modernSchema,
+      modernSchema,
+      data: { booking: ['bad email', 2, true] },
+      uischema: { type: 'Control', scope: '#/properties/booking' },
+      translations: {
+        en: {
+          'error.items': 'Remove the forbidden extra item.',
+          'error.additionalItems': 'This tuple has no trailing items.',
+        },
       },
     };
-    form.addEventListener('change', ({ detail }) => {
-      [form.tupleResult] = Array.isArray(detail) ? detail : [detail];
-    });
-    document.body.append(form);
-  }, tag);
-
-  const form = page.locator(tag).last();
+  });
+  const form = await mountTemplateForm(page, tag, input).finally(() => input.dispose());
   const email = form.getByLabel('Email', { exact: true });
   const tailError = form.locator('[data-additional-items-errors]');
   await email.waitFor();
@@ -633,7 +630,7 @@ export async function testTupleTailValidation(page, tag) {
 async function waitForTupleErrors(page, tag, expected) {
   await page.waitForFunction(
     ({ tag, expected }) => {
-      const errors = [...document.querySelectorAll(tag)].at(-1)?.tupleResult?.errors;
+      const errors = [...document.querySelectorAll(tag)].at(-1)?.latestErrors;
       return (
         errors !== undefined &&
         JSON.stringify(errors.map(({ keyword }) => keyword).sort()) === JSON.stringify(expected)
@@ -708,7 +705,8 @@ export async function testTuplePositionLayouts(page, tag) {
           },
         };
         form.addEventListener('change', ({ detail }) => {
-          [form.tupleResult] = Array.isArray(detail) ? detail : [detail];
+          const event = Array.isArray(detail) ? detail[0] : detail;
+          form.latestData = event.data;
         });
         document.body.append(form);
       },
@@ -777,9 +775,8 @@ export async function testTupleComplexDetails(page, tag) {
 }
 
 async function testTupleDialogSession(page, tag) {
-  await page.evaluate((tag) => {
-    const form = document.createElement(tag);
-    form.schema = {
+  const input = await page.evaluateHandle(() => {
+    const schema = {
       type: 'object',
       properties: {
         positions: {
@@ -810,12 +807,12 @@ async function testTupleDialogSession(page, tag) {
         },
       },
     };
-    form.uischema = {
+    const uischema = {
       type: 'Control',
       scope: '#/properties/positions',
       options: { showEmptyButton: true, emptyLabel: 'tuple.empty' },
     };
-    form.translations = {
+    const translations = {
       en: {
         'tuple.empty': 'Empty position',
         'tuple.emptyAddress': 'Empty address',
@@ -824,7 +821,7 @@ async function testTupleDialogSession(page, tag) {
         'composite.emptyTooltip': 'Empty the draft',
       },
     };
-    form.uischemas = [
+    const uischemas = [
       {
         tester: (_schema, _, path) => (path === 'positions.0' ? 3 : -1),
         uischema: {
@@ -865,23 +862,16 @@ async function testTupleDialogSession(page, tag) {
         },
       },
     ];
-    form.data = {
+    const data = {
       positions: [
         { street: 'Original', rooms: 1, notes: [{ code: 'retained' }] },
         ['111', '222', '333'],
         { name: 'Riley' },
       ],
     };
-    form.addEventListener('validity-change', ({ detail }) => {
-      [form.tupleValidity] = Array.isArray(detail) ? detail : [detail];
-    });
-    form.addEventListener('change', ({ detail }) => {
-      [form.tupleResult] = Array.isArray(detail) ? detail : [detail];
-    });
-    document.body.append(form);
-  }, tag);
-
-  const form = page.locator(tag).last();
+    return { schema, uischema, translations, uischemas, data };
+  });
+  const form = await mountTemplateForm(page, tag, input).finally(() => input.dispose());
   const expected = [
     { street: 'Original', rooms: 1, notes: [{ code: 'retained' }] },
     ['111', '222', '333'],
@@ -926,14 +916,14 @@ async function testTupleDialogSession(page, tag) {
   await address.waitFor({ state: 'hidden' });
   await waitForFocus(page, openAddress);
   await waitForTuplePending(page, tag, false);
-  assert.deepEqual(await form.evaluate((el) => el.tupleResult.data.positions), expected);
+  assert.deepEqual(await form.evaluate((el) => el.latestData.positions), expected);
 
   await openAddress.click();
   await street.fill('Dismissed on backdrop');
   await page.mouse.click(8, 8);
   await address.waitFor({ state: 'hidden' });
   await waitForFocus(page, openAddress);
-  assert.deepEqual(await form.evaluate((el) => el.tupleResult.data.positions), expected);
+  assert.deepEqual(await form.evaluate((el) => el.latestData.positions), expected);
 
   await openAddress.click();
   const openNote = address.getByRole('button', { name: 'Edit Note', exact: true });
@@ -944,10 +934,10 @@ async function testTupleDialogSession(page, tag) {
   await note.waitFor({ state: 'hidden' });
   await waitForFocus(page, openNote);
   await waitForTuplePending(page, tag, true);
-  assert.deepEqual(await form.evaluate((el) => el.tupleResult.data.positions), expected);
+  assert.deepEqual(await form.evaluate((el) => el.latestData.positions), expected);
   await address.getByRole('button', { name: 'Cancel' }).click();
   await address.waitFor({ state: 'hidden' });
-  assert.deepEqual(await form.evaluate((el) => el.tupleResult.data.positions), expected);
+  assert.deepEqual(await form.evaluate((el) => el.latestData.positions), expected);
 
   await openAddress.click();
   assert.equal(await street.inputValue(), 'Original');
@@ -956,7 +946,7 @@ async function testTupleDialogSession(page, tag) {
   await rooms.fill('0');
   await address.getByRole('button', { name: 'Apply' }).click();
   await address.getByText('Enter a value of at least 1.', { exact: true }).waitFor();
-  assert.deepEqual(await form.evaluate((el) => el.tupleResult.data.positions), expected);
+  assert.deepEqual(await form.evaluate((el) => el.latestData.positions), expected);
   await rooms.fill('2');
   await address.getByRole('button', { name: 'Apply' }).click();
   expected[0] = { street: 'Committed', rooms: 2, notes: [{ code: 'retained' }] };
@@ -979,14 +969,14 @@ async function testTupleDialogSession(page, tag) {
   await contact.getByLabel('Name', { exact: true }).fill('Discarded');
   await page.keyboard.press('Escape');
   await contact.waitFor({ state: 'hidden' });
-  assert.deepEqual(await form.evaluate((el) => el.tupleResult.data.positions), expected);
+  assert.deepEqual(await form.evaluate((el) => el.latestData.positions), expected);
 
   await form.getByRole('button', { name: 'Edit Missing position' }).click();
   const missing = page.getByRole('dialog', { name: 'Edit Missing position' });
   await missing.getByLabel('Code', { exact: true }).waitFor();
   await missing.getByRole('button', { name: 'Apply' }).click();
   await missing.waitFor({ state: 'hidden' });
-  assert.deepEqual(await form.evaluate((el) => el.tupleResult.data.positions), expected);
+  assert.deepEqual(await form.evaluate((el) => el.latestData.positions), expected);
 
   await form.getByRole('button', { name: 'Edit Phones' }).click();
   const phones = page.getByRole('dialog', { name: 'Edit Phones' });
@@ -1044,7 +1034,7 @@ async function checkTupleReadonlyTransition(page, tag, form, trigger, dialog, ex
 async function waitForTuplePending(page, tag, pending) {
   await page.waitForFunction(
     ({ tag, pending }) =>
-      [...document.querySelectorAll(tag)].at(-1)?.tupleValidity?.pending === pending,
+      [...document.querySelectorAll(tag)].at(-1)?.latestValidity?.pending === pending,
     { tag, pending },
   );
 }

@@ -99,6 +99,7 @@ it('ignores stale worker failures and invalidates the opted-in field until recov
   const reads: { resolve(value: { severity: number }[]): void; reject(reason: Error): void }[] = [];
   const disposable = () => ({ dispose: vi.fn() });
   const state = ref({ errors: [] as string[], pending: false });
+  let publishedPaths: string[] = [];
   const target = ref({ path: 'source', skipJsonParseErrors: false, formValidatesJson: false });
   const enabled = ref(true);
   const report = vi.fn();
@@ -154,6 +155,7 @@ it('ignores stale worker failures and invalidates the opted-in field until recov
     const middleware = wrapMiddleware();
     const renderers = markRaw([{ tester: rankWith(1, () => true), renderer: Editor }]);
     return () => {
+      publishedPaths = additionalErrors.value.map(({ instancePath }) => instancePath);
       state.value = {
         errors: additionalErrors.value.map(({ keyword }) => keyword),
         pending: pendingValidation.value,
@@ -209,8 +211,18 @@ it('ignores stale worker failures and invalidates the opted-in field until recov
     changeSettings();
     edit();
     await vi.advanceTimersByTimeAsync(200);
-    reads[3].reject(new Error('Worker unavailable again'));
+    target.value = { ...target.value, path: 'rows.1.source' };
+    await vi.advanceTimersByTimeAsync(200);
+    reads[3].reject(new Error('Worker unavailable at previous path'));
     await flushPromises();
+    expect(state.value).toEqual({ errors: ['server'], pending: true });
+    expect(report).toHaveBeenCalledTimes(1);
+
+    reads[4].resolve([{ severity: 1 }]);
+    await flushPromises();
+    expect(state.value).toEqual({ errors: ['server', 'editor.language'], pending: false });
+    expect(publishedPaths).toEqual(['/source', '/rows/1/source']);
+
     enabled.value = false;
     await flushPromises();
     expect(state.value).toEqual({ errors: ['server'], pending: false });

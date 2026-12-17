@@ -8,13 +8,16 @@
     :style="$attrs.style"
   >
     <InputAdornmentFrame family="antdv" :options="appliedOptions" :invalid="!!errors">
-      <div ref="field" class="jsonforms-antdv-number">
+      <div ref="field" class="jsonforms-antdv-number" data-jsonforms-clearable>
         <InputNumber
           :id="inputId(control)"
           :class="controlBinding?.styles.control.input"
           :autofocus="appliedOptions.focus"
           :placeholder="appliedOptions.placeholder"
-          :aria-label="appliedOptions.hideLabel ? controlBinding?.control.value.label : undefined"
+          :aria-label="
+            cellLabel ??
+            (appliedOptions.hideLabel ? controlBinding?.control.value.label : undefined)
+          "
           :aria-required="controlBinding?.controlWrapper.value.required"
           :aria-invalid="!!errors"
           :data-step-diagnostic="step.invalid ? 'invalid-step' : undefined"
@@ -23,8 +26,8 @@
           :aria-describedby="
             storedValue.describedBy(antdvProps('InputNumber')['aria-describedby'], cellErrorId)
           "
-          :disabled="isReadonlyInputDisabled(control)"
-          :readonly="control.readonly"
+          :disabled="disabled"
+          :readonly="readonly"
           string-mode
           :precision="undefined"
           :value="text"
@@ -55,6 +58,7 @@
         </span>
         <Button
           v-if="editable && clearable && control.data != null"
+          data-jsonforms-text-clear
           class="jsonforms-antdv-number-clear"
           size="small"
           type="text"
@@ -73,8 +77,8 @@
 <script setup lang="ts">
 import { InputAdornmentFrame } from '@chobantonov/jsonforms-vue-extended-renderers';
 import {
-  isReadonlyInputDisabled,
   useControlOrCell,
+  useControlOrCellWrapper,
   useNumberControlInput,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { CloseCircleFilled, InfoCircleOutlined } from '@ant-design/icons-vue';
@@ -83,7 +87,7 @@ import { rendererProps, useTranslator } from '@jsonforms/vue';
 import { Button, InputNumber, Tooltip } from 'ant-design-vue';
 import CellContent from '../cells/CellContent.vue';
 import { useAntdvCell } from '../cells/common';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { determineClearValue, useAntdvControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import { inputId } from './common';
@@ -92,15 +96,11 @@ defineOptions({ inheritAttrs: false });
 const t = useTranslator();
 const props = defineProps({ ...rendererProps<ControlElement>(), asCell: Boolean });
 const { binding, controlBinding, control } = useControlOrCell(props, useAntdvControl, useAntdvCell);
-const wrapper = props.asCell ? CellContent : ControlWrapper;
-const wrapperProps = computed(() =>
-  controlBinding
-    ? {
-        ...controlBinding.controlWrapper.value,
-        styles: controlBinding.styles,
-        appliedOptions: controlBinding.appliedOptions.value,
-      }
-    : {},
+const { wrapper, wrapperProps } = useControlOrCellWrapper(
+  props,
+  { control: ControlWrapper, cell: CellContent, passFocus: false },
+  controlBinding,
+  binding.appliedOptions,
 );
 const { clearable, appliedOptions, antdvProps, onChange, handleFocus, handleBlur } = binding;
 const field = ref<HTMLDivElement>();
@@ -108,7 +108,10 @@ const {
   text,
   errors,
   cellErrorId,
+  cellLabel,
   editable,
+  disabled,
+  readonly,
   step,
   change,
   stepBy: moveStep,
@@ -120,6 +123,7 @@ const {
   onChange,
   determineClearValue(0),
   () => props.asCell,
+  () => antdvProps('InputNumber'),
 );
 const formatInput = (_value: unknown, info: { userTyping: boolean; input: string }) =>
   info.userTyping ? info.input : text.value;

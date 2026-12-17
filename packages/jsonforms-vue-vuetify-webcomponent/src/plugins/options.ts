@@ -17,6 +17,7 @@ import dayjsFr from 'dayjs/locale/fr';
 
 import { bg, de, en, es, fr } from 'vuetify/locale';
 import { faIconAliases, mdiIconAliases } from '@jsonforms/vue-vuetify';
+import { jsonObjectValidator } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { AppStore } from '../store';
 
 export const defaultVuetifyOptions: VuetifyOptions = {
@@ -59,41 +60,52 @@ export interface VuetifyOptions extends Omit<VuetifyCreateOptions, 'blueprint' |
 
 export interface Blueprint extends Omit<VuetifyCreateOptions, 'blueprint'> {}
 
+type IconAliases = NonNullable<NonNullable<VuetifyCreateOptions['icons']>['aliases']>;
+const libraryIconAliases = new Map<string, IconAliases>([
+  ['mdi', { ...aliases, ...mdiIconAliases }],
+  ['fa', { ...faAliases, calendar: 'far fa-calendar', ...faIconAliases }],
+]);
+
+function applyIconAliases(result: VuetifyCreateOptions, icons?: VuetifyOptions['icons']) {
+  if (!icons?.defaultSet) return;
+  const name = icons.defaultSet;
+  const defaults = libraryIconAliases.get(name);
+  if (defaults) {
+    result.icons = {
+      ...result.icons,
+      aliases: { ...result.icons?.aliases, ...defaults, ...icons.aliases },
+    };
+  } else if (!icons.sets?.[name]) {
+    console.warn(`Unknown iconSet: ${name}`);
+  }
+}
+
+function resolveDateOptions(
+  adapter: DateAdapter | 'dayjs',
+  date: Omit<DateOptions, 'adapter'>,
+): DateOptions {
+  const resolved = resolveDateAdapter(adapter);
+  if (resolved === DayJsAdapter && date.locale === undefined) {
+    return {
+      ...date,
+      adapter: resolved,
+      locale: { bg: dayjsBg, de: dayjsDe, en: dayjsEn, es: dayjsEs, fr: dayjsFr },
+    };
+  }
+  return resolved ? { ...date, adapter: resolved } : date;
+}
+
 export function createVuetifyOptions(appStore: AppStore): VuetifyCreateOptions {
   const options = appStore.vuetifyOptions;
   const vuetifyOptions = mergeDeep(defaultVuetifyOptions, options) as VuetifyCreateOptions;
-  const icons = options.icons;
-  if (icons?.defaultSet === 'mdi' || icons?.defaultSet === 'fa') {
-    const defaults =
-      icons.defaultSet === 'mdi'
-        ? { ...aliases, ...mdiIconAliases }
-        : { ...faAliases, calendar: 'far fa-calendar', ...faIconAliases };
-    vuetifyOptions.icons = {
-      ...vuetifyOptions.icons,
-      aliases: { ...vuetifyOptions.icons?.aliases, ...defaults, ...icons.aliases },
-    };
-  } else if (icons?.defaultSet && !icons.sets?.[icons.defaultSet]) {
-    console.warn(`Unknown iconSet: ${icons.defaultSet}`);
-  }
-
+  applyIconAliases(vuetifyOptions, options.icons);
   if (options.blueprint !== undefined) {
     vuetifyOptions.blueprint = resolveBlueprint(options.blueprint);
   }
-
   if (options.date?.adapter) {
     const { adapter, ...date } = options.date;
-    const resolvedAdapter = resolveDateAdapter(adapter);
-    vuetifyOptions.date = resolvedAdapter ? { ...date, adapter: resolvedAdapter } : date;
-    if (resolvedAdapter === DayJsAdapter && date.locale === undefined)
-      vuetifyOptions.date.locale = {
-        bg: dayjsBg,
-        de: dayjsDe,
-        en: dayjsEn,
-        es: dayjsEs,
-        fr: dayjsFr,
-      };
+    vuetifyOptions.date = resolveDateOptions(adapter, date);
   }
-
   vuetifyOptions.theme = resolveVuetifyTheme(vuetifyOptions.theme, appStore.dark);
   return vuetifyOptions;
 }
@@ -134,21 +146,4 @@ function resolveDateAdapter(adapter: string | DateAdapter): DateAdapter | undefi
   return undefined;
 }
 
-export function isValidVuetifyOptions(value: any): boolean {
-  if (value === null || value === undefined) return true;
-
-  if (typeof value === 'string') {
-    try {
-      JSON.parse(value);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  if (typeof value === 'object') {
-    return true; // Allow any object structure
-  }
-
-  return false;
-}
+export const isValidVuetifyOptions = jsonObjectValidator;

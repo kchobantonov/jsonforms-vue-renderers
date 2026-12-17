@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   fromMonacoEditorValue,
   monacoControlTester,
+  resolveMonacoInteraction,
   resolveMonacoLanguage,
   resolveMonacoOptions,
   resolveMonacoRowCount,
@@ -14,6 +15,31 @@ import {
 } from '../src/renderers/monaco';
 
 describe('Monaco renderer helpers', () => {
+  it('keeps readonly editors focusable and enforces disabled permissions over host options', () => {
+    const options = { readOnly: false, domReadOnly: false, tabIndex: 2 };
+    expect(resolveMonacoInteraction(true, false, options)).toEqual({
+      readOnly: true,
+      domReadOnly: true,
+      tabIndex: -1,
+    });
+    expect(resolveMonacoInteraction(false, true, options)).toEqual({
+      readOnly: true,
+      domReadOnly: false,
+      tabIndex: 2,
+    });
+    expect(resolveMonacoInteraction(false, false, { ...options, domReadOnly: true })).toEqual({
+      readOnly: false,
+      domReadOnly: true,
+      tabIndex: 2,
+    });
+    expect(resolveMonacoInteraction(false, false, { readOnly: true }).readOnly).toBe(true);
+    expect(resolveMonacoInteraction(false, false)).toEqual({
+      readOnly: false,
+      domReadOnly: false,
+      tabIndex: 0,
+    });
+  });
+
   it('prefers a usable data-driven language, then a fixed language, then plaintext', () => {
     expect(resolveMonacoLanguage({ language: 'typescript' }, {})).toBe('typescript');
     const options = { language: 'typescript', ':language': 'editor.language' };
@@ -138,12 +164,15 @@ it('updates and disposes each Monaco schema association independently', async ()
   };
   const first = effectScope();
   const second = effectScope();
-  const firstSchema = ref<JsonSchema>({ type: 'string' });
+  const firstEditor = ref<{ schema: JsonSchema; pending: boolean }>({
+    schema: { type: 'string' },
+    pending: false,
+  });
   first.run(() =>
     useMonacoJsonSchema(
       () => defaults,
       ref('inmemory://first.json'),
-      () => firstSchema.value,
+      () => firstEditor.value.schema,
     ),
   );
   second.run(() =>
@@ -158,7 +187,12 @@ it('updates and disposes each Monaco schema association independently', async ()
     'inmemory://first.json.form-schema.json',
     'inmemory://second.json.form-schema.json',
   ]);
-  firstSchema.value = { type: 'object' };
+  const associations = defaults.diagnosticsOptions;
+  firstEditor.value = { ...firstEditor.value, pending: true };
+  await nextTick();
+  expect(defaults.diagnosticsOptions).toBe(associations);
+
+  firstEditor.value.schema = { type: 'object' };
   await nextTick();
   expect(
     defaults.diagnosticsOptions.schemas?.find(

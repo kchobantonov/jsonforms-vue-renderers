@@ -3,8 +3,21 @@ import { createVuetify } from 'vuetify';
 import { md1, md2, md3 } from 'vuetify/blueprints';
 import { VuetifyDateAdapter } from 'vuetify/date/adapters/vuetify';
 import { expect, it, vi } from 'vitest';
-import { createVuetifyOptions, type VuetifyOptions } from '../src/plugins/options';
+import {
+  createVuetifyOptions,
+  isValidVuetifyOptions,
+  type VuetifyOptions,
+} from '../src/plugins/options';
 import { createAppStore } from '../src/store';
+
+it('accepts options objects as properties or JSON attributes and rejects non-objects', () => {
+  for (const value of [{}, '{}', undefined, null, 'null']) {
+    expect(isValidVuetifyOptions(value)).toBe(true);
+  }
+  for (const value of [[], '[]', true, 'true', 4, '4', '"text"', 'invalid']) {
+    expect(isValidVuetifyOptions(value)).toBe(false);
+  }
+});
 
 it.each(['mdi', 'fa'])('adds %s aliases without rewriting host options', (defaultSet) => {
   const aliases = Object.freeze({ calendar: 'host-calendar' });
@@ -42,6 +55,12 @@ it('preserves user date adapter factories and localizes a named Day.js adapter',
   );
   expect(dayjs.date.instance).toBeInstanceOf(DayJsAdapter);
   expect(dayjs.date.instance.locale).toMatchObject({ name: 'fr' });
+
+  const locale = Object.freeze({ en: 'en-gb' });
+  const authored = createVuetifyOptions(
+    createAppStore({ vuetifyOptions: { date: { adapter: 'dayjs', locale } } }),
+  );
+  expect(authored.date?.locale).toEqual(locale);
 });
 
 it('falls back to built-in dates, blueprint and theme when named options are unknown', () => {

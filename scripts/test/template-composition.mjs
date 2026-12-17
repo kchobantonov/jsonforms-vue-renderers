@@ -38,6 +38,16 @@ export async function mountTemplateForm(page, tag, props) {
   return page.locator(tag).last();
 }
 
+export async function assertValidFormData(form, data) {
+  const change = await form.evaluate((el) => ({ data: el.latestData, errors: el.latestErrors }));
+  assert.deepEqual(change, { data, errors: [] });
+}
+
+async function assertNoTemplateDiagnostics(form) {
+  const diagnostics = await form.evaluate((el) => el.diagnostics);
+  assert.deepEqual(diagnostics, []);
+}
+
 async function testPublishedTemplate(page, tag) {
   const form = await mountTemplateForm(page, tag, { schema, uischema, uischemas, data });
   const name = form.getByRole('textbox', { name: 'Contact name', exact: true });
@@ -65,7 +75,7 @@ async function testPublishedTemplate(page, tag) {
   assert.equal(await name.isEditable(), false);
   assert.equal(await fallback.isEditable(), false);
   assert.equal(await email.isEditable(), false);
-  assert.deepEqual(await form.evaluate((el) => el.diagnostics), []);
+  await assertNoTemplateDiagnostics(form);
   await form.evaluate((el) => el.remove());
 }
 
@@ -172,7 +182,7 @@ async function testScopedTemplate(page, tag) {
     first: { name: 'Ada' },
     second: { name: 'Katherine' },
   });
-  assert.deepEqual(await form.evaluate((el) => el.diagnostics), []);
+  await assertNoTemplateDiagnostics(form);
   await form.evaluate((el) => el.remove());
 }
 
@@ -559,7 +569,7 @@ async function checkLiteralChildren(page, tag, lang) {
     assert.equal(await editor.getAttribute('data-literal-editor'), 'retained');
     assert.ok(await editor.evaluate((input) => input.getRootNode().activeElement === input));
     assert.equal(await editor.inputValue(), 'Draft');
-    assert.deepEqual(await form.evaluate((el) => el.diagnostics), []);
+    await assertNoTemplateDiagnostics(form);
   } finally {
     await form.evaluate((el) => el.remove());
   }
@@ -592,7 +602,7 @@ async function checkMissingLiteralChildren(page, tag, lang) {
         [host, selected],
       );
       assert.equal(await slot.textContent(), lang === 'vue' ? 'Missing child' : '');
-      assert.deepEqual(await form.evaluate((el) => el.diagnostics), []);
+      await assertNoTemplateDiagnostics(form);
     }
   } finally {
     await host.dispose();

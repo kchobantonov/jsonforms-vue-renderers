@@ -1,8 +1,30 @@
 import { expect, it } from 'vitest';
 import { useDemoEditorModels } from '../src/app/useDemoEditorModels';
 
+it('restores committed example data and keeps the authored Data reset source', () => {
+  const { state, models, originals, loadExample, setData } = useDemoEditorModels();
+  const first = { name: 'imported-form', label: 'First import', data: { name: 'First' } };
+  const second = { name: 'another-example', label: 'Another example', data: { name: 'Second' } };
+  loadExample(first);
+  setData({ name: 'Edited' });
+  models.data = '{"name":"Unapplied draft"}';
+  loadExample(second);
+  setData(undefined);
+  loadExample(first);
+
+  expect(state.data).toEqual({ name: 'Edited' });
+  expect(JSON.parse(models.data)).toEqual({ name: 'Edited' });
+  expect(JSON.parse(originals.data)).toEqual({ name: 'First' });
+  loadExample(second);
+  expect(state.data).toBeUndefined();
+  expect(models.data).toBe('');
+
+  loadExample({ ...first, data: { name: 'New import' } });
+  expect(state.data).toEqual({ name: 'New import' });
+});
+
 it('retains the Data draft on validation-only events and replaces it on form edits', () => {
-  const { state, models, setData, onChange, errors } = useDemoEditorModels();
+  const { state, models, setData, onChange } = useDemoEditorModels();
   setData({ name: 'Original' });
   models.data = '{"name":"Draft"}';
 
@@ -14,11 +36,9 @@ it('retains the Data draft on validation-only events and replaces it on form edi
   };
   onChange({ data: { name: 'Original' }, errors: [error] });
   expect(state.data).toEqual({ name: 'Original' });
-  expect(errors.value).toEqual([error]);
   expect(models.data).toBe('{"name":"Draft"}');
 
   onChange({ data: { name: 'Edited in the form' }, errors: [] });
-  expect(errors.value).toEqual([]);
   expect(JSON.parse(models.data)).toEqual({ name: 'Edited in the form' });
 });
 

@@ -10,7 +10,7 @@ export const createSpecTableSummaries = (getLocale: () => string) =>
   createLocalizedExample(
     {
       name: 'spec-table-summaries',
-      label: 'Spec · Table Summaries',
+      label: 'Vue: Table Summaries',
       schema: schema as unknown as JsonSchema,
       uischema: uischema.elements[0].elements[0] as UISchemaElement,
       data,

@@ -58,7 +58,7 @@
         :aria-label="oneOf.confirmation.title"
         max-width="36rem"
         @update:model-value="oneOf.updateConfirmation"
-        @after-leave="restoreFocus"
+        @after-leave="oneOf.restoreFocus"
       >
         <VCard :title="oneOf.confirmation.title">
           <VCardText>{{ oneOf.confirmation.message }}</VCardText>
@@ -78,12 +78,9 @@
 <script setup lang="ts">
 import { useVuetifyControl } from '../util/controlFeedback';
 import { CombinatorBranch, OneOfContent } from '@chobantonov/jsonforms-vue-extended-renderers';
-import {
-  useOneOfSelection,
-  useOneOfSelectorFocus,
-} from '@chobantonov/jsonforms-vue-renderer-common';
+import { useOneOfSelection } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import { rendererProps, type RendererProps } from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import { proxyRefs } from 'vue';
 
 import {
@@ -104,7 +101,6 @@ import ClearableField from '../components/ClearableField.vue';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps(rendererProps<ControlElement>());
-const restoreFocus = useOneOfSelectorFocus();
-const oneOf = proxyRefs(useOneOfSelection(props as RendererProps<ControlElement>, restoreFocus));
+const oneOf = proxyRefs(useOneOfSelection(props));
 const { appliedOptions, vuetifyProps } = useVuetifyControl(oneOf.binding);
 </script>

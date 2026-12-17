@@ -77,3 +77,16 @@ export function useArrayChoiceFeedback(
   );
   return { id, entries, describedBy, invalid };
 }
+
+export function useCheckboxChoiceFeedback(
+  control: Readonly<Ref<ArrayChoiceField & { required?: boolean }>>,
+) {
+  const feedback = useArrayChoiceFeedback(control, true);
+  const requiredId = computed(() =>
+    control.value.required ? `${feedback.id.value}-required` : undefined,
+  );
+  const describedBy = computed(
+    () => [requiredId.value, feedback.describedBy.value].filter(Boolean).join(' ') || undefined,
+  );
+  return { ...feedback, requiredId, describedBy };
+}

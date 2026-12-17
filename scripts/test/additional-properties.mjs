@@ -6,43 +6,41 @@ import { mixedTreeRows } from './mixed-tree.mjs';
 
 export async function testAdditionalProperties(page, tag) {
   const vector = behavior.find(({ id }) => id === 'port-literal-key');
-  await page.evaluate(
-    ({ tag, data }) => {
-      const form = document.createElement(tag);
-      form.schema = {
-        type: 'object',
-        properties: {
-          labels: {
-            type: 'object',
-            properties: { legacy: { type: 'object', properties: { key: { type: 'string' } } } },
-            additionalProperties: { type: 'string', title: 'Custom labels' },
-          },
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
+      type: 'object',
+      properties: {
+        labels: {
+          type: 'object',
+          properties: { legacy: { type: 'object', properties: { key: { type: 'string' } } } },
+          additionalProperties: { type: 'string', title: 'Custom labels' },
         },
-      };
-      form.uischema = {
-        type: 'Control',
-        scope: '#/properties/labels',
-        options: {
-          allowEmptyPropertyNames: true,
-          additionalProperties: { pagination: { pageSize: 2 } },
-        },
-      };
-      form.config = {
-        jsonformsExtended: {
-          confirmation: { renderers: { additionalProperties: { delete: 'always' } } },
-        },
-      };
-      form.data = { labels: data };
-      form.addEventListener('change', ({ detail }) => {
-        [form.propertyResult] = Array.isArray(detail) ? detail : [detail];
-      });
-      document.body.append(form);
+      },
     },
-    { tag, data: vector.input.data },
-  );
-
-  const form = page.locator(tag).last();
+    uischema: {
+      type: 'Control',
+      scope: '#/properties/labels',
+      options: {
+        allowEmptyPropertyNames: true,
+        additionalProperties: { pagination: { pageSize: 2 } },
+      },
+    },
+    config: {
+      jsonformsExtended: {
+        confirmation: { renderers: { additionalProperties: { delete: 'always' } } },
+      },
+    },
+    data: { labels: vector.input.data },
+  });
   await form.getByText('Custom labels', { exact: true }).waitFor({ timeout: 5000 });
+  if (tag.endsWith('-shadcn')) {
+    const group = form.locator('.jsonforms-shadcn-additional-properties[data-slot="field-group"]');
+    await group.waitFor();
+    assert.equal(
+      await group.evaluate((element) => getComputedStyle(element).flexDirection),
+      'column',
+    );
+  }
   const rows = form.locator('[class$="-additional-properties-item-row"]');
   const first = rows.first();
   await first.getByRole('textbox').fill('D');
@@ -72,8 +70,10 @@ export async function testAdditionalProperties(page, tag) {
   await added.and(page.locator(':focus')).waitFor();
   await form.getByRole('button', { name: 'Previous page' }).click();
 
+  if (tag.endsWith('-shadcn')) await form.evaluate((element) => (element.rtl = true));
   await first.getByRole('button', { name: 'Rename property' }).click();
   const rename = page.getByRole('dialog', { name: 'Rename property' });
+  if (tag.endsWith('-shadcn')) await assertCenteredRtlDialog(rename);
   const nextName = '  changed[1]  ';
   await rename.getByRole('textbox', { name: 'Property name' }).fill(nextName);
   await rename.getByRole('button', { name: 'Rename', exact: true }).click();
@@ -86,14 +86,28 @@ export async function testAdditionalProperties(page, tag) {
   const deletion = page.getByRole('dialog', { name: 'Delete property?' });
   await remove.click();
   await deletion.getByRole('button', { name: 'Cancel', exact: true }).click();
-  assert.deepEqual(
-    await form.evaluate((element) => element.propertyResult.data.labels),
-    afterRename,
-  );
+  assert.deepEqual(await form.evaluate((element) => element.latestData.labels), afterRename);
   await remove.click();
   await deletion.getByRole('button', { name: 'Confirm', exact: true }).click();
   await waitForLabels(page, tag, { ...rest, [name]: '' });
   await form.evaluate((element) => element.remove());
+}
+
+export async function assertCenteredRtlDialog(dialog) {
+  const { direction, left, width, viewport } = await dialog.evaluate((element) => {
+    const { left, width } = element.getBoundingClientRect();
+    return {
+      direction: getComputedStyle(element).direction,
+      left,
+      width,
+      viewport: element.ownerDocument.documentElement.clientWidth,
+    };
+  });
+  assert.equal(direction, 'rtl');
+  assert.ok(
+    Math.abs(left + width / 2 - viewport / 2) <= 2,
+    `RTL dialog should be centered, received left ${left} and width ${width}`,
+  );
 }
 
 export async function assertEmptyPropertyActions(row, tag, removeName = 'Remove property') {
@@ -224,7 +238,7 @@ async function testMixedUnicodePattern(page, tag, schema) {
 async function waitForLabels(page, tag, expected) {
   await page.waitForFunction(
     ({ tag, expected }) => {
-      const actual = [...document.querySelectorAll(tag)].at(-1)?.propertyResult?.data?.labels;
+      const actual = [...document.querySelectorAll(tag)].at(-1)?.latestData?.labels;
       if (!actual) return false;
       const sorted = (value) => JSON.stringify(Object.entries(value).sort());
       return sorted(actual) === sorted(expected);
@@ -235,20 +249,11 @@ async function waitForLabels(page, tag, expected) {
 
 export async function testPropertyPatterns(page, tag, mixed = false) {
   const vector = behavior.find(({ id }) => id === 'port-pattern-intersection');
-  await page.evaluate(
-    ({ tag, schema, data, mixed }) => {
-      const form = document.createElement(tag);
-      form.schema = mixed ? { ...schema, type: ['object', 'null'] } : schema;
-      form.data = data;
-      form.uischema = { type: 'Control', scope: '#' };
-      form.addEventListener('change', ({ detail }) => {
-        [form.propertyResult] = Array.isArray(detail) ? detail : [detail];
-      });
-      document.body.append(form);
-    },
-    { tag, ...vector.input, mixed },
-  );
-  const form = page.locator(tag).last();
+  const form = await mountTemplateForm(page, tag, {
+    schema: mixed ? { ...vector.input.schema, type: ['object', 'null'] } : vector.input.schema,
+    data: vector.input.data,
+    uischema: { type: 'Control', scope: '#' },
+  });
   if (mixed)
     await form.locator('[class$="-mixed-tree-pane"]').getByText('x', { exact: true }).click();
   const row = mixed
@@ -265,7 +270,7 @@ export async function testPropertyPatterns(page, tag, mixed = false) {
   await second.press('Tab');
   await page.waitForFunction(
     ({ tag, left, right }) => {
-      const value = [...document.querySelectorAll(tag)].at(-1)?.propertyResult?.data?.x;
+      const value = [...document.querySelectorAll(tag)].at(-1)?.latestData?.x;
       return value?.[left] === 'updated' && value?.[right] === 3;
     },
     { tag, left, right },
@@ -274,9 +279,8 @@ export async function testPropertyPatterns(page, tag, mixed = false) {
 }
 
 export async function testDeclaredPropertyPatterns(page, tag) {
-  await page.evaluate((tag) => {
-    const form = document.createElement(tag);
-    form.schema = {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
       type: 'object',
       properties: { price_total: { type: 'number', title: 'Total price' } },
       patternProperties: {
@@ -284,21 +288,15 @@ export async function testDeclaredPropertyPatterns(page, tag) {
         _total$: { maximum: 1000 },
       },
       additionalProperties: false,
-    };
-    form.uischema = { type: 'Control', scope: '#' };
-    form.data = { price_total: 1001 };
-    form.addEventListener('change', ({ detail }) => {
-      [form.propertyResult] = Array.isArray(detail) ? detail : [detail];
-    });
-    document.body.append(form);
-  }, tag);
-
-  const form = page.locator(tag).last();
+    },
+    uischema: { type: 'Control', scope: '#' },
+    data: { price_total: 1001 },
+  });
   const input = form.getByLabel('Total price', { exact: true });
   await input.waitFor();
   const error = form.getByText(/1000/);
   await error.waitFor();
-  const result = await form.evaluate((element) => element.propertyResult.errors);
+  const result = await form.evaluate((element) => element.latestErrors);
   assert.ok(
     result.some(
       ({ keyword, instancePath }) => keyword === 'maximum' && instancePath === '/price_total',
@@ -308,40 +306,33 @@ export async function testDeclaredPropertyPatterns(page, tag) {
   await input.fill('500');
   await input.press('Tab');
   await error.waitFor({ state: 'hidden' });
-  assert.deepEqual(await form.evaluate((element) => element.propertyResult.data), {
+  assert.deepEqual(await form.evaluate((element) => element.latestData), {
     price_total: 500,
   });
   await form.evaluate((element) => element.remove());
 }
 
 export async function testAdditionalPropertyPagination(page, tag) {
-  await page.evaluate((tag) => {
-    const form = document.createElement(tag);
-    form.schema = {
+  const form = await mountTemplateForm(page, tag, {
+    schema: {
       type: 'object',
       properties: {
         labels: { type: 'object', additionalProperties: { type: 'integer', maximum: 10 } },
       },
-    };
-    form.data = { labels: { good: 1, 'bad.key/~': 20, third: 3 } };
-    form.config = {
+    },
+    data: { labels: { good: 1, 'bad.key/~': 20, third: 3 } },
+    config: {
       restrict: true,
       jsonformsExtended: { additionalProperties: { pagination: false } },
-    };
-    form.uischema = {
+    },
+    uischema: {
       type: 'Control',
       scope: '#/properties/labels',
       options: {
         additionalProperties: { pagination: { pageSize: 1, pageSizeOptions: [1, 2, 5] } },
       },
-    };
-    form.addEventListener('change', ({ detail }) => {
-      [form.propertyResult] = Array.isArray(detail) ? detail : [detail];
-    });
-    document.body.append(form);
-  }, tag);
-
-  const form = page.locator(tag).last();
+    },
+  });
   const row = form.locator('[class$="-additional-properties-item-row"]');
   const first = row.getByLabel('good', { exact: true });
   const size = form.getByRole('combobox', { name: 'Items per page' });

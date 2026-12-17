@@ -5,10 +5,10 @@ import {
 import { NOT_APPLICABLE, type JsonFormsUISchemaRegistryEntry } from '@jsonforms/core';
 import type { StateProps } from '@jsonforms/examples';
 import type { JsonFormsChangeEvent } from '@jsonforms/vue';
-import { reactive, ref, shallowReactive } from 'vue';
+import { reactive, shallowReactive } from 'vue';
 import type { DemoExample } from '../examples/definitions';
 import { cloneDemoValue } from './clone';
-import { createDemoDataSnapshot } from './demoDataSnapshot';
+import { createDemoDataSnapshot, createDemoExampleDataCache } from './demoDataSnapshot';
 import { parseDemoEditorValue, type DemoEditorKind } from './editorValue';
 
 type DemoState = Pick<
@@ -54,7 +54,6 @@ const parseRegistry = (value: unknown): JsonFormsUISchemaRegistryEntry[] => {
 
 export function useDemoEditorModels() {
   const state = shallowReactive<DemoState>({ data: undefined });
-  const errors = ref<NonNullable<JsonFormsChangeEvent['errors']>>([]);
   const models = reactive<Record<DemoEditorKind, string>>({
     schema: '',
     uischema: '',
@@ -65,8 +64,12 @@ export function useDemoEditorModels() {
   });
   const originals = { ...models };
   const committed = createDemoDataSnapshot();
+  const exampleData = createDemoExampleDataCache();
+  let activeExample: DemoExample | undefined;
 
   function loadExample(example: DemoExample) {
+    if (activeExample) exampleData.remember(activeExample, state.data);
+    activeExample = example;
     const { additionalErrors } = example as DemoExample & Pick<DemoState, 'additionalErrors'>;
     const source = exampleEditorValues(example);
     Object.assign(state, {
@@ -75,15 +78,14 @@ export function useDemoEditorModels() {
       uischemas: parseRegistry(cloneDemoValue(source.uischemas)),
       i18n: example.i18n,
       config: cloneDemoValue(source.config),
-      data: cloneDemoValue(source.data),
+      data: exampleData.restore(example, source.data),
       additionalErrors: cloneDemoValue(additionalErrors ?? []),
     });
     for (const { key } of demoEditorTabs) {
-      models[key] = serialize(source[key]);
-      originals[key] = models[key];
+      originals[key] = serialize(source[key]);
+      models[key] = key === 'data' ? serialize(state.data) : originals[key];
     }
     committed.remember(state.data);
-    errors.value = [];
   }
 
   function setData(value: unknown) {
@@ -93,7 +95,6 @@ export function useDemoEditorModels() {
   }
 
   function onChange(event: JsonFormsChangeEvent) {
-    errors.value = event.errors ?? [];
     if (committed.changed(event.data)) setData(event.data);
   }
 
@@ -122,7 +123,6 @@ export function useDemoEditorModels() {
 
   return {
     state,
-    errors,
     models,
     originals,
     loadExample,

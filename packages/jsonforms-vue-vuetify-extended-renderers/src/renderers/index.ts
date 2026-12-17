@@ -19,9 +19,12 @@ import {
   uiTypeIs,
 } from '@jsonforms/core';
 import {
+  dateControlRendererEntry,
+  dateTimeControlRendererEntry,
   extendedVuetifyRenderers,
   mixedRendererEntry,
   stringMaskControlRendererEntry,
+  timeControlRendererEntry,
 } from '@jsonforms/vue-vuetify';
 import { VBtn, VTextField } from 'vuetify/components';
 import GroupRenderer from './GroupRenderer.vue';
@@ -151,11 +154,16 @@ export const extraVuetifyRenderers = [
 ];
 
 export const vuetifyExtendedRenderers = extraVuetifyRenderers;
+
+const replacedUpstreamRenderers = new Set([
+  mixedRendererEntry,
+  stringMaskControlRendererEntry,
+  dateControlRendererEntry,
+  dateTimeControlRendererEntry,
+  timeControlRendererEntry,
+]);
 export const vuetifyRenderersWithExtensions = [
-  // The local text renderer handles masks without competing with format-specific editors.
-  ...extendedVuetifyRenderers.filter(
-    (entry) => entry !== mixedRendererEntry && entry !== stringMaskControlRendererEntry,
-  ),
+  ...extendedVuetifyRenderers.filter((entry) => !replacedUpstreamRenderers.has(entry)),
   ...vuetifyExtendedRenderers,
 ];
 

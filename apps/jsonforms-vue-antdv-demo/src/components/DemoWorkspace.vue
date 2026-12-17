@@ -1,8 +1,13 @@
 <template>
   <section class="workspace" :data-form-only="formOnly || undefined">
     <header v-if="!formOnly" class="workspace-title"><h1>{{ title }}</h1></header>
-    <Card class="workspace-card" :body-style="{ padding: 0 }">
-      <Tabs v-model:active-key="visibleTab" class="demo-tabs">
+    <Card class="workspace-card" :body-style="{ padding: 0, background: 'var(--surface-card)' }">
+      <Tabs
+        v-model:active-key="visibleTab"
+        class="demo-tabs"
+        :tab-bar-gutter="28"
+        :tab-bar-style="{ paddingInline: '1rem', display: formOnly ? 'none' : undefined }"
+      >
         <TabPane key="demo">
           <template #tab>
             <span class="demo-tab-label">
@@ -22,10 +27,13 @@
                     :count="validation.errorCount"
                     :overflow-count="Number.MAX_SAFE_INTEGER"
                     aria-hidden="true"
+                    style="color: inherit"
                   >
                     <ExclamationCircleOutlined />
                   </Badge>
-                  <span v-if="validation.pending" aria-hidden="true">…</span>
+                  <span v-if="validation.statusText" aria-hidden="true">
+                    {{ validation.pending ? '…' : validation.statusText }}
+                  </span>
                 </span>
               </Tooltip>
             </span>
@@ -61,9 +69,3 @@ defineSlots<DemoWorkspaceSlots>();
 const activeTab = defineModel<string>({ required: true });
 const visibleTab = useVisibleDemoTab(activeTab, () => props.formOnly === true);
 </script>
-
-<style scoped>
-[data-form-only] .demo-tabs :deep(> .ant-tabs-nav) {
-  display: none;
-}
-</style>

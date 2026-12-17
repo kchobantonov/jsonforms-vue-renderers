@@ -19,22 +19,15 @@
       />
     </v-toolbar>
     <v-divider />
-    <MonacoEditor
-      v-model="model"
-      language="json"
-      height="60vh"
-      class="example-editor"
-      :editor-before-mount="configure"
-    />
+    <MonacoEditor v-model="model" language="json" height="60vh" class="example-editor" />
   </v-card>
 </template>
 
 <script setup lang="ts">
 import type monaco from '../core/monaco';
-import type { MonacoApi } from '../core/monaco';
 import MonacoEditor from './MonacoEditor.vue';
 
-defineProps<{ title: string; configure: (api: MonacoApi) => void }>();
+defineProps<{ title: string }>();
 defineEmits<{ reload: []; apply: [] }>();
 const model = defineModel<monaco.editor.ITextModel>();
 </script>

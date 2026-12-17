@@ -5,6 +5,7 @@ import {
   radioChoiceProps,
   resolveChoiceOrientation,
   useChoiceOptions,
+  useTableCellLabel,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement, ControlProps } from '@jsonforms/core';
 import {
@@ -34,6 +35,7 @@ function radioGroupProps(
     inline: orientation === 'horizontal',
     'aria-orientation': orientation,
     'aria-label': control.label,
+    'aria-labelledby': null,
     ...radioChoiceProps(control, native),
     'aria-invalid': !!control.errors || undefined,
     readonly: control.readonly || native.readonly === true,
@@ -57,6 +59,10 @@ function enumRenderer(
     },
     setup(props: RendererProps<ControlElement>) {
       const binding = useVuetifyControl(useControl(props));
+      const tableCellLabel = useTableCellLabel();
+      const cellLabel = computed(() =>
+        props.uischema.options?.tableCell === true ? tableCellLabel() : undefined,
+      );
       const radioProps = computed(() =>
         radioGroupProps(binding.control.value, binding.vuetifyProps('v-radio-group')),
       );
@@ -80,12 +86,16 @@ function enumRenderer(
       function selectWidgetProps(path: string) {
         if (path !== selectPath.value) return binding.vuetifyProps(path);
         const { disabled, readonly } = selectPermission.value;
+        const { label, required, errors } = binding.control.value;
         return {
           ...(searchable.value ? search?.value : undefined),
+          'aria-label': nativeSelect.value.label ?? cellLabel.value ?? label,
+          'aria-labelledby': null,
           ...nativeSelect.value,
           disabled,
           readonly,
-          'aria-invalid': !!binding.control.value.errors,
+          'aria-required': required || undefined,
+          'aria-invalid': !!errors,
           editor: searchable.value ? VAutocomplete : VSelect,
           adornments: binding.appliedOptions.value,
           canClear: choice.canClear.value,

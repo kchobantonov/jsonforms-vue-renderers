@@ -60,7 +60,7 @@
         :focus-trigger-after-close="false"
         :cancel-text="oneOf.confirmation.cancel"
         :ok-text="oneOf.confirmation.accept"
-        :after-close="restoreFocus"
+        :after-close="oneOf.restoreFocus"
         @cancel="oneOf.close"
         @ok="oneOf.confirm"
       >
@@ -72,12 +72,9 @@
 
 <script setup lang="ts">
 import { CombinatorBranch, OneOfContent } from '@chobantonov/jsonforms-vue-extended-renderers';
-import {
-  useOneOfSelection,
-  useOneOfSelectorFocus,
-} from '@chobantonov/jsonforms-vue-renderer-common';
+import { useOneOfSelection } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import { rendererProps, type RendererProps } from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import { proxyRefs, useTemplateRef } from 'vue';
 import { Modal, Select, TabPane, Tabs } from 'ant-design-vue';
 import ClearableTextField from '../controls/ClearableTextField.vue';
@@ -87,8 +84,7 @@ import { useSelectFeedback } from '../util/selectFeedback';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps(rendererProps<ControlElement>());
-const restoreFocus = useOneOfSelectorFocus();
-const oneOf = proxyRefs(useOneOfSelection(props as RendererProps<ControlElement>, restoreFocus));
+const oneOf = proxyRefs(useOneOfSelection(props));
 const { controlWrapper, styles, appliedOptions, antdvProps, handleFocus, handleBlur } =
   useAntdvControl(oneOf.binding);
 useSelectFeedback(

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { checkReadOnlySetting, expectDrawerClosed } from './demo-drawers.mjs';
+import { waitForClearVisibility } from './clear-button.mjs';
+import { checkReadOnlySetting, expectDrawerClosed, restoreDemoWorkspace } from './demo-drawers.mjs';
 import { testFormDocument } from './form-document.mjs';
+import { selectOneOf } from './oneof-select.mjs';
 
 async function testNavigation(page, origin, webcomponent) {
   await page.goto(`${origin}#/?drawer=false&use-webcomponent=${webcomponent}`);
@@ -10,9 +12,7 @@ async function testNavigation(page, origin, webcomponent) {
   await page.getByRole('button', { name: 'Show form only' }).click();
   await settings.waitFor({ state: 'hidden' });
   await page.getByRole('tablist').waitFor({ state: 'hidden' });
-  const restore = page.getByRole('button', { name: 'Show full app' });
-  assert.equal(await restore.getAttribute('aria-pressed'), 'true');
-  await restore.click();
+  await restoreDemoWorkspace(page);
 
   const open = page.getByRole('button', { name: 'Show navigation' });
   const close = page.getByRole('button', { name: 'Hide navigation' });
@@ -21,6 +21,7 @@ async function testNavigation(page, origin, webcomponent) {
   assert.equal(await close.getAttribute('aria-expanded'), 'true');
   await search.fill('no example with this name');
   await page.getByRole('status').getByText('No examples match your search.').waitFor();
+  await selectOneOf(page, page.getByLabel('Example source', { exact: true }), 'All examples');
   await search.fill('Main');
   const examples = page.getByRole('navigation', { name: 'Examples' });
   assert.equal(
@@ -85,9 +86,32 @@ async function testAntdvSettings(page) {
   assert.equal(await field.isEditable(), true);
 }
 
+async function testTouchTextClear(browser, origin, webcomponent) {
+  const page = await browser.newPage({ hasTouch: true, isMobile: true });
+  try {
+    await page.goto(
+      `${origin}#/examples/spec-string-controls?drawer=false&use-webcomponent=${webcomponent}`,
+    );
+    assert.ok(await page.evaluate(() => matchMedia('(hover: none)').matches));
+    const text = page.getByRole('textbox', { name: /Coordinator name/ });
+    await text.waitFor();
+    const clear = page
+      .locator('[data-jsonforms-clearable]')
+      .filter({ has: text })
+      .getByRole('button', { name: 'Clear value', exact: true });
+    await waitForClearVisibility(page, clear, true);
+    await clear.tap();
+    await clear.waitFor({ state: 'detached' });
+    assert.equal(await text.inputValue(), '');
+  } finally {
+    await page.close();
+  }
+}
+
 export async function testAntdvShell(page, origin, tag, webcomponent) {
   await testNavigation(page, origin, webcomponent);
   await testFormDocument(page, origin, webcomponent);
   await testAntdvSettings(page);
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await testTouchTextClear(page.context().browser(), origin, webcomponent);
 }

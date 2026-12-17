@@ -2,7 +2,10 @@
 import type { ExampleDescription, ExampleInputDescription } from '@/core/types';
 import {
   createDemoDataSnapshot,
+  type createDemoExampleDataCache,
   createTranslator,
+  DemoFontForms,
+  fontExampleName,
   demoEditorTabs,
   type DemoEditorKind,
   type DemoActionEvent,
@@ -10,6 +13,7 @@ import {
   parseDemoEditorValue,
   resolveRendererConfig,
   useDemoEditorTabs,
+  useDemoFormOverrides,
   useVisibleDemoTab,
   useDemoServerErrors,
   useDemoSubmitFeedback,
@@ -17,6 +21,7 @@ import {
 } from '@chobantonov/jsonforms-vue-demo-common';
 import {
   FormContextKey,
+  getLightDarkTheme,
   parseAndTransformUISchemaRegistryEntries,
   TemplateComponentsKey,
   type ActionEvent,
@@ -31,12 +36,14 @@ import {
   inject,
   markRaw,
   onBeforeMount,
+  onBeforeUnmount,
   onUnmounted,
   provide,
   ref,
   shallowReactive,
   shallowRef,
   toRefs,
+  useId,
   watch,
   type InjectionKey,
   type ShallowRef,
@@ -48,13 +55,8 @@ import ExampleDemoTab from '../components/ExampleDemoTab.vue';
 import ExampleForm from '../components/ExampleForm.vue';
 import SubmitFeedbackDialog from '../components/SubmitFeedbackDialog.vue';
 import ExampleWorkspaceSplit from '../components/ExampleWorkspaceSplit.vue';
-import {
-  configureDataValidation,
-  configureJsonSchemaValidation,
-  configureUISchemaValidation,
-  getMonacoModelForUri,
-} from '../core/jsonSchemaValidation';
-import monaco, { type MonacoApi } from '../core/monaco';
+import { useWorkspaceSchemaValidation } from '../core/jsonSchemaValidation';
+import monaco from '../core/monaco';
 import { useAppStore } from '../store';
 
 import {
@@ -66,14 +68,29 @@ import { themes } from '@/plugins/themes';
 
 const props = defineProps<{
   example: ExampleDescription;
+  exampleData: ReturnType<typeof createDemoExampleDataCache>;
 }>();
 
 const appStore = useAppStore();
 const theme = useTheme();
+const appearance = useDemoFormOverrides(
+  () => props.example.name,
+  computed(() => appStore.jsonforms.locale),
+  computed(() => appStore.dark ?? theme.current.value.dark),
+);
+const formTheme = computed(() => {
+  const available = theme.themes.value;
+  return getLightDarkTheme(
+    appearance.dark.value,
+    theme.name.value,
+    (name) => Object.prototype.hasOwnProperty.call(available, name),
+    (name) => available[name].dark,
+  );
+});
 const { submitFeedback, showSubmitFeedback, closeSubmitFeedback } = useDemoSubmitFeedback(
   () => props.example.name,
 );
-const submitTitle = computed(() => (appStore.jsonforms.locale === 'bg' ? 'Изпращане' : 'Submit'));
+const submitTitle = computed(() => (appearance.locale.value === 'bg' ? 'Изпращане' : 'Submit'));
 const { layout, activeTab } = toRefs(appStore);
 const visibleTabs = useDemoEditorTabs(layout, activeTab);
 const visibleTab = useVisibleDemoTab(activeTab, () => appStore.formOnly);
@@ -108,6 +125,22 @@ const models = {
   config: configModel,
 };
 const modelRefs = Object.values(models);
+const workspaceId = useId();
+
+function setEditorText(name: string, kind: DemoEditorKind, source?: string) {
+  const uri = monaco.Uri.from({
+    scheme: 'inmemory',
+    authority: 'jsonforms-vuetify-workspace',
+    path: `/${workspaceId}/${encodeURIComponent(name)}.${kind}.json`,
+  });
+  const text = source ?? '';
+  const active = models[kind].value;
+  if (active?.uri.toString() !== uri.toString()) {
+    models[kind].value = monaco.editor.createModel(text, 'json', uri);
+  } else if (active.getValue() !== text) {
+    active.setValue(text);
+  }
+}
 
 watch(
   modelRefs,
@@ -137,24 +170,25 @@ provide(
 );
 
 const initialState = (exampleProp: ExampleDescription): JsonFormsProps => {
-  const example = cloneDeep(exampleProp);
+  const { data, ...input } = exampleProp.input;
+  const example = cloneDeep(input);
 
   return {
-    data: example.input.data,
-    schema: example.input.schema,
-    uischema: example.input.uischema,
+    data: props.exampleData.restore(exampleProp, data),
+    schema: example.schema,
+    uischema: example.uischema,
     renderers: markRaw(vuetifyRenderersWithExtensions),
     cells: markRaw([...vuetifyExtendedCells]),
-    config: example.input.config,
+    config: example.config,
     readonly: appStore.jsonforms.readonly,
-    uischemas: example.input.uischemas
-      ? parseAndTransformUISchemaRegistryEntries(example.input.uischemas)
+    uischemas: example.uischemas
+      ? parseAndTransformUISchemaRegistryEntries(example.uischemas)
       : undefined,
     validationMode: appStore.jsonforms.validationMode,
     i18n: {
-      locale: appStore.jsonforms.locale,
-      translate: createTranslator(appStore.jsonforms.locale, example.input.i18n),
-      translations: example.input.i18n,
+      locale: appearance.locale.value,
+      translate: createTranslator(appearance.locale.value, example.i18n),
+      translations: example.i18n,
     },
     additionalErrors: undefined,
     middleware: undefined,
@@ -162,6 +196,14 @@ const initialState = (exampleProp: ExampleDescription): JsonFormsProps => {
 };
 
 const state = shallowReactive<JsonFormsProps>(initialState(props.example));
+useWorkspaceSchemaValidation(
+  {
+    schema: computed(() => schemaModel.value?.uri.toString()),
+    uischema: computed(() => uischemaModel.value?.uri.toString()),
+    data: computed(() => dataModel.value?.uri.toString()),
+  },
+  () => cloneDeep(state.schema),
+);
 const committed = createDemoDataSnapshot(state.data);
 const effectiveConfig = computed(() =>
   resolveRendererConfig(state.config, appStore.jsonforms.configOverrides),
@@ -182,10 +224,7 @@ defineExpose({ exportForm, effectiveConfig });
 function syncDataModel(data: unknown) {
   if (!committed.changed(data)) return;
   committed.remember(data);
-  dataModel.value = getMonacoModelForUri(
-    monaco.Uri.parse(modelPath(props.example.name, 'data')),
-    data !== undefined ? JSON.stringify(data, null, 2) : '',
-  );
+  setEditorText(props.example.name, 'data', JSON.stringify(data, null, 2));
 }
 
 watch(() => state.data, syncDataModel);
@@ -200,10 +239,13 @@ const onHandleAction = (event: ActionEvent): void => {
   (event as DemoActionEvent).showSubmitFeedback = showSubmitFeedback;
   event.context.appStore = appStore;
   event.context.setDemoLocale = (locale: string) => {
-    appStore.jsonforms.locale = locale;
+    if (appearance.isFormLocal.value) appearance.localLocale.value = locale;
+    else appStore.jsonforms.locale = locale;
   };
   event.context.toggleDemoMode = () => {
-    appStore.dark = !(appStore.dark ?? theme.current.value.dark);
+    const dark = !appearance.dark.value;
+    if (appearance.isFormLocal.value) appearance.localDark.value = dark;
+    else appStore.dark = dark;
   };
   props.example.input.onHandleAction?.(event);
 };
@@ -211,22 +253,10 @@ const onHandleAction = (event: ActionEvent): void => {
 const saveMonacoSchema = () => {
   saveMonacoModel(
     schemaModel,
-    (modelValue) => {
-      const schema = parseDemoEditorValue('schema', modelValue);
-      configureExampleDataValidation(props.example.name, schema);
-      state.schema = schema;
-    },
+    (modelValue) => (state.schema = parseDemoEditorValue('schema', modelValue)),
     'New schema applied',
   );
 };
-
-const configureExampleDataValidation = (name: string, schema: JsonFormsProps['schema']) =>
-  configureDataValidation(
-    monaco,
-    `inmemory://${modelPath(name, 'schema')}`,
-    modelPath(name, 'data'),
-    cloneDeep(schema),
-  );
 
 const saveMonacoUiSchema = () => {
   saveMonacoModel(
@@ -268,8 +298,8 @@ const saveMonacoI18N = () => {
     (modelValue) => {
       const translations = parseDemoEditorValue('i18n', modelValue) ?? {};
       state.i18n = {
-        locale: appStore.jsonforms.locale,
-        translate: createTranslator(appStore.jsonforms.locale, translations),
+        locale: appearance.locale.value,
+        translate: createTranslator(appearance.locale.value, translations),
         translations,
       };
     },
@@ -304,38 +334,19 @@ const saveMonacoModel = (
   }
 };
 
-const registerValidations = (editor: MonacoApi) => {
-  configureJsonSchemaValidation(editor, ['*.schema.json']);
-  configureUISchemaValidation(editor, ['*.uischema.json']);
-  for (const example of appStore.examples) {
-    const schema = example.input.schema;
-    if (schema !== undefined) {
-      configureDataValidation(
-        editor,
-        `inmemory://${modelPath(example.name, 'schema')}`,
-        modelPath(example.name, 'data'),
-        typeof schema === 'object' ? { ...schema, title: example.label } : schema,
-      );
-    }
-  }
-};
-
-const modelPath = (name: string, kind: DemoEditorKind) => `${name}.${kind}.json`;
-
 function loadOriginalModel(example: ExampleDescription, kind: DemoEditorKind) {
   const source =
     kind === 'uischemas'
       ? example.input.uischemas?.map((item) => ({ ...item, tester: item.tester?.toString() }))
       : example.input[kind];
-  models[kind].value = getMonacoModelForUri(
-    monaco.Uri.parse(modelPath(example.name, kind)),
-    JSON.stringify(source, null, 2),
-  );
+  setEditorText(example.name, kind, JSON.stringify(source, null, 2));
 }
 
 function updateMonacoModels(example: ExampleDescription) {
-  configureExampleDataValidation(example.name, example.input.schema);
-  for (const { key } of demoEditorTabs) loadOriginalModel(example, key);
+  for (const { key } of demoEditorTabs) {
+    if (key === 'data') setEditorText(example.name, key, JSON.stringify(state.data, null, 2));
+    else loadOriginalModel(example, key);
+  }
 }
 
 function reloadModel(tab: { key: DemoEditorKind; label: string }) {
@@ -352,23 +363,23 @@ onBeforeMount(() => {
   updateMonacoModels(props.example);
 });
 
+onBeforeUnmount(() => {
+  props.exampleData.remember(props.example, state.data);
+});
+
 watch(
   () => props.example,
-  (value) => {
-    updateMonacoModels(props.example);
-    // reset state when example changes
+  (value, previous) => {
+    props.exampleData.remember(previous, state.data);
     const next = initialState(value);
     committed.remember(next.data);
     Object.assign(state, next);
+    updateMonacoModels(value);
   },
 );
 
 watch(
-  [
-    () => appStore.jsonforms.readonly,
-    () => appStore.jsonforms.validationMode,
-    () => appStore.jsonforms.locale,
-  ],
+  [() => appStore.jsonforms.readonly, () => appStore.jsonforms.validationMode, appearance.locale],
   ([readonly, validationMode, locale]) => {
     Object.assign(state, {
       readonly,
@@ -435,7 +446,7 @@ const vuetifyOptions = computed(() => {
 });
 
 const vuetifyConfig = computed<VuetifyConfig>(() => ({
-  theme: theme.name.value,
+  theme: formTheme.value,
   rtl: appStore.rtl,
   defaults: fieldDefaults.value,
 }));
@@ -449,9 +460,9 @@ const wrapperProps = computed(() => ({
   config: effectiveConfig.value,
   validationMode: state.validationMode,
   readonly: state.readonly,
-  locale: state.i18n?.locale ?? 'en',
+  locale: appearance.locale.value,
   rtl: appStore.rtl,
-  dark: appStore.dark,
+  dark: appearance.localDark.value ?? appStore.dark,
   translations: state.i18n?.translations,
   vuetifyOptions: vuetifyOptions.value,
 }));
@@ -469,7 +480,9 @@ const applyEditor = {
   <div>
     <v-container fluid class="demo">
       <v-card style="overflow: visible">
-        <v-card-title v-if="!appStore.formOnly" tag="h1">{{ example.label }}</v-card-title>
+        <v-card-title v-if="!appStore.formOnly" tag="h1" class="text-wrap text-break">
+          {{ example.label }}
+        </v-card-title>
         <v-card-text v-show="!appStore.formOnly">
           <v-tabs v-model="visibleTab" aria-label="Example workspace">
             <ExampleDemoTab :show-data="showData" :validation="validation" />
@@ -498,22 +511,31 @@ const applyEditor = {
               </v-card-title>
               <v-divider v-if="!appStore.formOnly" class="mx-4" />
               <ExampleWorkspaceSplit :show-data="showData">
-                <ExampleForm
-                  :web-component="appStore.useWebComponentView"
-                  :host-key="formHostKey"
-                  :state="formState"
-                  :vuetify-config="vuetifyConfig"
-                  :element-props="wrapperProps"
-                  :show-header="!appStore.formOnly"
-                  @change="onChange"
-                  @validity-change="onValidityChange"
-                  @handle-action="onHandleAction"
-                />
+                <DemoFontForms :enabled="example.name === fontExampleName">
+                  <template #remove="{ remove }">
+                    <v-btn variant="outlined" @click="remove">Remove first form</v-btn>
+                  </template>
+                  <template #form="{ peer, customStyle }">
+                    <ExampleForm
+                      :web-component="appStore.useWebComponentView"
+                      :form-local="appearance.isFormLocal.value"
+                      :host-key="formHostKey"
+                      :state="formState"
+                      :vuetify-config="vuetifyConfig"
+                      :element-props="wrapperProps"
+                      :show-header="!appStore.formOnly"
+                      :peer="peer"
+                      :custom-style="customStyle"
+                      @change="onChange"
+                      @validity-change="onValidityChange"
+                      @handle-action="onHandleAction"
+                    />
+                  </template>
+                </DemoFontForms>
                 <template #data>
                   <ExampleEditorPanel
                     v-model="dataModel"
                     title="Data"
-                    :configure="registerValidations"
                     @reload="reloadModel({ key: 'data', label: 'Data' })"
                     @apply="saveMonacoData"
                   />
@@ -525,7 +547,6 @@ const applyEditor = {
             <ExampleEditorPanel
               v-model="models[tab.key].value"
               :title="tab.label"
-              :configure="registerValidations"
               @reload="reloadModel(tab)"
               @apply="applyEditor[tab.key]"
             />

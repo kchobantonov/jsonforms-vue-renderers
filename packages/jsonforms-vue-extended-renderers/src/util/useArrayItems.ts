@@ -16,6 +16,15 @@ type ArrayItemsInput = Omit<ArrayBinding, 'control'> & {
   control: Readonly<Ref<ArrayBinding['control']['value'] & { translations: ArrayTranslations }>>;
   appliedOptions: Readonly<Ref<Record<string, any>>>;
 };
+type CollectionItemAction = {
+  key: 'up' | 'down' | 'remove';
+  label?: string;
+  tooltip?: string;
+  className?: string;
+  disabled: boolean;
+  run: (event: MouseEvent) => void | Promise<void>;
+};
+type CollectionItemClasses = { itemMoveUp?: string; itemMoveDown?: string; itemDelete?: string };
 
 export function useArrayItems(
   input: ArrayItemsInput,
@@ -49,7 +58,10 @@ export function useArrayItems(
       void select(value === '' || value === undefined ? undefined : Number(value));
     },
   });
-  const pages = useArrayCollectionPages(control, false, revealItem, expand);
+  const pages = useArrayCollectionPages(control, false, revealItem, expand, (index) => {
+    const target = identity.target(index);
+    return () => identity.locate(target);
+  });
 
   async function revealItem(name: string) {
     const index = Number(name);
@@ -101,6 +113,7 @@ export function useArrayItems(
       dataLength.value >= removal.bounds.value.maxItems,
   );
   const removeDisabled = computed(() => !removal.canRemoveAny.value);
+  const showSortButtons = computed(() => !!appliedOptions.value.showSortButtons);
 
   function addItem() {
     if (addDisabled.value) return;
@@ -129,13 +142,45 @@ export function useArrayItems(
     identity.change(moveItem(path.value, current), selection);
   }
 
+  function itemActions(index: number, classes: CollectionItemClasses): CollectionItemAction[] {
+    const { translations } = control.value;
+    const remove: CollectionItemAction = {
+      key: 'remove',
+      label: translations.removeAriaLabel,
+      tooltip: translations.removeTooltip,
+      className: classes.itemDelete,
+      disabled: !removal.canRemove([index]),
+      run: (event) => removal.requestRemoval([index], event),
+    };
+    if (!showSortButtons.value) return [remove];
+    return [
+      {
+        key: 'up',
+        label: translations.upAriaLabel,
+        tooltip: translations.up,
+        className: classes.itemMoveUp,
+        disabled: !editable.value || index === 0,
+        run: () => move(index, -1),
+      },
+      {
+        key: 'down',
+        label: translations.downAriaLabel,
+        tooltip: translations.down,
+        className: classes.itemMoveDown,
+        disabled: !editable.value || index === dataLength.value - 1,
+        run: () => move(index, 1),
+      },
+      remove,
+    ];
+  }
+
   return {
     ...pages,
     items,
     dataLength,
     editable,
     translations: computed(() => control.value.translations),
-    showSortButtons: computed(() => !!appliedOptions.value.showSortButtons),
+    showSortButtons,
     activeIndex,
     activeKey,
     select,
@@ -145,6 +190,7 @@ export function useArrayItems(
     addDisabled,
     removeDisabled,
     removal,
+    itemActions,
     add: () => pages.addAndReveal(addItem),
     moveUp: (index: number) => move(index, -1),
     moveDown: (index: number) => move(index, 1),

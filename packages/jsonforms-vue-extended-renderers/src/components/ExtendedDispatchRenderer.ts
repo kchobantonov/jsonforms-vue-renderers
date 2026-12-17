@@ -6,6 +6,7 @@ import {
 } from '@jsonforms/vue';
 import {
   authoredReferenceSchema,
+  provideTableCellLabel,
   schemaIsReadonly,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import { computed, defineComponent, provide } from 'vue';
@@ -15,8 +16,9 @@ import { useArrayCellEditScope } from '../util/useArrayCellEditScope';
 export const ExtendedDispatchRenderer = defineComponent({
   name: 'ExtendedDispatchRenderer',
   extends: DispatchRenderer,
-  props: { ...rendererProps(), arrayItemPath: String },
+  props: { ...rendererProps(), arrayItemPath: String, tableCellLabel: String },
   setup(props) {
+    if (props.tableCellLabel !== undefined) provideTableCellLabel(() => props.tableCellLabel);
     const input = useJsonFormsRenderer(props);
     const form = useJsonForms();
     const readonly = computed(() => {

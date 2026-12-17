@@ -8,7 +8,8 @@ async function testNavigation(page, origin, webcomponent) {
   await page.goto(`${origin}#/?drawer=false&use-webcomponent=${webcomponent}`);
   await page.getByText('More Forms. Less Code.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Open an example' }).click();
-  await page.getByRole('tablist').waitFor();
+  const workspaceTabs = page.getByRole('tablist', { name: 'Example workspace' });
+  await workspaceTabs.waitFor();
   const open = page.getByRole('button', { name: 'Show navigation' });
   const close = page.getByRole('button', { name: 'Hide navigation' });
   await open.click();
@@ -17,6 +18,7 @@ async function testNavigation(page, origin, webcomponent) {
   const search = nav.getByRole('textbox', { name: 'Search examples' });
   await search.fill('not an example title');
   await nav.getByRole('status').waitFor();
+  await selectOneOf(page, nav.getByLabel('Example source', { exact: true }), 'All examples');
   await search.fill('Main');
   await nav.getByText('Main', { exact: true }).click();
   assert.equal(await nav.locator('[aria-current=page]').innerText(), 'Main');
@@ -53,9 +55,9 @@ async function testNavigation(page, origin, webcomponent) {
     assert.equal(await restore.getAttribute('aria-pressed'), 'true');
     await page.getByRole('button', { name: 'Settings', exact: true }).waitFor({ state: 'hidden' });
     await open.waitFor({ state: 'hidden' });
-    await page.getByRole('tablist').waitFor({ state: 'hidden' });
+    await workspaceTabs.waitFor({ state: 'hidden' });
     await restore.click();
-    await page.getByRole('tablist').waitFor();
+    await workspaceTabs.waitFor();
   } finally {
     await page.setViewportSize({ width: 1280, height: 880 });
   }
@@ -147,7 +149,7 @@ async function testFieldVariant(page) {
   assert.equal(await page.evaluate(() => localStorage.getItem('vuetify-example-variant')), '""');
 }
 
-async function testWorkspaceSplit(page, origin, webcomponent) {
+export async function testVuetifyWorkspaceSplit(page, origin, webcomponent) {
   await page.evaluate(() => localStorage.setItem('vuetify-example-layout', '"demo-and-data"'));
   await page.goto(
     `${origin}#/examples/main?drawer=false&use-webcomponent=${webcomponent}&active-tab=data`,
@@ -172,8 +174,8 @@ async function testWorkspaceSplit(page, origin, webcomponent) {
   await handle.press('End');
   assert.equal(await handle.getAttribute('aria-valuenow'), '80');
 
+  await handle.hover();
   const divider = await handle.boundingBox();
-  await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2);
   await page.mouse.down();
   await page.mouse.move(formBounds.x + formBounds.width / 2, divider.y + divider.height / 2, {
     steps: 8,
@@ -195,9 +197,21 @@ async function testWorkspaceSplit(page, origin, webcomponent) {
   await drawer.getByRole('button', { name: 'Close settings' }).click();
   await expectDrawerClosed(page, drawer, settings);
   assert.ok((await form.boundingBox()).x > (await data.boundingBox()).x);
+  assert.equal(
+    await data.locator('.view-lines').evaluate((element) => getComputedStyle(element).direction),
+    'ltr',
+  );
   const beforeRtlResize = Number(await handle.getAttribute('aria-valuenow'));
   await handle.press('ArrowLeft');
   assert.ok(Number(await handle.getAttribute('aria-valuenow')) > beforeRtlResize);
+
+  const resized = await handle.getAttribute('aria-valuenow');
+  await split.evaluate((element) => (element.style.maxInlineSize = '650px'));
+  await handle.waitFor({ state: 'hidden' });
+  const constrainedForm = await form.boundingBox();
+  assert.ok((await data.boundingBox()).y >= constrainedForm.y + constrainedForm.height - 1);
+  await split.evaluate((element) => element.style.removeProperty('max-inline-size'));
+  await handle.and(split.locator(`[aria-valuenow="${resized}"]`)).waitFor();
 
   await page.setViewportSize({ width: 640, height: 880 });
   await handle.waitFor({ state: 'hidden' });
@@ -216,5 +230,5 @@ export async function testVuetifyShell(page, origin, tag, webcomponent) {
   await testSettings(page, tag, webcomponent);
   await testImportedConfigSettings(page);
   await testFieldVariant(page);
-  await testWorkspaceSplit(page, origin, webcomponent);
+  await testVuetifyWorkspaceSplit(page, origin, webcomponent);
 }

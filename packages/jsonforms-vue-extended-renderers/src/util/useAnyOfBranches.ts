@@ -129,7 +129,7 @@ export function useAnyOfBranches(props: RendererProps<ControlElement>) {
   });
 
   async function select(key: string) {
-    if (switching || !canSwitchTab()) return;
+    if (!canSwitchTab()) return;
     const target = branchTarget(key);
     if (!target) return;
     if (!pending.pending.value) {
@@ -141,22 +141,23 @@ export function useAnyOfBranches(props: RendererProps<ControlElement>) {
   }
 
   function canSwitchTab() {
-    return !disposed && control.value.visible;
+    return !switching && !disposed && control.value.visible;
   }
 
   async function switchAfterPending(target: BranchTarget) {
     const { rootSchema } = control.value;
+    let flushed: unknown;
+    let settled: boolean;
     switching = true;
     try {
-      let flushed: unknown;
-      const settled = await pending.resolve(() => {
+      settled = await pending.resolve(() => {
         flushed = cloneDeep(control.value.data);
       });
-      if (settled && canSwitchTab() && sameFlushedTarget(target, rootSchema, flushed)) {
-        chosen.value = target;
-      }
     } finally {
       switching = false;
+    }
+    if (settled && canSwitchTab() && sameFlushedTarget(target, rootSchema, flushed)) {
+      chosen.value = target;
     }
   }
 

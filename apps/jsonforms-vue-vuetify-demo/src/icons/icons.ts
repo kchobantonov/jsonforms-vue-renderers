@@ -8,6 +8,7 @@ export interface ExampleIconAliases {
   rtl: IconValue;
   palette: IconValue;
   settings: IconValue;
+  validationSummary: IconValue;
   formatText: IconValue;
   iconFormWrapperShow: IconValue;
   iconFormWrapperHide: IconValue;

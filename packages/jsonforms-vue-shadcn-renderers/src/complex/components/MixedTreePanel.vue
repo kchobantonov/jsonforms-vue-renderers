@@ -1,10 +1,18 @@
 <template>
-  <ResizablePanelGroup class="jsonforms-shadcn-mixed-tree-layout" direction="horizontal">
+  <ResizablePanelGroup
+    ref="splitter"
+    class="jsonforms-shadcn-mixed-tree-layout"
+    :direction="stacked ? 'vertical' : 'horizontal'"
+    :data-stacked="stacked || undefined"
+    :style="stacked ? { display: 'grid', height: 'auto' } : undefined"
+  >
     <ResizablePanel :default-size="25" :min-size="15" :max-size="70">
       <MixedTreeNavigator :mixed="tree" />
     </ResizablePanel>
     <ResizableHandle
+      v-show="!stacked"
       class="jsonforms-shadcn-mixed-splitter"
+      :disabled="stacked"
       :aria-label="t('mixed.resize', 'Resize tree pane')"
     />
     <ResizablePanel>
@@ -34,10 +42,14 @@
 </template>
 
 <script setup lang="ts">
-import { MixedTreeDetail, MixedTreeViewport } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  MixedTreeDetail,
+  MixedTreeViewport,
+  usePaneStacking,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { useMixedControl } from '@chobantonov/jsonforms-vue-renderer-common';
 import { useTranslator, type useJsonFormsControl } from '@jsonforms/vue';
-import { reactive } from 'vue';
+import { computed, reactive, useTemplateRef } from 'vue';
 import {
   ResizableHandle,
   ResizablePanel,
@@ -54,4 +66,13 @@ const { tree } = defineProps<{
 }>();
 const mixed = reactive(tree);
 const t = useTranslator();
+const splitter = useTemplateRef<InstanceType<typeof ResizablePanelGroup>>('splitter');
+const frame = computed(() => {
+  const root = splitter.value?.$el as HTMLElement | undefined;
+  return root?.closest<HTMLElement>('.jsonforms-shadcn-mixed-tree-panel') ?? root;
+});
+const stacked = usePaneStacking(frame, (width, element) => {
+  const rootFontSize = parseFloat(getComputedStyle(element.ownerDocument.documentElement).fontSize);
+  return width <= 38 * rootFontSize;
+});
 </script>

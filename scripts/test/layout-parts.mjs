@@ -399,11 +399,9 @@ async function testSplitterSizes(page, tag) {
   assert.ok(Math.abs(untouched - 148) < 0.1);
   assert.ok(Number(await divider.getAttribute('aria-valuenow')) > 0);
 
-  const handle = await divider.boundingBox();
-  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(handle.x - 100, handle.y + handle.height / 2, { steps: 4 });
-  await page.mouse.up();
+  await dragDivider(divider, (handle) =>
+    page.mouse.move(handle.x - 100, handle.y + handle.height / 2, { steps: 4 }),
+  );
   (await panes()).forEach((width, index) =>
     assert.ok(Math.abs(width - [104, 500, 148][index]) < 0.1),
   );
@@ -506,14 +504,9 @@ async function testSplitterRtl(page, tag) {
     await divider.press('ArrowLeft');
     assert.ok(Math.abs((await widths())[0] - initial) < 1);
 
-    const handle = await divider.boundingBox();
-    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-    await page.mouse.down();
-    try {
+    await dragDivider(divider, async (handle) => {
       await page.mouse.move(handle.x - 20, handle.y + handle.height / 2, { steps: 4 });
-    } finally {
-      await page.mouse.up();
-    }
+    });
     assert.ok((await widths())[0] > initial);
 
     await divider.press('Home');
@@ -551,11 +544,9 @@ async function testStaticVerticalSplitter(page, tag) {
       .evaluateAll((elements) => elements.map((el) => el.getBoundingClientRect().height));
   const [fixed, one, three] = await sizes();
   assert.equal(fixed, 80);
-  const handle = await divider.boundingBox();
-  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(handle.x + handle.width / 2, handle.y + 60, { steps: 3 });
-  await page.mouse.up();
+  await dragDivider(divider, (handle) =>
+    page.mouse.move(handle.x + handle.width / 2, handle.y + 60, { steps: 3 }),
+  );
   await divider.dispatchEvent('keydown', { key: 'ArrowDown' });
   assert.deepEqual(await sizes(), [fixed, one, three]);
   await form.evaluate((el, uischema) => (el.uischema = uischema), definition(440));
@@ -625,10 +616,7 @@ async function testSplitterHostUpdates(page, tag) {
     await replace(definition);
     assert.equal(await width(), resized);
 
-    const handle = await divider.boundingBox();
-    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-    await page.mouse.down();
-    try {
+    await dragDivider(divider, async (handle) => {
       await replace({
         ...definition,
         elements: [{ ...definition.elements[0], size: 144 }, definition.elements[1]],
@@ -636,18 +624,22 @@ async function testSplitterHostUpdates(page, tag) {
       assert.equal(await width(), 144);
       await page.mouse.move(handle.x + 40, handle.y + handle.height / 2);
       assert.equal(await width(), 144);
-    } finally {
-      await page.mouse.up();
-    }
+    });
 
     await divider.press('ArrowRight');
-    assert.ok((await width()) > 144);
+    const adjusted = await width();
+    assert.ok(adjusted > 144);
+    const resizedSpacer = { ...definition.elements[0], size: 144 };
     await replace({
       ...definition,
-      elements: [
-        { ...definition.elements[0], size: 144 },
-        pane('Replacement pane', 'remaining', { weight: 1 }),
-      ],
+      elements: [resizedSpacer, pane('Renamed pane', 'remaining', { weight: 1 })],
+    });
+    await form.getByText('Renamed pane').waitFor();
+    assert.equal(await width(), adjusted);
+
+    await replace({
+      ...definition,
+      elements: [resizedSpacer, pane('Replacement pane', 'replacement', { weight: 1 })],
     });
     await form.getByText('Replacement pane').waitFor();
     assert.equal(await width(), 144);
@@ -689,6 +681,122 @@ async function testGroupSizingDiagnostics(page, tag) {
   }
 }
 
+async function testAntdvLegacyColumns(page, tag) {
+  const form = await mount(page, tag, {
+    type: 'HorizontalLayout',
+    options: { cols: [30, 8], antdv: { 'Col[1]': { span: 4 } } },
+    elements: [label('Clamped span', 'legacy'), label('Native span', 'native')],
+  });
+  try {
+    await form.locator('.ant-col-24[data-part="legacy"]').getByText('Clamped span').waitFor();
+    await form.locator('.ant-col-4[data-part="native"]').getByText('Native span').waitFor();
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
+async function testVuetifyBareGroup(page, tag) {
+  const form = await mount(page, tag, {
+    type: 'Group',
+    label: 'Native group',
+    options: { bare: true, alignLeft: true },
+    elements: [label('Group body', 'group-body')],
+  });
+  try {
+    const card = form.locator('.v-card--flat').filter({ hasText: 'Native group' });
+    const body = card.locator('[data-part="group-body"]');
+    await body.waitFor();
+    assert.equal(await card.evaluate((element) => getComputedStyle(element).boxShadow), 'none');
+    assert.equal(await card.evaluate((element) => getComputedStyle(element).borderTopWidth), '0px');
+    assert.deepEqual(
+      await body.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [style.paddingLeft, style.paddingRight];
+      }),
+      ['0px', '0px'],
+    );
+  } finally {
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+async function testShadcnStyleMap(page, tag) {
+  const form = await mount(page, tag, {
+    type: 'VerticalLayout',
+    elements: [
+      { type: 'Label', text: 'Default label' },
+      { type: 'Label', text: 'Host label', options: { styles: { label: { root: 'host-label' } } } },
+      {
+        type: 'HorizontalLayout',
+        options: { breakHorizontal: true },
+        elements: [
+          {
+            type: 'Group',
+            label: 'Bare group',
+            options: { bare: true },
+            elements: [{ type: 'Label', text: 'Grouped label' }],
+          },
+          { type: 'Label', text: 'Second row' },
+        ],
+      },
+    ],
+  });
+  try {
+    const defaultLabel = form.getByText('Default label', { exact: true });
+    assert.deepEqual(
+      await defaultLabel.evaluate((node) => [
+        node.classList.contains('jsonforms-shadcn-label'),
+        node.parentElement.classList.contains('jsonforms-shadcn-vertical-layout-item'),
+        node
+          .closest('[data-slot="field-group"]')
+          .classList.contains('jsonforms-shadcn-vertical-layout'),
+        getComputedStyle(node).fontWeight,
+      ]),
+      [true, true, true, '650'],
+    );
+    const hostLabel = form.getByText('Host label', { exact: true });
+    assert.deepEqual(
+      await hostLabel.evaluate((node) => [
+        node.classList.contains('host-label'),
+        node.classList.contains('jsonforms-shadcn-label'),
+      ]),
+      [true, false],
+    );
+
+    const grouped = form.getByText('Grouped label', { exact: true });
+    const second = form.getByText('Second row', { exact: true });
+    assert.equal(
+      await second.evaluate(
+        (node) =>
+          node.parentElement.classList.contains('jsonforms-shadcn-horizontal-layout-item') &&
+          node.parentElement.parentElement.classList.contains('jsonforms-shadcn-horizontal-layout'),
+      ),
+      true,
+    );
+    assert.ok(
+      (await second.boundingBox()).y > (await grouped.boundingBox()).y,
+      'Break horizontal lays the controls out on separate rows',
+    );
+    assert.deepEqual(
+      await grouped.evaluate((node) => {
+        const group = node.closest('fieldset');
+        const style = getComputedStyle(group);
+        return [
+          node.parentElement.classList.contains('jsonforms-shadcn-group-item'),
+          group.classList.contains('jsonforms-shadcn-group-bare'),
+          group.querySelector('legend').classList.contains('jsonforms-shadcn-group-label'),
+          style.borderTopWidth,
+          style.paddingInlineStart,
+          style.backgroundColor,
+        ];
+      }),
+      [true, true, true, '0px', '0px', 'rgba(0, 0, 0, 0)'],
+    );
+  } finally {
+    await form.evaluate((el) => el.remove());
+  }
+}
+
 export async function testLayoutParts(page, tag) {
   await testNormalization(page, tag);
   await testLayoutVariants(page, tag);
@@ -698,7 +806,12 @@ export async function testLayoutParts(page, tag) {
   await testSpacerDimensions(page, tag);
   await testVerticalWeights(page, tag);
   await testVerticalSpacing(page, tag);
-  if (tag.endsWith('-vuetify')) await testVuetifyNativeColumn(page, tag);
+  if (tag.endsWith('-antdv')) await testAntdvLegacyColumns(page, tag);
+  if (tag.endsWith('-shadcn')) await testShadcnStyleMap(page, tag);
+  if (tag.endsWith('-vuetify')) {
+    await testVuetifyNativeColumn(page, tag);
+    await testVuetifyBareGroup(page, tag);
+  }
   await testSplitterSizes(page, tag);
   await testWeightedSplitterVisibility(page, tag);
   await testSplitterRtl(page, tag);
@@ -719,4 +832,16 @@ export async function testLayoutParts(page, tag) {
   await form.getByText('Direct content', { exact: true }).waitFor();
   await expectSlots(form, [placement.input.part]);
   await form.evaluate((el) => el.remove());
+}
+
+async function dragDivider(divider, move) {
+  const mouse = divider.page().mouse;
+  const handle = await divider.boundingBox();
+  await mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await mouse.down();
+  try {
+    await move(handle);
+  } finally {
+    await mouse.up();
+  }
 }

@@ -10,14 +10,15 @@
           :id="inputId(control)"
           :aria-label="appliedOptions.hideLabel ? control.label : undefined"
           :class="styles.control.input"
+          :rows="rows"
+          v-bind="mergeProps(textInput, antdvProps('TextArea'))"
           :disabled="isControlDisabled(control)"
+          :aria-required="control.required || undefined"
           :readonly="control.readonly"
           :autofocus="appliedOptions.focus"
           :placeholder="appliedOptions.placeholder"
           :status="control.errors ? 'error' : undefined"
           :value="value"
-          :rows="rows"
-          v-bind="mergeProps(textInput, antdvProps('TextArea'))"
           :allow-clear="false"
           @update:value="commitText"
           @focus="handleFocus"
@@ -54,6 +55,7 @@ const {
 } = useAntdvTextControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
   determineClearValue(''),
+  { nativeProps: ({ antdvProps }) => antdvProps('TextArea') },
 );
 const rows = computed(() =>
   appliedOptions.value.trim && control.value.schema.maxLength !== undefined

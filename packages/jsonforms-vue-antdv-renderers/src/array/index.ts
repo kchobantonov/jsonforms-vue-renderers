@@ -1,6 +1,12 @@
+import ArrayCollectionFeedback from '../components/ArrayCollectionFeedback.vue';
+import ArrayPanelToggle from '../components/ArrayPanelToggle.vue';
+import { detailButtons } from '../components/rowDetailButtons';
 import CollectionPager from '../components/CollectionPager.vue';
 export { arrayControlRendererEntry } from '../complex/ArrayControlRenderer.entry';
-import { createTupleRendererEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
+import {
+  createTupleRendererEntry,
+  type GridCollectionComponents,
+} from '@chobantonov/jsonforms-vue-extended-renderers';
 
 import TupleDetailDialog from './TupleDetailDialog.vue';
 import { tupleActionButtons } from './tupleActionButtons';
@@ -14,3 +20,11 @@ export const arrayRenderers = [
     CollectionPager,
   ),
 ];
+
+export const antdvGridCollectionComponents: GridCollectionComponents = {
+  Feedback: ArrayCollectionFeedback,
+  Toggle: ArrayPanelToggle,
+  Pager: CollectionPager,
+  RemoveDialog: CollectionRemoveDialog,
+  buttons: detailButtons,
+};

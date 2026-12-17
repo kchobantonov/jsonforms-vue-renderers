@@ -242,25 +242,40 @@ async function testLinks(page, tag) {
     target: '_BLANK',
     rel: `External ${relation} NoOpEnEr OpEnEr`,
   };
+  const literalLabel = { type: 'Link', label: 'Benefits guide', href: '/benefits' };
+  const unlabeled = { type: 'Link', href: '/employee/help' };
   const form = await mount(page, tag, {
     schema: presentationSchema,
     data: presentationData,
-    translations: presentationTranslations,
-    uischema: { type: 'VerticalLayout', elements: [...elements, link] },
+    translations: {
+      ...presentationTranslations,
+      bg: { ...presentationTranslations.bg, 'Benefits guide': 'Справочник за придобивките' },
+    },
+    uischema: { type: 'VerticalLayout', elements: [...elements, link, literalLabel, unlabeled] },
   });
   try {
     const custom = form.getByRole('link', { name: 'Custom link', exact: true });
     assert.equal(await custom.getAttribute('target'), '_blank');
     assert.equal(await custom.getAttribute('rel'), `External ${relation} NoOpEnEr noreferrer`);
     await expectPresentationLinks(form, 'en');
+    await form.getByRole('link', { name: 'Benefits guide', exact: true }).waitFor();
+    await form.getByRole('link', { name: '/employee/help', exact: true }).waitFor();
     await form.evaluate((element) => (element.locale = 'bg'));
     await expectPresentationLinks(form, 'bg');
+    const translated = form.getByRole('link', { name: 'Справочник за придобивките', exact: true });
+    assert.equal(await translated.getAttribute('href', { timeout: 3000 }), '/benefits');
 
     await form.evaluate((element) => {
       element.config = { jsonformsExtended: { security: { urlPolicy: { allowRelative: false } } } };
     });
     await custom.waitFor({ state: 'hidden' });
     await form.getByText('Custom link', { exact: true }).waitFor();
+    await form
+      .locator('[data-link-inert]')
+      .getByText('Справочник за придобивките', { exact: true })
+      .waitFor();
+    assert.equal(await translated.count(), 0);
+    await expectDiagnostics(form, ['link.urlPolicy']);
 
     await form.evaluate(
       (element, definition) => {

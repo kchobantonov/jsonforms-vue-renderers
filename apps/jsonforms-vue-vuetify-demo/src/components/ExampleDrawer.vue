@@ -6,6 +6,7 @@ import type { VTextField } from 'vuetify/components';
 import { useAppStore } from '../store';
 
 const emit = defineEmits<{ restoreFocus: [] }>();
+defineProps<{ activeExample?: string }>();
 const appStore = useAppStore();
 const { mobile } = useDisplay();
 const searchField = useTemplateRef<VTextField>('searchField');
@@ -22,8 +23,8 @@ watch(
 );
 
 function openExample(name: string) {
-  appStore.activeTab = 'demo';
   appStore.exampleName = name;
+  appStore.activeTab = 'demo';
   if (mobile.value) appStore.drawer = false;
 }
 
@@ -84,8 +85,8 @@ function closeMobileNavigation() {
         v-for="example in filteredExamples"
         :key="example.name"
         :value="example.name"
-        :active="appStore.exampleName === example.name"
-        :aria-current="appStore.exampleName === example.name ? 'page' : undefined"
+        :active="activeExample === example.name"
+        :aria-current="activeExample === example.name ? 'page' : undefined"
         link
         color="primary"
         @click="openExample(example.name)"

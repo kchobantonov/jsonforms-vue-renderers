@@ -1,17 +1,18 @@
 import { sliderContractTests } from '../../jsonforms-vue-extended-renderers/tests/support/sliderContract';
 import { oneOfDropdownRendererEntry } from '../src/overrides/OneOfDropdownRenderer.entry';
 import { choiceCardsRendererEntry } from '../src/overrides/ChoiceCardsRenderer.entry';
-import {
-  allOfRendererEntry,
-  scalarCompositionRendererEntry,
-} from '@chobantonov/jsonforms-vue-extended-renderers';
+import { scalarCompositionRendererEntry } from '@chobantonov/jsonforms-vue-extended-renderers';
+import { vuetifyAllOfRendererEntry } from '../src/overrides';
 import type { ControlElement, JsonSchema7, Layout, UISchemaElement } from '@jsonforms/core';
 import { JsonForms } from '@jsonforms/vue';
 import {
+  dateControlRendererEntry,
+  dateTimeControlRendererEntry,
   extendedVuetifyRenderers,
   LabelRenderer,
   mixedRendererEntry,
   stringMaskControlRendererEntry,
+  timeControlRendererEntry,
   VerticalLayoutRenderer as UpstreamVerticalLayout,
 } from '@jsonforms/vue-vuetify';
 import { mount } from '@vue/test-utils';
@@ -136,7 +137,7 @@ const cases: RoutingCase[] = [
     'ordinary object conjunction uses shared AllOf',
     { allOf: [{ type: 'object', properties: { name: text } }] },
     control(),
-    allOfRendererEntry.renderer,
+    vuetifyAllOfRendererEntry.renderer,
   ],
   ['ordinary text uses the local field', text, control(), Text],
   ['color stays ahead of ordinary text', color, control(), Color],
@@ -280,14 +281,19 @@ const cases: RoutingCase[] = [
 ];
 
 describe('Vuetify extension registry', () => {
-  it('preserves upstream ordering with local mixed and masked string rendering', () => {
+  it('preserves upstream ordering after replacing mixed, masked, and temporal controls', () => {
     const inherited = vuetifyRenderersWithExtensions.filter((entry) =>
       extendedVuetifyRenderers.includes(entry),
     );
+    const replaced = [
+      mixedRendererEntry,
+      stringMaskControlRendererEntry,
+      dateControlRendererEntry,
+      dateTimeControlRendererEntry,
+      timeControlRendererEntry,
+    ];
     expect(inherited).toEqual(
-      extendedVuetifyRenderers.filter(
-        (entry) => entry !== mixedRendererEntry && entry !== stringMaskControlRendererEntry,
-      ),
+      extendedVuetifyRenderers.filter((entry) => !replaced.includes(entry)),
     );
   });
 

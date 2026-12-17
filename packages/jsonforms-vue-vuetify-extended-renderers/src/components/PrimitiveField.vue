@@ -20,6 +20,7 @@
         :indeterminate="toggle ? undefined : indeterminate"
         :disabled="disabled"
         :readonly="readonly"
+        :required="false"
         :label="label"
         @update:model-value="change"
       >

@@ -1,10 +1,16 @@
 import behavior from '@chobantonov/jsonforms-extended-spec/conformance/behavior.json' with { type: 'json' };
+import schema from '@chobantonov/jsonforms-extended-spec/examples/web-component-fonts/schema.json' with { type: 'json' };
+import uischema from '@chobantonov/jsonforms-extended-spec/examples/web-component-fonts/uischema.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 
-// Patrick Hand from the spec example, subset to the fixture text with hb-subset.
-const font = readFileSync(new URL('./fixtures/PatrickHand-test.ttf', import.meta.url));
+const font = readFileSync(
+  new URL(
+    import.meta
+      .resolve('@chobantonov/jsonforms-extended-spec/examples/web-component-fonts/PatrickHand-Regular.ttf'),
+  ),
+);
 const fontRoute = '**/fonts/patrick-hand.ttf';
 const cssRoute = '**/fonts/form.css';
 const nestedCssRoute = '**/fonts/form-fonts.css';
@@ -18,7 +24,7 @@ async function assertRenderedFont(page, selector, family) {
     family,
   );
   const loaded = await page.evaluate(async (family) => {
-    const faces = await document.fonts.load(`16px "${family}"`, 'Font check');
+    const faces = await document.fonts.load(`16px "${family}"`, 'Your name');
     return faces.map((face) => face.status);
   }, family);
   assert.deepEqual(loaded, ['loaded']);
@@ -67,34 +73,37 @@ export async function testWebComponentFonts(page, tag) {
       ),
       false,
     );
-    await page.evaluate((tag) => {
-      const originalLabel = document.createElement('label');
-      originalLabel.id = 'font-host-label';
-      originalLabel.style.fontFamily = 'serif';
-      originalLabel.textContent = 'Host text';
-      document.body.append(originalLabel);
-      for (const [index, family] of ['DirectTestFont', 'ImportedTestFont'].entries()) {
-        const form = Object.assign(document.createElement(tag), {
-          id: `font-form-${index}`,
-          schema: { type: 'object', properties: { name: { type: 'string' } } },
-          uischema: { type: 'Control', scope: '#/properties/name', label: 'Font check' },
-          data: { name: 'Ada' },
-        });
-        const css = `
+    await page.evaluate(
+      ({ tag, schema, uischema }) => {
+        const originalLabel = document.createElement('label');
+        originalLabel.id = 'font-host-label';
+        originalLabel.style.fontFamily = 'serif';
+        originalLabel.textContent = 'Host text';
+        document.body.append(originalLabel);
+        for (const [index, family] of ['DirectTestFont', 'ImportedTestFont'].entries()) {
+          const form = Object.assign(document.createElement(tag), {
+            id: `font-form-${index}`,
+            schema,
+            uischema,
+            data: schema.examples[index],
+          });
+          const css = `
           @import url("./fonts/form.css");
           @font-face { font-family: DirectTestFont; src: url("./fonts/patrick-hand.ttf"); }
           @font-face { font-family: InstanceTestFont${index}; src: url("./fonts/patrick-hand.ttf"); }
-          label { font: 400 16px ${family}, monospace !important; }
+          label, input { font: 400 16px ${family}, monospace !important; }
         `;
-        if (index === 0) Object.assign(form, { customStyle: css });
-        else
-          form.setAttribute(
-            tag.startsWith('jsonforms-svelte-') ? 'customstyle' : 'custom-style',
-            css,
-          );
-        document.body.append(form);
-      }
-    }, tag);
+          if (index === 0) Object.assign(form, { customStyle: css });
+          else
+            form.setAttribute(
+              tag.startsWith('jsonforms-svelte-') ? 'customstyle' : 'custom-style',
+              css,
+            );
+          document.body.append(form);
+        }
+      },
+      { tag, schema, uischema },
+    );
     await page.waitForFunction((tag) => {
       const styles = document.head.querySelectorAll(`style[id="${tag}-fonts-custom"]`);
       const css = styles[0]?.textContent ?? '';
@@ -114,6 +123,11 @@ export async function testWebComponentFonts(page, tag) {
     }, tag);
     await assertRenderedFont(page, `${tag}#font-form-0`, 'DirectTestFont');
     await assertRenderedFont(page, `${tag}#font-form-1`, 'ImportedTestFont');
+    for (const [index, { name }] of schema.examples.slice(0, 2).entries()) {
+      const input = page.locator(`${tag}#font-form-${index}`).getByRole('textbox');
+      assert.equal(await input.inputValue(), name);
+      assert.match(await input.evaluate((field) => getComputedStyle(field).fontFamily), /TestFont/);
+    }
     assert.equal(
       await page
         .locator('#font-host-label')
@@ -164,7 +178,7 @@ export async function testWebComponentFonts(page, tag) {
       const label = element.shadowRoot.querySelector('label:not([aria-hidden="true"])');
       return {
         family: document.defaultView.getComputedStyle(label).fontFamily.split(',')[0],
-        status: (await document.fonts.load('16px "ImportedTestFont"', 'Font check')).map(
+        status: (await document.fonts.load('16px "ImportedTestFont"', 'Your name')).map(
           (face) => face.status,
         ),
       };

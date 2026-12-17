@@ -79,6 +79,7 @@ type TimePart = ClockView;
 const props = withDefaults(
   defineProps<{
     modelValue?: string;
+    resetToken?: number;
     min?: string;
     max?: string;
     useSeconds?: boolean;
@@ -121,6 +122,7 @@ const limits = computed(() => ({
 }));
 
 const hidden = (part: TimePart) => props.views && !props.views.includes(part);
+const displayHour = (hour: number) => (props.ampm ? hour % 12 || 12 : hour);
 const visibleParts = computed(() =>
   (Object.keys(partNames) as TimePart[])
     .filter((part) => !hidden(part) && (part !== 'seconds' || props.useSeconds))
@@ -133,7 +135,7 @@ const visibleParts = computed(() =>
 const showPeriod = computed(() => props.ampm && !hidden('hours'));
 
 function resetClock() {
-  values.hours = hidden('hours') ? (props.ampm ? 12 : 0) : undefined;
+  values.hours = hidden('hours') ? displayHour(0) : undefined;
   values.minutes = hidden('minutes') ? 0 : undefined;
   values.seconds = hidden('seconds') ? 0 : undefined;
   period.value = 'AM';
@@ -146,7 +148,7 @@ function readClockModel(value?: string) {
 }
 
 watch(
-  () => [props.modelValue, props.ampm, props.useSeconds, props.views] as const,
+  [() => props.modelValue, () => props.resetToken, () => props.ampm],
   ([value]) => {
     const clock = readClockModel(value);
     if (!clock) {
@@ -155,7 +157,7 @@ watch(
     }
 
     period.value = clock.hours >= 12 ? 'PM' : 'AM';
-    values.hours = props.ampm ? clock.hours % 12 || 12 : clock.hours;
+    values.hours = displayHour(clock.hours);
     values.minutes = clock.minutes;
     values.seconds = clock.seconds;
   },
@@ -163,9 +165,9 @@ watch(
 );
 
 function readPart(part: TimePart) {
-  const value = values[part];
-  if (value === undefined || !/^\d+$/.test(String(value))) return undefined;
-  const number = Number(value);
+  const text = String(values[part]);
+  if (!/^\d+$/.test(text)) return undefined;
+  const number = Number(text);
   const { min, max } = limits.value[part];
   return number >= min && number <= max ? number : undefined;
 }

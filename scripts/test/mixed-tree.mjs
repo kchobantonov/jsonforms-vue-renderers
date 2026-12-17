@@ -434,6 +434,21 @@ async function testFilterRecovery(page, tag) {
   }
 }
 
+async function settleFirstItemEdit(field, form, key, value) {
+  await field.press('Tab');
+  const element = await form.elementHandle();
+  try {
+    await form
+      .page()
+      .waitForFunction(
+        ({ element, key, value }) => element.latestData?.payload[0]?.[key] === value,
+        { element, key, value },
+      );
+  } finally {
+    await element.dispose();
+  }
+}
+
 async function testReplacement(page, tag, key) {
   const family = tag.split('-').at(-1);
   const data = {
@@ -506,12 +521,7 @@ async function testReplacement(page, tag, key) {
     assert.equal(await field.inputValue(), 'Shared label');
 
     await field.fill('Current edit');
-    await field.press('Tab');
-    await page.waitForFunction(
-      ({ tag, key }) =>
-        [...document.querySelectorAll(tag)].at(-1).latestData?.payload[0]?.[key] === 'Current edit',
-      { tag, key },
-    );
+    await settleFirstItemEdit(field, form, key, 'Current edit');
     assert.deepEqual(await form.evaluate((el) => el.latestData.payload[1]), data.payload[0]);
 
     await field.evaluate((input, key) => {
@@ -529,13 +539,7 @@ async function testReplacement(page, tag, key) {
       (tag) => [...document.querySelectorAll(tag)].at(-1).latestData?.payload.length === 3,
       tag,
     );
-    await field.press('Tab');
-    await page.waitForFunction(
-      ({ tag, key }) =>
-        [...document.querySelectorAll(tag)].at(-1).latestData?.payload[0]?.[key] ===
-        'Draft for retained row',
-      { tag, key },
-    );
+    await settleFirstItemEdit(field, form, key, 'Draft for retained row');
   } finally {
     await form.evaluate((el) => el.remove());
   }
@@ -1007,7 +1011,8 @@ function mixedTreeDetail(page, form, tag) {
       .locator(mixedTreeRowSelector(family))
       .filter({ has: page.getByText(name, { exact: true }) });
   const select = (name) => row(name).getByText(name, { exact: true }).click();
-  return { family, tree, detail, row, select };
+  const current = () => form.evaluate((el) => el.latestData);
+  return { family, tree, detail, row, select, current };
 }
 
 async function testMixedTreeConjunctiveProperties(page, tag) {
@@ -1041,8 +1046,7 @@ async function testMixedTreeConjunctiveProperties(page, tag) {
       },
     },
   });
-  const { family, tree, detail, row, select } = mixedTreeDetail(page, form, tag);
-  const current = () => form.evaluate((el) => el.latestData);
+  const { family, tree, detail, row, select, current } = mixedTreeDetail(page, form, tag);
   try {
     await tree.getByRole('button', { name: 'Show primitive values' }).click();
     await expandMixedTreeRow(tree, page, family, 'account');
@@ -1113,8 +1117,7 @@ async function testSelectedValueClearing(page, tag) {
       },
     },
   });
-  const { family, tree, detail, row, select } = mixedTreeDetail(page, form, tag);
-  const current = () => form.evaluate((el) => el.latestData);
+  const { family, tree, detail, row, select, current } = mixedTreeDetail(page, form, tag);
   const waitForValue = (name, value) =>
     page.waitForFunction(
       ({ tag, name, value }) =>
@@ -1236,14 +1239,21 @@ export async function testMixedTreeImportedName(page, tag) {
     await marker.getAttribute('aria-label'),
     '"a.b/x": Enter at least 8 characters for this key.',
   );
-  await marker.hover();
   const tooltip =
     family === 'shadcn' ? page.locator('[data-slot="tooltip-content"]') : page.getByRole('tooltip');
-  await tooltip
+  const warning = tooltip
     .filter({ hasText: 'Enter at least 8 characters for this key.' })
     .and(page.locator(':visible'))
-    .first()
-    .waitFor();
+    .first();
+  await marker.hover();
+  try {
+    await warning.waitFor({ timeout: 1500 });
+  } catch (error) {
+    // Opening the tree can restore focus and scroll its marker out from under the pointer.
+    if (await marker.evaluate((element) => element.matches(':hover'))) throw error;
+    await marker.hover();
+    await warning.waitFor();
+  }
   await row.getByRole('button', { name: 'Rename', exact: true }).click();
   const editor = tree.getByRole('textbox', { name: 'Rename', exact: true });
   await tree.getByText('Enter at least 8 characters for this key.', { exact: true }).waitFor();

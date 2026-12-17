@@ -2,11 +2,9 @@ import type { ActionEvent } from '@chobantonov/jsonforms-vue-vuetify-extended-re
 import type { JsonSchema, UISchemaElement } from '@jsonforms/core';
 import type { UISchemaRegistrySource } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { StateProps } from '@jsonforms/examples';
+import type { ExampleLink } from '@chobantonov/jsonforms-vue-demo-common';
 
-export type ExampleDescription = {
-  name: string;
-  label: string;
-  source?: 'jsonforms';
+export type ExampleDescription = ExampleLink & {
   note?: string;
   input: ExampleInputDescription;
 };

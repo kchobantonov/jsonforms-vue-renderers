@@ -82,6 +82,7 @@ export async function testSliderContract(page, tag) {
   await waitForValue(page, tag, 4.1);
 
   await inspectReadonlySlider(page, form, thumb, bounds, tag);
+  await inspectNativeSliderPermissions(page, form, thumb, bounds, tag);
 
   if (vuetify) {
     await form.evaluate((el) => (el.data = {}));
@@ -149,6 +150,41 @@ async function inspectReadonlySlider(page, form, thumb, rail, tag) {
   assert.equal(await form.getByRole('button', { name: 'Clear value' }).count(), 0);
   await waitForValue(page, tag, 4.1);
 
+  await form.evaluate((el) => (el.readonly = false));
+  assert.equal(await thumb.getAttribute('aria-readonly'), null);
+}
+
+async function inspectNativeSliderPermissions(page, form, thumb, rail, tag) {
+  const setPermissions = (native) =>
+    form.evaluate((el, native) => {
+      el.uischema = {
+        ...el.uischema,
+        options: {
+          slider: true,
+          antdv: { Slider: native },
+          shadcn: { SliderRoot: native },
+          vuetify: { 'v-slider': native },
+        },
+      };
+    }, native);
+  const clear = form.getByRole('button', { name: 'Clear value' });
+  await setPermissions({ disabled: true });
+  await thumb.and(form.locator('[aria-disabled="true"]')).waitFor({ timeout: 5000 });
+  assert.equal(await clear.count(), 0);
+  await waitForValue(page, tag, 4.1);
+
+  await setPermissions({ readonly: true });
+  await thumb.and(form.locator('[aria-readonly="true"]')).waitFor({ timeout: 5000 });
+  assert.ok(await thumb.isEnabled());
+  await thumb.press('Home');
+  await page.mouse.click(rail.x + 1, rail.y + rail.height / 2);
+  assert.equal(await thumb.getAttribute('aria-valuenow'), '4.1');
+  assert.equal(await clear.count(), 0);
+  await waitForValue(page, tag, 4.1);
+
+  await setPermissions({ disabled: false, readonly: false });
+  await form.evaluate((el) => (el.readonly = true));
+  assert.equal(await thumb.getAttribute('aria-readonly'), 'true');
   await form.evaluate((el) => (el.readonly = false));
   assert.equal(await thumb.getAttribute('aria-readonly'), null);
 }

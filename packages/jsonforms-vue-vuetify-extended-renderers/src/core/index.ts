@@ -1,13 +1,8 @@
 import type { JsonFormsI18nState } from '@jsonforms/core';
-import { createAjv as createDefaultAjv } from '@jsonforms/vue-vuetify';
 import {
   createAjv as createSharedAjv,
-  enhanceAjv,
-  isColor,
-  isCron,
   type SchemaDialect,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import type { Options } from 'ajv';
 import type { InjectionKey, MaybeRefOrGetter, Reactive, Ref, ComputedRef } from 'vue';
 import type { DefaultsOptions } from 'vuetify/lib/composables/defaults.mjs';
 import {
@@ -65,19 +60,4 @@ export const DataProviderKey: InjectionKey<DataProvider> = Symbol.for(
 export const createAjv = (
   i18n?: Ref<JsonFormsI18nState | undefined> | ComputedRef<JsonFormsI18nState | undefined>,
   dialect: SchemaDialect = 'draft-07',
-) => {
-  if (dialect === 'draft-2020-12') {
-    return createSharedAjv(i18n, undefined, dialect).addFormat('password', () => true);
-  }
-
-  const options: Options = {
-    useDefaults: true,
-    $data: true,
-    discriminator: true,
-  };
-
-  return enhanceAjv(
-    createDefaultAjv(options).addFormat('color', isColor).addFormat('cron', isCron),
-    i18n,
-  );
-};
+) => createSharedAjv(i18n, undefined, dialect).addFormat('password', () => true);

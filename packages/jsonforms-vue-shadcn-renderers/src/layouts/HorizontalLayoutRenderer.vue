@@ -19,7 +19,7 @@
       :class="input.styles.horizontalLayout.item"
       :data-part="part"
     >
-      <DispatchRenderer v-bind="dispatchProps(input.layout, element, index)" />
+      <DispatchRenderer v-bind="layoutChildDispatchProps(input.layout, element, index)" />
     </div>
   </div>
 </template>
@@ -31,12 +31,14 @@ import {
   PortableLayout,
   useLayoutSlots,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { hasPortableLayoutOptions } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  hasPortableLayoutOptions,
+  layoutChildDispatchProps,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import { type Layout } from '@jsonforms/core';
 import { rendererProps, useJsonFormsLayout, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
 import { useShadcnLayout } from '../util';
-import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Layout>());
 const input = useShadcnLayout(useJsonFormsLayout(props as RendererProps<Layout>));

@@ -1,7 +1,7 @@
 <template>
   <Tooltip>
     <TooltipTrigger as-child>
-      <TabsTrigger value="demo">
+      <TabsTrigger value="demo" :class="{ 'demo-tab-with-validation': validation.label }">
         {{ showData ? 'Demo and Data' : 'Demo' }}
         <span
           v-if="validation.label"
@@ -15,7 +15,9 @@
               {{ validation.errorCount }}
             </span>
           </template>
-          <span v-if="validation.pending" aria-hidden="true">…</span>
+          <span v-if="validation.statusText" aria-hidden="true">
+            {{ validation.pending ? '…' : validation.statusText }}
+          </span>
         </span>
       </TabsTrigger>
     </TooltipTrigger>

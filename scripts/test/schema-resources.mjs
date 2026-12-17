@@ -120,10 +120,23 @@ export async function testSchemaResources(page, tag) {
     for (const useAnchor of [false, true]) await editNestedResource(page, tag, useAnchor);
     await testScopedReferenceDiagnostic(page, tag);
     const missing = 'https://example.test/host-only.json';
+    const blockedSchema = { type: 'object', properties: { node: { $ref: missing } } };
+    const availableSchema = {
+      type: 'object',
+      properties: { node: { type: 'string', title: 'Node' } },
+    };
+    const hostError = {
+      instancePath: '/node',
+      schemaPath: '',
+      keyword: 'server',
+      params: {},
+      message: 'Node requires review.',
+    };
     const form = await mountTemplateForm(page, tag, {
-      schema: { type: 'object', properties: { node: { $ref: missing } } },
+      schema: blockedSchema,
       uischema,
       data: { node: 'preserved' },
+      additionalErrors: [hostError],
     });
     try {
       const diagnostic = form.getByRole('alert').filter({ hasText: missing });
@@ -134,11 +147,20 @@ export async function testSchemaResources(page, tag) {
         );
       }
       assert.equal(await form.evaluate((el) => el.latestData), undefined);
-      await form.evaluate((el) => {
-        el.schema = { type: 'object', properties: { node: { type: 'string', title: 'Node' } } };
-      });
-      assert.equal(await form.getByRole('textbox', { name: 'Node' }).inputValue(), 'preserved');
-      await diagnostic.waitFor({ state: 'detached' });
+      await checkSchemaValidity(form, false, [hostError]);
+      await form.evaluate((el) => (el.additionalErrors = []));
+      await checkSchemaValidity(form, false);
+      await form.evaluate((el, schema) => (el.schema = schema), availableSchema);
+      const field = form.getByRole('textbox', { name: 'Node' });
+      assert.equal(await field.inputValue(), 'preserved');
+      await checkSchemaValidity(form, true);
+
+      await form.evaluate((el, schema) => (el.schema = schema), blockedSchema);
+      await diagnostic.waitFor();
+      await checkSchemaValidity(form, false);
+      await form.evaluate((el, schema) => (el.schema = schema), availableSchema);
+      assert.equal(await field.inputValue(), 'preserved');
+      await checkSchemaValidity(form, true);
     } finally {
       await form.evaluate((el) => el.remove());
     }
@@ -146,4 +168,14 @@ export async function testSchemaResources(page, tag) {
   } finally {
     await page.unroute(target, record);
   }
+}
+
+async function checkSchemaValidity(form, current, additionalErrors = []) {
+  assert.deepEqual(await form.evaluate((el) => el.latestValidity), {
+    current,
+    valid: current && additionalErrors.length === 0,
+    pending: false,
+    errors: [],
+    additionalErrors,
+  });
 }

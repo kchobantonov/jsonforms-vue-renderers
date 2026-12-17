@@ -47,7 +47,11 @@ before starting Chromium.
 | `pnpm check`                           | Run formatting, lint, and type checks together. |
 
 Use `pnpm fallow:audit --base <ref>` to review findings introduced by a change.
-The CI Fallow job compares a pull request against its base revision.
+The CI Fallow job compares a pull request against its base revision in a
+checkout without generated coverage. For a workspace-wide check, run
+`pnpm fallow --fail-on-issues`. Local runs automatically use
+`coverage/coverage-final.json` when present, so use current coverage when
+checking complexity against test coverage.
 `pnpm fallow:report` writes the workspace report to `.fallow/report.json`.
 
 ## Coverage

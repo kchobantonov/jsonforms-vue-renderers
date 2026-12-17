@@ -16,7 +16,7 @@
     ]"
     :style="props.style"
     v-bind="{ ...rootAttrs, ...inputProps }"
-    :centerAffix="rows === 1 && !isPlainOrUnderlined"
+    :centerAffix="centerAffix"
     :focused="isFocused"
   >
     <template #default="{ id, isDisabled, isDirty, isReadonly, isValid, hasDetails }">
@@ -30,7 +30,7 @@
         v-bind="fieldProps"
         :id="id.value"
         :active="isActive || isDirty.value"
-        :centerAffix="rows === 1 && !isPlainOrUnderlined"
+        :centerAffix="centerAffix"
         :dirty="isDirty.value || props.dirty"
         :disabled="isDisabled.value"
         :focused="isFocused"
@@ -43,12 +43,23 @@
           </template>
 
           <div
+            v-show="!loadFailed"
             ref="containerRef"
+            class="v-monaco-editor-input"
             :class="[fieldClass]"
             v-bind="{ ...slotProps, ...inputAttrs }"
+            dir="ltr"
+            :data-editor-shown="showEditor(isDirty.value)"
             :aria-disabled="isDisabled.value || undefined"
           ></div>
-          <p v-if="operationFailed" role="alert">{{ messages.runtimeError }}</p>
+          <VAlert
+            v-if="alertMessage"
+            role="alert"
+            type="error"
+            variant="tonal"
+            density="compact"
+            :text="alertMessage"
+          />
 
           <template v-if="props.suffix">
             <span class="v-text-field__suffix">{{ props.suffix }}</span>
@@ -72,8 +83,8 @@
           :max="max"
           :disabled="props.disabled"
         >
-          <template #default>
-            <slot name="counter" />
+          <template #default="counterProps">
+            <slot name="counter" v-bind="counterProps">{{ counterProps.counter }}</slot>
           </template>
         </VCounter>
       </template>
@@ -95,6 +106,8 @@ import {
   createMonacoPalette,
   monacoBaseColors,
   observeMonacoRowMetrics,
+  resolveMonacoInteraction,
+  setMonacoValuePreservingView,
   resolveMonacoRowCount,
   runMonacoInitActions,
   useMonacoJsonSchema,
@@ -109,13 +122,14 @@ import {
   ref,
   shallowRef,
   toRaw,
+  triggerRef,
   useAttrs,
   useSlots,
   watch,
   type Slots,
 } from 'vue';
 import { useTheme } from 'vuetify';
-import { VField, VInput, VCounter } from 'vuetify/components';
+import { VAlert, VField, VInput, VCounter } from 'vuetify/components';
 
 import '../../util/monaco-setup';
 import { callEvent } from '../common';
@@ -152,23 +166,35 @@ function isMonacoModel(val: any): val is monaco.editor.ITextModel {
 
 const model = useProxiedModel(props, 'modelValue');
 const messages = useMonacoMessages(() => props.label);
+const loadFailed = ref(false);
 const operationFailed = ref(false);
+const alertMessage = computed(() => {
+  if (loadFailed.value) return messages.value.loadError;
+  if (operationFailed.value) return messages.value.runtimeError;
+});
 let syncingModel = false;
 let ownedModel: monaco.editor.ITextModel | undefined;
 let modelSubscription: monaco.IDisposable | undefined;
 let palette: ReturnType<typeof createMonacoPalette> | undefined;
 const modelUri = ref<string>();
+const counterModel = shallowRef<monaco.editor.ITextModel | null>();
 useMonacoJsonSchema(
   () => monaco.languages.json?.jsonDefaults,
   modelUri,
   () => (props.language === 'json' ? props.jsonSchema : undefined),
 );
+function defaultCounter(value: MonacoEditorProps['modelValue']) {
+  return isMonacoModel(value) ? value.getValueLength() : (value ?? '').length;
+}
+
+function counterText(value: MonacoEditorProps['modelValue']) {
+  return isMonacoModel(value) ? value.getValue() : value;
+}
+
 const counterValue = computed(() => {
-  return typeof props.counterValue === 'function'
-    ? props.counterValue(isMonacoModel(model.value) ? model.value.getValue() : model.value)
-    : isMonacoModel(model.value)
-      ? model.value.getValueLength()
-      : (model.value || '').toString().length;
+  const value = counterModel.value === undefined ? model.value : counterModel.value;
+  const count = props.counterValue;
+  return typeof count === 'function' ? count(counterText(value)) : defaultCounter(value);
 });
 const max = computed(() => {
   if (attrs.maxlength) return attrs.maxlength as string | number;
@@ -187,12 +213,13 @@ const inputProps = computed(() => {
   const { modelValue: _, ...rest } = VInput.filterProps(props);
   return rest;
 });
-const readOnly = computed(() => !!(props.disabled || props.readonly || props.options?.readOnly));
-const domReadOnly = computed(() => !!(props.disabled || props.options?.domReadOnly));
-const tabIndex = computed(() => (props.disabled ? -1 : (props.options?.tabIndex ?? 0)));
+const interaction = computed(() =>
+  resolveMonacoInteraction(Boolean(props.disabled), Boolean(props.readonly), props.options),
+);
+const readOnly = computed(() => interaction.value.readOnly);
 const fieldProps = computed(() => ({
   ...VField.filterProps(props),
-  clearable: props.clearable && !readOnly.value,
+  clearable: props.clearable && !readOnly.value && !loadFailed.value,
 }));
 
 const editor = shallowRef<monaco.editor.IStandaloneCodeEditor | undefined>();
@@ -204,6 +231,10 @@ useMonacoFormDiagnostics(
 defineExpose({ editor });
 const containerRef = ref<HTMLElement | null>(null);
 const isActive = computed(() => props.persistentPlaceholder || isFocused.value || props.active);
+
+function showEditor(dirty: boolean) {
+  return dirty || props.dirty || isActive.value || (!props.label && !slots.label);
+}
 
 function onFocus() {
   if (editor.value && !props.disabled) {
@@ -226,10 +257,10 @@ function onControlMousedown(e: MouseEvent) {
 
 function onClear(e: MouseEvent) {
   e.stopPropagation();
-  if (readOnly.value) return;
+  if (!editor.value || readOnly.value) return;
   onFocus();
   nextTick(() => {
-    if (readOnly.value) return;
+    if (!editor.value || readOnly.value) return;
     if (isMonacoModel(model.value)) {
       model.value.setValue('');
     } else {
@@ -260,38 +291,27 @@ const controlHeight = computed(() => {
 });
 
 const isPlainOrUnderlined = computed(() => ['plain', 'underlined'].includes(props.variant));
+const centerAffix = computed(() => rows.value === 1 && !isPlainOrUnderlined.value);
 
 const vuetifyTheme = useTheme();
 
-const selectedTheme = computed(() => {
-  const themes = vuetifyTheme.computedThemes.value;
-  // A host can remove the current palette before the enclosing provider renders its replacement.
-  const activeName =
-    [vuetifyTheme.name.value, vuetifyTheme.global.name.value, 'light'].find(
-      (name) => themes[name] !== undefined,
-    ) ?? 'light';
-  const activeTheme = themes[activeName];
-  if (props.theme && themes[props.theme]) {
-    const name = getLightDarkTheme(
-      activeTheme.dark,
-      props.theme,
-      (name: string) => themes[name] !== undefined,
-      (name) => themes[name].dark,
-    );
-    return { name, dark: themes[name].dark };
-  }
-
-  return { name: activeName, dark: activeTheme.dark };
-});
-
-const getParentStyle = () =>
-  containerRef.value?.parentElement
-    ? getComputedStyle(containerRef.value.parentElement)
-    : undefined;
+const selectedTheme = useResolvedVuetifyTheme(vuetifyTheme, () => props.theme);
 
 function cssNumber(value: string | undefined): number | undefined {
   const parsed = parseFloat(value ?? '');
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function editorTypography(container: HTMLElement) {
+  const parent = container.parentElement;
+  if (!parent) return {};
+  const style = getComputedStyle(parent);
+  return {
+    fontFamily: style.fontFamily,
+    fontSize: cssNumber(style.fontSize),
+    lineHeight: cssNumber(style.lineHeight),
+    letterSpacing: cssNumber(style.letterSpacing),
+  };
 }
 
 function selectModel(value: monaco.editor.ITextModel | string) {
@@ -321,7 +341,7 @@ function syncModelText(instance: monaco.editor.IStandaloneCodeEditor, text: stri
   if (instance.getValue() === text) return;
   syncingModel = true;
   try {
-    instance.setValue(text);
+    setMonacoValuePreservingView(instance, text);
   } finally {
     syncingModel = false;
   }
@@ -351,13 +371,9 @@ onBeforeUnmount(() => {
 
 function createEditor(container: HTMLElement) {
   const updateOptions = props.options ?? {};
-  const parentStyle = getParentStyle();
   const selected = selectModel(toRaw(model.value) ?? '');
   return monaco.editor.create(container, {
-    fontFamily: parentStyle?.fontFamily,
-    fontSize: cssNumber(parentStyle?.fontSize),
-    lineHeight: cssNumber(parentStyle?.lineHeight),
-    letterSpacing: cssNumber(parentStyle?.letterSpacing),
+    ...editorTypography(container),
     minimap: { enabled: false },
     scrollbar: { vertical: 'auto', horizontal: 'auto' },
     // Monaco 0.52 can reject an outstanding occurrence lookup when its model is removed.
@@ -369,9 +385,7 @@ function createEditor(container: HTMLElement) {
     model: selected,
     value: undefined,
     language: props.language,
-    readOnly: readOnly.value,
-    domReadOnly: domReadOnly.value,
-    tabIndex: tabIndex.value,
+    ...interaction.value,
     automaticLayout: true,
     fixedOverflowWidgets: false,
     theme: undefined,
@@ -389,6 +403,7 @@ function observeEditor(instance: monaco.editor.IStandaloneCodeEditor) {
 
   const updateModel = () => {
     const current = instance.getModel();
+    counterModel.value = current;
     modelUri.value = current?.uri.toString();
     contentRows.value = current?.getLineCount() ?? 1;
   };
@@ -397,6 +412,8 @@ function observeEditor(instance: monaco.editor.IStandaloneCodeEditor) {
 
   instance.onDidChangeModelContent(() => {
     contentRows.value = instance.getModel()?.getLineCount() ?? 1;
+    // Edits can change a host-owned model without changing its identity.
+    triggerRef(counterModel);
     if (syncingModel) return;
     if (isMonacoModel(model.value)) {
       model.value = instance.getModel();
@@ -422,7 +439,15 @@ onMounted(() => {
   const mayFocus =
     props.autofocus === true && !props.disabled ? captureMonacoInitialFocus(container) : undefined;
 
-  editor.value = createEditor(container);
+  try {
+    editor.value = createEditor(container);
+  } catch (error) {
+    ownedModel?.dispose();
+    ownedModel = undefined;
+    loadFailed.value = true;
+    console.warn('Monaco editor could not be created', error);
+    return;
+  }
   syncPalette();
   observeEditor(editor.value);
 
@@ -569,14 +594,7 @@ watch(
 watch([selectedTheme, vuetifyTheme.computedThemes, () => props.useGlobalTheme], syncPalette);
 
 watch(
-  () =>
-    [
-      props.options,
-      messages.value.label,
-      readOnly.value,
-      domReadOnly.value,
-      tabIndex.value,
-    ] as const,
+  () => [props.options, messages.value.label, interaction.value] as const,
   ([options, label]) => {
     if (!editor.value) return;
 
@@ -594,9 +612,7 @@ watch(
     editor.value.updateOptions({
       ...updatedOptions,
       ariaLabel: options?.ariaLabel || label,
-      readOnly: readOnly.value,
-      domReadOnly: domReadOnly.value,
-      tabIndex: tabIndex.value,
+      ...interaction.value,
     });
   },
   { deep: true },
@@ -630,7 +646,7 @@ function setupValidationListener(editor: monaco.editor.IStandaloneCodeEditor) {
 </script>
 
 <script lang="ts">
-import { getLightDarkTheme } from '../../util';
+import { useResolvedVuetifyTheme } from '../../util/useResolvedVuetifyTheme';
 import { useProxiedModel } from 'vuetify/lib/composables/proxiedModel.mjs';
 import type { Colors } from 'vuetify/lib/composables/theme.mjs';
 import { parseColor, RGBtoHex } from 'vuetify/lib/util/colorUtils.mjs';

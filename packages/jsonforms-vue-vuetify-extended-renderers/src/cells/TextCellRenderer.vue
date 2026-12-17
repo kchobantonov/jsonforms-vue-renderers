@@ -3,8 +3,6 @@
     <component
       :is="editor"
       :id="inputId(cell)"
-      :disabled="isReadonlyInputDisabled(cell)"
-      :readonly="cell.readonly"
       :model-value="value"
       :autofocus="appliedOptions.focus"
       :placeholder="placeholder"
@@ -16,7 +14,7 @@
       @focus="handleFocus"
       @blur="handleBlur"
     >
-      <template v-if="clearable && value" #clear="{ props: actions }">
+      <template v-if="clearable && editable && value" #clear="{ props: actions }">
         <TextClearButton
           :icon="editorProps.clearIcon"
           compact
@@ -29,10 +27,7 @@
   </CellContent>
 </template>
 <script setup lang="ts">
-import {
-  isReadonlyInputDisabled,
-  useTextCellInput,
-} from '@chobantonov/jsonforms-vue-renderer-common';
+import { useTextCellInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
 import { computed } from 'vue';
@@ -47,8 +42,19 @@ const binding = useVuetifyExtendedCell(
   300,
 );
 const { cell, appliedOptions, clearable, handleFocus, handleBlur, vuetifyProps } = binding;
-const { value, clearText, commitText, fieldProps, errorId, suggestions, errors, placeholder } =
-  useTextCellInput(binding);
+const {
+  value,
+  clearText,
+  commitText,
+  fieldProps,
+  errorId,
+  suggestions,
+  errors,
+  placeholder,
+  editable,
+} = useTextCellInput(binding, (suggestions) =>
+  vuetifyProps(suggestions ? 'v-combobox' : 'v-text-field'),
+);
 const editor = computed(() => (suggestions.value ? VCombobox : VTextField));
 const editorProps = computed(() =>
   suggestions.value

@@ -1,22 +1,14 @@
 <script lang="ts" setup generic="TData = any">
+import { AsyncAgGridVue } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { GridApi } from 'ag-grid-community';
-import {
-  computed,
-  defineAsyncComponent,
-  nextTick,
-  onMounted,
-  ref,
-  useAttrs,
-  type CSSProperties,
-  type Ref,
-} from 'vue';
+import { computed, nextTick, onMounted, ref, useAttrs, type CSSProperties, type Ref } from 'vue';
 import { useRtl, useTheme } from 'vuetify';
 import type { Props } from './utils';
 import { getProps } from './utils';
 
 import 'ag-grid-community/styles/ag-grid.css';
 import './VAgGrid.scss';
-import { getLightDarkTheme } from '../../util';
+import { useResolvedVuetifyTheme } from '../../util/useResolvedVuetifyTheme';
 
 type StyleValue = string | CSSProperties | Array<string | CSSProperties> | undefined;
 
@@ -30,13 +22,13 @@ const props = withDefaults(defineProps<PropsWithVuetifyTheme<TData>>(), {
 });
 const style = (attrs.style as StyleValue) || {};
 const vuetifyTheme = useTheme();
+const selectedTheme = useResolvedVuetifyTheme(vuetifyTheme, () => props.theme);
 
-const themeClasses = computed(() => {
-  const classes = ['v-ag-grid'];
-  classes.push(selectedTheme.value.dark ? 'ag-theme-quartz-dark' : 'ag-theme-quartz');
-  classes.push(`v-theme--${selectedTheme.value.name}`);
-  return classes;
-});
+const themeClasses = computed(() => [
+  'v-ag-grid',
+  selectedTheme.value.dark ? 'ag-theme-quartz-dark' : 'ag-theme-quartz',
+  `${vuetifyTheme.prefix}theme--${selectedTheme.value.name}`,
+]);
 
 // RTL support
 const rtl = useRtl();
@@ -44,19 +36,6 @@ const rtl = useRtl();
 // AG Grid API ref
 const api: Ref<GridApi | undefined> = ref(undefined);
 const gridRef = ref<any>(null);
-
-// Async load AG Grid Vue + modules
-const AgGridVue = defineAsyncComponent(() =>
-  Promise.all([import('ag-grid-vue3'), import('ag-grid-community')]).then(
-    ([vueModule, gridModule]) => {
-      const { ModuleRegistry, AllCommunityModule } = gridModule;
-
-      ModuleRegistry.registerModules([AllCommunityModule]);
-
-      return vueModule.AgGridVue;
-    },
-  ),
-);
 
 // Expose API
 defineExpose({
@@ -72,36 +51,6 @@ onMounted(() => {
   });
 });
 
-const selectedTheme = computed(() => {
-  const themeName = props.theme;
-  let theme =
-    vuetifyTheme.current.value ??
-    vuetifyTheme.global.current.value ??
-    vuetifyTheme.computedThemes.value.light;
-
-  if (themeName && vuetifyTheme.themes.value[themeName]) {
-    const computedTheme = getLightDarkTheme(
-      theme.dark,
-      themeName,
-      (themeName) => vuetifyTheme.themes.value[themeName] !== undefined,
-      (themeName) => vuetifyTheme.themes.value[themeName].dark ?? false,
-    );
-    theme = vuetifyTheme.themes.value[computedTheme];
-    return { name: computedTheme, ...theme };
-  } else {
-    // Try to find a matching theme by reference
-    const matchingEntry = Object.entries(vuetifyTheme.themes.value).find(([, t]) => t === theme);
-    if (matchingEntry) {
-      const [name] = matchingEntry;
-      return { name, ...theme };
-    }
-  }
-
-  // Fallback name
-  const fallbackName = theme.dark ? 'dark' : 'light';
-  return { name: fallbackName, ...theme };
-});
-
 const propsWithoutTheme = computed(() => {
   const { theme, ...rest } = props;
   return rest;
@@ -111,7 +60,7 @@ const propsWithoutTheme = computed(() => {
 <template>
   <Suspense>
     <template #default>
-      <ag-grid-vue
+      <AsyncAgGridVue
         ref="gridRef"
         v-bind="{ ...propsWithoutTheme, ...attrs }"
         :class="themeClasses"

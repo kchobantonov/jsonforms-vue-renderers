@@ -1,6 +1,11 @@
 import type { UISchemaElement } from '@jsonforms/core';
+import { useJsonForms } from '@jsonforms/vue';
 import { computed, nextTick, type Ref } from 'vue';
-import { resolveArrayPagination, useCollectionPages } from './collectionPages';
+import {
+  collectionPageIssues,
+  resolveArrayPagination,
+  useCollectionPages,
+} from './collectionPages';
 import { usePendingEdits } from '../interaction/pendingEdits';
 
 interface CollectionControl {
@@ -15,6 +20,7 @@ export function useArrayCollectionPages(
   defaultPagination: boolean,
   focusItem: (name: string) => void | Promise<void>,
   expand?: () => void,
+  trackItem?: (index: number) => (() => number | undefined) | undefined,
 ) {
   const path = computed(() => control.value.path);
   const entries = computed(() => (Array.isArray(control.value.data) ? control.value.data : []));
@@ -26,7 +32,8 @@ export function useArrayCollectionPages(
       defaultPagination,
     ),
   );
-  const pending = usePendingEdits();
+  const form = useJsonForms(true);
+  const pending = usePendingEdits(form);
   const pages = useCollectionPages(keys, pagination, path, pending.resolve, focusItem);
   const visibleIndices = computed(() => pages.visibleKeys.value.map(Number));
   const pagerProps = computed(() => ({
@@ -50,21 +57,52 @@ export function useArrayCollectionPages(
     }
   }
 
-  async function revealFirstError(index: number) {
+  function trackUnchangedItem(index: number) {
+    if (index < 0 || index >= entries.value.length) return;
     const scope = path.value;
     const item = entries.value[index];
-    if (
-      !(await pending.resolve()) ||
-      path.value !== scope ||
-      index >= entries.value.length ||
-      !Object.is(item, entries.value[index])
-    )
-      return;
-    expand?.();
-    pages.revealIndex(index);
-    await nextTick();
-    if (path.value === scope) await focusItem(String(index));
+    return () => {
+      if (
+        path.value === scope &&
+        index < entries.value.length &&
+        Object.is(item, entries.value[index])
+      ) {
+        return index;
+      }
+    };
   }
 
-  return { ...pages, visibleIndices, pagerProps, addAndReveal, revealFirstError };
+  function hasItemError(index: number) {
+    return collectionPageIssues(form?.core, path.value, [String(index)], 1).length > 0;
+  }
+
+  async function revealTrackedItem(index: number) {
+    const locate = (trackItem ?? trackUnchangedItem)(index);
+    if (!locate || !(await pending.resolve())) return;
+    const resolve = () => {
+      const current = locate();
+      if (current !== undefined && hasItemError(current)) return current;
+    };
+    const target = resolve();
+    if (target === undefined) return;
+    expand?.();
+    pages.revealIndex(target);
+    await nextTick();
+    if (resolve() === target) await focusItem(String(target));
+  }
+
+  function revealIssue(name: string) {
+    if (pages.issues.value.some((issue) => issue.name === name)) {
+      return revealTrackedItem(Number(name));
+    }
+  }
+
+  return {
+    ...pages,
+    visibleIndices,
+    pagerProps,
+    addAndReveal,
+    revealFirstError: revealTrackedItem,
+    revealIssue,
+  };
 }

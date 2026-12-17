@@ -193,7 +193,15 @@ watch(
   (value) => reset(!!pickerDraft?.staged.value && value === candidate.value),
   { immediate: true },
 );
-watch([() => props.disabled, () => props.readonly, () => columns.value?.join(',')], () => reset());
+watch(
+  [
+    () => props.disabled,
+    () => props.readonly,
+    () => columns.value?.join(','),
+    () => pickerDraft?.staged.value,
+  ],
+  () => reset(),
+);
 if (pickerDraft) {
   watch(pending, (value) => (pickerDraft.pending.value = value), { flush: 'sync' });
   onScopeDispose(() => (pickerDraft.pending.value = false));

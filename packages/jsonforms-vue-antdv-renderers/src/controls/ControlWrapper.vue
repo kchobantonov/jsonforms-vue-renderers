@@ -4,13 +4,22 @@
     :class="[styles?.control.root, 'jsonforms-antdv-control-item']"
     :colon="false"
     :html-for="id ? id + '-input' : undefined"
-    :label="appliedOptions?.hideLabel === true ? undefined : displayLabel"
     :label-col="{ span: 24 }"
-    :required="showRequiredMarker"
     :validate-status="errors ? 'error' : undefined"
     :wrapper-col="{ span: 24 }"
     :help="identifiedHelp ? undefined : help"
   >
+    <template v-if="!appliedOptions?.hideLabel && displayLabel" #label>
+      <Typography.Text
+        v-if="showRequiredMarker"
+        type="danger"
+        aria-hidden="true"
+        data-required-marker
+      >
+        {{ '* ' }}
+      </Typography.Text>
+      {{ displayLabel }}
+    </template>
     <slot />
     <template v-if="identifiedHelp" #help>
       <span :id="identifiedHelp">{{ help }}</span>
@@ -19,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { Form } from 'ant-design-vue';
+import { Form, Typography } from 'ant-design-vue';
 import { computed } from 'vue';
 import type { Styles } from '../styles';
 

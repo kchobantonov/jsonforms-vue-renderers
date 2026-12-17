@@ -46,31 +46,42 @@ function fromHue(
   return { r: channel(r + offset), g: channel(g + offset), b: channel(b + offset), a };
 }
 
+function parseRgbChannels(parts: string[], values: number[], a: number): RgbaColor | undefined {
+  if (parts.some((part) => part.endsWith('%'))) return;
+  if (values.some((value) => !Number.isInteger(value) || value < 0 || value > 255)) return;
+  const [r, g, b] = values;
+  return { r, g, b, a };
+}
+
+function parseHueChannels(parts: string[], values: number[], lightness: boolean, a: number) {
+  const [hue, saturation, amount] = values;
+  if (parts[0].endsWith('%') || saturation < 0 || saturation > 100 || amount < 0 || amount > 100)
+    return;
+  return fromHue(hue, saturation, amount, lightness, a);
+}
+
+function readColorParts(text: string) {
+  const parts = text.split(',').map((part) => part.trim());
+  if (parts.length !== 3 && parts.length !== 4) return;
+  if (parts.some((part) => !/^[+-]?(?:\d+\.?\d*|\.\d+)%?$/.test(part))) return;
+  const values = parts.map((part) => Number(part.replace(/%$/, '')));
+  if (!values.every(Number.isFinite)) return;
+  const opacity = values[3] ?? 1;
+  const a = parts[3]?.endsWith('%') ? opacity / 100 : opacity;
+  if (a < 0 || a > 1) return;
+  return { parts, values, a };
+}
+
 function parseFunctionalColor(text: string): RgbaColor | undefined {
   const match = /^(rgb|hsl|hsb)a?\(([^()]*)\)$/i.exec(text);
   if (!match) return;
-  const parts = match[2].split(',').map((part) => part.trim());
-  if (
-    parts.length < 3 ||
-    parts.length > 4 ||
-    parts.some((part) => !/^[+-]?(?:\d+\.?\d*|\.\d+)%?$/.test(part))
-  )
-    return;
-  const [first, second, third, opacity = 1] = parts.map((part) => Number(part.replace(/%$/, '')));
-  if (![first, second, third, opacity].every(Number.isFinite)) return;
-  const a = parts[3]?.endsWith('%') ? opacity / 100 : opacity;
-  if (a < 0 || a > 1) return;
+  const parsed = readColorParts(match[2]);
+  if (!parsed) return;
+  const { parts, values, a } = parsed;
   const notation = match[1].toLowerCase();
-  if (notation === 'rgb') {
-    if (parts.slice(0, 3).some((part) => part.endsWith('%'))) return;
-    if (
-      [first, second, third].some((value) => !Number.isInteger(value) || value < 0 || value > 255)
-    )
-      return;
-    return { r: first, g: second, b: third, a };
-  }
-  if (parts[0].endsWith('%') || second < 0 || second > 100 || third < 0 || third > 100) return;
-  return fromHue(first, second, third, notation === 'hsl', a);
+  return notation === 'rgb'
+    ? parseRgbChannels(parts.slice(0, 3), values.slice(0, 3), a)
+    : parseHueChannels(parts, values, notation === 'hsl', a);
 }
 
 export function parseColor(value: unknown): RgbaColor | undefined {

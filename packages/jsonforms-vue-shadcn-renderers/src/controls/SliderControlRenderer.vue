@@ -10,7 +10,7 @@
     >
       <Slider
         class="jsonforms-shadcn-slider"
-        v-bind="shadcnProps('SliderRoot')"
+        v-bind="nativeProps"
         :model-value="[track.position]"
         :min="track.minimum"
         :max="track.maximum"
@@ -53,6 +53,7 @@ const binding = useShadcnControl(useJsonFormsControl(props as RendererProps<Cont
 const { control, appliedOptions, shadcnProps, controlWrapper, styles, handleFocus, handleBlur } =
   binding;
 const t = useTranslator();
+const nativeProps = computed(() => shadcnProps('SliderRoot'));
 const slider = computed(() => sliderState(control.value.schema, control.value.data));
 const widgetStep = computed(() => {
   const { minimum, maximum, step } = sliderTrack(slider.value);
@@ -69,7 +70,7 @@ const widgetLimited = computed(() => {
   return positions.some((value) => Number(value.toFixed(digits)) !== value);
 });
 const { track, field, unavailable, canClear, change, confirm, clear, confirmKey, commitSingleKey } =
-  useSliderControl(binding, slider, widgetLimited, determineClearValue(0));
+  useSliderControl(binding, slider, widgetLimited, determineClearValue(0), nativeProps);
 
 function confirmPointer(event: PointerEvent) {
   if (event.button === 0) confirm();

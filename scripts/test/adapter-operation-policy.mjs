@@ -95,22 +95,24 @@ async function testButtonPresentation(page, tag) {
     assert.match(await theme.textContent(), /◐/);
     const review = form.getByRole('button', { name: 'Review changes', exact: true });
     const remove = form.getByRole('button', { name: 'Delete draft', exact: true });
-    if (tag.endsWith('-antdv')) {
-      assert.match(await theme.getAttribute('class'), /\bant-btn-dashed\b/);
-      assert.match(await review.getAttribute('class'), /\bant-btn-dangerous\b/);
-      assert.match(await remove.getAttribute('class'), /\bant-btn-primary\b/);
-    } else if (tag.endsWith('-shadcn')) {
-      assert.match(await theme.getAttribute('class'), /\bjsonforms-shadcn-button-secondary\b/);
+    const family = tag.split('-').at(-1);
+    const classes = {
+      antdv: [/\bant-btn-dashed\b/, /\bant-btn-dangerous\b/, /\bant-btn-primary\b/],
+      shadcn: [
+        /\bjsonforms-shadcn-button-secondary\b/,
+        /\bjsonforms-shadcn-button-warning\b/,
+        /\bjsonforms-shadcn-button-danger\b/,
+      ],
+      vuetify: [/\bv-btn--variant-tonal\b/, /\bbg-warning\b/, /\bbg-error\b/],
+    };
+    for (const [index, button] of [theme, review, remove].entries()) {
+      assert.match(await button.getAttribute('class'), classes[family][index]);
+    }
+    if (family === 'shadcn') {
       assert.doesNotMatch(await theme.getAttribute('class'), /\bjsonforms-shadcn-button-primary\b/);
-      assert.match(await review.getAttribute('class'), /\bjsonforms-shadcn-button-warning\b/);
-      assert.match(await remove.getAttribute('class'), /\bjsonforms-shadcn-button-danger\b/);
       const custom = form.getByRole('button', { name: 'Custom variant', exact: true });
       assert.match(await custom.getAttribute('class'), /\bjsonforms-shadcn-button-ghost\b/);
       assert.doesNotMatch(await custom.getAttribute('class'), /\bjsonforms-shadcn-button-danger\b/);
-    } else {
-      assert.match(await theme.getAttribute('class'), /\bv-btn--variant-tonal\b/);
-      assert.match(await review.getAttribute('class'), /\bbg-warning\b/);
-      assert.match(await remove.getAttribute('class'), /\bbg-error\b/);
     }
     await form.evaluate((element) => {
       element.addEventListener('handle-action', ({ detail }) => {
@@ -483,8 +485,6 @@ export async function testAdapterOperationPolicy(page, tag) {
   await testButtonPresentation(page, tag);
   await testButtonCommandSemantics(page, tag);
   await testFunctionButtonScript(page, tag);
-  if (tag.endsWith('-vuetify')) {
-    await testGridDeletePolicy(page, tag);
-    await testGridRootReference(page, tag);
-  }
+  await testGridDeletePolicy(page, tag);
+  await testGridRootReference(page, tag);
 }

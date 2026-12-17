@@ -20,7 +20,9 @@
       <AccordionContent>
         <SectionValidationSummary :layout="input.layout.value" :element="entry.category.uischema" />
         <DispatchRenderer
-          v-bind="dispatchProps(input.layout, entry.category.uischema, entry.originalIndex)"
+          v-bind="
+            layoutChildDispatchProps(input.layout, entry.category.uischema, entry.originalIndex)
+          "
           :key="entry.key"
         />
       </AccordionContent>
@@ -34,7 +36,10 @@ import {
   ExtendedDispatchRenderer as DispatchRenderer,
   ContainerValidationIndicator,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useCategorySelection } from '@chobantonov/jsonforms-vue-renderer-common';
+import {
+  useCategorySelection,
+  layoutChildDispatchProps,
+} from '@chobantonov/jsonforms-vue-renderer-common';
 import type { Layout } from '@jsonforms/core';
 import { rendererProps } from '@jsonforms/vue';
 import {
@@ -44,7 +49,6 @@ import {
   AccordionTrigger,
 } from '@jsonforms-vue-shadcn-ui/accordion';
 import { useShadcnLayout } from '../util';
-import { dispatchProps } from './common';
 
 const props = defineProps(rendererProps<Layout>());
 const selection = useCategorySelection(props, true);

@@ -1,10 +1,8 @@
 <template>
   <CellContent :errors="errors" :error-id="errorId">
-    <ClearableField :show="clearable && !!value" @clear="clearText">
+    <ClearableField :show="clearable && editable && !!value" @clear="clearText">
       <Input
         :id="inputId(cell)"
-        :disabled="isReadonlyInputDisabled(cell)"
-        :readonly="cell.readonly"
         :autofocus="appliedOptions.focus"
         :placeholder="placeholder"
         :value="value"
@@ -21,10 +19,7 @@
   </CellContent>
 </template>
 <script setup lang="ts">
-import {
-  isReadonlyInputDisabled,
-  useTextCellInput,
-} from '@chobantonov/jsonforms-vue-renderer-common';
+import { useTextCellInput } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsCell, type RendererProps } from '@jsonforms/vue';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
@@ -40,6 +35,15 @@ const binding = useShadcnCell(
   300,
 );
 const { cell, appliedOptions, clearable, handleFocus, handleBlur, shadcnProps } = binding;
-const { value, clearText, commitText, fieldProps, errorId, suggestions, errors, placeholder } =
-  useTextCellInput(binding);
+const {
+  value,
+  clearText,
+  commitText,
+  fieldProps,
+  errorId,
+  suggestions,
+  errors,
+  placeholder,
+  editable,
+} = useTextCellInput(binding, () => shadcnProps('Input'));
 </script>

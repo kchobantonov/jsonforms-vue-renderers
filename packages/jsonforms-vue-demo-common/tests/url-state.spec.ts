@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
-import { expect, it } from 'vite-plus/test';
+import { expect, it, vi } from 'vite-plus/test';
 import { effectScope, nextTick, ref } from 'vue';
 import { useDemoEditorTabs } from '../src/app/demoOptions';
-import { useDemoActiveTab, useHistoryHash, useHistoryHashQuery } from '../src/app/urlState';
+import {
+  useDemoActiveTab,
+  useDemoDrawer,
+  useHistoryHash,
+  useHistoryHashQuery,
+} from '../src/app/urlState';
 
 it('opens the example route and writes it without losing query state', async () => {
   window.history.replaceState(
@@ -55,6 +60,48 @@ it('restores browser route and preferences without writing into the history entr
     expect(window.history.state).toEqual({ fixture: true });
   });
   scope.stop();
+});
+
+it('follows the current viewport unless the URL specifies a drawer state', () => {
+  const media = Object.assign(new EventTarget(), { matches: true });
+  vi.stubGlobal('matchMedia', () => media);
+  const scope = effectScope();
+  const resize = (wide: boolean) => {
+    media.matches = wide;
+    media.dispatchEvent(new Event('change'));
+  };
+  const route = '/demo?campaign=spring#/examples/Fixture?read-only=true';
+  const currentRoute = () => window.location.href.slice(window.location.origin.length);
+  try {
+    window.history.replaceState({}, '', route);
+    const drawer = scope.run(useDemoDrawer)!;
+    expect(drawer.value).toBe(true);
+    resize(false);
+    expect(drawer.value).toBe(false);
+    expect(currentRoute()).toBe(route);
+
+    drawer.value = true;
+    const explicit = `${route}&drawer=true`;
+    expect(currentRoute()).toBe(explicit);
+    resize(true);
+    resize(false);
+    expect(drawer.value).toBe(true);
+    expect(currentRoute()).toBe(explicit);
+
+    drawer.value = false;
+    expect(currentRoute()).toBe(route);
+    resize(true);
+    expect(drawer.value).toBe(true);
+    window.history.replaceState({}, '', `${route}&drawer=false`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(drawer.value).toBe(false);
+    resize(false);
+    resize(true);
+    expect(drawer.value).toBe(false);
+  } finally {
+    scope.stop();
+    vi.unstubAllGlobals();
+  }
 });
 
 it.each(['uiSchemas', 'uischemas', '3'])(

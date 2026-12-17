@@ -31,7 +31,7 @@ export function useControlOrCell<
 
 export function useControlOrCellWrapper(
   props: RendererProps<ControlElement> & { asCell: boolean },
-  wrappers: { control: Component; cell: Component; compactTable?: boolean },
+  wrappers: { control: Component; cell: Component; compactTable?: boolean; passFocus?: boolean },
   controlBinding: ControlWrapperBinding | undefined,
   appliedOptions: Readonly<Ref<object>>,
 ) {
@@ -49,7 +49,7 @@ export function useControlOrCellWrapper(
           ...controlBinding.controlWrapper.value,
           styles: controlBinding.styles,
           appliedOptions: appliedOptions.value,
-          isFocused: controlBinding.isFocused.value,
+          ...(wrappers.passFocus === false ? {} : { isFocused: controlBinding.isFocused.value }),
         }
       : {},
   );

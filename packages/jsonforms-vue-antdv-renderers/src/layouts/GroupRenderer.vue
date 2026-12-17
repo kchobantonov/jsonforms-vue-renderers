@@ -38,7 +38,7 @@
       {{ input.layout.value.label
       }}<GroupIndicators :layout="input.layout.value" :has-data="group.hasData.value" />
     </legend>
-    <SectionValidationSummary :layout="input.layout.value" />
+    <SectionValidationSummary v-if="showLegend" :layout="input.layout.value" />
     <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
   </fieldset>
   <Card
@@ -47,13 +47,10 @@
     :class="groupClasses"
     v-bind="input.antdvProps('Card')"
   >
-    <template #extra
-      ><GroupIndicators
-        :layout="input.layout.value"
-        :has-data="group.hasData.value"
-        :show-validation="!!input.layout.value.label"
+    <template v-if="showLegend" #extra
+      ><GroupIndicators :layout="input.layout.value" :has-data="group.hasData.value"
     /></template>
-    <SectionValidationSummary :layout="input.layout.value" />
+    <SectionValidationSummary v-if="showLegend" :layout="input.layout.value" />
     <GroupItems v-bind="itemProps" :item-class="input.styles.group.item" />
   </Card>
 </template>

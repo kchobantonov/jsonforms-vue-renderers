@@ -1,7 +1,10 @@
 import {
+  and,
   isStringControl,
+  rankWith,
   Resolve,
   schemaMatches,
+  uiTypeIs,
   type JsonSchema,
   type RankedTester,
 } from '@jsonforms/core';
@@ -27,7 +30,7 @@ export function choicePermissions(
 }
 
 export function radioChoiceProps(
-  control: Parameters<typeof isReadonlyInputDisabled>[0],
+  control: Parameters<typeof isReadonlyInputDisabled>[0] & { required?: boolean },
   frameworkProps: Record<string, unknown>,
 ) {
   const { disabled, readonly } = choicePermissions(control, frameworkProps);
@@ -35,6 +38,7 @@ export function radioChoiceProps(
   return {
     ...frameworkProps,
     disabled,
+    'aria-required': control.required || undefined,
     'aria-readonly': inspect || undefined,
     ...readonlyActivationListeners(inspect, radioKeys),
   };
@@ -92,6 +96,11 @@ export function stringEnumSuggestions(
 
 const hasStringEnumSuggestions = schemaMatches(
   (schema, rootSchema) => stringEnumSuggestions(schema, rootSchema) !== undefined,
+);
+
+export const stringEnumSuggestionsTester = rankWith(
+  5,
+  and(uiTypeIs('Control'), hasStringEnumSuggestions),
 );
 
 export const textCellTester: RankedTester = (...args) => {
@@ -165,6 +174,31 @@ export function useDropdownChoice(
     clearValue,
   );
   return { choice, permission };
+}
+
+export function useRadioChoice(
+  target: Readonly<
+    Ref<
+      ChoiceTarget &
+        Parameters<typeof choicePermissions>[0] & {
+          uischema: { options?: unknown };
+          config?: unknown;
+          required?: boolean;
+        }
+    >
+  >,
+  nativeOptions: () => Record<string, unknown>,
+  onChange: (value: unknown) => void,
+) {
+  const native = computed(() => radioChoiceProps(target.value, nativeOptions()));
+  const editable = computed(() => isRadioChoiceEditable(native.value));
+  const choice = useChoiceOptions(target, (value) => {
+    if (editable.value) onChange(value);
+  });
+  const orientation = computed(() =>
+    resolveChoiceOrientation(target.value.uischema.options, target.value.config),
+  );
+  return { native, editable, choice, orientation };
 }
 
 /** Filter by the translated label and share the published empty-state key. */

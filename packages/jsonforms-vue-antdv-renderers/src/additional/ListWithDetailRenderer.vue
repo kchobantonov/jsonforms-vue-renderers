@@ -15,10 +15,13 @@
         <Button
           type="primary"
           :class="styles.listWithDetail.addButton"
-          :disabled="collection.addDisabled"
-          :aria-label="control.translations.addAriaLabel"
-          :title="control.translations.addTooltip"
-          v-bind="antdvProps('AddButton')"
+          v-bind="
+            arrayAddButtonProps(
+              control.translations,
+              collection.addDisabled,
+              antdvProps('AddButton'),
+            )
+          "
           @click="collection.add"
           ><PlusOutlined
         /></Button>
@@ -30,6 +33,7 @@
         v-if="collection.dataLength === 0"
         :class="styles.listWithDetail.noData"
         :image="Empty.PRESENTED_IMAGE_SIMPLE"
+        :description="control.translations.noDataMessage"
       />
       <ListDetailPanes
         v-else
@@ -37,48 +41,56 @@
         :validation-summary="SectionValidationSummary"
         :detail-class="styles.listWithDetail.itemContent"
       >
-        <div class="jsonforms-antdv-list-with-detail-list" role="list">
-          <div
-            v-for="index in collection.visibleIndices"
-            :key="index"
-            role="listitem"
-            :class="[
-              styles.listWithDetail.item,
-              {
-                'jsonforms-antdv-list-with-detail-item-selected': collection.activeIndex === index,
-              },
-            ]"
-          >
-            <Button
-              type="text"
-              html-type="button"
-              size="small"
-              class="jsonforms-antdv-list-with-detail-select"
-              :data-array-item="index"
-              :aria-pressed="collection.activeIndex === index"
-              @click="collection.select(index)"
+        <List
+          class="jsonforms-antdv-list-with-detail-list"
+          size="small"
+          :data-source="collection.visibleIndices"
+          :row-key="(index: number) => String(index)"
+          :split="false"
+        >
+          <template #renderItem="{ item: index }">
+            <ListItem
+              :key="index"
+              :class="[
+                styles.listWithDetail.item,
+                {
+                  'jsonforms-antdv-list-with-detail-item-selected':
+                    collection.activeIndex === index,
+                },
+              ]"
             >
-              <Avatar
-                v-if="!input.appliedOptions.value.hideAvatar"
-                :size="28"
-                data-array-item-avatar
+              <Button
+                type="text"
+                html-type="button"
+                size="small"
+                class="jsonforms-antdv-list-with-detail-select"
+                :data-array-item="index"
+                :aria-pressed="collection.activeIndex === index"
+                @click="collection.select(index)"
               >
-                {{ index + 1 }}
-              </Avatar>
-              <span :class="styles.listWithDetail.itemLabel">{{ childLabelForIndex(index) }}</span>
-              <ContainerValidationIndicator
-                :element="collection.foundUISchema"
-                :path="composePaths(control.path, String(index))"
-                kind="item"
+                <Avatar
+                  v-if="!input.appliedOptions.value.hideAvatar"
+                  :size="28"
+                  data-array-item-avatar
+                >
+                  {{ index + 1 }}
+                </Avatar>
+                <ListDetailItemLabel
+                  :label="childLabelForIndex(index)"
+                  :label-class="styles.listWithDetail.itemLabel"
+                  :detail="collection.foundUISchema"
+                  :collection-path="control.path"
+                  :index="index"
+                />
+              </Button>
+              <CollectionItemActions
+                :collection="model"
+                :index="index"
+                :classes="styles.listWithDetail"
               />
-            </Button>
-            <CollectionItemActions
-              :collection="model"
-              :index="index"
-              :classes="styles.listWithDetail"
-            />
-          </div>
-        </div>
+            </ListItem>
+          </template>
+        </List>
       </ListDetailPanes>
       <CollectionPager
         v-bind="collection.pagerProps"
@@ -102,13 +114,16 @@ import {
   ListDetailPanes,
   useArrayItems,
   ArrayPanelBody,
-  ContainerValidationIndicator,
+  ListDetailItemLabel,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { useArrayPanelState } from '@chobantonov/jsonforms-vue-renderer-common';
-import { composePaths, type ControlElement } from '@jsonforms/core';
+import {
+  arrayAddButtonProps,
+  useArrayPanelState,
+} from '@chobantonov/jsonforms-vue-renderer-common';
+import { type ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
 import { PlusOutlined } from '@ant-design/icons-vue';
-import { Avatar, Button, Card, Empty, Space, theme } from 'ant-design-vue';
+import { Avatar, Button, Card, Empty, List, ListItem, Space, theme } from 'ant-design-vue';
 import { computed, proxyRefs, ref, type ComponentPublicInstance } from 'vue';
 import { useAntdvArrayControl } from '../util';
 
@@ -139,12 +154,6 @@ const collection = proxyRefs(model);
   border: 1px solid var(--ant-color-border, #d9d9d9);
   border-radius: v-bind(listRadius);
 }
-.list-with-detail-item {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem;
-}
 .jsonforms-antdv-list-with-detail-item-selected {
   background: var(--ant-color-primary-bg, #e6f4ff);
 }
@@ -156,13 +165,5 @@ const collection = proxyRefs(model);
   justify-content: flex-start;
   gap: 0.5rem;
   text-align: start;
-}
-.list-with-detail-item-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.list-with-detail-item-content {
-  min-width: 0;
 }
 </style>

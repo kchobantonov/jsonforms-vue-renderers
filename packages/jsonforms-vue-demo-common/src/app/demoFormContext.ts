@@ -5,13 +5,11 @@ import {
   type JsonFormsProps,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { ValidationMode } from '@jsonforms/core';
-import type { JsonFormsChangeEvent } from '@jsonforms/vue';
 import { provide, reactive, ref, type Ref } from 'vue';
 import type { DemoMode } from './demoFormHost';
 
 export function provideDemoFormContext(options: {
   form: Readonly<Ref<JsonFormsProps>>;
-  errors: Readonly<Ref<JsonFormsChangeEvent['errors']>>;
   locale: Ref<string>;
   readonly: Ref<boolean>;
   validationMode: Ref<ValidationMode>;
@@ -51,16 +49,13 @@ export function provideDemoFormContext(options: {
     get translate() {
       return form.value.i18n?.translate;
     },
-    get errors() {
-      return options.errors.value;
-    },
     appStore,
     setDemoLocale,
     toggleDemoMode,
-    async fireActionEvent(action, params, el, element) {
+    async fireActionEvent(this: FormContext | undefined, action, params, el, element) {
       const event: ActionEvent = {
         action,
-        context: context.value,
+        context: this ?? context.value,
         params: { ...params },
         $el: el,
         element,

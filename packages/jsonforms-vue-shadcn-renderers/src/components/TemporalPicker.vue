@@ -82,6 +82,7 @@
       <TimePicker
         v-if="showClock"
         :model-value="initialPickerTime"
+        :reset-token="clockResetToken"
         track-draft
         :use-seconds="useSeconds"
         :views="clockViews"
@@ -115,12 +116,16 @@ import {
 import {
   type InputAdornmentOptions,
   clockCalendarBounds,
+  readClockPickerValue,
   useTemporalInputMask,
   datePickerView,
   explicitClockViews,
+  formatClockPickerValue,
   isClockSelectionAllowed,
   isPickerDateAllowed,
   parseTemporalText,
+  parseClockPickerDateTime,
+  parseTimePickerSelection,
   retainDateTimeOccurrence,
   useClockPickerBounds,
   useDatePickerBounds,
@@ -194,6 +199,7 @@ const selectedDate = shallowRef<DateValue>();
 const selectedDay = computed(() => selectedDate.value?.toString());
 const selectedTime = ref<string>();
 const initialPickerTime = ref<string>();
+const clockResetToken = ref(0);
 const pickerEdited = ref(false);
 const calendarPlaceholder = shallowRef<DateValue>(today(getLocalTimeZone()));
 const allFormats = computed(() => [props.saveFormat, props.displayFormat, ...props.formats]);
@@ -260,15 +266,19 @@ const clockViews = computed(() => explicitClockViews(props.views));
 const useSeconds = computed(
   () => !!clockViews.value || (props.useSeconds ?? props.displayFormat.includes('s')),
 );
-const pickerDate = computed(() => toDateValue(parsedValue.value?.format('YYYY-MM-DD')));
+const pickerDate = computed(() => toDateValue(pickerValue.value?.format('YYYY-MM-DD')));
 const pickerClockFormat = computed(() =>
   useSeconds.value || (props.mode === 'date-time' && calendarView.value !== 'day')
     ? 'HH:mm:ss'
     : 'HH:mm',
 );
-const pickerTime = computed(() => parsedValue.value?.format(pickerClockFormat.value));
+const pickerTime = computed(() => pickerValue.value?.format(pickerClockFormat.value));
 
-const control = computed(() => ({ schema: props.schema ?? {}, path: props.path ?? '' }));
+const control = computed(() => ({
+  schema: props.schema ?? {},
+  path: props.path ?? '',
+  data: props.modelValue,
+}));
 const options = computed(() => ({ restrict: props.restrict }));
 const dateBounds = useDatePickerBounds(control, options);
 const clockBounds = useClockPickerBounds(
@@ -276,6 +286,17 @@ const clockBounds = useClockPickerBounds(
   options,
   () => (props.mode === 'time' ? 'time' : 'date-time'),
   () => useSeconds.value,
+  () => props.saveFormat,
+  () => props.displayFormat,
+);
+const pickerOffset = computed(() => (props.mode === 'date' ? undefined : clockBounds.value.offset));
+const pickerValue = computed(() =>
+  readClockPickerValue(
+    props.modelValue,
+    props.saveFormat,
+    pickerOffset.value,
+    () => parsedValue.value,
+  ),
 );
 const pickerBounds = computed(() =>
   props.mode === 'date'
@@ -304,28 +325,72 @@ function setPickerDay(value: DateValue | undefined) {
   if (value) calendarPlaceholder.value = value;
 }
 
-watch(open, (value) => {
-  if (!value) return;
+function resetPickerSelection() {
   pickerEdited.value = false;
   setPickerDay(pickerDate.value);
   selectedTime.value = pickerTime.value;
   initialPickerTime.value = pickerTime.value;
+  clockResetToken.value++;
+}
+
+watch(open, (value) => {
+  if (value) resetPickerSelection();
 });
+watch(
+  () => props.modelValue,
+  () => {
+    if (open.value) resetPickerSelection();
+  },
+);
+watch(
+  [
+    () => props.showActions,
+    () => props.ampm,
+    () => props.saveFormat,
+    () => clockViews.value?.join(','),
+    calendarView,
+    pickerClockFormat,
+  ],
+  () => {
+    // A draft belongs to the picker mode and precision in which it was edited.
+    open.value = false;
+  },
+);
+
+function dateTimeSelection(date: string, time: string) {
+  const offset = pickerOffset.value;
+  const candidate = parseClockPickerDateTime(
+    `${date}T${time}`,
+    `YYYY-MM-DD[T]${pickerClockFormat.value}`,
+    offset,
+  );
+  if (!candidate) return;
+  const precise = candidate.millisecond(clockBounds.value.millisecond ?? 0);
+  return formatClockPickerValue(
+    offset ? precise : retainDateTimeOccurrence(precise, parsedValue.value),
+    props.saveFormat,
+    offset,
+  );
+}
+
+function timeSelection(time: string) {
+  const offset = pickerOffset.value;
+  const candidate = parseTimePickerSelection(
+    time,
+    pickerClockFormat.value,
+    clockBounds.value.millisecond ?? 0,
+    offset,
+  );
+  return candidate && formatClockPickerValue(candidate, props.saveFormat, offset);
+}
 
 const combineSelection = () => {
-  const clockFormat = pickerClockFormat.value;
   const date = selectedDay.value;
+  const time = selectedTime.value;
   if (props.mode === 'date') return parseTemporalText(date, 'YYYY-MM-DD')?.format(props.saveFormat);
-  if (props.mode === 'time')
-    return parseTemporalText(selectedTime.value, clockFormat)?.format(props.saveFormat);
-  if (date && selectedTime.value) {
-    const candidate = parseTemporalText(
-      `${date}T${selectedTime.value}`,
-      `YYYY-MM-DD[T]${clockFormat}`,
-    );
-    if (candidate)
-      return retainDateTimeOccurrence(candidate, parsedValue.value).format(props.saveFormat);
-  }
+  if (!time) return;
+  if (props.mode === 'time') return timeSelection(time);
+  if (date) return dateTimeSelection(date, time);
 };
 
 const committableValue = computed(() => {

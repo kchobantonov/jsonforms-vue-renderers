@@ -310,7 +310,7 @@ createApp({
 
 async function verifyBrowser(renderers, stylesheetImports) {
   const ui = join(consumer, 'ui');
-  cpSync(join(workspace, 'apps/jsonforms-vue-shadcn-demo/src/components/ui'), ui, {
+  cpSync(join(workspace, 'packages/jsonforms-vue-shadcn-ui/src'), ui, {
     recursive: true,
   });
   const web = packages.find(({ manifest }) => manifest.name.endsWith('vuetify-webcomponent'));

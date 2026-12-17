@@ -43,7 +43,7 @@
             icon
             size="small"
             variant="text"
-            :disabled="!editorRef?.editor || (editorDisabled && !isMaximized)"
+            :disabled="isMaximized ? !editorRef?.editor : !canMaximize"
             :aria-label="isMaximized ? messages.restore : messages.maximize"
             @mousedown.prevent
             @click="toggleMaximize"
@@ -67,14 +67,21 @@ import type { ControlElement } from '@jsonforms/core';
 import { type RendererProps, rendererProps, useJsonFormsControl } from '@jsonforms/vue';
 import { ControlWrapper, determineClearValue, DisabledIconFocus } from '@jsonforms/vue-vuetify';
 import { computed, defineAsyncComponent, defineComponent, h, nextTick, ref, watch } from 'vue';
-import { VBtn, VIcon } from 'vuetify/components';
+import { VAlert, VBtn, VIcon } from 'vuetify/components';
 
 const VMonacoEditor = defineAsyncComponent({
   loader: () => import('../components/VMonacoEditor').then((m) => m.VMonacoEditor),
   errorComponent: defineComponent({
     setup() {
       const messages = useMonacoMessages(() => undefined);
-      return () => h('p', { role: 'alert' }, messages.value.loadError);
+      return () =>
+        h(VAlert, {
+          role: 'alert',
+          type: 'error',
+          variant: 'tonal',
+          density: 'compact',
+          text: messages.value.loadError,
+        });
     },
   }),
 });
@@ -117,6 +124,7 @@ const controlRenderer = defineComponent({
     const editorDisabled = computed(
       () => editor.inputDisabled.value || monacoProps.value.disabled === true,
     );
+    const canMaximize = computed(() => !!editorRef.value?.editor && !editorDisabled.value);
     const focusEditor = () =>
       void nextTick(() => {
         if (!editorDisabled.value) editorRef.value?.editor?.focus();
@@ -133,7 +141,7 @@ const controlRenderer = defineComponent({
     const toggleMaximize = () => {
       if (isMaximized.value) return restore();
       const dialog = surface.value;
-      if (!dialog || !editorRef.value?.editor || editorDisabled.value) return;
+      if (!dialog || !canMaximize.value) return;
       dialog.removeAttribute('open');
       dialog.showModal();
       isMaximized.value = true;
@@ -163,6 +171,7 @@ const controlRenderer = defineComponent({
       isMaximized,
       editorRef,
       editorDisabled,
+      canMaximize,
       surface,
       messages,
       restore,

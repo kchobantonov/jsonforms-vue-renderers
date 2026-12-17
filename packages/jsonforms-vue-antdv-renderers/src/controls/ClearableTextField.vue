@@ -1,6 +1,7 @@
 <template>
   <div
     ref="field"
+    data-jsonforms-clearable
     class="jsonforms-antdv-clearable-text"
     :class="{ 'has-clear': show, multiline, 'trailing-icon': trailingIcon }"
     :tabindex="restoreFocus ? -1 : undefined"
@@ -9,7 +10,9 @@
     <slot />
     <Button
       v-if="show"
+      data-jsonforms-text-clear
       class="jsonforms-antdv-text-clear"
+      :class="{ 'show-clear-on-touch': !restoreFocus && !trailingIcon }"
       size="small"
       type="text"
       html-type="button"
@@ -122,7 +125,7 @@ function clear() {
   pointer-events: auto;
 }
 @media (hover: none) {
-  .jsonforms-antdv-clearable-text:not([tabindex], .trailing-icon) .jsonforms-antdv-text-clear {
+  .show-clear-on-touch {
     opacity: 1;
     pointer-events: auto;
   }

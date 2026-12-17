@@ -38,7 +38,7 @@
 
 <script setup lang="ts">
 import { useTranslator } from '@jsonforms/vue';
-import { computed, mergeProps, ref, useAttrs, watch } from 'vue';
+import { computed, mergeProps, nextTick, ref, useAttrs, watch } from 'vue';
 import PasswordActions, { type PasswordActionAppearance } from './PasswordActions.vue';
 
 defineOptions({ inheritAttrs: false });
@@ -103,8 +103,30 @@ watch([() => props.path, () => props.disabled], () => {
   revealed.value = false;
 });
 
+watch(
+  () => !!props.segments,
+  async () => {
+    const input = field.value?.querySelector('input');
+    if (!input) return;
+    const root = input.getRootNode() as Document | ShadowRoot;
+    if (root.activeElement !== input) return;
+    const { selectionStart, selectionEnd, selectionDirection } = input;
+
+    await nextTick();
+    const replacement = field.value?.querySelector('input');
+    if (!replacement || replacement === input || replacement.disabled) return;
+    if (root.activeElement && root.activeElement !== input.ownerDocument.body) return;
+    replacement.focus({ preventScroll: true });
+    replacement.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+    syncCaret(replacement);
+  },
+);
+
 function updateCaret(event: Event) {
-  const input = event.target as HTMLInputElement;
+  syncCaret(event.target as HTMLInputElement);
+}
+
+function syncCaret(input: HTMLInputElement) {
   const index = Array.from(input.value.slice(0, input.selectionStart ?? 0)).length;
   active.value = Math.min(index, (props.segments ?? 1) - 1);
 }

@@ -1,7 +1,7 @@
 import { useTranslator } from '@jsonforms/vue';
-import { computed, type Ref } from 'vue';
+import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { useRetainedMixedTreeValue } from '../mixed/mixedTreeValue';
-import { isReadonlyInputDisabled } from './controlOptions';
+import { nativeInputPermissions, type NativeInputPermissions } from './controlOptions';
 import { watchUnsupportedInputAdornments, type InputAdornmentOptions } from './inputAdornments';
 import { sliderTrack, type sliderState } from './slider';
 
@@ -47,6 +47,7 @@ export function useSliderControl(
   slider: Readonly<Ref<SliderState>>,
   widgetLimited: Readonly<Ref<boolean>>,
   clearValue: number | undefined,
+  nativeProps: MaybeRefOrGetter<NativeInputPermissions> = {},
 ) {
   const { control, clearable, onChange } = binding;
   watchUnsupportedInputAdornments(
@@ -57,9 +58,10 @@ export function useSliderControl(
   const retainValue = useRetainedMixedTreeValue(() => control.value.path);
   const track = computed(() => sliderTrack(slider.value));
   const precisionLimited = computed(() => slider.value.precisionLimited || widgetLimited.value);
+  const permissions = computed(() => nativeInputPermissions(control.value, toValue(nativeProps)));
 
   const editable = computed(
-    () => control.value.visible && control.value.enabled && !control.value.readonly,
+    () => control.value.visible && !permissions.value.disabled && !permissions.value.readonly,
   );
   const disabled = computed(
     () => !editable.value || !slider.value.usable || precisionLimited.value,
@@ -86,7 +88,7 @@ export function useSliderControl(
   });
 
   const unavailable = computed(
-    () => !control.value.visible || isReadonlyInputDisabled(control.value) || !!diagnostic.value,
+    () => !control.value.visible || permissions.value.disabled || !!diagnostic.value,
   );
   const field = computed(() => {
     const { id, label, errors } = control.value;
@@ -101,7 +103,7 @@ export function useSliderControl(
       diagnostic: diagnostic.value,
       invalid: !!errors || (usable && invalid),
       disabled: unavailable.value,
-      readonly: control.value.readonly && !unavailable.value,
+      readonly: permissions.value.readonly && !unavailable.value,
     };
   });
 

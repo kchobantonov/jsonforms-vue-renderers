@@ -12,28 +12,109 @@ dayjs.extend(utc);
 export const expandLocaleFormat = (format: string): string =>
   format.replace(/\b(LT|LTS|L{1,4})\b/g, (match) => dayjs.localeData().longDateFormat(match));
 
+function offsetToken(format: string) {
+  return [...format.matchAll(/\[[^\]]*\]|ZZ?/g)].find(([part]) => part.startsWith('Z'));
+}
+
+/** A JSON Schema time or date-time may save a fixed zone as a literal suffix. */
+export function literalClockOffset(format: string) {
+  return /\[(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)\]$/.exec(format)?.[1];
+}
+
+export function parseLiteralClockWallTime(value: unknown, format: string) {
+  if (typeof value !== 'string' || !literalClockOffset(format)) return;
+  const wall = dayjs.utc(value, format, true);
+  if (wall.isValid()) return wall;
+}
+
+function replaceToken(format: string, token: RegExpExecArray, replacement: string) {
+  return format.slice(0, token.index) + replacement + format.slice(token.index + token[0].length);
+}
+
+function offsetMinutes(zone: string) {
+  if (zone === 'Z') return 0;
+  const digits = zone.replace(':', '');
+  const minutes = Number(digits.slice(1, 3)) * 60 + Number(digits.slice(3));
+  return zone.startsWith('-') ? -minutes : minutes;
+}
+
+function parseExplicitOffset(text: string, format: string, token: RegExpExecArray) {
+  const pattern =
+    token[0] === 'Z' ? /Z|[+-](?:[01]\d|2[0-3]):[0-5]\d/g : /Z|[+-](?:[01]\d|2[0-3])[0-5]\d/g;
+  const wallFormat = replaceToken(format, token, '');
+  for (const offset of text.matchAll(pattern)) {
+    const zone = offset[0];
+    const wallText = text.slice(0, offset.index) + text.slice(offset.index + zone.length);
+    // The clock is wall time at the supplied offset, even inside a local DST gap.
+    const wall = dayjs.utc(wallText, wallFormat, true);
+    if (!wall.isValid() || wall.format(replaceToken(format, token, `[${zone}]`)) !== text) continue;
+    return { wall, zone, minutes: offsetMinutes(zone) };
+  }
+}
+
+export function parseClockInputAtOffset(text: unknown, format: string, targetOffset: string) {
+  if (typeof text !== 'string' || !text) return;
+  const token = offsetToken(format);
+  if (token) {
+    const source = parseExplicitOffset(text, format, token);
+    return source?.wall.add(offsetMinutes(targetOffset) - source.minutes, 'minute');
+  }
+  const wall = dayjs.utc(text, format, true);
+  if (!wall.isValid()) return;
+  const sourceOffset = literalClockOffset(format);
+  return sourceOffset
+    ? wall.add(offsetMinutes(targetOffset) - offsetMinutes(sourceOffset), 'minute')
+    : wall;
+}
+
 export function parseTemporalText(text: unknown, format: string) {
   if (typeof text !== 'string') return undefined;
+  const token = offsetToken(format);
+  if (token) {
+    const offset = parseExplicitOffset(text, format, token);
+    return offset?.wall.subtract(offset.minutes, 'minute').local();
+  }
   const parsed = dayjs(text, format, true);
-  if (parsed.isValid()) return parsed;
+  return parsed.isValid() ? parsed : undefined;
+}
 
-  // Strict Day.js round-trips offsets through the local timezone. Validate
-  // the calendar and clock in UTC so the host time zone cannot reject a
-  // wall time that exists at the supplied fixed offset.
-  const zoneToken = /Z{1,2}$/.exec(format);
-  if (!zoneToken) return undefined;
-  const zoneFormat =
-    zoneToken[0] === 'Z'
-      ? /(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
-      : /(?:Z|[+-](?:[01]\d|2[0-3])[0-5]\d)$/;
-  const zone = zoneFormat.exec(text);
-  if (
-    !zone ||
-    !dayjs.utc(text.slice(0, zone.index), format.slice(0, zoneToken.index), true).isValid()
-  )
-    return undefined;
-  const zoned = dayjs(text, format);
-  return zoned.isValid() ? zoned : undefined;
+export function formatTemporalOffset(text: unknown, formats: string[], output: string) {
+  const token = offsetToken(output);
+  if (!token || typeof text !== 'string') return;
+  for (const format of formats) {
+    const inputToken = offsetToken(format);
+    if (!inputToken) continue;
+    const offset = parseExplicitOffset(text, format, inputToken);
+    if (!offset) continue;
+    return formatClockPickerValue(offset.wall, output, offset.zone);
+  }
+}
+
+/** A picker whose input shows an offset edits the clock in that fixed offset. */
+export function storedClockPickerOffset(
+  value: unknown,
+  display: string,
+  save: string,
+  mode: 'time' | 'date-time',
+) {
+  const literal = literalClockOffset(save);
+  if (literal) return literal;
+  if (typeof value !== 'string' || !offsetToken(display) || !offsetToken(save)) return;
+  for (const format of [save, display, ...temporalFormatProfiles[mode].formats]) {
+    const token = offsetToken(format);
+    if (!token) continue;
+    const offset = parseExplicitOffset(value, format, token);
+    if (offset) return offset.zone;
+  }
+}
+
+export function formatClockPickerValue(value: Dayjs, format: string, offset?: string) {
+  const token = offset && offsetToken(format);
+  if (!token || !offset) return value.format(format);
+  const compact = offset.replace(':', '');
+  const zone =
+    compact === 'Z' || token[0] === 'ZZ' ? compact : `${compact.slice(0, 3)}:${compact.slice(3)}`;
+  return value.format(replaceToken(format, token, `[${zone}]`));
 }
 
 /** Keep the stored occurrence when the picker edits a repeated local hour. */
@@ -60,7 +141,7 @@ export const temporalFormatProfiles = {
     save: 'timeSaveFormat',
     defaultDisplay: 'LT',
     defaultSave: 'HH:mm:ssZ',
-    formats: ['HH:mm:ss', 'HH:mm'],
+    formats: ['HH:mm:ss.SSSZ', 'HH:mm:ssZ', 'HH:mm:ss.SSS', 'HH:mm:ss', 'HH:mm'],
   },
   'date-time': {
     display: 'dateTimeFormat',

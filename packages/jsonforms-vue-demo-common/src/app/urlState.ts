@@ -19,6 +19,7 @@ function readHash() {
 function bindUrlState<T extends string | boolean | number>(
   read: () => T,
   write: (value: T) => void,
+  refreshOn?: MediaQueryList,
 ) {
   const state = ref(read()) as Ref<T>;
   let reading = false;
@@ -39,10 +40,12 @@ function bindUrlState<T extends string | boolean | number>(
   );
   window.addEventListener('hashchange', sync);
   window.addEventListener('popstate', sync);
+  refreshOn?.addEventListener('change', sync);
   if (getCurrentScope()) {
     onScopeDispose(() => {
       window.removeEventListener('hashchange', sync);
       window.removeEventListener('popstate', sync);
+      refreshOn?.removeEventListener('change', sync);
     });
   }
   return state;
@@ -133,5 +136,14 @@ export function useDemoActiveTab() {
 }
 
 export function useDemoDrawer() {
-  return useHistoryHashQuery('drawer', window.matchMedia?.('(min-width: 1280px)').matches ?? true);
+  const wide = window.matchMedia?.('(min-width: 1280px)');
+  const defaultOpen = () => wide?.matches ?? true;
+  return bindUrlState(
+    () => {
+      const option = readOption('drawer');
+      return option === null ? defaultOpen() : option === 'true';
+    },
+    (open) => writeOption('drawer', open === defaultOpen() ? undefined : String(open)),
+    wide,
+  );
 }

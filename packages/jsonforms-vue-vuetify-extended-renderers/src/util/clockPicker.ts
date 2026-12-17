@@ -3,8 +3,11 @@ import type { DateTimeSelection } from './dateTimePickerDraft';
 import type { Dayjs } from 'dayjs';
 import {
   clockPickerWindow,
+  formatClockPickerValue,
   intersectDatePickerBounds,
   isClockSelectionAllowed,
+  parseTimePickerSelection,
+  parseClockPickerDateTime,
   retainDateTimeOccurrence,
   type ClockPickerBounds,
 } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -65,6 +68,18 @@ export function allowsVuetifyClockSelection(
   return isClockSelectionAllowed(bounds, time, date, current) && vuetifyClockAllows(time, native);
 }
 
+export function parseAllowedClockSelection(
+  value: string | null,
+  format: string,
+  allows: (value: string) => boolean,
+  millisecond: number,
+  offset?: string,
+) {
+  return value && allows(value)
+    ? parseTimePickerSelection(value, format, millisecond, offset)
+    : undefined;
+}
+
 export function combineDateAndClock(date: Dayjs, time: Dayjs | null, precision?: Dayjs | null) {
   if (!time) return date;
   const fine = precision ?? time;
@@ -79,13 +94,48 @@ export function serializeDateTimePickerSelection(
   selection: DateTimeSelection,
   format: string,
   saveFormat: string,
-  precision?: Dayjs | null,
   current?: Dayjs | null,
+  retainPrecision = false,
+  millisecond = 0,
+  offset?: string,
 ) {
+  if (offset) {
+    return serializeOffsetDateTime(
+      selection,
+      format,
+      saveFormat,
+      offset,
+      millisecond,
+      retainPrecision ? current : undefined,
+    );
+  }
   const date = parseDateTime(selection.date, undefined);
   const clock = parseDateTime(selection.time, format);
   if (date && clock) {
-    const candidate = combineDateAndClock(date, clock, precision);
+    const candidate = combineDateAndClock(
+      date,
+      clock,
+      retainPrecision ? current : undefined,
+    ).millisecond(millisecond);
     return retainDateTimeOccurrence(candidate, current).format(saveFormat);
   }
+}
+
+function serializeOffsetDateTime(
+  selection: DateTimeSelection,
+  format: string,
+  saveFormat: string,
+  offset: string,
+  millisecond: number,
+  precision?: Dayjs | null,
+) {
+  const day = parseDateTime(selection.date, undefined)?.format('YYYY-MM-DD');
+  const candidate = parseClockPickerDateTime(
+    `${day}T${selection.time}`,
+    `YYYY-MM-DD[T]${format}`,
+    offset,
+  );
+  if (!candidate) return;
+  const clock = precision ? candidate.second(precision.second()) : candidate;
+  return formatClockPickerValue(clock.millisecond(millisecond), saveFormat, offset);
 }

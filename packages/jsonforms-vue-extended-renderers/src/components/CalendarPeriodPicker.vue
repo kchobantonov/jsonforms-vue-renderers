@@ -26,7 +26,7 @@
       <component
         :is="button ?? 'button'"
         v-for="option in choices"
-        :key="option.label"
+        :key="option.key"
         v-bind="option.selected ? selectedAppearance : optionAppearance"
         :disabled="disabled || !option.value"
         :aria-pressed="option.selected"
@@ -39,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { useTranslator } from '@jsonforms/vue';
+import { useJsonForms, useTranslator } from '@jsonforms/vue';
 import dayjs from 'dayjs';
 import { computed, ref, watch, type Component } from 'vue';
 import { formatCalendarPeriodDate } from '@chobantonov/jsonforms-vue-renderer-common';
@@ -58,6 +58,7 @@ const props = defineProps<{
   optionProps?: Record<string, unknown>;
   selectedProps?: Record<string, unknown>;
 }>();
+const form = useJsonForms(true);
 const emit = defineEmits<{ select: [date: string] }>();
 const baseAppearance = computed(() => ({
   type: 'button',
@@ -100,40 +101,53 @@ watch(
       Math.min(lastYear.value, (selected.value ?? dayjs()).year()),
     );
     if (current < page.value || current >= page.value + pageSize.value) {
-      page.value = props.view === 'year' ? current - (current % 12) : current;
+      page.value = current - (current % pageSize.value);
     }
   },
   { immediate: true },
 );
 
-const monthFormat = computed(
-  () =>
-    new Intl.DateTimeFormat(props.locale, {
-      month: 'short',
-      timeZone: 'UTC',
-    }),
-);
-const choices = computed(() => {
-  const base = selected.value ?? dayjs();
+const monthFormatOptions = { month: 'short', timeZone: 'UTC' } as const;
+const monthLocale = computed(() => props.locale ?? form?.i18n?.locale);
+const monthFormat = computed(() => {
+  try {
+    return new Intl.DateTimeFormat(monthLocale.value?.replace(/_/g, '-'), monthFormatOptions);
+  } catch {
+    return new Intl.DateTimeFormat(undefined, monthFormatOptions);
+  }
+});
+
+function formatChoice(date: ReturnType<typeof dayjs>) {
   const bounds = { min: props.min, max: props.max };
+  return formatCalendarPeriodDate(date, props.view, bounds, props.allows)?.format('YYYY-MM-DD');
+}
+
+function yearChoices(base: ReturnType<typeof dayjs>) {
   return Array.from({ length: 12 }, (_, index) => {
-    if (props.view === 'year') {
-      const year = page.value + index;
-      return {
-        label: String(year),
-        value: formatCalendarPeriodDate(base.year(year), 'year', bounds, props.allows)?.format(
-          'YYYY-MM-DD',
-        ),
-        selected: selected.value?.year() === year,
-      };
-    }
-    const month = base.year(page.value).month(index);
+    const year = page.value + index;
     return {
-      label: monthFormat.value.format(new Date(Date.UTC(2000, index, 1))),
-      value: formatCalendarPeriodDate(month, 'month', bounds, props.allows)?.format('YYYY-MM-DD'),
-      selected: selected.value?.year() === page.value && selected.value?.month() === index,
+      key: year,
+      label: String(year),
+      value: formatChoice(base.year(year)),
+      selected: selected.value?.year() === year,
     };
   });
+}
+
+function monthChoices(base: ReturnType<typeof dayjs>) {
+  const year = page.value;
+  const selectedMonth = selected.value?.year() === year ? selected.value.month() : undefined;
+  return Array.from({ length: 12 }, (_, month) => ({
+    key: `${year}-${month}`,
+    label: monthFormat.value.format(new Date(Date.UTC(2000, month, 1))),
+    value: formatChoice(base.year(year).month(month)),
+    selected: selectedMonth === month,
+  }));
+}
+
+const choices = computed(() => {
+  const base = selected.value ?? dayjs();
+  return props.view === 'year' ? yearChoices(base) : monthChoices(base);
 });
 
 function select(date: string | undefined) {

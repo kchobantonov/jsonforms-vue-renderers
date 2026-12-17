@@ -8,10 +8,7 @@
         <Button
           type="primary"
           :class="styles.arrayList.addButton"
-          :disabled="!table.canAdd"
-          :aria-label="table.translations.addAriaLabel"
-          :title="table.translations.addTooltip"
-          v-bind="antdvProps('AddButton')"
+          v-bind="arrayAddButtonProps(table.translations, !table.canAdd, antdvProps('AddButton'))"
           @click="table.add"
         >
           <PlusOutlined />
@@ -66,10 +63,13 @@
                 v-if="table.editable"
                 danger
                 size="small"
-                :disabled="!table.removal.canRemove([record.index])"
-                :aria-label="table.translations.removeAriaLabel"
-                :title="table.translations.removeTooltip"
-                v-bind="antdvProps('RemoveButton')"
+                v-bind="
+                  arrayRemoveButtonProps(
+                    table.translations,
+                    !table.removal.canRemove([record.index]),
+                    antdvProps('RemoveButton'),
+                  )
+                "
                 @click="table.remove(record.index, $event)"
                 ><DeleteOutlined
               /></Button>
@@ -110,6 +110,8 @@ import {
 import {
   arrayCellDispatchProps,
   useArrayTableControl,
+  arrayAddButtonProps,
+  arrayRemoveButtonProps,
 } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsArrayControl, type RendererProps } from '@jsonforms/vue';
@@ -151,10 +153,20 @@ const columns = computed<TableColumnsType<TableRow>>(() => {
     }),
     title: () => {
       const title = table.title(column);
-      const required = table.control.schema.required?.includes(column.field);
+      const required = table.showRequiredMarker(column);
       return h('span', [
         title,
-        required ? h('span', { style: { color: token.value.colorError } }, '*') : null,
+        required
+          ? h(
+              'span',
+              {
+                'aria-hidden': 'true',
+                'data-jsonforms-required-column': '',
+                style: { color: token.value.colorError },
+              },
+              '*',
+            )
+          : null,
         h(TableColumnResize, {
           column,
           title,
@@ -165,7 +177,10 @@ const columns = computed<TableColumnsType<TableRow>>(() => {
       ]);
     },
     customRender: ({ record }) =>
-      h(DispatchCell, arrayCellDispatchProps(input.control, column, record.index)),
+      h(DispatchCell, {
+        ...arrayCellDispatchProps(input.control, column, record.index),
+        tableCellLabel: table.title(column),
+      }),
   }));
   if (table.hasActions) {
     fields.push({

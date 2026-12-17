@@ -7,8 +7,8 @@ const appearances = {
   primary: { variant: 'default' },
   secondary: { variant: 'outline' },
   alternative: { variant: 'secondary' },
-  success: { variant: 'default', accent: 'jsonforms-shadcn-button-success' },
-  warning: { variant: 'outline', accent: 'jsonforms-shadcn-button-warning' },
+  success: { variant: 'default', accent: 'success' },
+  warning: { variant: 'outline', accent: 'warning' },
   error: { variant: 'destructive' },
 } as const satisfies Record<ButtonSemanticColor, { variant: string; accent?: string }>;
 

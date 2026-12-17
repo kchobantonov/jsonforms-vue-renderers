@@ -5,19 +5,25 @@
         :id="inputId(control)"
         :aria-label="appliedOptions.hideLabel ? control.label : undefined"
         :class="styles.control.input"
-        :disabled="isControlDisabled(control)"
+        :options="options"
+        v-bind="mergeProps(textInput, antdvProps('AutoComplete'))"
+        :disabled="isControlDisabled(control) || control.readonly"
         :readonly="control.readonly"
         :autofocus="appliedOptions.focus"
         :placeholder="appliedOptions.placeholder"
         :status="control.errors ? 'error' : undefined"
         :value="value"
-        :options="options"
-        v-bind="mergeProps(textInput, antdvProps('AutoComplete'))"
         :allow-clear="false"
         @update:value="commitSuggestion"
         @focus="handleFocus"
         @blur="handleBlur"
-      />
+      >
+        <Input
+          :bordered="false"
+          :aria-required="control.required || undefined"
+          :aria-label="appliedOptions.hideLabel ? control.label : undefined"
+        />
+      </AutoComplete>
     </ClearableTextField>
   </ControlWrapper>
 </template>
@@ -26,7 +32,7 @@
 import { stringEnumSuggestions } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
 import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
-import { AutoComplete } from 'ant-design-vue';
+import { AutoComplete, Input } from 'ant-design-vue';
 import { computed, mergeProps } from 'vue';
 import { determineClearValue, useAntdvTextControl } from '../util';
 import ClearableTextField from './ClearableTextField.vue';
@@ -48,6 +54,7 @@ const {
 } = useAntdvTextControl(
   useJsonFormsControl(props as RendererProps<ControlElement>),
   determineClearValue(''),
+  { nativeProps: ({ antdvProps }) => antdvProps('AutoComplete') },
 );
 const options = computed(() =>
   (stringEnumSuggestions(control.value.schema, control.value.rootSchema) ?? []).map((value) => ({

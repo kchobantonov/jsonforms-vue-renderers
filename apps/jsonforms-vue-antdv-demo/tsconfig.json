@@ -4,6 +4,7 @@
     "src/**/*.ts",
     "src/**/*.vue",
     "vite.config.ts",
+    "../../scripts/workspace-demo-config.ts",
     "../../scripts/workspace-source-maps.ts"
   ],
   "compilerOptions": {

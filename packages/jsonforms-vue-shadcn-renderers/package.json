@@ -68,6 +68,7 @@
     "@lucide/vue": "catalog:"
   },
   "devDependencies": {
+    "@chobantonov/jsonforms-vue-shadcn-ui": "workspace:*",
     "@jsonforms/core": "catalog:",
     "@jsonforms/vue": "catalog:",
     "@types/lodash": "catalog:",

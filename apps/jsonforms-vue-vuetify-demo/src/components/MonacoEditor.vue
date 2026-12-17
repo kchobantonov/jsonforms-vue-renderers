@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import monaco, { type MonacoApi } from '../core/monaco';
+import { useDemoMonacoPalette } from '@chobantonov/jsonforms-vue-demo-common';
 
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue';
 import { useTheme } from 'vuetify';
 
 const container = ref<null | HTMLElement>(null);
 let editor: monaco.editor.IStandaloneCodeEditor | null = null;
 let changeListener: monaco.IDisposable | null = null;
+let ownedModel: monaco.editor.ITextModel | undefined;
 const theme = useTheme();
+const attachPalette = useDemoMonacoPalette(() => theme.current.value.dark);
 
 type DimensionValue =
   | `${number}px`
@@ -47,17 +50,6 @@ watch(style, () => {
   }
 });
 
-watch(
-  () => theme.current.value.dark,
-  () => {
-    if (editor) {
-      editor.updateOptions({
-        theme: theme.current.value.dark ? 'vs-dark' : 'vs',
-      });
-    }
-  },
-);
-
 const resizeObserver = new ResizeObserver(() => {
   nextTick(() => {
     editor?.layout();
@@ -66,62 +58,77 @@ const resizeObserver = new ResizeObserver(() => {
 
 onMounted(() => {
   props.editorBeforeMount?.(monaco);
-  editor = monaco.editor.create(container.value!, {
+  const options = { ...props.options };
+  // Monaco's construction theme applies to every editor sharing the runtime.
+  delete options.theme;
+  const instance = monaco.editor.create(container.value!, {
     // Monaco's delayed occurrence highlighting can reject when an editor is disposed.
     occurrencesHighlight: 'off',
-    ...props.options,
-    value: typeof props.modelValue === 'string' ? props.modelValue : undefined,
-    model: typeof props.modelValue !== 'string' ? props.modelValue : undefined,
-    theme: theme.current.value.dark ? 'vs-dark' : 'vs',
-    language: props.language,
+    ...options,
+    model: selectModel(toRaw(props.modelValue) ?? ''),
   });
-  changeListener = editor.onDidChangeModelContent(() => {
+  editor = instance;
+  attachPalette(instance.getDomNode());
+  changeListener = instance.onDidChangeModelContent(() => {
     if (typeof props.modelValue === 'string') {
-      emits('update:modelValue', editor!.getValue());
+      emits('update:modelValue', instance.getValue());
     } else {
-      emits('update:modelValue', editor!.getModel());
+      emits('update:modelValue', instance.getModel());
     }
   });
 
   watch(
-    () => props.modelValue,
-    (newValue) => {
-      if (typeof newValue === 'string') {
-        if (editor && newValue !== editor.getValue()) {
-          editor.setValue(newValue || '');
-        }
-      } else {
-        if (editor && newValue !== editor.getModel()) {
-          editor.setModel(newValue ?? null);
-        }
-      }
-    },
+    () => toRaw(props.modelValue),
+    (value) => syncModel(instance, value),
   );
-  watch(
-    () => props.language,
-    (language, prev) => {
-      if (editor && language !== prev && language) {
-        const model = editor.getModel();
-        if (model) {
-          monaco.editor.setModelLanguage(model, language);
-        }
-      }
-    },
-  );
+  watch(() => props.language, updateOwnedLanguage);
 
   nextTick(() => editor?.layout());
 
   resizeObserver.observe(container.value!);
 });
 
+function selectModel(value: typeof props.modelValue) {
+  if (typeof value === 'string') {
+    ownedModel = monaco.editor.createModel(value, props.language);
+    return ownedModel;
+  }
+  ownedModel = undefined;
+  return value ?? null;
+}
+
+function syncModel(instance: monaco.editor.IStandaloneCodeEditor, value: typeof props.modelValue) {
+  if (typeof value === 'string' && ownedModel) {
+    if (ownedModel.getValue() !== value) ownedModel.setValue(value);
+    return;
+  }
+  replaceModel(instance, value);
+}
+
+function replaceModel(
+  instance: monaco.editor.IStandaloneCodeEditor,
+  value: typeof props.modelValue,
+) {
+  if ((value ?? null) === instance.getModel()) return;
+  const previous = ownedModel;
+  instance.setModel(selectModel(value));
+  previous?.dispose();
+}
+
+function updateOwnedLanguage(language: string | undefined) {
+  if (ownedModel && language) monaco.editor.setModelLanguage(ownedModel, language);
+}
+
 onBeforeUnmount(() => {
   changeListener?.dispose();
   editor?.dispose();
   editor = null;
+  ownedModel?.dispose();
+  ownedModel = undefined;
   resizeObserver.disconnect();
 });
 </script>
 
 <template>
-  <div ref="container" :style="style"></div>
+  <div ref="container" :style="style" dir="ltr"></div>
 </template>

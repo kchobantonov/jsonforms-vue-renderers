@@ -9,6 +9,7 @@ import ImageViewRenderer from './ImageViewRenderer.vue';
 import SeparatorRenderer from './SeparatorRenderer.vue';
 export { ImageViewRenderer, SeparatorRenderer };
 import type { JsonFormsRendererRegistryEntry } from '@jsonforms/core';
+import { entry as agGridArrayRendererEntry } from './AgGridArrayControlRenderer.entry';
 import { entry as buttonRendererEntry } from './ButtonRenderer.entry';
 import ButtonRenderer from './ButtonRenderer.vue';
 import { entry as colorRendererEntry } from './ColorRenderer.entry';
@@ -58,6 +59,7 @@ export {
 
 export const advancedAntdvRenderers: JsonFormsRendererRegistryEntry[] = [
   ...createPresentationRenderers(SeparatorRenderer, ImageViewRenderer),
+  agGridArrayRendererEntry,
   buttonRendererEntry,
   colorRendererEntry,
   cronRendererEntry,

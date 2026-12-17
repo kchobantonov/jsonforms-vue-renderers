@@ -1,6 +1,7 @@
 import { computed, ref, type Ref } from 'vue';
 import { createDemoExamples, type DemoExample, type DemoExamplesVariant } from '../examples';
 import { parseEmbeddedFormDocument } from './formDocument';
+import { findDemoExample } from './useExampleFilter';
 import { useDemoActiveTab, useDemoDrawer, useHistoryHash, useHistoryHashQuery } from './urlState';
 
 const importedFormName = 'imported-form';
@@ -13,23 +14,21 @@ export function useDemoNavigation(variant: DemoExamplesVariant, locale: Ref<stri
   const activeTab = useDemoActiveTab();
   const exampleName = useHistoryHash('');
   const importedExample = ref<DemoExample>();
-  const examples = computed(() => {
-    const catalog = createDemoExamples(
-      variant,
-      () => locale.value,
-      (next) => {
-        locale.value = next;
-      },
-    );
-    return importedExample.value ? [importedExample.value, ...catalog] : catalog;
-  });
-  const currentExample = computed(() =>
-    examples.value.find(({ name }) => name === exampleName.value),
+  const catalog = createDemoExamples(
+    variant,
+    () => locale.value,
+    (next) => {
+      locale.value = next;
+    },
   );
+  const examples = computed(() =>
+    importedExample.value ? [importedExample.value, ...catalog] : catalog,
+  );
+  const currentExample = computed(() => findDemoExample(examples.value, exampleName.value));
 
   function openExample(name: string) {
-    activeTab.value = 'demo';
     exampleName.value = name;
+    activeTab.value = 'demo';
   }
 
   async function importExample(file: File) {
@@ -41,8 +40,8 @@ export function useDemoNavigation(variant: DemoExamplesVariant, locale: Ref<stri
       data: parts.data,
       i18n: { translations: i18n },
     };
-    formOnly.value = false;
     openExample(importedFormName);
+    formOnly.value = false;
   }
 
   return {

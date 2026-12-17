@@ -1,24 +1,33 @@
 <template>
-  <ControlWrapper v-bind="controlWrapper" :styles="styles" :applied-options="appliedOptions">
-    <ClearableField :show="clearable && !!value" :disabled="isDisabled(control)" @clear="clearText">
+  <ControlWrapper
+    v-bind="field.controlWrapper"
+    :styles="field.styles"
+    :applied-options="field.appliedOptions"
+  >
+    <ClearableField
+      :show="field.clearable && !!field.text.value"
+      :disabled="isDisabled(field.control)"
+      @clear="field.text.clearText"
+    >
       <Input
-        :id="inputId(control)"
-        :aria-label="appliedOptions.hideLabel ? control.label : undefined"
-        :class="styles.control.input"
-        :disabled="isDisabled(control)"
-        :readonly="control.readonly"
-        :autofocus="appliedOptions.focus"
-        :placeholder="appliedOptions.placeholder"
-        :aria-invalid="!!control.errors"
-        :value="value"
-        :list="control.id + '-anyof'"
-        v-bind="mergeProps(textInput, shadcnProps('Input'))"
-        @input="commitText(($event.target as HTMLInputElement).value)"
-        @focus="handleFocus"
-        @blur="handleBlur"
+        :id="inputId(field.control)"
+        :aria-label="field.appliedOptions.hideLabel ? field.control.label : undefined"
+        :class="field.styles.control.input"
+        :list="field.control.id + '-anyof'"
+        v-bind="mergeProps(field.text.events, field.shadcnProps('Input'))"
+        :disabled="isDisabled(field.control)"
+        :aria-required="field.control.required || undefined"
+        :readonly="field.control.readonly"
+        :autofocus="field.appliedOptions.focus"
+        :placeholder="field.appliedOptions.placeholder"
+        :aria-invalid="!!field.control.errors"
+        :value="field.text.value"
+        @input="field.text.commitText(($event.target as HTMLInputElement).value)"
+        @focus="field.handleFocus"
+        @blur="field.handleBlur"
       />
     </ClearableField>
-    <datalist :id="control.id + '-anyof'">
+    <datalist :id="field.control.id + '-anyof'">
       <option v-for="value in options" :key="value" :value="value" />
     </datalist>
   </ControlWrapper>
@@ -27,31 +36,17 @@
 <script setup lang="ts">
 import { stringEnumSuggestions } from '@chobantonov/jsonforms-vue-renderer-common';
 import type { ControlElement } from '@jsonforms/core';
-import { rendererProps, useJsonFormsControl, type RendererProps } from '@jsonforms/vue';
+import { rendererProps } from '@jsonforms/vue';
 import { computed, mergeProps } from 'vue';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
-import { determineClearValue, useShadcnTextControl } from '../util';
 import ControlWrapper from './ControlWrapper.vue';
 import ClearableField from './ClearableField.vue';
-import { inputId, isDisabled } from './common';
+import { inputId, isDisabled, usePlainTextField } from './common';
 
 const props = defineProps(rendererProps<ControlElement>());
-const {
-  control,
-  clearable,
-  appliedOptions,
-  shadcnProps,
-  controlWrapper,
-  handleBlur,
-  handleFocus,
-  styles,
-  text: { value, events: textInput, commitText, clearText },
-} = useShadcnTextControl(
-  useJsonFormsControl(props as RendererProps<ControlElement>),
-  determineClearValue(''),
-);
+const field = usePlainTextField(props, 'Input');
 
 const options = computed(
-  () => stringEnumSuggestions(control.value.schema, control.value.rootSchema) ?? [],
+  () => stringEnumSuggestions(field.control.schema, field.control.rootSchema) ?? [],
 );
 </script>

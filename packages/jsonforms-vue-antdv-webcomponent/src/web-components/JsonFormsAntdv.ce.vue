@@ -25,7 +25,7 @@
           part="json-forms"
           :state="state"
           @change="emit('change', $event)"
-          @validity-change="$emit('validity-change', $event)"
+          @validity-change="emit('validity-change', $event)"
           @handle-action="emit('handle-action', $event)"
         />
 
@@ -43,6 +43,7 @@ import {
   DynamicElement,
   SlotElementComponent as SlotElement,
   useWebComponentChrome,
+  useWebComponentEvents,
   useWebComponentPresentation,
   useWebComponentForm,
   webComponentHostDefaults,
@@ -63,7 +64,8 @@ type HostProps = Omit<WebComponentHostProps, 'validationMode'> & {
 };
 const props = withDefaults(defineProps<HostProps>(), webComponentHostDefaults);
 
-const emit = defineEmits(['change', 'handle-action', 'ui-diagnostic', 'validity-change']);
+defineEmits(['change', 'handle-action', 'ui-diagnostic', 'validity-change']);
+const emit = useWebComponentEvents();
 
 const root = ref<HTMLElement>();
 const shadowRoot = useShadowRoot() ?? undefined;

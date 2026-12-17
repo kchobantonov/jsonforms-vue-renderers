@@ -2,11 +2,12 @@ import {
   ObjectDetailDispatch,
   useObjectDetail,
   withRecursiveObject,
+  type RecursiveObjectButton,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { ObjectRenderer } from '@jsonforms/vue-vuetify';
 import type { UISchemaElement } from '@jsonforms/core';
 import { h, type Component, type SetupContext } from 'vue';
-import { VCard } from 'vuetify/components';
+import { VBtn, VCard } from 'vuetify/components';
 import AdditionalProperties from './AdditionalProperties.vue';
 
 type Detail = ReturnType<typeof useObjectDetail>;
@@ -57,4 +58,8 @@ const renderer: Component = {
   },
 };
 
-export default withRecursiveObject(renderer);
+export const recursiveObjectButton: RecursiveObjectButton = {
+  component: VBtn,
+  props: { type: 'button', variant: 'outlined', size: 'small' },
+};
+export default withRecursiveObject(renderer, recursiveObjectButton);

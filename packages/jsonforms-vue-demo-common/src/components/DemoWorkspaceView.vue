@@ -2,23 +2,29 @@
   <component :is="components.workspace" v-model="activeTab" v-bind="workspace">
     <template #demo>
       <div>
-        <div class="jsonform-toolbar">
+        <div v-show="!workspace.formOnly" class="jsonform-toolbar">
           <h2>JSON Forms</h2>
           <slot name="actions" />
         </div>
         <component :is="components.surface" :key="formKey" class="form-card">
-          <component :is="components.form" />
+          <DemoFontForms :enabled="fontExample">
+            <template #remove="{ remove }">
+              <slot name="remove-font-form" :remove="remove" />
+            </template>
+            <template #form="{ peer, customStyle }">
+              <component :is="components.form" :peer="peer" :custom-style="customStyle" />
+            </template>
+          </DemoFontForms>
         </component>
       </div>
     </template>
     <template #editor="{ tab }: EditorSlot">
       <component
         :is="components.editor"
-        :model-value="editor.read(tab.key)"
+        :model="models[tab.key]"
         :title="tab.label"
         :dark="dark"
         :error="editor.errors?.[tab.key]"
-        @update:model-value="editor.update(tab.key, $event)"
         @reload="editor.reload(tab.key)"
         @apply="editor.apply(tab.key)"
       />
@@ -27,13 +33,16 @@
 </template>
 
 <script setup lang="ts">
+import type { JsonFormsProps } from '@chobantonov/jsonforms-vue-extended-renderers';
 import type { Component } from 'vue';
 import type { DemoWorkspaceProps, DemoWorkspaceSlots } from '../app/demoOptions';
 import type { DemoEditorKind } from '../app/editorValue';
+import { useWorkspaceMonacoModels } from '../app/useWorkspaceMonacoModels';
+import DemoFontForms from './DemoFontForms.vue';
 
 type EditorSlot = Parameters<DemoWorkspaceSlots['editor']>[0];
 
-defineProps<{
+const props = defineProps<{
   workspace: DemoWorkspaceProps;
   components: {
     workspace: Component;
@@ -42,8 +51,10 @@ defineProps<{
     editor: Component;
   };
   formKey: symbol;
+  fontExample: boolean;
   dark: boolean;
   editor: {
+    schema?: JsonFormsProps['schema'];
     read: (key: DemoEditorKind) => string;
     update: (key: DemoEditorKind, value: string) => void;
     reload: (key: DemoEditorKind) => void;
@@ -52,5 +63,9 @@ defineProps<{
   };
 }>();
 
+const models = useWorkspaceMonacoModels(
+  () => props.formKey,
+  () => props.editor,
+);
 const activeTab = defineModel<string>({ required: true });
 </script>

@@ -80,7 +80,10 @@ const names = computed<string[]>((previous) => {
   return previous && isEqual(previous, next) ? previous : next;
 });
 
-const translate = (key: string, fallback = '') => t.value(key, fallback);
+const translate = computed(() => {
+  const translator = t.value;
+  return (key: string, fallback = '') => translator(key, fallback);
+});
 watch(
   [root, template, names],
   async ([container, source], _previous, onCleanup) => {
@@ -103,7 +106,7 @@ watch(
           errors: form.core?.errors,
           context: getTemplateContextValue(context),
           elements: activeElements.value,
-          translate,
+          translate: translate.value,
         },
         true,
         names.value,
@@ -142,7 +145,7 @@ watch(
   { deep: true },
 );
 watch(activeElements, (value) => controller.updateData('elements', value), { deep: true });
-watch(t, () => controller.updateData('translate', translate));
+watch(translate, (value) => controller.updateData('translate', value));
 watchUIDiagnostics(() =>
   props.layout.visible && failure.value
     ? [presentationWarning(failure.value.code, `${failureTitle.value} ${failure.value.message}`)]

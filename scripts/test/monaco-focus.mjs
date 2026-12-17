@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { downloadDemoForm, importDemoForm } from './form-document.mjs';
 import { replaceJson } from './mixed-json.mjs';
 import { mountTemplateForm } from './template-composition.mjs';
 
@@ -8,6 +9,92 @@ const control = (focus, options) => ({
   scope: '#/properties/code',
   options: { format: 'code', focus, ...options },
 });
+const originalCode = 'original\nsecond line\nlast';
+const replacementCode = 'from host\nsecond line\nlast';
+const editedCode = 'from host\nsecond x\nlast';
+
+async function selectLastWordOnSecondLine(input) {
+  await input.focus();
+  await input.press('ArrowDown');
+  await input.press('End');
+  for (let index = 0; index < 4; index++) await input.press('Shift+ArrowLeft');
+}
+
+export async function testMonacoExternalSelection(page, tag) {
+  const form = await mountTemplateForm(page, tag, {
+    schema,
+    uischema: control(false, { language: 'plaintext' }),
+    data: { code: originalCode },
+  });
+  const host = await form.elementHandle();
+  try {
+    const surface = form.locator('.monaco-editor');
+    const input = form.getByRole('textbox', { name: 'Code', exact: true });
+    const lines = surface.locator('.view-lines');
+    await lines.filter({ hasText: 'original' }).waitFor();
+    const uri = await surface.getAttribute('data-uri');
+    assert.ok(uri);
+    await selectLastWordOnSecondLine(input);
+
+    await form.evaluate((element, code) => {
+      element.data = { code };
+    }, replacementCode);
+    await lines.filter({ hasText: 'from host' }).waitFor();
+    await page.waitForFunction(
+      ([element, text]) => element.latestData?.code === text,
+      [host, replacementCode],
+    );
+    assert.equal(await surface.getAttribute('data-uri'), uri);
+    assert.equal(await input.and(page.locator(':focus')).count(), 1);
+    await input.press('x');
+    await input.evaluate((element) => element.blur());
+    await page.waitForFunction(
+      ([element, text]) =>
+        typeof element.latestData?.code === 'string' && element.latestData.code !== text,
+      [host, replacementCode],
+    );
+    const saved = await form.evaluate((element) => element.latestData.code);
+    assert.equal(
+      saved,
+      editedCode,
+      `${tag} keeps the active selection across a host value replacement`,
+    );
+  } finally {
+    await host.dispose();
+    await form.evaluate((element) => element.remove());
+  }
+}
+
+export async function testDemoMonacoExternalSelection(page, url, tag, webcomponent) {
+  const family = tag.split('-').at(-1);
+  await page.addInitScript(
+    (key) => localStorage.setItem(key, JSON.stringify('demo-and-data')),
+    `${family}-example-layout`,
+  );
+  await page.goto(`${url}#/examples/main?drawer=false&use-webcomponent=${webcomponent}`);
+  await importDemoForm(page, 'monaco-selection.form.json', {
+    schema,
+    uischema: control(false, { language: 'plaintext' }),
+    data: { code: originalCode },
+  });
+  const input = page.getByRole('textbox', { name: 'Code', exact: true });
+  const editors = page.locator('.monaco-editor:visible');
+  const code = editors.filter({ has: input });
+  const data = editors.filter({ hasNot: input });
+  await code.locator('.view-lines').filter({ hasText: 'original' }).waitFor();
+  const uri = await code.getAttribute('data-uri');
+  assert.ok(uri);
+  assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
+  await selectLastWordOnSecondLine(input);
+  await replaceJson(page, data, JSON.stringify({ code: replacementCode }));
+  await page.getByRole('button', { name: 'Apply Data', exact: true }).click();
+  await code.locator('.view-lines').filter({ hasText: 'from host' }).waitFor();
+  assert.equal(await code.getAttribute('data-uri'), uri);
+  await input.press('x');
+  await input.evaluate((element) => element.blur());
+  const { document } = await downloadDemoForm(page);
+  assert.equal(document.data.code, editedCode);
+}
 
 export async function testMonacoInitialFocus(page, tag) {
   const outside = await page.evaluateHandle(() => {
@@ -28,15 +115,18 @@ export async function testMonacoInitialFocus(page, tag) {
     const visible = await mount({
       config: { separateReadonlyFromDisabled: true },
       uischema: control(true, { readonly: true }),
+      rtl: true,
     });
     const input = visible.getByRole('textbox', { name: 'Code', exact: true });
     await input.and(page.locator(':focus')).waitFor({ timeout: 8000 });
+    const lines = visible.locator('.view-lines');
+    assert.equal(await lines.evaluate((element) => getComputedStyle(element).direction), 'ltr');
     await outside.focus();
     await visible.evaluate((form) => {
       form.data = { code: 'replacement' };
       form.mode = 'dark';
     });
-    await visible.locator('.view-lines').filter({ hasText: 'replacement' }).waitFor();
+    await lines.filter({ hasText: 'replacement' }).waitFor();
     assert.equal(await outside.evaluate((element) => element === document.activeElement), true);
     await visible.evaluate((form) => form.remove());
 
@@ -73,6 +163,25 @@ export async function testMonacoInitialFocus(page, tag) {
     assert.equal(await editor.getAttribute('data-uri'), model);
     assert.equal(await outside.evaluate((element) => element === document.activeElement), true);
     await late.evaluate((form) => form.remove());
+    if (tag.endsWith('-vuetify')) {
+      const empty = await mount({ uischema: control(false), data: { code: '' } });
+      const container = await empty.locator('.monaco-editor').elementHandle();
+      const opacity = (value) =>
+        page.waitForFunction(
+          ([element, expected]) => getComputedStyle(element).opacity === expected,
+          [container, value],
+        );
+      try {
+        await opacity('0');
+        await empty.getByRole('textbox', { name: 'Code', exact: true }).focus();
+        await opacity('1');
+        await outside.focus();
+        await opacity('0');
+      } finally {
+        await container.dispose();
+        await empty.evaluate((form) => form.remove());
+      }
+    }
   } finally {
     await hide.evaluate((element) => element.remove());
     await outside.evaluate((element) => element.remove());
@@ -172,6 +281,21 @@ export async function testMonacoPermissions(page, tag) {
     await readonlyInput.press('y');
     assert.equal(await lines.textContent(), stored);
     assert.equal(await form.evaluate((element) => element.latestData?.code), stored);
+
+    await form.evaluate(
+      (element, uiSchema) => (element.uischema = uiSchema),
+      control(false, { vuetify }),
+    );
+    await input.waitFor();
+    await input.press('End');
+    await input.press('z');
+    await input.blur();
+    await form
+      .page()
+      .waitForFunction(
+        ({ tag, value }) => [...document.querySelectorAll(tag)].at(-1)?.latestData?.code === value,
+        { tag, value: `${stored}z` },
+      );
   } finally {
     await form.evaluate((element) => element.remove());
   }

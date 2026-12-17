@@ -120,6 +120,8 @@ Listen for `validity-change` before mounting the element to receive its initial
 and subsequent validation states. Read `current`, `pending`, `valid`,
 `errors`, and `additionalErrors` from the `JsonFormsValidityEvent` in
 `event.detail[0]`.
+An unresolved schema reports `current: false` and `valid: false`.
+Additional errors remain available while schema validation is unavailable.
 
 ## License
 

@@ -1,9 +1,13 @@
 :root {
-  color-scheme: light;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --topbar-height: 4.4rem;
-  --sidebar-width: 16rem;
+  --demo-sidebar-width: 16rem;
+}
+
+:root,
+.demo-form-light {
+  color-scheme: light;
   --surface: #f7f8fb;
   --surface-card: #ffffff;
   --surface-muted: #edf1f6;
@@ -19,6 +23,7 @@
   --jsonforms-shadcn-border: #cbd5e1;
   --jsonforms-shadcn-primary: #2563eb;
   --jsonforms-shadcn-danger: #dc2626;
+  --jsonforms-shadcn-button-background: var(--surface-card);
 }
 
 * {
@@ -39,7 +44,8 @@ select {
 
 :root.app-dark,
 body.app-dark,
-.app-dark {
+.app-dark,
+.demo-form-dark {
   color-scheme: dark;
   --surface: #0f1115;
   --surface-card: #171a21;
@@ -54,6 +60,9 @@ body.app-dark,
   --jsonforms-shadcn-muted: #94a3b8;
   --jsonforms-shadcn-border: #334155;
   --jsonforms-shadcn-button-background: #1e293b;
+}
+
+.app-dark {
   background: var(--surface);
   color: var(--text);
   min-height: 100vh;
@@ -164,7 +173,7 @@ body.app-dark,
 
 .app-shell .mobile-navigation {
   inset-block: 0;
-  inset-inline-start: 0;
+  inset-inline: 0 auto;
   width: min(19rem, 90vw);
   max-height: none;
   align-content: start;
@@ -183,58 +192,19 @@ main.no-sidebar {
   padding-inline: 1.5rem;
 }
 
-.hero {
-  min-height: calc(100vh - var(--topbar-height) - 3.5rem);
-  display: grid;
-  grid-template-columns: minmax(12rem, 18rem) minmax(0, 46rem);
-  place-content: center;
-  align-items: center;
-  gap: clamp(2rem, 7vw, 6rem);
-  border: 1px solid var(--border);
-  background: var(--surface-card);
-}
-
 .hero-logo {
   aspect-ratio: 1;
   border-radius: 24%;
   font-size: clamp(5rem, 15vw, 9rem);
 }
 
-.hero h1 {
-  margin: 0.2rem 0 1rem;
-  font-size: clamp(2.6rem, 6vw, 5.25rem);
-  line-height: 0.98;
-  letter-spacing: 0;
-}
-
-.hero p {
-  max-width: 58ch;
-  color: var(--text-muted);
-  font-size: 1.08rem;
-  line-height: 1.7;
-}
-
-.workspace {
-  width: 100%;
-}
-
 .workspace-title {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1rem;
   margin-bottom: 1.5rem;
 }
 
 .workspace-title h1 {
   margin: 0;
   font-size: 1.875rem;
-}
-
-.demo-tabs,
-.form-card,
-.panel {
-  min-width: 0;
 }
 
 .demo-tabs {
@@ -253,7 +223,7 @@ main.no-sidebar {
   margin-inline-end: auto;
 }
 
-.tabs-list [role='tab']:has(.demo-tab-validation) {
+.demo-tab-with-validation {
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
@@ -289,28 +259,11 @@ main.no-sidebar {
 }
 
 .demo-validation-tooltip {
-  display: grid;
-  gap: 0.35rem;
-  max-width: 20rem;
   text-align: start;
 }
 
-.demo-validation-tooltip strong {
-  font-size: 0.8125rem;
-}
-
 .jsonform-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
   margin-bottom: 1.25rem;
-}
-
-.jsonform-toolbar h2,
-.editor-heading h2 {
-  margin: 0;
-  font-size: 1.1rem;
 }
 
 .form-card {
@@ -328,26 +281,6 @@ main.no-sidebar {
 
 .demo-panel {
   padding-top: 1.25rem;
-}
-
-.editor-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.editor-panel {
-  min-height: calc(100vh - 13rem);
-  display: flex;
-  flex-direction: column;
-}
-
-.monaco-host {
-  flex: 1;
-  min-height: 32rem;
-  overflow: hidden;
-  border: 1px solid var(--border);
 }
 
 .app-shell .settings-drawer {
@@ -380,7 +313,9 @@ main.no-sidebar {
   font-weight: 400;
 }
 
-.app-dark jsonforms-vue-shadcn {
+.app-dark jsonforms-vue-shadcn,
+.demo-form-light,
+.demo-form-dark {
   color: var(--text);
   background: var(--surface-card);
 }
@@ -404,23 +339,6 @@ main.no-sidebar {
   --jsonforms-shadcn-ring: var(--brand);
   --jsonforms-shadcn-primary: var(--brand);
   --jsonforms-shadcn-primary-foreground: #fff;
-}
-
-@media (max-width: 900px) {
-  :root {
-    --sidebar-width: 14rem;
-  }
-
-  .hero {
-    grid-template-columns: 1fr;
-    text-align: center;
-    padding: 2rem;
-  }
-
-  .hero-logo {
-    width: min(15rem, 60vw);
-    margin: auto;
-  }
 }
 
 @media (max-width: 700px) {
@@ -453,11 +371,5 @@ main.no-sidebar {
 
   .brand strong {
     display: none;
-  }
-
-  .workspace-title,
-  .jsonform-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }

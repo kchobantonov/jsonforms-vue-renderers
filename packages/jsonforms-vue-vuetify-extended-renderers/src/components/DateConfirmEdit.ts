@@ -6,7 +6,6 @@ import {
   h,
   inject,
   provide,
-  shallowRef,
   useId,
   type Component,
   type InjectionKey,
@@ -18,6 +17,7 @@ import {
   type CalendarBounds,
   type CalendarDateRule,
 } from '../util/allowedCalendarDates';
+import { usePickerConfirmationDraft } from '../util/pickerConfirmationDraft';
 
 type Confirmation = {
   staged: Readonly<Ref<boolean>>;
@@ -38,9 +38,13 @@ export function provideDateConfirmation(
 
 export const DateConfirmEdit = defineComponent({
   inheritAttrs: false,
-  setup(_, { attrs, slots }) {
+  props: { modelValue: [Date, String, null] },
+  setup(props, { attrs, slots }) {
     const { staged, allows } = inject(confirmationKey)!;
-    const model = shallowRef<ConfirmScope['model']>();
+    const { model } = usePickerConfirmationDraft(staged, () => {
+      const date = props.modelValue;
+      return date instanceof Date ? new Date(date) : (date ?? null);
+    });
     const translate = useTranslator();
     const feedbackId = useId();
     const blocked = computed(() => {
@@ -54,6 +58,7 @@ export const DateConfirmEdit = defineComponent({
         VConfirmEdit,
         {
           ...attrs,
+          modelValue: props.modelValue,
           hideActions: !staged.value,
           disabled: blocked.value ? ['save'] : undefined,
         },
