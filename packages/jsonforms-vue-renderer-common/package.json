@@ -1,6 +1,6 @@
 {
   "name": "@chobantonov/jsonforms-vue-renderer-common",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Headless behavior shared by JSON Forms Vue renderers",
   "license": "MIT",
   "type": "module",

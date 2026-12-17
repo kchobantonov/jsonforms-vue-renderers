@@ -1,6 +1,6 @@
 {
   "name": "@chobantonov/jsonforms-vue-extended-renderers",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Shared Vue helpers for extended JSON Forms renderers",
   "author": "Krasimir Chobantonov",
   "license": "MIT",

@@ -1,6 +1,6 @@
 {
   "name": "@chobantonov/jsonforms-vue-vuetify-extended-renderers",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Extended Vue Vuetify renderers for JSON Forms",
   "repository": "https://github.com/kchobantonov/jsonforms-vue-renderers",
   "bugs": "https://github.com/kchobantonov/jsonforms-vue-renderers/issues",
