@@ -114,6 +114,23 @@ export async function assertEmptyPropertyActions(row, tag, removeName = 'Remove 
   const value = row.getByRole('textbox');
   await value.waitFor();
   assert.equal(await row.getByText('""', { exact: true }).count(), 0);
+  if (tag.endsWith('-vuetify')) {
+    const field = await row.locator('.v-field').boundingBox();
+    const rename = await row.getByRole('button', { name: 'Rename property' }).boundingBox();
+    const remove = await row.getByRole('button', { name: removeName }).boundingBox();
+    assert.ok(Math.abs(rename.x - remove.x) <= 1, 'Property actions share one column');
+    assert.ok(rename.y + rename.height <= remove.y + 1, 'Rename precedes remove vertically');
+    assert.ok(field.x + field.width <= rename.x + 1, 'Property actions are outside the field');
+    assert.ok(remove.y + remove.height <= field.y + Math.max(field.height, 48) + 1);
+    const sibling = row.locator(
+      'xpath=preceding-sibling::div[contains(@class, "-additional-properties-item-row")][1]',
+    );
+    if (await sibling.count()) {
+      const siblingField = await sibling.locator('.v-field').boundingBox();
+      assert.ok(Math.abs(field.width - siblingField.width) <= 1, 'Empty and named fields align');
+    }
+    return;
+  }
   const valueBounds = await value.boundingBox();
   for (const name of ['Rename property', removeName]) {
     const actionBounds = await row.getByRole('button', { name, exact: true }).boundingBox();
@@ -446,14 +463,29 @@ export async function testRejectedAdditionalProperties(page, tag) {
     },
   });
   const messages = form.locator('[data-rejected-properties]');
-  const primary = messages.filter({ hasText: 'legacy.key' });
-  const sibling = messages.filter({ hasText: 'raw/name' });
-  await primary.getByText('"legacy.key": Use an approved profile key.', { exact: true }).waitFor();
-  await sibling.getByText('"raw/name": Use an approved sibling key.', { exact: true }).waitFor();
+  const primary = messages.and(form.getByRole('img', { name: /legacy\.key/ }));
+  const sibling = messages.and(form.getByRole('img', { name: /raw\/name/ }));
+  await assertRejectedPropertyTooltip(
+    page,
+    tag,
+    primary,
+    '"legacy.key": Use an approved profile key.',
+  );
+  await assertRejectedPropertyTooltip(
+    page,
+    tag,
+    sibling,
+    '"raw/name": Use an approved sibling key.',
+  );
   await form.evaluate((el) => {
     el.locale = 'bg';
   });
-  await primary.getByText('"legacy.key" — Използвайте разрешен ключ.', { exact: true }).waitFor();
+  await assertRejectedPropertyTooltip(
+    page,
+    tag,
+    primary,
+    '"legacy.key" — Използвайте разрешен ключ.',
+  );
   await form.evaluate((el) => {
     el.locale = 'en';
     el.validationMode = 'ValidateAndHide';
@@ -486,6 +518,16 @@ export async function testRejectedAdditionalProperties(page, tag) {
     sibling: {},
   });
   await form.evaluate((el) => el.remove());
+}
+
+export async function assertRejectedPropertyTooltip(page, tag, marker, message) {
+  await marker.waitFor();
+  assert.ok((await marker.getAttribute('aria-label')).includes(message));
+  await marker.hover();
+  const tooltip = tag.endsWith('shadcn')
+    ? page.locator('[data-slot="tooltip-content"]')
+    : page.getByRole('tooltip');
+  await tooltip.filter({ hasText: message }).and(page.locator(':visible')).first().waitFor();
 }
 
 export async function testAdditionalPropertyNameValidation(page, tag) {

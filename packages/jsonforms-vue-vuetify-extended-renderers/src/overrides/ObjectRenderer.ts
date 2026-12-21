@@ -7,7 +7,8 @@ import {
 import { ObjectRenderer } from '@jsonforms/vue-vuetify';
 import type { UISchemaElement } from '@jsonforms/core';
 import { h, type Component, type SetupContext } from 'vue';
-import { VBtn, VCard } from 'vuetify/components';
+import { VBtn } from 'vuetify/components';
+import ObjectDetailFrame from '../components/ObjectDetailFrame.vue';
 import AdditionalProperties from './AdditionalProperties.vue';
 
 type Detail = ReturnType<typeof useObjectDetail>;
@@ -40,7 +41,7 @@ const renderer: Component = {
     const allowAdditionalPropertiesIfMissing = () =>
       upstream.appliedOptions.value.allowAdditionalPropertiesIfMissing;
     const object = useObjectDetail(upstream.control, {
-      frame: VCard,
+      frame: ObjectDetailFrame,
       allowAdditionalPropertiesIfMissing,
       additional: (show, embedded) =>
         show(allowAdditionalPropertiesIfMissing())

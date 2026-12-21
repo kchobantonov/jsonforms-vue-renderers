@@ -3,6 +3,7 @@ import data from '@chobantonov/jsonforms-extended-spec/examples/object-control/d
 import registry from '@chobantonov/jsonforms-extended-spec/examples/object-control/uischemas.json' with { type: 'json' };
 import { downloadDemoForm, importDemoForm } from './form-document.mjs';
 import { setDemoLocale } from './demo-drawers.mjs';
+import { assertRejectedPropertyTooltip } from './additional-properties.mjs';
 
 async function assertBefore(first, second) {
   await second.waitFor();
@@ -66,10 +67,17 @@ export async function testObjectControlDemo(page, origin, tag, webcomponent) {
     name: 'Fill in at least one preference.',
     exact: true,
   });
-  const rejected = page.getByText(/legacyZone.*This object does not allow that property/);
+  const rejected = page
+    .locator('[data-rejected-properties]')
+    .and(page.getByRole('img', { name: /legacyZone.*This object does not allow that property/ }));
   const dependency = page.getByText('A purchase order needs a cost centre.', { exact: true });
   await preference.waitFor();
-  await rejected.waitFor();
+  await assertRejectedPropertyTooltip(
+    page,
+    tag,
+    rejected,
+    '"legacyZone": This object does not allow that property.',
+  );
   await dependency.waitFor();
 
   await setDemoLocale(page, tag, 'bg', 'Bulgarian (bg)');

@@ -45,7 +45,7 @@
   <VCard v-else-if="showCard" :class="groupClasses" v-bind="cardProps">
     <VCardTitle
       v-if="layout.label"
-      :class="[styles.group.label, cardSpacing]"
+      :class="[styles.group.label, cardSpacing, 'text-title-medium']"
       v-bind="vuetifyProps('v-card-title')"
     >
       {{ layout.label }}
@@ -105,11 +105,14 @@ const cardProps = computed(() => ({
   ...vuetifyProps('v-card'),
 }));
 const groupClasses = computed(() => [
+  'jsonforms-vuetify-group-card',
   'my-1',
   'pa-0',
   styles.group.root,
   bare.value && styles.group.bare,
   appliedOptions.value.alignLeft && styles.group.alignLeft,
+  bare.value && 'jsonforms-vuetify-group-bare',
+  appliedOptions.value.alignLeft && 'jsonforms-vuetify-group-align-left',
 ]);
 const cardSpacing = computed(() =>
   [bare.value ? 'pr-0' : '', appliedOptions.value.alignLeft ? 'pl-0' : '']
@@ -121,3 +124,17 @@ const cardItemClass = computed(() =>
 );
 const cardItemProps = (index: number) => vuetifyProps(`v-card-text[${index}]`);
 </script>
+
+<style scoped>
+.jsonforms-vuetify-group-card > :deep(.jsonforms-vuetify-additional-properties) {
+  padding: 0.75rem 1rem;
+}
+
+.jsonforms-vuetify-group-bare > :deep(.jsonforms-vuetify-additional-properties) {
+  padding-inline-end: 0;
+}
+
+.jsonforms-vuetify-group-align-left > :deep(.jsonforms-vuetify-additional-properties) {
+  padding-inline-start: 0;
+}
+</style>

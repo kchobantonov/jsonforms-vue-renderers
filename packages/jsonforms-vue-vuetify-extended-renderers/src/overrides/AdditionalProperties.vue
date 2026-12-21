@@ -1,16 +1,12 @@
 <template>
   <section tabindex="-1" class="jsonforms-vuetify-additional-properties">
-    <VAlert
-      v-if="editor.rejectedProperties.length"
-      type="error"
-      variant="tonal"
-      :title="t('additionalProperties.title', 'Additional properties')"
-    >
-      <AdditionalPropertyRejections :messages="editor.rejectedProperties" />
-    </VAlert>
-    <VCardSubtitle v-if="sectionTitle">
+    <div v-if="sectionTitle" class="text-title-small mb-2">
       {{ sectionTitle }}
-    </VCardSubtitle>
+      <AdditionalPropertyRejections
+        :messages="editor.rejectedProperties"
+        :tooltip="ActionTooltip"
+      />
+    </div>
     <div class="jsonforms-vuetify-property-actions">
       <VTextField
         v-model="editor.newPropertyName"
@@ -21,13 +17,16 @@
         @keydown.enter.prevent="editor.addProperty"
       />
       <VBtn
-        :icon="icons.current.value.itemAdd"
+        icon
+        :size="24"
         variant="text"
         color="primary"
         :aria-label="t('additionalProperties.add', 'Add property')"
         :disabled="editor.addPropertyDisabled"
         @click="editor.addProperty"
-      />
+      >
+        <VIcon :icon="icons.current.value.itemAdd" :size="18" />
+      </VBtn>
     </div>
 
     <div
@@ -45,24 +44,28 @@
         :enabled="control.enabled"
         :update-literal-value="editor.updateLiteralValue"
       />
-      <div v-if="control.enabled" class="jsonforms-vuetify-property-actions">
+      <div v-if="control.enabled" class="jsonforms-vuetify-property-row-actions">
         <VBtn
-          icon="mdi-pencil"
-          size="small"
+          icon
+          :size="24"
           variant="text"
           :aria-label="t('additionalProperties.rename', 'Rename property')"
           :disabled="!editor.canRename(item.name)"
           @click="editor.openRename(item.name)"
-        />
+        >
+          <VIcon icon="mdi-pencil" :size="18" />
+        </VBtn>
         <VBtn
-          :icon="icons.current.value.itemDelete"
-          size="small"
+          icon
+          :size="24"
           variant="text"
           color="error"
           :aria-label="t('additionalProperties.delete', 'Remove property')"
           :disabled="!editor.canDelete(item.name)"
           @click="editor.requestDelete(item.name, $event)"
-        />
+        >
+          <VIcon :icon="icons.current.value.itemDelete" :size="18" />
+        </VBtn>
       </div>
     </div>
 
@@ -118,13 +121,12 @@ import {
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { IsDynamicPropertyContext } from '@jsonforms/vue-vuetify';
 import {
-  VAlert,
   VBtn,
   VCard,
-  VCardSubtitle,
   VCardActions,
   VCardText,
   VDialog,
+  VIcon,
   VSpacer,
   VTextField,
 } from 'vuetify/components';
@@ -153,16 +155,12 @@ const onRenameVisibility = (visible: boolean) => {
 .jsonforms-vuetify-property-actions {
   display: flex;
   gap: 0.5rem;
-  align-items: flex-start;
+  align-items: center;
 }
 
-.jsonforms-vuetify-additional-properties-item-row[data-empty-name] {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-}
-
-[data-empty-name] > .jsonforms-vuetify-property-actions {
-  grid-row: 1;
-  justify-self: end;
+.jsonforms-vuetify-property-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 </style>

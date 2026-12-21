@@ -13,7 +13,9 @@
           ><slot
         /></span>
       </TooltipTrigger>
-      <TooltipContent :aria-label="label">{{ label }}</TooltipContent>
+      <TooltipContent :aria-label="label"
+        ><span style="white-space: pre-line">{{ label }}</span></TooltipContent
+      >
     </TooltipRoot>
   </TooltipProvider>
 </template>

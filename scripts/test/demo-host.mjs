@@ -717,6 +717,27 @@ export async function testAdditionalPropertiesExample(page, url, tag, webcompone
   await assertEmptyPropertyActions(row, tag, 'Delete property');
   assert.equal(await page.locator(tag).count(), webcomponent ? 1 : 0);
   assert.equal(await row.getByRole('textbox').inputValue(), 'unnamed label');
+  if (tag.endsWith('-vuetify')) {
+    const frame = page
+      .locator('.v-card')
+      .filter({
+        has: page.getByText('Inventory labels', { exact: true }),
+      })
+      .last();
+    const section = frame.locator(':scope > .jsonforms-vuetify-additional-properties');
+    await section.waitFor();
+    assert.ok((await frame.getAttribute('class')).includes('elevation-0'));
+    const border = await frame.evaluate((element) => getComputedStyle(element).borderTopWidth);
+    assert.equal(border, '1px');
+    const bounds = await frame.boundingBox();
+    const field = await row.locator('.v-field').boundingBox();
+    assert.ok(field.x - bounds.x >= 12, 'Property values have padding inside the group card');
+    assert.ok(
+      await section.evaluate(
+        (element) => parseFloat(getComputedStyle(element).paddingBottom) >= 12,
+      ),
+    );
+  }
   if (tag.endsWith('-shadcn')) await testRtlPropertyDialog(page, row);
 }
 
@@ -1249,6 +1270,18 @@ export async function testGroupDefaultsExample(page, url, tag, webcomponent) {
     .and(page.locator('[aria-expanded]'));
   await section.press('Enter');
   await field.waitFor();
+  if (tag.endsWith('-vuetify')) {
+    const panels = page.locator('.v-expansion-panel:visible');
+    assert.equal(await panels.count(), 2);
+    for (const group of await panels.all()) {
+      assert.equal(
+        await group.evaluate((element) => getComputedStyle(element).borderTopWidth),
+        '1px',
+      );
+      const shadow = group.locator(':scope > .v-expansion-panel__shadow');
+      assert.ok((await shadow.getAttribute('class')).includes('elevation-0'));
+    }
+  }
   const original = await field.inputValue();
 
   await mainTab(/^Config$/).press('Enter');

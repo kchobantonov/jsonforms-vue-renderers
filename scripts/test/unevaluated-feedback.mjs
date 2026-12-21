@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mountTemplateForm } from './template-composition.mjs';
+import { assertRejectedPropertyTooltip } from './additional-properties.mjs';
 
 export async function testUnevaluatedFeedback(page, tag) {
   const objectScope = '#/properties/profile';
@@ -57,7 +58,9 @@ export async function testUnevaluatedFeedback(page, tag) {
   const message = `"${forbidden}": This field is outside the active branch.`;
   const object = form.locator('[data-object-validation]').getByText(message, { exact: true });
   const array = form.getByText('Review the rows.', { exact: true });
-  const rejected = form.locator('[data-rejected-properties]').getByText(message, { exact: true });
+  const rejected = form
+    .locator('[data-rejected-properties]')
+    .and(form.getByRole('img', { name: message, exact: true }));
   try {
     await array.waitFor();
     assert.deepEqual(
@@ -94,7 +97,7 @@ export async function testUnevaluatedFeedback(page, tag) {
       el.uischema = ui;
       el.validationMode = 'ValidateAndShow';
     }, layout(true));
-    await rejected.waitFor();
+    await assertRejectedPropertyTooltip(page, tag, rejected, message);
     assert.equal(await object.count(), 0);
     const field = form.getByRole('textbox', { name: forbidden, exact: true });
     const row = form.locator('[class$="-additional-properties-item-row"]').filter({
@@ -118,10 +121,11 @@ export async function testUnevaluatedFeedback(page, tag) {
       const next = el.latestData;
       el.data = { ...next, profile: { ...next.profile, enabled: false } };
     });
-    await form
+    const nextMessage = '"permitted": This field is outside the active branch.';
+    const nextMarker = form
       .locator('[data-rejected-properties]')
-      .getByText('"permitted": This field is outside the active branch.', { exact: true })
-      .waitFor();
+      .and(form.getByRole('img', { name: nextMessage, exact: true }));
+    await assertRejectedPropertyTooltip(page, tag, nextMarker, nextMessage);
     assert.deepEqual(await form.evaluate((el) => el.latestData), {
       profile: { enabled: false, permitted: 'Evaluated by the active branch' },
       rows: ['first'],

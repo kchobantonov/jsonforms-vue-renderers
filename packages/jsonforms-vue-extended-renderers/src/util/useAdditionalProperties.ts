@@ -78,7 +78,7 @@ export function useAdditionalPropertySection(
     const additional = (control.value.schema as JsonSchema7).additionalProperties;
     const title = typeof additional === 'object' && additional?.title;
     if (typeof title === 'string' && title) return title;
-    if (props.embedded && !editor.rejectedProperties.length)
+    if (props.embedded || editor.rejectedProperties.length)
       return t.value('additionalProperties.title', 'Additional properties');
   });
   return { control, editor, sectionTitle, t };

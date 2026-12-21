@@ -1,15 +1,5 @@
 <template>
   <section tabindex="-1" class="jsonforms-antdv-additional-properties">
-    <Alert
-      v-if="editor.rejectedProperties.length"
-      type="error"
-      show-icon
-      :message="t('additionalProperties.title', 'Additional properties')"
-    >
-      <template #description>
-        <AdditionalPropertyRejections :messages="editor.rejectedProperties" />
-      </template>
-    </Alert>
     <div class="jsonforms-antdv-additional-properties-new-row">
       <div
         v-if="sectionTitle"
@@ -17,6 +7,10 @@
         :style="{ color: token.colorText }"
       >
         {{ sectionTitle }}
+        <AdditionalPropertyRejections
+          :messages="editor.rejectedProperties"
+          :tooltip="ActionTooltip"
+        />
       </div>
       <FormItem
         class="jsonforms-antdv-additional-properties-input"
@@ -141,7 +135,7 @@ import {
   type AdditionalPropertySectionProps,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons-vue';
-import { Alert, Button, Form, Input, Modal, theme } from 'ant-design-vue';
+import { Button, Form, Input, Modal, theme } from 'ant-design-vue';
 import { IsDynamicPropertyContext } from '../../util';
 
 const props = defineProps<AdditionalPropertySectionProps>();

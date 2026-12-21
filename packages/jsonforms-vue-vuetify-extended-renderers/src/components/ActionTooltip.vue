@@ -1,6 +1,7 @@
 <template>
-  <VTooltip ref="tooltip" :text="label" location="top end" open-on-focus :attach="dialog">
+  <VTooltip ref="tooltip" location="top end" open-on-focus :attach="dialog">
     <template #activator="{ props }"><slot :activator="props" /></template>
+    <span style="white-space: pre-line">{{ label }}</span>
   </VTooltip>
 </template>
 

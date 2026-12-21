@@ -4,18 +4,13 @@
     class="jsonforms-shadcn-additional-properties"
     :data-embedded="embedded"
   >
-    <Alert v-if="editor.rejectedProperties.length" variant="destructive">
-      <AlertTitle>
-        <CircleAlertIcon :size="16" aria-hidden="true" />
-        {{ t('additionalProperties.title', 'Additional properties') }}
-      </AlertTitle>
-      <AlertDescription>
-        <AdditionalPropertyRejections :messages="editor.rejectedProperties" />
-      </AlertDescription>
-    </Alert>
     <div class="jsonforms-shadcn-additional-properties-new-row">
       <div v-if="sectionTitle" class="jsonforms-shadcn-additional-properties-title">
         {{ sectionTitle }}
+        <AdditionalPropertyRejections
+          :messages="editor.rejectedProperties"
+          :tooltip="ActionTooltip"
+        />
       </div>
       <Field
         class="jsonforms-shadcn-additional-properties-input"
@@ -154,7 +149,7 @@ import {
   useAdditionalPropertySection,
   type AdditionalPropertySectionProps,
 } from '@chobantonov/jsonforms-vue-extended-renderers';
-import { CircleAlertIcon, PencilIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
+import { PencilIcon, PlusIcon, Trash2Icon } from '@lucide/vue';
 import { Button } from '@jsonforms-vue-shadcn-ui/button';
 import {
   Dialog,
@@ -163,7 +158,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@jsonforms-vue-shadcn-ui/dialog';
-import { Alert, AlertDescription, AlertTitle } from '@jsonforms-vue-shadcn-ui/alert';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@jsonforms-vue-shadcn-ui/field';
 import { Input } from '@jsonforms-vue-shadcn-ui/input';
 import { IsDynamicPropertyContext } from '../../util';
